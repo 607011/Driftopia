@@ -25,7 +25,7 @@
 
 ## Streckenformat
 
-`corners: [x, z, radius, höhe]` sind Eckpunkte, die mit dem Radius ausgerundet werden. Rundkurse schließen sich von selbst, `open: true` macht ein Bergrennen. `leg i` ist die Gerade vor Ecke i, `at` (0 bis 1) die Stelle darauf. So werden `features` (ramp, hill, dip), `widths`, `chicanes`, `splits`, `traps`, `arena` (Donut-Platz mit Felsen), `start` und `finish` platziert. Das Gelände schmiegt sich automatisch an die Straße.
+`corners: [x, z, radius, höhe]` sind Eckpunkte, die mit dem Radius ausgerundet werden. Rundkurse schließen sich von selbst, `open: true` macht ein Bergrennen. `leg i` ist die Gerade vor Ecke i, `at` (0 bis 1) die Stelle darauf. So werden `features` (ramp, hill, dip), `widths`, `chicanes`, `splits`, `traps`, `arenas` (Donut-Plätze mit Felsen, Innen- und Außenradius), `start` und `finish` platziert. Das Gelände schmiegt sich automatisch an die Straße.
 
 Ändert sich der Verlauf einer Strecke, `rev` erhöhen: Bestzeiten und Geister gelten dann nicht mehr.
 

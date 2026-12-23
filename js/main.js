@@ -114,7 +114,7 @@ function timing( from, to ) {
 	if ( lap.progress < lap.n * track.length ) return;
 	if ( lap.n ) finish(); else toast( 'Los!' );
 	lap.n ++; lap.t = 0; lap.mixed = false; tape = [];
-	style.points = 0; style.traps.clear();
+	style.newLap();
 
 }
 
@@ -278,7 +278,7 @@ const style = new Style( ( kind, d ) => {
 
 	} else if ( kind === 'donutEnd' ) {
 
-		if ( d.n > 1 || d.over ) toast( `${ d.over ? 'Donut-Uhr abgelaufen!\n' : '' }${ d.n } ${ d.n === 1 ? 'Donut' : 'Donuts am Stück' }: ${ thousands( d.total ) } Punkte`, 2.4 );
+		if ( d.n > 1 || d.over ) toast( `${ d.over ? 'Donut-Uhr abgelaufen!\n' : '' }${ d.n } ${ d.n === 1 ? 'Donut' : 'Donuts am Stück' }: ${ thousands( d.total ) } Punkte${ d.best ? d.total > d.best ? '\nDeine beste Serie hier!' : `\nBeste Serie hier: ${ thousands( d.best ) }` : '' }`, 2.4 );
 
 	} else if ( kind === 'lost' ) feed( 'Combo weg!', '', 0.9, 1, false, true );
 	else if ( kind === 'cost' ) feed( `${ d.name }${ d.cost ? ` –${ thousands( d.cost ) }` : '' }`, d.detail, 1.7, 1, false, true );

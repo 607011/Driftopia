@@ -15,8 +15,12 @@ const check = ( ok, text ) => { if ( ! ok ) { failed ++; console.log( '  FEHLER:
 function lane( track, s ) {
 
 	// Am Felsen auf dem Donut-Platz rechts vorbei
-	const A = track.arena;
-	if ( A?.rock && Math.abs( s - A.s ) < 22 ) return 7.5 * Math.min( 1, ( 22 - Math.abs( s - A.s ) ) / 12 );
+	for ( const A of track.arenas ) {
+
+		const left = A.rock + 19 - Math.abs( s - A.s );
+		if ( A.rock && left > 0 ) return ( A.rock + 4.5 ) * Math.min( 1, left / 12 );
+
+	}
 
 	const B = track.blocks, k = B.findIndex( ( b ) => b.s > s );
 	if ( k < 0 ) { const l = B.at( - 1 ); return l && s - l.s < 14 ? l.pass * ( 1 - ( s - l.s ) / 14 ) : 0; }
@@ -59,6 +63,31 @@ function drive( track, courage, nitro ) {
 
 }
 
+// Einmal rutschend um den Felsen und einmal auf der Stelle kreiseln
+function donuts( track, arena ) {
+
+	const car = new Car( track ), n = { rock: 0, spin: 0, over: 0 };
+	const style = new Style( ( kind, d ) => { if ( kind === 'donut' ) n[ d.rock ? 'rock' : 'spin' ] ++; if ( kind === 'donutEnd' && d.over ) n.over ++; } );
+	const mid = ( arena.rock + arena.outer ) / 2;
+	const run = ( time, control ) => { for ( let t = 0; t < time; t += STEP ) { car.step( control( t ) ); style.step( car, 0, STEP ); } };
+
+	car.placeAt( arena.s - mid );
+	run( 25, () => {
+
+		// Zielpunkt etwas voraus auf dem Kreis, Tempo passend zum Radius
+		const dx = car.x - arena.x, dz = car.z - arena.z, a = Math.atan2( dx, dz ) + 0.7;
+		const e = wrap( Math.atan2( arena.x + Math.sin( a ) * mid - car.x, arena.z + Math.cos( a ) * mid - car.z ) - car.yaw );
+		return { x: clamp( - e * 2.5 ), z: car.speed > Math.sqrt( 11 * mid ) ? 0 : 1 };
+
+	} );
+
+	style.reset();
+	car.placeAt( arena.s - mid );
+	run( 12, () => ( { x: 1, z: 1 } ) );
+	return n;
+
+}
+
 for ( const [ id, def ] of Object.entries( TRACKS ) ) {
 
 	const track = buildTrack( def );
@@ -74,6 +103,15 @@ for ( const [ id, def ] of Object.entries( TRACKS ) ) {
 	}
 
 	check( gap > 3, `Fahrbahnen liegen nur ${ gap.toFixed( 1 ) } m auseinander` );
+
+	if ( track.arenas.length ) for ( const [ vid, v ] of Object.entries( VEHICLES ) ) {
+
+		Object.assign( TUNING, setupValues( v.set, 'original' ) );
+		const r = track.arenas.map( ( a ) => donuts( track, a ) );
+		console.log( `  ${ v.name.padEnd( 15 ) }Donuts: ${ r.map( ( n ) => `${ n.rock } Felsen, ${ n.spin } Kringel` ).join( ' | ' ) }` );
+		r.forEach( ( n, i ) => check( n.rock + n.spin > 0, `${ vid } schafft auf ${ id } an Platz ${ i + 1 } keinen Donut` ) );
+
+	}
 
 	for ( const [ vid, v ] of Object.entries( VEHICLES ) ) for ( const nitro of [ false, true ] ) {
 

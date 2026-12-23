@@ -10,8 +10,11 @@
 // features: Höhenprofil auf den Geraden. leg i ist die Gerade VOR Ecke i,
 //          at (0..1) die Position der Mitte bzw. bei Schanzen der Kante.
 //          dip = Senke; sie gräbt sich samt Gelände in den Berg.
-// arena:   Donut-Platz, ein sehr breiter Abschnitt mit Leitplanken (siehe style.js),
-//          rock = Radius des Felsens in der Mitte.
+// arenas:  Donut-Plätze, sehr breite Abschnitte mit Leitplanken (siehe style.js),
+//          rock = Radius des Felsens in der Mitte, outer = Außenradius des Donuts,
+//          ease = Länge der Übergänge, icing = Farbe des Zuckergusses.
+// practice: Übungsstrecke. Die Donut-Uhr startet mit jeder Serie neu, dafür zählt
+//          je Platz und Runde nur die beste Serie.
 // widths:  Abschnitte mit anderer Breite, length = Länge samt weicher Übergänge.
 // chicanes: count Blöcke abwechselnd von links und rechts, gap = freie Durchfahrt.
 export const TRACKS = {
@@ -123,8 +126,27 @@ export const TRACKS = {
 			{ leg: 42, at: 0.68, width: 13.5, length: 90 },
 			{ leg: 44, at: 0.84, width: 14, length: 90 },    // Zielplateau
 		],
-		arena: { leg: 38, at: 0.5, width: 35, length: 56, rock: 3 },
+		arenas: [ { leg: 38, at: 0.5, width: 35, length: 56, rock: 3, outer: 15 } ],
 		mountain: { height: 244, z0: - 40, z1: 290, side: [ 92, 150 ], back: [ 308, 380 ] },
+	},
+	kringelschule: {
+		name: 'Kringelschule',
+		text: 'Kurze Übungsrunde mit drei Donut-Plätzen: klein, mittel, riesig',
+		medals: [ 22.5, 24.5, 28 ],
+		practice: true,
+		width: 10,
+		start: { leg: 0, at: 0.14 },
+		corners: [
+			[ 124, 0, 13 ],
+			[ 62, 108, 13 ],
+			[ 0, 0, 13 ],
+		],
+		features: [],
+		arenas: [
+			{ leg: 0, at: 0.66, width: 25, length: 44, rock: 1.5, outer: 10, icing: 'lime' },
+			{ leg: 1, at: 0.5, width: 35, length: 56, rock: 3, outer: 15 },
+			{ leg: 2, at: 0.5, width: 47, length: 74, rock: 5.5, outer: 21, ease: 18, icing: 'blue' },
+		],
 	},
 };
 
@@ -275,13 +297,13 @@ export function buildTrack( def ) {
 	}
 
 	// Halbe Fahrbahnbreite an der Stelle s
-	const widths = [ ...( def.widths || [] ), ...( def.arena ? [ def.arena ] : [] ) ].map( ( w ) => ( { d: ( w.width - def.width ) / 2, c: onLeg( w ), l: w.length / 2 } ) );
+	const widths = [ ...( def.widths || [] ), ...( def.arenas || [] ) ].map( ( w ) => ( { d: ( w.width - def.width ) / 2, c: onLeg( w ), l: w.length / 2, ease: w.ease || 14 } ) );
 	function halfAt( s ) {
 
 		let h = half;
 		for ( const w of widths ) {
 
-			const u = Math.min( 1, Math.max( 0, ( w.l - Math.abs( s - w.c ) ) / Math.min( 14, w.l ) ) );
+			const u = Math.min( 1, Math.max( 0, ( w.l - Math.abs( s - w.c ) ) / Math.min( w.ease, w.l ) ) );
 			h += w.d * u * u * ( 3 - 2 * u );
 
 		}
@@ -383,8 +405,12 @@ export function buildTrack( def ) {
 
 	}
 
-	const arena = def.arena ? { s: onLeg( def.arena ), s0: onLeg( def.arena ) - def.arena.length / 2, s1: onLeg( def.arena ) + def.arena.length / 2, rock: def.arena.rock || 0 } : null;
-	if ( arena ) { const p = at( arena.s ); Object.assign( arena, { x: p.x, y: p.y, z: p.z } ); }
+	const arenas = ( def.arenas || [] ).map( ( a ) => {
+
+		const s = onLeg( a ), { x, y, z } = at( s );
+		return { s, s0: s - a.length / 2, s1: s + a.length / 2, x, y, z, rock: a.rock || 0, outer: a.outer, icing: a.icing || 'pink' };
+
+	} );
 
 	// Schikanenblöcke
 	const blocks = [], zones = [];
@@ -409,13 +435,13 @@ export function buildTrack( def ) {
 	function hasWall( p, side ) {
 
 		if ( ! open ) return true;
-		if ( p.s > finishS - 4 || p.s < 6 || ( arena && p.s > arena.s0 - 3 && p.s < arena.s1 + 3 ) || zones.some( ( z ) => p.s > z[ 0 ] && p.s < z[ 1 ] ) ) return true;
+		if ( p.s > finishS - 4 || p.s < 6 || arenas.some( ( a ) => p.s > a.s0 - 3 && p.s < a.s1 + 3 ) || zones.some( ( z ) => p.s > z[ 0 ] && p.s < z[ 1 ] ) ) return true;
 		return def.rails.some( ( i ) => side === ( C[ i ].turn > 0 ? 1 : - 1 ) && p.s > arcs[ i ][ 0 ] - 9 && p.s < arcs[ i ][ 1 ] + 7 );
 
 	}
 
 	return {
-		def, open, name: def.name, half, length, samples, features, at, heightAt, locate, ground, terrain, hasWall, halfAt, blocks, traps, arena,
+		def, open, name: def.name, half, length, samples, features, at, heightAt, locate, ground, terrain, hasWall, halfAt, blocks, traps, arenas,
 		startS: onLeg( def.start ), finishS, splits: ( def.splits || [] ).map( onLeg ),
 	};
 

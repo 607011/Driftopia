@@ -351,20 +351,20 @@ export function buildWorld( scene, track ) {
 
 	}
 
-	// Donut-Platz: aufgemalter Riesendonut, dazu zwei Donuts zum Hindurchfahren
-	if ( track.arena ) {
+	// Donut-Plätze: aufgemalter Riesendonut, dazu zwei Donuts zum Hindurchfahren
+	for ( const A of track.arenas ) {
 
-		const dough = '#e39a4e', icing = C.pink, bits = [ C.yellow, C.white, C.blue, C.lime, C.orange ];
+		const dough = '#e39a4e', icing = C[ A.icing ], bits = [ C.yellow, C.white, C.blue, C.lime, C.orange ];
 		// Schlichter Belag ohne Mittellinie, die auf dem breiten Stück sonst zickzackt
 		const plain = pixels( 64, 32, ( px ) => { px( C.road, 0, 0, 64, 32 ); for ( let i = 0; i < 46; i ++ ) px( i % 2 ? C.roadDark : '#8a5cff', rnd() * 62 | 0, rnd() * 30 | 0, 1, 2 ); } );
-		add( ribbon( track, track.arena.s0 - 3, track.arena.s1 + 3, 1.6, 0.03, 12 ), mat( { map: plain, flatShading: false } ), false );
-		const p = track.at( track.arena.s ), paint = new THREE.Group();
+		add( ribbon( track, A.s0 - 3, A.s1 + 3, 1.6, 0.03, 12 ), mat( { map: plain, flatShading: false } ), false );
+		const p = track.at( A.s ), inner = A.rock + 1.4, outer = A.outer, paint = new THREE.Group();
 		const disc = ( r0, r1, color, y ) => { const m = new THREE.Mesh( new THREE.RingGeometry( r0, r1, 40 ).rotateX( - Math.PI / 2 ), mat( { color } ) ); m.position.y = y; m.receiveShadow = true; paint.add( m ); };
-		disc( 4.4, 15, dough, 0.05 );
-		disc( 5.6, 13.8, icing, 0.07 );
-		for ( let i = 0; i < 90; i ++ ) {
+		disc( inner, outer, dough, 0.05 );
+		disc( inner + 1.2, outer - 1.2, icing, 0.07 );
+		for ( let i = 0; i < 90 * ( outer ** 2 - inner ** 2 ) / 205; i ++ ) {
 
-			const a = rnd() * Math.PI * 2, d = 6.2 + rnd() * 7, m = new THREE.Mesh( new THREE.PlaneGeometry( 0.28, 1 ).rotateX( - Math.PI / 2 ), mat( { color: bits[ i % 5 ] } ) );
+			const a = rnd() * Math.PI * 2, d = inner + 1.8 + rnd() * ( outer - inner - 3.6 ), m = new THREE.Mesh( new THREE.PlaneGeometry( 0.28, 1 ).rotateX( - Math.PI / 2 ), mat( { color: bits[ i % 5 ] } ) );
 			m.position.set( Math.cos( a ) * d, 0.09, Math.sin( a ) * d ); m.rotation.y = rnd() * 3; m.receiveShadow = true;
 			paint.add( m );
 
@@ -374,9 +374,9 @@ export function buildWorld( scene, track ) {
 		scene.add( paint );
 
 		// Kandisfelsen im Donutloch, oben mit Puderzucker
-		if ( track.arena.rock ) {
+		if ( A.rock ) {
 
-			const g = new THREE.IcosahedronGeometry( track.arena.rock + 0.15, 2 ), v = g.attributes.position, seen = {};
+			const g = new THREE.IcosahedronGeometry( A.rock + 0.15, 2 ), v = g.attributes.position, seen = {};
 			for ( let i = 0; i < v.count; i ++ ) {
 
 				const k = [ v.getX( i ), v.getY( i ), v.getZ( i ) ].map( ( n ) => n.toFixed( 2 ) ).join(), f = seen[ k ] ??= 0.86 + rnd() * 0.24;
@@ -390,11 +390,11 @@ export function buildWorld( scene, track ) {
 			g.setAttribute( 'color', new THREE.BufferAttribute( col, 3 ) );
 			const rock = add( g, mat( { vertexColors: true } ) );
 			rock.position.set( p.x, p.y + 0.5, p.z );
-			for ( const [ dx, dz, s ] of [ [ 2.9, 1.2, 0.22 ], [ - 2.6, 1.9, 0.17 ], [ 0.9, - 3.1, 0.2 ] ] ) { const m = add( g, rock.material ); m.position.set( p.x + dx, p.y + 0.15, p.z + dz ); m.scale.setScalar( s ); m.rotation.y = dx; }
+			for ( const [ dx, dz, s ] of [ [ 2.9, 1.2, 0.22 ], [ - 2.6, 1.9, 0.17 ], [ 0.9, - 3.1, 0.2 ] ] ) { const m = add( g, rock.material ); m.position.set( p.x + dx * A.rock / 3, p.y + 0.15, p.z + dz * A.rock / 3 ); m.scale.setScalar( s ); m.rotation.y = dx; }
 
 		}
 
-		for ( const s of [ track.arena.s0 - 2, track.arena.s1 + 2 ] ) {
+		for ( const s of [ A.s0 - 2, A.s1 + 2 ] ) {
 
 			const q = track.at( s ), g = new THREE.Group(), R = track.halfAt( s ) + 3.4;
 			g.add( new THREE.Mesh( new THREE.TorusGeometry( R, 1.9, 9, 26 ), mat( { color: dough } ) ), new THREE.Mesh( new THREE.TorusGeometry( R, 2.02, 9, 26 ).scale( 1, 1, 0.92 ).translate( 0, 0, - 0.28 ), mat( { color: icing } ) ) );

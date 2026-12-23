@@ -93,8 +93,7 @@ export function createPhysics( track ) {
 
 	ball.motionProperties.maxAngularVelocity = 200;   // sonst ist bei gut 200 km/h Schluss
 
-	const A = track.arena;
-	if ( A?.rock ) rocks.add( rigidBody.create( world, {
+	for ( const A of track.arenas ) if ( A.rock ) rocks.add( rigidBody.create( world, {
 		...fixed, shape: sphere.create( { radius: A.rock } ), position: [ A.x, A.y + 0.7, A.z ], friction: 0, restitution: 0.2,
 	} ) );
 
@@ -126,8 +125,7 @@ export class Car {
 	placeAt( s ) {
 
 		for ( const b of this.track.blocks ) if ( Math.abs( s - b.s ) < 5 ) s = b.s - 7;   // nicht in einem Block landen
-		const A = this.track.arena;
-		if ( A?.rock && Math.abs( s - A.s ) < A.rock + 3 ) s = A.s - A.rock - 7;
+		for ( const A of this.track.arenas ) if ( A.rock && Math.abs( s - A.s ) < A.rock + 3 ) s = A.s - A.rock - 7;
 		const p = this.track.at( s ), pos = [ p.x, p.y + R + 0.05, p.z ];
 		rigidBody.setPosition( this.world, this.ball, pos, true );
 		rigidBody.setLinearVelocity( this.world, this.ball, [ 0, 0, 0 ] );

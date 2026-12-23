@@ -9,9 +9,9 @@ Ein kunterbuntes 3D-Arcade-Rennspiel im Pixel-Look, direkt im Browser. Drifte, s
 ## Was drin ist
 
 - **Fünf Fahrzeuge** mit eigenem Fahrverhalten und Klang, vom Lakritz-Muscle mit V8 bis zur vollelektrischen Formel Brause. Der Eiswagen spielt beim Nitro Musik.
-- **Zwei Strecken:** die Zuckerschleife und der Eisgipfel, ein Bergrennen mit Serpentinen, Senken, Schikanen und Abgründen.
+- **Drei Strecken:** die Zuckerschleife, der Eisgipfel (ein Bergrennen mit Serpentinen, Senken, Schikanen und Abgründen) und die Kringelschule zum Donutüben.
 - **Zuckerpunkte** für lange Drifts, Sprünge und Höchsttempo, mit Combo. Jede Belohnung füllt das Nitro auf.
-- **Ein Donut-Platz** mit Felsen in der Mitte: Je mehr Donuts am Stück, desto absurder die Punkte.
+- **Donut-Plätze** mit Felsen in der Mitte, von klein bis riesig: Je mehr Donuts am Stück, desto absurder die Punkte.
 - **Blitzer** mit Beweisfoto und Bußgeld in Lutschern.
 - **Medaillen, Zwischenzeiten und ein Geist** deiner Bestzeit.
 - **Werkstatt** für Grip, Abtrieb, Federung und mehr, wirkt sofort.

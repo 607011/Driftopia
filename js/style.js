@@ -37,7 +37,7 @@ export class Style {
 	// on( art, daten ): 'award' | 'drift' | 'driftSecond' | 'rush' | 'rushEnd' | 'trap' | 'lost' | 'cost' | 'scrape' | 'donut' | 'donutEnd'
 	constructor( on ) { this.on = on; this.reset(); }
 
-	reset() { Object.assign( this, { points: 0, combo: 1, timer: 0, rush: 0, rushPoints: 0, rushTop: 0, best: - Infinity, traps: new Set(), takeoff: null, drift: 0, driftBoost: 0, gap: 0, scrape: 0, scraped: 0, clean: 0, shock: 0, impact: null, spin: 0, donuts: 0, donutSum: 0, orbit: 0, orbitSlide: 0, whirl: 0, angle: 0, spinGap: 0, donutClock: STYLE.donutTime, lastYaw: null } ); }
+	reset() { Object.assign( this, { points: 0, combo: 1, timer: 0, rush: 0, rushPoints: 0, rushTop: 0, best: - Infinity, traps: new Set(), takeoff: null, drift: 0, driftBoost: 0, gap: 0, scrape: 0, scraped: 0, clean: 0, shock: 0, impact: null, spin: 0, donuts: 0, donutSum: 0, orbit: 0, orbitSlide: 0, whirl: 0, angle: 0, spinGap: 0, place: null, placeBest: new Map(), donutClock: STYLE.donutTime, lastYaw: null } ); }
 
 	award( name, base, nitro, car, detail, chain = true ) {
 
@@ -113,8 +113,9 @@ export class Style {
 	// bringt 2n-1 Anteile, die Summe wächst also mit n². Die Uhr läuft nur beim Kreiseln.
 	donut( car, dt, scraping ) {
 
-		const a = car.track.arena;
+		const a = this.place = car.track.arenas.find( ( p ) => car.where.s > p.s0 && car.where.s < p.s1 ) || this.place;
 		if ( ! a ) return;
+		this.practice = !! car.track.def.practice;
 		const wrap = ( v ) => Math.atan2( Math.sin( v ), Math.cos( v ) ), full = Math.PI * 2;
 		const dx = car.x - a.x, dz = car.z - a.z, angle = Math.atan2( dx, dz );
 		const turn = this.lastYaw === null ? 0 : car.yaw - this.lastYaw, along = this.lastYaw === null ? 0 : wrap( angle - this.angle );
@@ -122,7 +123,7 @@ export class Style {
 
 		const ready = car.where.road && car.where.s > a.s0 && car.where.s < a.s1 && car.grounded && ! scraping && car.speed > 2 && this.donutClock > 0;
 		const spinning = ready && Math.abs( turn ) / dt > STYLE.donutRate;
-		const orbiting = ready && a.rock > 0 && Math.hypot( dx, dz ) < a.rock + 11 && Math.abs( along ) / dt > STYLE.orbitRate;
+		const orbiting = ready && a.rock > 0 && Math.hypot( dx, dz ) < a.outer - 1 && Math.abs( along ) / dt > STYLE.orbitRate;
 		const dir = this.whirl || ( spinning ? Math.sign( turn ) : orbiting ? Math.sign( along ) : 0 );
 
 		// Weiterzählen, solange es in derselben Richtung herumgeht
@@ -169,14 +170,31 @@ export class Style {
 
 	}
 
-	clearDonuts() { this.spin = this.orbit = this.orbitSlide = this.donuts = this.donutSum = this.spinGap = this.whirl = 0; }
+	clearDonuts() {
+
+		// Üben: Uhr wieder voll, und je Platz bleibt nur die beste Serie der Runde stehen
+		if ( this.practice ) {
+
+			const top = this.placeBest.get( this.place ) || 0;
+			this.points = Math.max( 0, this.points - Math.min( top, this.donutSum ) );
+			this.placeBest.set( this.place, Math.max( top, this.donutSum ) );
+			this.donutClock = STYLE.donutTime;
+
+		}
+
+		this.spin = this.orbit = this.orbitSlide = this.donuts = this.donutSum = this.spinGap = this.whirl = 0;
+
+	}
+
+	// Rundkurs: jede Runde zählt für sich
+	newLap() { this.points = 0; this.traps.clear(); this.placeBest.clear(); }
 
 	endDonuts() {
 
-		const n = this.donuts, total = this.donutSum;
+		const n = this.donuts, total = this.donutSum, over = this.donutClock <= 0, best = this.practice ? this.placeBest.get( this.place ) || 0 : 0;
 		this.clearDonuts();
 		if ( ! n ) return;
-		this.on( 'donutEnd', { n, total, over: this.donutClock <= 0 } );
+		this.on( 'donutEnd', { n, total, over, best } );
 		this.combo = Math.min( STYLE.comboMax, this.combo + 1 );
 		this.timer = STYLE.comboTime;
 
