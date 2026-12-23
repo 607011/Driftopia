@@ -351,6 +351,70 @@ export function buildWorld( scene, track ) {
 
 	}
 
+	// Donut-Platz: aufgemalter Riesendonut, dazu zwei Donuts zum Hindurchfahren
+	if ( track.arena ) {
+
+		const dough = '#e39a4e', icing = C.pink, bits = [ C.yellow, C.white, C.blue, C.lime, C.orange ];
+		// Schlichter Belag ohne Mittellinie, die auf dem breiten Stück sonst zickzackt
+		const plain = pixels( 64, 32, ( px ) => { px( C.road, 0, 0, 64, 32 ); for ( let i = 0; i < 46; i ++ ) px( i % 2 ? C.roadDark : '#8a5cff', rnd() * 62 | 0, rnd() * 30 | 0, 1, 2 ); } );
+		add( ribbon( track, track.arena.s0 - 3, track.arena.s1 + 3, 1.6, 0.03, 12 ), mat( { map: plain, flatShading: false } ), false );
+		const p = track.at( track.arena.s ), paint = new THREE.Group();
+		const disc = ( r0, r1, color, y ) => { const m = new THREE.Mesh( new THREE.RingGeometry( r0, r1, 40 ).rotateX( - Math.PI / 2 ), mat( { color } ) ); m.position.y = y; m.receiveShadow = true; paint.add( m ); };
+		disc( 4.4, 15, dough, 0.05 );
+		disc( 5.6, 13.8, icing, 0.07 );
+		for ( let i = 0; i < 90; i ++ ) {
+
+			const a = rnd() * Math.PI * 2, d = 6.2 + rnd() * 7, m = new THREE.Mesh( new THREE.PlaneGeometry( 0.28, 1 ).rotateX( - Math.PI / 2 ), mat( { color: bits[ i % 5 ] } ) );
+			m.position.set( Math.cos( a ) * d, 0.09, Math.sin( a ) * d ); m.rotation.y = rnd() * 3; m.receiveShadow = true;
+			paint.add( m );
+
+		}
+
+		paint.position.set( p.x, p.y, p.z );
+		scene.add( paint );
+
+		// Kandisfelsen im Donutloch, oben mit Puderzucker
+		if ( track.arena.rock ) {
+
+			const g = new THREE.IcosahedronGeometry( track.arena.rock + 0.15, 2 ), v = g.attributes.position, seen = {};
+			for ( let i = 0; i < v.count; i ++ ) {
+
+				const k = [ v.getX( i ), v.getY( i ), v.getZ( i ) ].map( ( n ) => n.toFixed( 2 ) ).join(), f = seen[ k ] ??= 0.86 + rnd() * 0.24;
+				v.setXYZ( i, v.getX( i ) * f, v.getY( i ) * f * 0.95, v.getZ( i ) * f );
+
+			}
+
+			g.computeVertexNormals();
+			const n = g.attributes.normal, col = new Float32Array( v.count * 3 ), tones = [ '#8a5a3c', '#7a4a34', '#a06a44', '#6d3f3a' ].map( ( c ) => new THREE.Color( c ) ), sugar = new THREE.Color( C.white );
+			for ( let i = 0; i < v.count; i += 3 ) { const c = n.getY( i ) > 0.62 ? sugar : tones[ rnd() * 4 | 0 ]; for ( let k = 0; k < 3; k ++ ) c.toArray( col, ( i + k ) * 3 ); }
+			g.setAttribute( 'color', new THREE.BufferAttribute( col, 3 ) );
+			const rock = add( g, mat( { vertexColors: true } ) );
+			rock.position.set( p.x, p.y + 0.5, p.z );
+			for ( const [ dx, dz, s ] of [ [ 2.9, 1.2, 0.22 ], [ - 2.6, 1.9, 0.17 ], [ 0.9, - 3.1, 0.2 ] ] ) { const m = add( g, rock.material ); m.position.set( p.x + dx, p.y + 0.15, p.z + dz ); m.scale.setScalar( s ); m.rotation.y = dx; }
+
+		}
+
+		for ( const s of [ track.arena.s0 - 2, track.arena.s1 + 2 ] ) {
+
+			const q = track.at( s ), g = new THREE.Group(), R = track.halfAt( s ) + 3.4;
+			g.add( new THREE.Mesh( new THREE.TorusGeometry( R, 1.9, 9, 26 ), mat( { color: dough } ) ), new THREE.Mesh( new THREE.TorusGeometry( R, 2.02, 9, 26 ).scale( 1, 1, 0.92 ).translate( 0, 0, - 0.28 ), mat( { color: icing } ) ) );
+			for ( let i = 0; i < 60; i ++ ) {
+
+				const a = rnd() * Math.PI * 2, b = ( rnd() - 0.5 ) * 2.2, m = new THREE.Mesh( new THREE.BoxGeometry( 0.22, 0.75, 0.22 ), mat( { color: bits[ i % 5 ] } ) );
+				const ring = R + Math.sin( b ) * 2.05;
+				m.position.set( Math.cos( a ) * ring, Math.sin( a ) * ring, - 0.3 - Math.cos( b ) * 1.9 ); m.rotation.set( rnd() * 0.5, 0, rnd() * 3 );
+				g.add( m );
+
+			}
+
+			g.traverse( ( o ) => o.castShadow = true );
+			g.position.set( q.x, q.y + 2.2, q.z ); g.rotation.y = q.yaw;
+			scene.add( g );
+
+		}
+
+	}
+
 	// Blitzer: Kamerakasten am rechten Rand und Messlinie auf der Straße
 	// Der Kasten steht ein Stück hinter der Linie und schaut dem Auto entgegen.
 	const eyes = [];

@@ -14,6 +14,10 @@ const check = ( ok, text ) => { if ( ! ok ) { failed ++; console.log( '  FEHLER:
 // Seitlicher Versatz, um durch die Schikanenblöcke zu fahren
 function lane( track, s ) {
 
+	// Am Felsen auf dem Donut-Platz rechts vorbei
+	const A = track.arena;
+	if ( A?.rock && Math.abs( s - A.s ) < 22 ) return 7.5 * Math.min( 1, ( 22 - Math.abs( s - A.s ) ) / 12 );
+
 	const B = track.blocks, k = B.findIndex( ( b ) => b.s > s );
 	if ( k < 0 ) { const l = B.at( - 1 ); return l && s - l.s < 14 ? l.pass * ( 1 - ( s - l.s ) / 14 ) : 0; }
 	const b = B[ k ], a = B[ k - 1 ], da = a ? s - a.s : 99, db = b.s - s;

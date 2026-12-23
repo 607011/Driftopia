@@ -51,7 +51,7 @@ export function createPhysics( track ) {
 	}
 
 	// Banden: reibungsfrei und unsichtbar höher als gezeichnet
-	const rails = new Set(), blocks = new Set();   // zum Erkennen von Berührungen
+	const rails = new Set(), blocks = new Set(), rocks = new Set();   // zum Erkennen von Berührungen
 	const barrier = ( ax, az, bx, bz, y ) => {
 
 		const yaw = Math.atan2( bx - ax, bz - az );
@@ -93,12 +93,18 @@ export function createPhysics( track ) {
 
 	ball.motionProperties.maxAngularVelocity = 200;   // sonst ist bei gut 200 km/h Schluss
 
-	const touching = { rail: false, block: false };
+	const A = track.arena;
+	if ( A?.rock ) rocks.add( rigidBody.create( world, {
+		...fixed, shape: sphere.create( { radius: A.rock } ), position: [ A.x, A.y + 0.7, A.z ], friction: 0, restitution: 0.2,
+	} ) );
+
+	const touching = { rail: false, block: false, rock: false };
 	const note = ( a, b ) => {
 
 		const o = a === ball ? b : a;
 		if ( rails.has( o ) ) touching.rail = true;
 		else if ( blocks.has( o ) ) touching.block = true;
+		else if ( rocks.has( o ) ) touching.rock = true;
 
 	};
 
@@ -120,6 +126,8 @@ export class Car {
 	placeAt( s ) {
 
 		for ( const b of this.track.blocks ) if ( Math.abs( s - b.s ) < 5 ) s = b.s - 7;   // nicht in einem Block landen
+		const A = this.track.arena;
+		if ( A?.rock && Math.abs( s - A.s ) < A.rock + 3 ) s = A.s - A.rock - 7;
 		const p = this.track.at( s ), pos = [ p.x, p.y + R + 0.05, p.z ];
 		rigidBody.setPosition( this.world, this.ball, pos, true );
 		rigidBody.setLinearVelocity( this.world, this.ball, [ 0, 0, 0 ] );
@@ -233,13 +241,13 @@ export class Car {
 		this.trail.push( [ this.vx, this.vz ] );
 		if ( this.trail.length > 4 ) this.trail.shift();
 		const [ ox, oz ] = this.trail[ 0 ];
-		this.touching.rail = this.touching.block = false;
+		this.touching.rail = this.touching.block = this.touching.rock = false;
 		updateWorld( this.world, this.listener, dt );
 
 		[ this.x, this.y, this.z ] = this.ball.position;
 		[ this.vx, this.vy, this.vz ] = this.ball.motionProperties.linearVelocity;
 		this.speed = Math.hypot( this.vx, this.vz );
-		this.hit = this.touching.rail || this.touching.block ? Math.hypot( this.vx - ox, this.vz - oz ) : 0;   // Wucht in m/s
+		this.hit = this.touching.rail || this.touching.block || this.touching.rock ? Math.hypot( this.vx - ox, this.vz - oz ) : 0;   // Wucht in m/s
 		this.where = this.track.ground( this.x, this.z, this.where.index );
 
 		const wasAir = this.airTime;

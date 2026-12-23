@@ -239,6 +239,21 @@ export class Sound {
 
 	}
 
+	// Donut: kleine Fanfare, je Stufe höher
+	fanfare( n ) {
+
+		const c = this.ctx, root = 392 * 2 ** ( Math.min( 12, ( n - 1 ) * 2 ) / 12 );
+		[ 1, 1.26, 1.498, 2 ].forEach( ( k, i ) => {
+
+			const o = c.createOscillator(), g = c.createGain(), t = c.currentTime + i * 0.06;
+			o.type = 'square'; o.frequency.value = root * k;
+			g.gain.setValueAtTime( 0.15, t ); g.gain.exponentialRampToValueAtTime( 0.001, t + ( i === 3 ? 0.4 : 0.12 ) );
+			o.connect( g ).connect( this.master ); o.start( t ); o.stop( t + 0.42 );
+
+		} );
+
+	}
+
 	// Schrammen an der Leitplanke: raues, metallisches Kratzen
 	scratch( level ) {
 

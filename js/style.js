@@ -11,6 +11,13 @@ export const STYLE = {
 	driftCombo: 2.5,    // Sekunden, ab denen er auch die Combo erhöht
 	driftPoints: 50,    // Punkte = driftPoints * Sekunden²
 	driftNitro: 2,      // Faktor, wenn der ganze Drift auf Nitro läuft; sonst anteilig
+	donutPoints: 250,   // n Donuts am Stück bringen insgesamt donutPoints * n²
+	donutRock: 5,       // Faktor für einen Donut rund um den Felsen
+	donutTime: 20,      // Sekunden auf der Donut-Uhr, ab dem ersten Kringel
+	donutRate: 1.1,     // Mindestdrehrate in rad/s
+	orbitRate: 0.3,     // rund um den Felsen: Mindesttempo der Umrundung in rad/s
+	orbitSlide: 0.4,    // so viel der Runde muss das Auto dabei rutschen
+	donutGap: 0.6,      // so lange darf das Kreiseln stocken
 	rushFrom: 1.1,      // Temporausch ab diesem Vielfachen des Höchsttempos
 	comboTime: 10,      // Sekunden, in denen die nächste Belohnung kommen muss
 	comboMax: 6,
@@ -27,10 +34,10 @@ const round = ( v ) => Math.round( v / 10 ) * 10;
 
 export class Style {
 
-	// on( art, daten ): 'award' | 'drift' | 'driftSecond' | 'rush' | 'rushEnd' | 'trap' | 'lost' | 'cost' | 'scrape'
+	// on( art, daten ): 'award' | 'drift' | 'driftSecond' | 'rush' | 'rushEnd' | 'trap' | 'lost' | 'cost' | 'scrape' | 'donut' | 'donutEnd'
 	constructor( on ) { this.on = on; this.reset(); }
 
-	reset() { Object.assign( this, { points: 0, combo: 1, timer: 0, rush: 0, rushPoints: 0, rushTop: 0, best: - Infinity, traps: new Set(), takeoff: null, drift: 0, driftBoost: 0, gap: 0, scrape: 0, scraped: 0, clean: 0, shock: 0, impact: null } ); }
+	reset() { Object.assign( this, { points: 0, combo: 1, timer: 0, rush: 0, rushPoints: 0, rushTop: 0, best: - Infinity, traps: new Set(), takeoff: null, drift: 0, driftBoost: 0, gap: 0, scrape: 0, scraped: 0, clean: 0, shock: 0, impact: null, spin: 0, donuts: 0, donutSum: 0, orbit: 0, orbitSlide: 0, whirl: 0, angle: 0, spinGap: 0, donutClock: STYLE.donutTime, lastYaw: null } ); }
 
 	award( name, base, nitro, car, detail, chain = true ) {
 
@@ -47,7 +54,7 @@ export class Style {
 	lose() {
 
 		if ( this.combo > 1 || this.rush || this.drift > STYLE.driftMin ) this.on( 'lost' );
-		this.combo = 1; this.timer = 0; this.rush = this.rushPoints = 0; this.takeoff = null; this.drift = this.driftBoost = this.gap = 0;
+		this.combo = 1; this.timer = 0; this.rush = this.rushPoints = 0; this.takeoff = null; this.clearDonuts(); this.drift = this.driftBoost = this.gap = 0;
 
 	}
 
@@ -63,20 +70,20 @@ export class Style {
 	// Leitplanken und Schikanen. Rückgabe: schrammt das Auto gerade?
 	contact( car, dt ) {
 
-		const { rail, block } = car.touching;
+		const { rail, rock } = car.touching, block = car.touching.block || rock;
 		this.shock = Math.max( 0, this.shock - dt );
 
 		// Aufprall: nach der ersten Berührung noch kurz messen, dann nach der größten Wucht strafen
-		if ( ( rail || block ) && ! this.shock && ! this.impact && car.hit > ( block ? 3 : STYLE.crash ) ) this.impact = { left: 4, hit: 0, block: false };
+		if ( ( rail || block ) && ! this.shock && ! this.impact && car.hit > ( block ? 3 : STYLE.crash ) ) this.impact = { left: 4, hit: 0, block: false, rock: false };
 		if ( this.impact ) {
 
 			const m = this.impact;
-			m.hit = Math.max( m.hit, car.hit ); m.block ||= block;
+			m.hit = Math.max( m.hit, car.hit ); m.block ||= block; m.rock ||= rock;
 			if ( -- m.left > 0 ) return true;
 			this.impact = null;
 			this.shock = 0.8;
 			this.lose();
-			if ( m.block ) this.pay( 'Schikane gerammt!', 100 + 25 * m.hit, 'Combo weg' );
+			if ( m.block ) this.pay( m.rock ? 'Fels gerammt!' : 'Schikane gerammt!', 100 + 25 * m.hit, 'Combo weg' );
 			else this.pay( 'Crash!', 50 + 15 * m.hit, 'Combo weg' );
 			this.on( 'crash', { power: Math.min( 1, m.hit / 14 ), block: m.block } );
 			return true;
@@ -101,6 +108,80 @@ export class Style {
 
 	}
 
+	// Donuts auf dem Donut-Platz. Zwei Arten: Kringel (das Auto dreht sich einmal um sich
+	// selbst) und Felsen-Donut (einmal driftend um den Felsen herum). Der n-te am Stück
+	// bringt 2n-1 Anteile, die Summe wächst also mit n². Die Uhr läuft nur beim Kreiseln.
+	donut( car, dt, scraping ) {
+
+		const a = car.track.arena;
+		if ( ! a ) return;
+		const wrap = ( v ) => Math.atan2( Math.sin( v ), Math.cos( v ) ), full = Math.PI * 2;
+		const dx = car.x - a.x, dz = car.z - a.z, angle = Math.atan2( dx, dz );
+		const turn = this.lastYaw === null ? 0 : car.yaw - this.lastYaw, along = this.lastYaw === null ? 0 : wrap( angle - this.angle );
+		this.lastYaw = car.yaw; this.angle = angle;
+
+		const ready = car.where.road && car.where.s > a.s0 && car.where.s < a.s1 && car.grounded && ! scraping && car.speed > 2 && this.donutClock > 0;
+		const spinning = ready && Math.abs( turn ) / dt > STYLE.donutRate;
+		const orbiting = ready && a.rock > 0 && Math.hypot( dx, dz ) < a.rock + 11 && Math.abs( along ) / dt > STYLE.orbitRate;
+		const dir = this.whirl || ( spinning ? Math.sign( turn ) : orbiting ? Math.sign( along ) : 0 );
+
+		// Weiterzählen, solange es in derselben Richtung herumgeht
+		const spinOn = spinning && turn * dir > 0, orbitOn = orbiting && along * dir > 0;
+		if ( ! dir ) return;
+		this.whirl = dir;
+		if ( spinOn ) this.spin += Math.abs( turn );
+		if ( orbitOn ) {
+
+			this.orbit += Math.abs( along );
+			const ahead = car.vx * Math.sin( car.yaw ) + car.vz * Math.cos( car.yaw );
+			if ( ahead < 0 || Math.abs( car.slip ) > 0.3 ) this.orbitSlide += Math.abs( along );
+
+		}
+
+		if ( spinOn || orbitOn ) {
+
+			this.spinGap = 0;
+			if ( this.donuts || Math.max( this.spin, this.orbit ) > Math.PI ) { this.donutClock = Math.max( 0, this.donutClock - dt ); if ( this.combo > 1 ) this.timer = Math.max( this.timer, 2 ); }
+
+		} else if ( ! ready || ( this.spinGap += dt ) > ( this.orbit > 1 ? STYLE.donutGap * 2 : STYLE.donutGap ) ) { this.endDonuts(); return; }
+
+		if ( this.orbit >= full ) {
+
+			const slid = this.orbitSlide / this.orbit >= STYLE.orbitSlide;
+			this.spin = this.orbit = this.orbitSlide = 0;
+			if ( slid ) this.countDonut( car, true );
+
+		} else if ( this.spin >= full && ( this.orbit < full * 0.55 || this.spin > full * 1.5 ) ) {   // sonst läuft gerade eine Felsenrunde
+
+			this.spin -= full;
+			this.countDonut( car, false );
+
+		}
+
+	}
+
+	countDonut( car, rock ) {
+
+		const n = ++ this.donuts, gain = STYLE.donutPoints * ( 2 * n - 1 ) * ( rock ? STYLE.donutRock : 1 ) * this.combo;
+		this.points += gain; this.donutSum += gain;
+		car.nitro = Math.min( 1, car.nitro + 0.05 );
+		this.on( 'donut', { n, gain, rock, clock: this.donutClock } );
+
+	}
+
+	clearDonuts() { this.spin = this.orbit = this.orbitSlide = this.donuts = this.donutSum = this.spinGap = this.whirl = 0; }
+
+	endDonuts() {
+
+		const n = this.donuts, total = this.donutSum;
+		this.clearDonuts();
+		if ( ! n ) return;
+		this.on( 'donutEnd', { n, total, over: this.donutClock <= 0 } );
+		this.combo = Math.min( STYLE.comboMax, this.combo + 1 );
+		this.timer = STYLE.comboTime;
+
+	}
+
 	// Quadratisch mit der Dauer, dazu der Nitroanteil
 	driftValue() { return STYLE.driftPoints * this.drift ** 2 * ( 1 + ( STYLE.driftNitro - 1 ) * this.driftBoost / this.drift ); }
 
@@ -108,9 +189,11 @@ export class Style {
 	step( car, progress, dt ) {
 
 		const ratio = car.speed * KMH / TUNING.topSpeed, fresh = progress > this.best;
+		if ( car.event ) this.lastYaw = null;
 		if ( car.event === 'fall' ) { this.lose(); this.pay( 'Abgestürzt!', this.points * STYLE.fallCost, 'Bergungskosten' ); return; }
 		if ( car.event === 'respawn' ) { this.lose(); return; }
 		const scraping = this.contact( car, dt );
+		this.donut( car, dt, scraping );
 
 		// Sprung: zählt erst nach sauberer Landung auf der Straße
 		if ( ! car.grounded && ! this.takeoff ) this.takeoff = { x: car.x, z: car.z, fresh };
@@ -129,7 +212,7 @@ export class Style {
 
 		// Drift: Punkte wachsen mit dem Quadrat der Dauer, ein langer schlägt also viele kurze.
 		// Erst beim Beenden gutgeschrieben: Wer vorher einschlägt, bekommt nichts.
-		const sliding = ! scraping && car.grounded && car.where.road && fresh && car.speed > STYLE.driftSpeed && Math.abs( car.slip ) > STYLE.driftSlip;
+		const sliding = ! scraping && ! this.donuts && car.grounded && car.where.road && fresh && car.speed > STYLE.driftSpeed && Math.abs( car.slip ) > STYLE.driftSlip;
 		if ( sliding ) {
 
 			const before = Math.floor( this.drift );

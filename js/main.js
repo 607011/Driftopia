@@ -271,6 +271,15 @@ const style = new Style( ( kind, d ) => {
 
 		}
 
+	} else if ( kind === 'donut' ) {
+
+		feed( `${ d.rock ? 'Felsen-Donut' : 'Donut' }${ d.n > 1 ? ' ×' + d.n : '!' } +${ thousands( d.gain ) }`, `Donut-Uhr: noch ${ Math.ceil( d.clock ) } s`, 2.2, Math.min( 1.7, 1 + d.n * 0.08 ), true );
+		sound?.fanfare( d.n );
+
+	} else if ( kind === 'donutEnd' ) {
+
+		if ( d.n > 1 || d.over ) toast( `${ d.over ? 'Donut-Uhr abgelaufen!\n' : '' }${ d.n } ${ d.n === 1 ? 'Donut' : 'Donuts am Stück' }: ${ thousands( d.total ) } Punkte`, 2.4 );
+
 	} else if ( kind === 'lost' ) feed( 'Combo weg!', '', 0.9, 1, false, true );
 	else if ( kind === 'cost' ) feed( `${ d.name }${ d.cost ? ` –${ thousands( d.cost ) }` : '' }`, d.detail, 1.7, 1, false, true );
 	else if ( kind === 'crash' ) { sound?.crash( d.power, d.block ); sparks( 14 ); }
@@ -563,7 +572,7 @@ showMute();
 
 // ---------- Kamera und Auto ----------
 var snapCamera = true;
-let camYaw = 0, fov = 60, camY = 0, tilt = 0, flare = 0;
+let camYaw = 0, fov = 60, camY = 0, tilt = 0, flare = 0, calm = 0;
 const up = new THREE.Vector3( 0, 1, 0 ), fwd = new THREE.Vector3(), right = new THREE.Vector3(), m4 = new THREE.Matrix4(), quat = new THREE.Quaternion();
 const wrap = ( a ) => Math.atan2( Math.sin( a ), Math.cos( a ) );
 const ease = ( k, dt ) => 1 - Math.exp( - k * dt );
@@ -598,16 +607,18 @@ function draw( dt, t ) {
 	// Verfolgerkamera: schaut zwischen Fahrzeugnase und Fahrtrichtung
 	const target = yaw - car.slip * 0.45;
 	if ( snapCamera ) { camYaw = target; camY = y; }
-	camYaw += wrap( target - camYaw ) * ease( 5, dt );
+	// Beim Donutfahren hält die Kamera still und rückt ab, sonst wird einem schwindelig
+	calm += ( ( style.spin > 2.2 && style.orbit < style.spin * 0.6 ? 1 : 0 ) - calm ) * ease( 3, dt );
+	camYaw += wrap( target - camYaw ) * ease( 5 * ( 1 - calm ) ** 2, dt );
 	camY += ( y - camY ) * ease( car.grounded ? 9 : 4, dt );
-	const pace = Math.min( 1, car.speed / 20 ), dist = 6.2 + pace * 0.8;
+	const pace = Math.min( 1, car.speed / 20 ), dist = 6.2 + pace * 0.8 + calm * 5;
 	if ( car.falling ) camera.lookAt( x, y, z );   // beim Absturz oben stehen bleiben und hinterherschauen
 	else {
 
 		const cx = x - Math.sin( camYaw ) * dist, cz = z - Math.cos( camYaw ) * dist;
 		const climb = car.grounded && w.road ? w.slope * Math.cos( camYaw - w.yaw ) : 0;
 		tilt += ( climb - tilt ) * ease( 4, dt );
-		camera.position.set( cx, Math.max( camY + 3.9 - tilt * dist * 0.8, track.terrain( cx, cz )[ 0 ] + 1.6 ), cz );
+		camera.position.set( cx, Math.max( camY + 3.9 + calm * 4 - tilt * dist * 0.8, track.terrain( cx, cz )[ 0 ] + 1.6 ), cz );
 		camera.lookAt( x + Math.sin( camYaw ) * 4.5, camY + 0.7 + tilt * 4.5, z + Math.cos( camYaw ) * 4.5 );
 
 	}

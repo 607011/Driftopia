@@ -10,6 +10,8 @@
 // features: Höhenprofil auf den Geraden. leg i ist die Gerade VOR Ecke i,
 //          at (0..1) die Position der Mitte bzw. bei Schanzen der Kante.
 //          dip = Senke; sie gräbt sich samt Gelände in den Berg.
+// arena:   Donut-Platz, ein sehr breiter Abschnitt mit Leitplanken (siehe style.js),
+//          rock = Radius des Felsens in der Mitte.
 // widths:  Abschnitte mit anderer Breite, length = Länge samt weicher Übergänge.
 // chicanes: count Blöcke abwechselnd von links und rechts, gap = freie Durchfahrt.
 export const TRACKS = {
@@ -43,13 +45,13 @@ export const TRACKS = {
 		name: 'Eisgipfel',
 		text: 'Bergrennen mit Abgründen, Senken und Schikanen',
 		medals: [ 148, 165, 195 ],
-		rev: 4,   // bei Streckenänderungen erhöhen: alte Bestzeiten gelten dann nicht mehr
+		rev: 5,   // bei Streckenänderungen erhöhen: alte Bestzeiten gelten dann nicht mehr
 		open: true,
 		width: 9.5,
 		start: { leg: 1, at: 0.08 },
-		splits: [ { leg: 9, at: 0.1 }, { leg: 17, at: 0.5 }, { leg: 26, at: 0.5 }, { leg: 31, at: 0.2 }, { leg: 39, at: 0.05 } ],
-		finish: { leg: 42, at: 0.78 },
-		traps: [ { leg: 11, at: 0.46 }, { leg: 27, at: 0.47 }, { leg: 37, at: 0.5 }, { leg: 40, at: 0.05 } ],   // Blitzer
+		splits: [ { leg: 9, at: 0.1 }, { leg: 17, at: 0.5 }, { leg: 26, at: 0.5 }, { leg: 31, at: 0.2 }, { leg: 41, at: 0.05 } ],
+		finish: { leg: 44, at: 0.78 },
+		traps: [ { leg: 11, at: 0.46 }, { leg: 27, at: 0.47 }, { leg: 39, at: 0.5 }, { leg: 42, at: 0.05 } ],   // Blitzer
 		corners: [
 			[ - 115, - 60, 0, 0 ],   // Start im Lutscherwald
 			[ 70, - 62, 16, 6 ],
@@ -88,6 +90,8 @@ export const TRACKS = {
 			[ 20, 173, 17, 195 ],
 			[ 76.25, 173, 14, 205 ],
 			[ 76.25, 217, 14, 212 ],
+			[ 58, 217, 10, 212.5 ],    // Donut-Platz: eben, deshalb zwei Punkte gleicher Höhe
+			[ 8, 217, 10, 212.5 ],
 			[ - 62, 217, 16, 224 ],    // Vorgipfel
 			[ - 62, 252, 16, 226 ],
 			[ 22, 258, 70, 205 ],      // langes Gefälle
@@ -95,19 +99,19 @@ export const TRACKS = {
 			[ 135, 287, 15, 179 ],
 			[ - 62, 287, 0, 242 ],     // Schlussanstieg zum Gipfel
 		],
-		rails: [ 1, 2, 7, 8, 17, 18, 19, 20, 21, 22, 29, 30, 40 ],
+		rails: [ 1, 2, 7, 8, 17, 18, 19, 20, 21, 22, 29, 30, 42 ],
 		features: [
 			{ type: 'ramp', leg: 1, at: 0.35, height: 1.8, length: 10 },
 			{ type: 'dip', leg: 11, at: 0.4, height: 8, length: 60 },
 			{ type: 'dip', leg: 27, at: 0.42, height: 9, length: 62 },
 			{ type: 'hill', leg: 35, at: 0.5, height: 1.3, length: 16 },
-			{ type: 'dip', leg: 37, at: 0.45, height: 6, length: 50 },
-			{ type: 'hill', leg: 39, at: 0.45, height: 1.6, length: 20 },
+			{ type: 'dip', leg: 39, at: 0.5, height: 6, length: 46 },
+			{ type: 'hill', leg: 41, at: 0.45, height: 1.6, length: 20 },
 		],
 		chicanes: [
 			{ leg: 1, at: 0.76, count: 3, spacing: 19, gap: 6 },
 			{ leg: 25, at: 0.42, count: 3, spacing: 20, gap: 6.2 },
-			{ leg: 40, at: 0.68, count: 3, spacing: 21, gap: 6.2 },   // am Ende des Gefälles
+			{ leg: 42, at: 0.68, count: 3, spacing: 21, gap: 6.2 },   // am Ende des Gefälles
 		],
 		widths: [
 			{ leg: 1, at: 0.76, width: 13, length: 78 },     // Platz für die Schikane
@@ -116,9 +120,10 @@ export const TRACKS = {
 			{ leg: 25, at: 0.42, width: 13.5, length: 84 },
 			{ leg: 27, at: 0.42, width: 13, length: 70 },    // Schanzentisch nach der zweiten Senke
 			{ leg: 33, at: 0.5, width: 6.6, length: 74 },    // schmales S im Schnee
-			{ leg: 40, at: 0.68, width: 13.5, length: 90 },
-			{ leg: 42, at: 0.84, width: 14, length: 90 },    // Zielplateau
+			{ leg: 42, at: 0.68, width: 13.5, length: 90 },
+			{ leg: 44, at: 0.84, width: 14, length: 90 },    // Zielplateau
 		],
+		arena: { leg: 38, at: 0.5, width: 35, length: 56, rock: 3 },
 		mountain: { height: 244, z0: - 40, z1: 290, side: [ 92, 150 ], back: [ 308, 380 ] },
 	},
 };
@@ -270,7 +275,7 @@ export function buildTrack( def ) {
 	}
 
 	// Halbe Fahrbahnbreite an der Stelle s
-	const widths = ( def.widths || [] ).map( ( w ) => ( { d: ( w.width - def.width ) / 2, c: onLeg( w ), l: w.length / 2 } ) );
+	const widths = [ ...( def.widths || [] ), ...( def.arena ? [ def.arena ] : [] ) ].map( ( w ) => ( { d: ( w.width - def.width ) / 2, c: onLeg( w ), l: w.length / 2 } ) );
 	function halfAt( s ) {
 
 		let h = half;
@@ -378,6 +383,9 @@ export function buildTrack( def ) {
 
 	}
 
+	const arena = def.arena ? { s: onLeg( def.arena ), s0: onLeg( def.arena ) - def.arena.length / 2, s1: onLeg( def.arena ) + def.arena.length / 2, rock: def.arena.rock || 0 } : null;
+	if ( arena ) { const p = at( arena.s ); Object.assign( arena, { x: p.x, y: p.y, z: p.z } ); }
+
 	// Schikanenblöcke
 	const blocks = [], zones = [];
 	for ( const c of def.chicanes || [] ) {
@@ -401,13 +409,13 @@ export function buildTrack( def ) {
 	function hasWall( p, side ) {
 
 		if ( ! open ) return true;
-		if ( p.s > finishS - 4 || p.s < 6 || zones.some( ( z ) => p.s > z[ 0 ] && p.s < z[ 1 ] ) ) return true;
+		if ( p.s > finishS - 4 || p.s < 6 || ( arena && p.s > arena.s0 - 3 && p.s < arena.s1 + 3 ) || zones.some( ( z ) => p.s > z[ 0 ] && p.s < z[ 1 ] ) ) return true;
 		return def.rails.some( ( i ) => side === ( C[ i ].turn > 0 ? 1 : - 1 ) && p.s > arcs[ i ][ 0 ] - 9 && p.s < arcs[ i ][ 1 ] + 7 );
 
 	}
 
 	return {
-		def, open, name: def.name, half, length, samples, features, at, heightAt, locate, ground, terrain, hasWall, halfAt, blocks, traps,
+		def, open, name: def.name, half, length, samples, features, at, heightAt, locate, ground, terrain, hasWall, halfAt, blocks, traps, arena,
 		startS: onLeg( def.start ), finishS, splits: ( def.splits || [] ).map( onLeg ),
 	};
 
