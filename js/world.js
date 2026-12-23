@@ -1,5 +1,5 @@
-// Alles Sichtbare: Strecke, Bonbonlandschaft, Auto, Zuckerstaub.
-// Sämtliche Texturen werden als kleine Pixelbilder im Code gemalt.
+// Everything visible: track, candy landscape, car, sugar dust.
+// All textures are painted in code as small pixel images.
 import * as THREE from 'three';
 import { offset } from './track.js';
 
@@ -9,11 +9,11 @@ export const C = {
 	yellow: '#ffe135', orange: '#ff8a1f', red: '#ff2f4e', blue: '#1fa8ff', lime: '#a8f03a', night: '#35137a',
 	groundDark: '#4be3a2', roadLight: '#8a5cff', bounce: '#ffb0e0', cloud: '#ffc4ea', rail: [ '#ff3fa4', '#fff6fb' ], post: [ '#ff3fa4', '#fff6fb' ],
 	mark: '#3c1a9c', dust: [ '#ffffff', '#ffb0e0', '#ff7cc8', '#fff0a0' ],
-	// Berg: steile Schichten, dann flache Zonen von unten nach oben mit ihren Obergrenzen
+	// Mountain: steep layers, then flat zones from bottom to top with their upper limits
 	layers: [ '#ff86c4', '#fff0bd', '#8ff0cc', '#ff9f6b', '#c79bff' ], low: [ '#ffc36e', '#f7ae52' ], middle: [ '#6ff2bb', '#5fe6ad' ], high: [ '#fffafd', '#ffe6f4' ], zones: [ 0.2, 0.58 ],
 };
 
-// Zuckerfrei: gleiche Namen, natürliche Farben. Für Strecken mit nature
+// Sugar-free: same names, natural colours. For tracks with nature
 const NATURE = { ...C,
 	sky: [ '#3f7fc4', '#5b98d3', '#82b4e0', '#abcdea', '#c6d9e6', '#c9d9e4' ], fog: '#c9d9e4',
 	ground: '#5f8244', road: '#56575d', roadDark: '#4c4d53', pink: '#b8402f', white: '#f1f2ee',
@@ -54,7 +54,7 @@ function pixels( w, h, paint ) {
 
 const mat = ( o ) => new THREE.MeshLambertMaterial( { flatShading: true, ...o } );
 
-// Band über die ganze Fahrbahnbreite, inset = Abstand zum Rand
+// Ribbon across the full road width, inset = distance from the edge
 function ribbon( track, from, to, inset, lift, vLen ) {
 
 	const S = track.samples.filter( ( p ) => p.s >= from && p.s <= to );
@@ -82,7 +82,7 @@ function ribbon( track, from, to, inset, lift, vLen ) {
 
 }
 
-// Zuckerstangen-Bande mit Kappe, Innen- und Außenseite
+// Candy cane rail with cap, inside and outside
 function wall( track, side ) {
 
 	const pos = [], col = [], [ a, b ] = palette( track ).rail.map( ( c ) => new THREE.Color( c ) );
@@ -114,7 +114,7 @@ function wall( track, side ) {
 
 }
 
-// Senkrechte Seiten der Fahrbahn, damit Hügel und Schanzen nicht hohl wirken
+// Vertical sides of the road, so that hills and ramps do not look hollow
 function skirt( track, side ) {
 
 	const pos = [], idx = [], S = track.samples;
@@ -132,14 +132,14 @@ function skirt( track, side ) {
 
 }
 
-// Eisberg: Gitter über track.terrain, Farbe je Dreieck. Steile Flächen zeigen
-// Eisschichten, flache unten Waffel, dann Minzeis, oben Sahne (oder Fels, Wiese, Schnee).
+// Ice mountain: grid over track.terrain, one colour per triangle. Steep faces show
+// layers of ice, flat ones waffle at the bottom, then mint ice, cream on top (or rock, meadow, snow).
 function buildMountain( track, rnd, box ) {
 
 	const cell = 2.5, pad = track.def.mountain.follow ? track.def.mountain.follow[ 1 ] + 15 : 100, material = mat( { vertexColors: true } );
 	const x0 = box.minX - pad, z0 = box.minZ - pad, nx = Math.ceil( ( box.maxX - box.minX + pad * 2 ) / cell ), nz = Math.ceil( ( box.maxZ - box.minZ + pad * 2 ) / cell );
 	const H = new Float32Array( ( nx + 1 ) * ( nz + 1 ) );
-	// Bei langen Bergen das ferne Tal gar nicht erst ausrechnen
+	// On long mountains, do not even compute the distant valley
 	const follow = track.def.mountain.follow, course = track.samples.filter( ( p, i ) => i % 10 === 0 ), BLOCK = 16, far = new Map();
 	const valley = ( i, j ) => {
 
@@ -159,12 +159,12 @@ function buildMountain( track, rnd, box ) {
 
 		if ( follow && valley( i, j ) ) { H[ j * ( nx + 1 ) + i ] = - 0.3; continue; }
 		const [ y, d ] = track.terrain( x0 + i * cell, z0 + j * cell );
-		H[ j * ( nx + 1 ) + i ] = y - ( d < 0.6 ? 0.3 : 0 );   // unter der Fahrbahn etwas tiefer
+		H[ j * ( nx + 1 ) + i ] = y - ( d < 0.6 ? 0.3 : 0 );   // slightly lower under the road
 
 	}
 
 	const hex = ( l ) => l.map( ( c ) => new THREE.Color( c ) );
-	// Folgt der Berg der Strecke, entstehen Kacheln: Nur was im Bild ist, wird gezeichnet
+	// If the mountain follows the track, use tiles: only what is in view gets drawn
 	const tile = follow ? 32 : Math.max( nx, nz ), all = new THREE.Group();
 	const C = palette( track ), layers = hex( C.layers ), low = hex( C.low ), middle = hex( C.middle ), high = hex( C.high );
 	const A = new THREE.Vector3(), B = new THREE.Vector3(), N = new THREE.Vector3();
@@ -178,7 +178,7 @@ function buildMountain( track, rnd, box ) {
 			const a = P( i, j ), b = P( i + 1, j ), c = P( i, j + 1 ), d = P( i + 1, j + 1 );
 			for ( const tri of [ [ a, c, b ], [ b, c, d ] ] ) {
 
-				if ( follow && tri.every( ( v ) => v[ 1 ] < - 0.295 ) ) continue;   // flaches Tal: dort liegt schon der Boden
+				if ( follow && tri.every( ( v ) => v[ 1 ] < - 0.295 ) ) continue;   // flat valley: the ground is already there
 				A.fromArray( tri[ 1 ] ).sub( N.fromArray( tri[ 0 ] ) );
 				B.fromArray( tri[ 2 ] ).sub( N );
 				N.crossVectors( A, B ).normalize();
@@ -208,13 +208,13 @@ function buildMountain( track, rnd, box ) {
 
 }
 
-// Hochstraße: Damm aus Tortenschichten, dazwischen die Brücke auf Zuckerstangen
+// Elevated road: embankment of cake layers, with the bridge on candy canes in between
 function buildBridge( track, add ) {
 
 	const { s0, s1 } = track.bridge, FLOOR = - 0.35, LAYER = 1.15, THICK = 0.75;
 	const tones = [ '#e39a4e', C.white, '#ffc36e', C.pink ].map( ( c ) => new THREE.Color( c ) ), pos = [], col = [];
 	const quad = ( a, b, c, d, tone ) => { for ( const v of [ a, b, c, c, b, d ] ) { pos.push( ...v ); col.push( tone.r, tone.g, tone.b ); } };
-	// Wand zwischen zwei Punkten, waagerecht geschichtet
+	// Wall between two points, in horizontal layers
 	const cake = ( [ ax, az ], ay, [ bx, bz ], by ) => {
 
 		for ( let j = 0, y = FLOOR; y < Math.max( ay, by ); j ++, y += LAYER ) {
@@ -232,9 +232,9 @@ function buildBridge( track, add ) {
 		const q = S[ ( i + 1 ) % S.length ], onBridge = over( p.s ) && over( q.s );
 		if ( ! onBridge ) {
 
-			// Schanzen und Kuppen verkleidet die Leitplanke, der Damm reicht bis zur Grundhöhe
+			// The rail covers ramps and crests, the embankment reaches up to base height
 			if ( p.b > 0.05 || q.b > 0.05 ) for ( const side of [ - 1, 1 ] ) cake( rim( p, side ), p.b - 0.05, rim( q, side ), q.b - 0.05 );
-			if ( over( p.s ) !== over( q.s ) ) cake( rim( p, - 1 ), p.b - 0.05, rim( p, 1 ), p.b - 0.05 );   // Stirnseite
+			if ( over( p.s ) !== over( q.s ) ) cake( rim( p, - 1 ), p.b - 0.05, rim( p, 1 ), p.b - 0.05 );   // end face
 			return;
 
 		}
@@ -251,7 +251,7 @@ function buildBridge( track, add ) {
 	g.computeVertexNormals();
 	add( g, mat( { vertexColors: true, side: THREE.DoubleSide } ) );
 
-	// Pfeiler, wo unten keine Straße ist
+	// Pillars wherever there is no road below
 	const cane = pixels( 8, 8, ( px ) => { px( C.white, 0, 0, 8, 8 ); for ( let i = 0; i < 8; i ++ ) for ( let k = 0; k < 4; k ++ ) px( C.red, ( i + k ) % 8, i ); } );
 	cane.repeat.set( 2, 4 );
 	const mid = ( s0 + s1 ) / 2;
@@ -267,7 +267,7 @@ function buildBridge( track, add ) {
 
 }
 
-// Riesenbrezel mit Hagelsalz (natürlich aus Zucker)
+// Giant pretzel with coarse salt (made of sugar, of course)
 function buildPretzel( add, rnd, x, z ) {
 
 	const R = 11.5, curve = new THREE.CatmullRomCurve3( [ [ - 0.42, 0.62, 0.14 ], [ - 0.2, 0.25, 0.14 ], [ 0, 0, 0.12 ], [ 0.42, - 0.5, 0 ], [ 0.85, - 0.42, 0 ], [ 1.02, 0.1, 0 ], [ 0.72, 0.68, 0 ], [ 0.32, 0.74, 0 ], [ 0, 0.5, 0 ], [ - 0.32, 0.74, 0 ], [ - 0.72, 0.68, 0 ], [ - 1.02, 0.1, 0 ], [ - 0.85, - 0.42, 0 ], [ - 0.42, - 0.5, 0 ], [ 0, 0, - 0.12 ], [ 0.2, 0.25, 0.14 ], [ 0.42, 0.62, 0.14 ] ].map( ( [ a, b, c ] ) => new THREE.Vector3( a * R, b * R, c * R ) ) );
@@ -286,12 +286,12 @@ function buildPretzel( add, rnd, x, z ) {
 
 }
 
-// Zuckerfreie Landschaft: Tannen bis zur Baumgrenze, darüber Fels und Schnee, am Gipfel
-// Hütte und Steinmännchen. Gibt die fernen Berge zurück, sie wandern mit der Kamera.
+// Sugar-free landscape: firs up to the tree line, rock and snow above it, a hut and a
+// cairn at the summit. Returns the distant mountains, which travel with the camera.
 function buildWilderness( track, scene, add, scatter, rnd, bark ) {
 
 	const greens = [ '#2f5a37', '#38663d', '#274d33', '#426f3f', '#335c44' ], stones = [ '#9b8a80', '#877a74', '#a99789', '#75706d' ];
-	const lump = ( r, detail, squash ) => {   // unregelmäßiger Brocken
+	const lump = ( r, detail, squash ) => {   // irregular lump
 
 		const g = new THREE.IcosahedronGeometry( r, detail ), v = g.attributes.position, seen = {};
 		for ( let i = 0; i < v.count; i ++ ) {
@@ -306,7 +306,7 @@ function buildWilderness( track, scene, add, scatter, rnd, bark ) {
 
 	};
 
-	// Tannen: gestapelte Kegel auf einem Stamm, unten hoch und schlank, an der Baumgrenze klein
+	// Firs: stacked cones on a trunk, tall and slender below, small at the tree line
 	const tiers = ( list, sides ) => list.map( ( [ r, h, y ], i ) => ( { geo: new THREE.ConeGeometry( r, h, sides ).rotateY( i ).translate( 0, y, 0 ), material: mat( {} ), tint: true } ) );
 	const trunk = { geo: new THREE.CylinderGeometry( 0.22, 0.32, 2, 5 ).translate( 0, 0.6, 0 ), material: mat( { map: bark } ) };
 	scatter( 400, 1.7, 45, [ trunk, ...tiers( [ [ 2.1, 3, 2.7 ], [ 1.65, 2.7, 4.3 ], [ 1.1, 2.6, 6 ] ], 7 ) ], greens, [ 0.8, 1.9 ], 0.06, [ - 9, 64 ] );
@@ -314,12 +314,12 @@ function buildWilderness( track, scene, add, scatter, rnd, bark ) {
 	scatter( 60, 1.2, 20, tiers( [ [ 1.3, 2, 0.9 ], [ 0.9, 1.8, 2 ] ], 6 ), greens, [ 0.4, 0.8 ], 0.2, [ 56, 76 ] );
 	scatter( 70, 1, 20, [ { geo: lump( 1, 1, 0.7 ), material: mat( {} ), tint: true } ], [ '#5d8a3f', '#6f9447', '#4c7a3b' ], [ 0.5, 1.2 ], 0, [ - 9, 60 ] );
 
-	// Granitbrocken, oben dichter, dort auch mit Schnee
+	// Granite boulders, denser higher up, where they also carry snow
 	scatter( 70, 1.4, 25, [ { geo: lump( 1.4, 1, 0.75 ), material: mat( {} ), tint: true } ], stones, [ 0.4, 1.5 ], 0.5 );
 	const boulder = lump( 1.7, 1, 0.8 );
 	scatter( 90, 1.8, 25, [ { geo: boulder, material: mat( {} ), tint: true }, { geo: boulder.clone().scale( 0.86, 0.6, 0.86 ).translate( 0.1, 0.72, 0 ), material: mat( { color: '#f6f9fb' } ) } ], stones, [ 0.4, 1.8 ], 0, [ 78, 999 ] );
 
-	// Gipfel: Hütte aus Holz und Stein, Steinmännchen, Fahne
+	// Summit: hut of wood and stone, cairn, flag
 	const end = track.at( track.length ), put = ( geo, color, along, side, y, map ) => {
 
 		const [ x, z ] = offset( { x: end.x + Math.sin( end.yaw ) * along, z: end.z + Math.cos( end.yaw ) * along, yaw: end.yaw }, side );
@@ -338,7 +338,7 @@ function buildWilderness( track, scene, add, scatter, rnd, bark ) {
 	put( new THREE.CylinderGeometry( 0.12, 0.12, 13, 6 ), '#e8e8e4', 12, 10.5, 5.5 );
 	put( new THREE.BoxGeometry( 3.6, 2, 0.1 ).translate( 1.9, 0, 0 ), '#c8372d', 12, 10.5, 10.8 );
 
-	// Ferne Bergketten im Dunst
+	// Distant mountain ranges in the haze
 	const pos = [], col = [], far = new THREE.Color( NATURE.fog ), snow = new THREE.Color( '#eef4f8' ), R = 385;
 	for ( const [ n, base, tall, tone ] of [ [ 64, 34, 46, '#a9bfd0' ], [ 90, 14, 30, '#8ca8ba' ] ] ) {
 
@@ -349,7 +349,7 @@ function buildWilderness( track, scene, add, scatter, rnd, bark ) {
 			const a = tops[ i ], b = tops[ ( i + 1 ) % n ], face = ( v, c ) => { for ( let j = 0; j < 3; j ++ ) { pos.push( ...v[ j ] ); col.push( c[ j ].r, c[ j ].g, c[ j ].b ); } };
 			face( [ p( i, - 160 ), p( i, a ), p( i + 1, b ) ], [ far, rock, rock ] );
 			face( [ p( i, - 160 ), p( i + 1, b ), p( i + 1, - 160 ) ], [ far, rock, far ] );
-			// Schneekappe auf hohen Gipfeln
+			// Snow caps on high peaks
 			const k = i % 2 ? i : i + 1, y = tops[ k % n ], o = i % 2 ? b : a, u = 0.34;
 			if ( y > base + tall * 0.35 ) { const m = p( k + ( i % 2 ? u : - u ), y + ( o - y ) * u ), q = p( k, y - 9 ); m[ 0 ] *= 0.998; m[ 2 ] *= 0.998; q[ 0 ] *= 0.998; q[ 2 ] *= 0.998; const top = p( k, y ); face( [ top, m, q ], [ snow, snow, snow ] ); }
 
@@ -370,7 +370,7 @@ function buildWilderness( track, scene, add, scatter, rnd, bark ) {
 export function buildWorld( scene, track ) {
 
 	const C = palette( track ), nature = !! track.def.nature;
-	const hill = !! track.def.mountain, follow = track.def.mountain?.follow;   // follow: langer Berg entlang der Strecke
+	const hill = !! track.def.mountain, follow = track.def.mountain?.follow;   // follow: long mountain along the track
 
 	const add = ( geo, material, shadow = true ) => {
 
@@ -381,7 +381,7 @@ export function buildWorld( scene, track ) {
 
 	};
 
-	// Himmel in Farbstufen
+	// Sky in bands of colour
 	const sky = pixels( 1, 32, ( px ) => {
 
 		for ( let y = 0; y < 32; y ++ ) px( C.sky[ Math.min( 5, Math.max( 0, Math.floor( ( y - 3 ) / 2.2 ) ) ) ], 0, y );
@@ -399,7 +399,7 @@ export function buildWorld( scene, track ) {
 	sun.shadow.bias = - 0.002;
 	scene.add( sun, sun.target, new THREE.HemisphereLight( '#ffffff', C.bounce, 2 ) );
 
-	// Boden mit Streuseln
+	// Ground with sprinkles
 	const rnd = rng( 7 );
 	const box3 = { minX: Infinity, maxX: - Infinity, minZ: Infinity, maxZ: - Infinity };
 	for ( const p of track.samples ) {
@@ -434,13 +434,13 @@ export function buildWorld( scene, track ) {
 
 	}
 
-	// Fahrbahn
+	// Road
 	const L = track.length, h = track.half;
 	const roadTex = pixels( 80, 64, ( px ) => {
 
 		px( C.road, 0, 0, 80, 64 );
 		for ( let i = 0; i < 70; i ++ ) px( i % 2 ? C.roadDark : C.roadLight, 6 + rnd() * 66 | 0, rnd() * 62 | 0, 2, 2 );
-		if ( nature ) {   // Schotterrand, weiße Randlinien, doppelte gelbe Mittellinie
+		if ( nature ) {   // gravel edge, white edge lines, double yellow centre line
 
 			for ( const x of [ 0, 77 ] ) px( '#9b8b78', x, 0, 3, 64 );
 			for ( const x of [ 5, 73 ] ) px( C.white, x, 0, 2, 64 );
@@ -457,7 +457,7 @@ export function buildWorld( scene, track ) {
 
 	if ( track.bridge ) buildBridge( track, add );
 
-	// Zielstreifen und Schanzenpfeile liegen knapp über der Fahrbahn
+	// Finish line and ramp arrows lie just above the road
 	const check = pixels( 20, 4, ( px ) => { for ( let y = 0; y < 4; y ++ ) for ( let x = 0; x < 20; x ++ ) px( ( x + y ) % 2 ? C.white : C.night, x, y ); } );
 	const line = ( s ) => add( ribbon( track, s - 1.2, s + 2.2, 0.6, 0.03, 2 ), mat( { map: check, flatShading: false } ), false );
 	line( Math.floor( track.startS ) );
@@ -472,7 +472,7 @@ export function buildWorld( scene, track ) {
 
 	for ( const side of [ - 1, 1 ] ) { const w = wall( track, side ); w.castShadow = w.receiveShadow = true; scene.add( w ); }
 
-	// Bögen an Start, Zwischenzeiten und Ziel
+	// Arches at the start, splits and finish
 	const stripes = pixels( 8, 8, ( px ) => { px( C.white, 0, 0, 8, 8 ); for ( let i = 0; i < 8; i ++ ) for ( let k = 0; k < 4; k ++ ) px( C.red, ( i + k ) % 8, i ); } );
 	stripes.repeat.set( 2, 5 );
 	const bark = pixels( 8, 8, ( px ) => { px( '#7a5638', 0, 0, 8, 8 ); for ( const [ x, y ] of [ [ 1, 0 ], [ 4, 3 ], [ 6, 5 ] ] ) px( '#5f4029', x, y, 1, 5 ); } );
@@ -509,7 +509,7 @@ export function buildWorld( scene, track ) {
 	for ( const s of track.splits ) arch( s, C.blue, C.lime );
 	if ( track.open ) arch( track.finishS, C.red, C.yellow );
 
-	// Marshmallow-Pfosten markieren Kanten ohne Leitplanke
+	// Marshmallow posts mark edges without a guard rail
 	const edge = [];
 	track.samples.forEach( ( p, i ) => { if ( i % 5 === 0 ) for ( const side of [ - 1, 1 ] ) if ( ! track.hasWall( p, side ) ) edge.push( [ ...offset( p, side * ( p.h + 0.35 ) ), p.y ] ); } );
 	if ( edge.length ) {
@@ -521,7 +521,7 @@ export function buildWorld( scene, track ) {
 
 	}
 
-	// Pfeiltafeln außen an engen Kurven
+	// Arrow boards on the outside of tight corners
 	const boardGeo = new THREE.BoxGeometry( 2.2, 1.6, 0.2 );
 	const board = ( dir ) => mat( { map: pixels( 11, 8, ( px ) => {
 
@@ -535,7 +535,7 @@ export function buildWorld( scene, track ) {
 
 		if ( Math.abs( p.k ) < 1 / 13 || p.s - last < 4 ) continue;
 		last = p.s;
-		const right = p.k < 0 ? 1 : - 1;   // Gierwinkel nimmt in Rechtskurven ab
+		const right = p.k < 0 ? 1 : - 1;   // the yaw angle decreases in right-hand corners
 		const [ x, z ] = offset( p, - right * ( p.h + 1.8 ) );
 		const m = add( boardGeo, boards[ right ] );
 		m.position.set( x, p.y + 1.3, z );
@@ -543,7 +543,7 @@ export function buildWorld( scene, track ) {
 
 	}
 
-	// Schikanenblöcke: Pfeile zeigen zur freien Seite, obendrauf Zuckerguss
+	// Chicane blocks: arrows point to the open side, icing on top
 	for ( const b of track.blocks ) {
 
 		const g = new THREE.Group(), tex = pixels( 11, 8, ( px ) => {
@@ -568,11 +568,11 @@ export function buildWorld( scene, track ) {
 
 	}
 
-	// Donut-Plätze: aufgemalter Riesendonut, dazu zwei Donuts zum Hindurchfahren
+	// Donut areas: a painted giant donut, plus two donuts to drive through
 	for ( const A of track.arenas ) {
 
 		const dough = '#e39a4e', icing = C[ A.icing ], bits = [ C.yellow, C.white, C.blue, C.lime, C.orange ];
-		// Schlichter Belag ohne Mittellinie, die auf dem breiten Stück sonst zickzackt
+		// Plain surface without a centre line, which would zigzag on the wide section
 		const plain = pixels( 64, 32, ( px ) => { px( C.road, 0, 0, 64, 32 ); for ( let i = 0; i < 46; i ++ ) px( i % 2 ? C.roadDark : '#8a5cff', rnd() * 62 | 0, rnd() * 30 | 0, 1, 2 ); } );
 		add( ribbon( track, A.s0 - 3, A.s1 + 3, 1.6, 0.03, 12 ), mat( { map: plain, flatShading: false } ), false );
 		const p = track.at( A.s ), inner = A.rock + 1.4, outer = A.outer, paint = new THREE.Group();
@@ -590,7 +590,7 @@ export function buildWorld( scene, track ) {
 		paint.position.set( p.x, p.y, p.z );
 		scene.add( paint );
 
-		// Kandisfelsen im Donutloch, oben mit Puderzucker
+		// Rock candy boulder in the donut hole, with icing sugar on top
 		if ( A.rock ) {
 
 			const g = new THREE.IcosahedronGeometry( A.rock + 0.15, 2 ), v = g.attributes.position, seen = {};
@@ -632,8 +632,8 @@ export function buildWorld( scene, track ) {
 
 	}
 
-	// Blitzer: Kamerakasten am rechten Rand und Messlinie auf der Straße
-	// Der Kasten steht ein Stück hinter der Linie und schaut dem Auto entgegen.
+	// Speed cameras: camera box on the right-hand edge and a measuring line on the road
+	// The box stands a little behind the line and looks towards the car.
 	const eyes = [];
 	const flashes = track.traps.map( ( p ) => {
 
@@ -647,7 +647,7 @@ export function buildWorld( scene, track ) {
 		const f = put( new THREE.IcosahedronGeometry( 1.1, 1 ), new THREE.MeshBasicMaterial( { color: '#ffffff', transparent: true, opacity: 0.85, fog: false } ), 0, 2, - 0.7 );
 		f.castShadow = false; f.visible = false;
 		g.position.set( x, b.y, z );
-		g.rotation.y = Math.atan2( x - p.x, z - p.z );   // Linse (-z) zeigt auf die Messlinie
+		g.rotation.y = Math.atan2( x - p.x, z - p.z );   // the lens (-z) points at the measuring line
 		eyes.push( [ x + ( p.x - x ) * 0.12, b.y + 2.4, z + ( p.z - z ) * 0.12 ] );
 		scene.add( g );
 		add( ribbon( track, p.s - 0.6, p.s + 1.4, 0.6, 0.035, 2 ), mat( { map: pixels( 16, 2, ( px ) => { px( C.blue, 0, 0, 16, 2 ); for ( let i = 0; i < 16; i += 2 ) px( C.white, i, 0, 1, 2 ); } ), flatShading: false } ), false );
@@ -655,8 +655,8 @@ export function buildWorld( scene, track ) {
 
 	} );
 
-	// Landschaft
-	const spots = [], top = ( track.def.mountain?.height || 118 ) / 118;   // Höhenzonen wachsen mit dem Berg
+	// Landscape
+	const spots = [], top = ( track.def.mountain?.height || 118 ) / 118;   // height zones grow with the mountain
 	const roomy = hill ? 3 : 0;
 	if ( track.def.pretzel ) { const [ x, z ] = track.def.pretzel; scene.add( buildPretzel( add, rnd, x, z ) ); spots.push( [ x, z, 14 ] ); }
 	const free = ( x, z, r ) => track.samples.every( ( p, i ) => i % 3 || ( p.x - x ) ** 2 + ( p.z - z ) ** 2 > ( p.h + r + roomy ) ** 2 ) && spots.every( ( q ) => ( q[ 0 ] - x ) ** 2 + ( q[ 1 ] - z ) ** 2 > ( q[ 2 ] + r ) ** 2 );
@@ -668,7 +668,7 @@ export function buildWorld( scene, track ) {
 
 			let x = box3.minX - margin + rnd() * ( box3.maxX - box3.minX + margin * 2 );
 			let z = box3.minZ - margin + rnd() * ( box3.maxZ - box3.minZ + margin * 2 );
-			if ( follow ) {   // links und rechts der Strecke statt im ganzen Kasten
+			if ( follow ) {   // left and right of the track instead of the whole box
 
 				const p = track.samples[ rnd() * track.samples.length | 0 ];
 				[ x, z ] = offset( p, ( rnd() < 0.5 ? - 1 : 1 ) * ( p.h + 2 + rnd() * ( 25 + margin * 2 ) ) );
@@ -730,7 +730,7 @@ export function buildWorld( scene, track ) {
 		const white = mat( { color: C.white } );
 		const candy = [ C.pink, C.yellow, C.orange, C.blue, C.lime, C.red, '#c65bff' ];
 
-		// Eistüten als ferne Berge
+		// Ice cream cones as distant mountains
 		const cone = pixels( 16, 16, ( px ) => { px( '#ffb35c', 0, 0, 16, 16 ); for ( let i = 0; i < 16; i ++ ) { px( '#e8842e', i, i ); px( '#e8842e', 15 - i, i ); } } );
 		cone.repeat.set( 10, 5 );
 		scatter( 16, 9, 110, [
@@ -751,7 +751,7 @@ export function buildWorld( scene, track ) {
 
 		if ( hill ) {
 
-			// Sahnetupfen im Schnee und die Kirsche auf dem Gipfel
+			// Dollops of cream in the snow and the cherry on the summit
 			const swirlGeo = new THREE.LatheGeometry( [ [ 1.5, 0 ], [ 1.6, 0.5 ], [ 1.1, 0.8 ], [ 1.2, 1.2 ], [ 0.7, 1.6 ], [ 0.75, 1.9 ], [ 0, 2.8 ] ].map( ( [ x, y ] ) => new THREE.Vector2( x, y ) ), 9 );
 			scatter( 90, 1.7, 0, [ { geo: swirlGeo, material: mat( { color: C.white, side: THREE.DoubleSide } ) } ], candy, [ 0.5, 1.8 ], 0, [ 62, 999 ] );
 			const end = track.at( track.length ), cx = end.x + Math.sin( end.yaw ) * 17, cz = end.z + Math.cos( end.yaw ) * 17;
@@ -764,13 +764,13 @@ export function buildWorld( scene, track ) {
 
 	}
 
-	// Zuckerwattewolken
+	// Cotton candy clouds
 	const puff = new THREE.IcosahedronGeometry( 1, 1 ), puffs = new THREE.InstancedMesh( puff, new THREE.MeshLambertMaterial( { flatShading: true, fog: false } ), follow ? 270 : 90 );
 	const o = new THREE.Object3D();
 	for ( let i = 0; i < puffs.count; i += 5 ) {
 
 		const a = i / 90 * Math.PI * 2 + rnd() * 0.2, d = 210 + rnd() * 100, y = 48 + rnd() * 70, col = new THREE.Color( rnd() < 0.5 ? '#ffffff' : C.cloud );
-		// Langer Berg: Wolken entlang der Strecke, oben auch unterhalb der Straße
+		// Long mountain: clouds along the track, higher up also below the road
 		const p = follow ? track.at( i / puffs.count * track.length ) : null, mx = p ? p.x : cx, mz = p ? p.z : cz, my = p ? p.y - Math.min( 110, p.y * 0.6 ) : 0;
 		for ( let k = 0; k < 5; k ++ ) {
 
@@ -797,10 +797,10 @@ export function buildWorld( scene, track ) {
 
 }
 
-// Zuckerstaub (kleine Würfel) und Reifenspuren
+// Sugar dust (small cubes) and tyre marks
 export class Effects {
 
-	// many: Vielfaches an Staub und Spuren, wenn mehrere Autos fahren
+	// many: multiple of dust and marks when several cars are driving
 	constructor( scene, track, many = 1 ) {
 
 		const { mark, dust } = palette( track );

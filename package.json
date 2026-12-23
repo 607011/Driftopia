@@ -2,7 +2,7 @@
   "name": "driftopia",
   "version": "0.1.0",
   "private": true,
-  "description": "Kunterbuntes 3D-Arcade-Rennspiel im Pixel-Look für den Browser",
+  "description": "Riotously colourful 3D arcade racer with a pixel look for the browser",
   "type": "module",
   "scripts": {
     "start": "python3 -m http.server 8000",

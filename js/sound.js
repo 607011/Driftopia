@@ -1,19 +1,19 @@
-// Sound komplett synthetisch, ohne Audiodateien.
+// Sound is fully synthetic, no audio files.
 //
-// V8: Eine Schleife enthält nur die Zündimpulse. Ihre Abspielgeschwindigkeit ist die
-// Drehzahl. Die festen Filter dahinter sind der Auspuff, deshalb bleibt sein Klang
-// gleich, während der Motor hochdreht.
+// V8: a loop contains nothing but the firing pulses. Its playback rate is the
+// engine speed. The fixed filters behind it are the exhaust, which is why its
+// character stays the same while the engine revs up.
 export const SOUND = {
 	volume: 0.75, engine: 0.42, squeal: 1.5, pops: 1.2, nitro: 0.75,
-		squealFrom: 0.34, squealFull: 0.95,       // Rutschwinkel in Radiant
+		squealFrom: 0.34, squealFull: 0.95,       // slip angle in radians
 };
 
 const BASE_RPM = 1500, CYCLES = 24;
 const clamp = ( v, a = 0, b = 1 ) => Math.min( b, Math.max( a, v ) );
 
-// Zündungen je Arbeitsspiel: [ Zeitpunkt 0..1, Lautstärke ]
+// Firings per working cycle: [ time 0..1, volume ]
 const FIRING = {
-	// V8, Zündfolge 1-8-4-3-6-5-7-2: Die Bänke zünden ungleichmäßig, eine ist lauter -> Blubbern
+	// V8, firing order 1-8-4-3-6-5-7-2: the banks fire unevenly and one is louder -> burble
 	v8: { fires: [ 0, 1, 1, 0, 1, 0, 0, 1 ].map( ( bank, i ) => [ i / 8 + bank * 0.055, bank ? 0.34 : 1 ] ), decay: 34, jitter: 0.012, wild: 0.5 },
 	kart: { fires: [ [ 0, 1 ], [ 0.5, 0.9 ] ], decay: 9, jitter: 0.004, wild: 0.16 },
 	putt: { fires: [ [ 0, 1 ], [ 0.25, 0.55 ], [ 0.5, 0.85 ], [ 0.75, 0.6 ] ], decay: 24, jitter: 0.01, wild: 0.35 },
@@ -22,7 +22,7 @@ const FIRING = {
 
 function firingLoop( ctx, { fires, decay, jitter, wild } ) {
 
-	const cycle = 120 / BASE_RPM * ctx.sampleRate;   // ein Arbeitsspiel = 2 Umdrehungen
+	const cycle = 120 / BASE_RPM * ctx.sampleRate;   // one working cycle = 2 revolutions
 	const n = Math.round( cycle * CYCLES ), buf = ctx.createBuffer( 1, n, ctx.sampleRate ), d = buf.getChannelData( 0 );
 
 	for ( let c = 0; c < CYCLES; c ++ ) for ( const [ at, loud ] of fires ) {
@@ -70,7 +70,7 @@ export class Sound {
 		const nd = this.noise.getChannelData( 0 );
 		for ( let i = 0; i < nd.length; i ++ ) nd[ i ] = Math.random() * 2 - 1;
 
-		// Motor -> Verzerrer -> Auspuffresonanzen -> Schalldämpfer
+		// Engine -> distortion -> exhaust resonances -> muffler
 		const curve = new Float32Array( 1025 );
 		for ( let i = 0; i < 1025; i ++ ) { const x = i / 512 - 1; curve[ i ] = Math.tanh( x * 2.6 + 0.25 ) - Math.tanh( 0.25 ); }
 		const shaper = ctx.createWaveShaper();
@@ -83,7 +83,7 @@ export class Sound {
 		this.body = [ filter( 'peaking', 128, 1.5, 9 ), filter( 'peaking', 340, 1.5, 13 ) ];
 		chain( this.drive, shaper, this.exhaust, ...this.body, filter( 'highpass', 30 ), this.muffler, this.engineGain, this.master );
 
-		// Reifen: mehrere schmale Pfeiftöne, von Rauschen angeregt und zum Zittern gebracht
+		// Tyres: several narrow whistling tones, excited by noise and made to tremble
 		this.squeal = gain( 0 );
 		this.squeal.connect( this.master );
 		const hiss = loop( this.noise );
@@ -106,7 +106,7 @@ export class Sound {
 
 	}
 
-	// Klang des Fahrzeugs einsetzen
+	// Install the vehicle's sound
 	voice( spec ) {
 
 		this.spec = spec;
@@ -117,9 +117,9 @@ export class Sound {
 
 		if ( spec.type === 'electric' ) {
 
-			// Elektromotor: gestapelte Töne, deren Höhe direkt am Tempo hängt
-			// Verstimmte Sägezähne liefern dichte Obertöne, der Verzerrer mischt weitere dazu,
-			// die krummen Verhältnisse klingen nach Getriebe und Wechselrichter.
+			// Electric motor: stacked tones whose pitch follows the speed directly
+			// Detuned sawtooths provide dense overtones, the distortion mixes in more,
+			// the odd ratios sound like gearbox and inverter.
 			const c = this.ctx, sum = c.createGain(), bite = c.createWaveShaper(), air = c.createBiquadFilter(), soft = c.createBiquadFilter(), out = c.createGain();
 			bite.curve = Float32Array.from( { length: 513 }, ( _, i ) => { const x = i / 256 - 1; return Math.tanh( x * 2.4 ) * 0.7 + Math.sin( x * 7 ) * 0.16; } );
 			bite.oversample = '4x';
@@ -137,7 +137,7 @@ export class Sound {
 
 			} );
 
-			// Spulenfiepen: leise, hoch, auch im Stand; geht beim Fahren im Sirren auf
+			// Coil whine: quiet, high, present even at a standstill; blends into the whirr when driving
 			const coil = c.createGain(), flutter = c.createGain(), slow = this.loop( this.noise ), lp = c.createBiquadFilter();
 			coil.gain.value = 0; coil.connect( this.master );
 			lp.type = 'lowpass'; lp.frequency.value = 9; flutter.gain.value = 260;
@@ -165,7 +165,7 @@ export class Sound {
 
 	}
 
-	// Spieluhr des Eiswagens, solange das Nitro brennt
+	// The ice cream truck's music box, for as long as the nitro burns
 	music() {
 
 		const c = this.ctx, notes = [ 0, 4, 7, 12, 11, 7, 9, 5, 7, 4, 5, 2, 4, 7, 2, - 1 ];
@@ -188,7 +188,7 @@ export class Sound {
 
 	}
 
-	// Dreiklanghorn des Zitrusbusses beim Zünden des Nitros
+	// The citrus bus's three-tone horn when the nitro ignites
 	horn() {
 
 		const c = this.ctx;
@@ -203,7 +203,7 @@ export class Sound {
 
 	}
 
-	// Nitro: fauchendes Rauschen, beim Zünden und Loslassen ein Zischen
+	// Nitro: roaring noise, with a hiss on ignition and release
 	jet( on, dt ) {
 
 		if ( ! this.jetGain ) {
@@ -240,7 +240,7 @@ export class Sound {
 
 	}
 
-	// Belohnung: heller Zweiklang, mit jeder Combo-Stufe höher
+	// Reward: bright two-note chime, higher with every combo level
 	chime( step ) {
 
 		const c = this.ctx, scale = [ 0, 2, 4, 7, 9, 12 ], root = 784 * 2 ** ( scale[ Math.min( 5, step - 1 ) ] / 12 );
@@ -255,7 +255,7 @@ export class Sound {
 
 	}
 
-	// Donut: kleine Fanfare, je Stufe höher
+	// Donut: small fanfare, higher with every level
 	fanfare( n ) {
 
 		const c = this.ctx, root = 392 * 2 ** ( Math.min( 12, ( n - 1 ) * 2 ) / 12 );
@@ -270,7 +270,7 @@ export class Sound {
 
 	}
 
-	// Schrammen an der Leitplanke: raues, metallisches Kratzen
+	// Scraping along the rail: rough, metallic scratching
 	scratch( level ) {
 
 		if ( ! this.scratchGain ) {
@@ -298,7 +298,7 @@ export class Sound {
 
 	}
 
-	// Tick je voller Driftsekunde, wandert die Tonleiter hoch
+	// One tick per full second of drifting, climbing the scale
 	tick( n ) {
 
 		const c = this.ctx, o = c.createOscillator(), g = c.createGain(), t = c.currentTime;
@@ -310,7 +310,7 @@ export class Sound {
 
 	shutter() { this.burst( this.master, 0.6, 0.05, 6000 ); this.burst( this.master, 0.4, 0.07, 3500, 0.09 ); }
 
-	// Dumpfer Schlag bei der Landung
+	// Dull thud on landing
 	thump( power ) {
 
 		const c = this.ctx, t = c.currentTime, o = c.createOscillator(), g = c.createGain();
@@ -343,14 +343,14 @@ export class Sound {
 		this.set( this.coilGain.gain, this.spec.level * ( 0.022 + this.load * 0.012 ), 0.08 );
 		this.load += ( gas - this.load ) * 0.12;
 		this.set( this.whineAir.frequency, Math.min( 9000, 1800 + f * 3.2 ), 0.08 );
-		this.set( this.whineSoft.frequency, Math.min( 15000, 2600 + f * 6 + this.load * 3500 ), 0.08 );   // unter Last heller
+		this.set( this.whineSoft.frequency, Math.min( 15000, 2600 + f * 6 + this.load * 3500 ), 0.08 );   // brighter under load
 		this.set( this.whineGain.gain, this.spec.level * Math.min( 1, v * 2 ) * ( 0.1 + this.load * 0.13 ), 0.06 );
 
 	}
 
 	combust( dt, car, gas, v, S ) {
 
-		// Automatikgetriebe
+		// Automatic gearbox
 		const top = S.gears[ this.gear ];
 		if ( car.grounded && v > top * 0.96 && this.gear < S.gears.length - 1 ) { this.gear ++; this.shift = 0.16; }
 		else if ( this.gear && v < S.gears[ this.gear - 1 ] * 0.72 ) { this.gear --; this.shift = 0.08; }
@@ -358,8 +358,8 @@ export class Sound {
 
 		let target = S.idle + ( S.redline - S.idle ) * clamp( v / S.gears[ this.gear ], 0, 1.05 );
 		target = Math.max( target, S.idle + gas * ( S.redline - S.idle ) * 0.33 );
-		if ( ! car.grounded && gas ) target = S.redline * 1.1;      // Räder drehen in der Luft frei
-		target += Math.min( 1, Math.abs( car.skid ) ) * gas * 500;   // und beim Rutschen etwas
+		if ( ! car.grounded && gas ) target = S.redline * 1.1;      // wheels spin freely in the air
+		target += Math.min( 1, Math.abs( car.skid ) ) * gas * 500;   // and a little while sliding
 		this.rpm += ( target - this.rpm ) * ( 1 - Math.exp( - 9 * dt ) );
 
 		const before = this.load;
@@ -371,7 +371,7 @@ export class Sound {
 		this.set( this.muffler.frequency, Math.min( 9000, S.tone * ( 650 + r * 650 + l * ( 750 + r * 1100 ) ) ) );
 		this.set( this.engineGain.gain, S.engine * S.level * ( 0.3 + l * 0.3 + r * 0.1 ) );
 
-		// Schubblubbern: unregelmäßige Fehlzündungen nach dem Gaswegnehmen
+		// Overrun burble: irregular backfires after lifting off the throttle
 		if ( gas < 0.1 && before > 0.6 && r > 0.3 ) this.overrun = 0.8 + r * 1;
 		if ( gas > 0.1 ) this.overrun = 0;
 		if ( this.overrun > 0 && S.pops ) {

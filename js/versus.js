@@ -1,5 +1,5 @@
-// Mehrspieler: Beitreten, geteiltes Bild und Anzeige. Die Rennlogik steht in race.js.
-// Ein Mitspieler ist 'keys' (Tastatur) oder die Nummer seines Gamepads; null = Computer.
+// Multiplayer: joining, split screen and display. The race logic lives in race.js.
+// A player is 'keys' (keyboard) or the number of their gamepad; null = computer.
 import * as THREE from 'three';
 import { STEP } from './car.js';
 import { TRACKS } from './track.js';
@@ -14,9 +14,9 @@ const $ = ( id ) => document.getElementById( id );
 const COLORS = [ C.pink, C.blue, C.lime, C.orange ], SEATS = 4;
 const cars = Object.keys( VEHICLES ), tracks = Object.keys( TRACKS );
 const turn = ( list, now, by ) => list[ ( list.indexOf( now ) + by + list.length ) % list.length ];
-const label = ( who ) => who === null ? 'Computer' : who === 'keys' ? 'Tastatur' : `Gamepad ${ who + 1 }`;
+const label = ( who ) => who === null ? 'Computer' : who === 'keys' ? 'Keyboard' : `Gamepad ${ who + 1 }`;
 
-// Ausschnitte als [ links, oben, Breite, Höhe ] in Anteilen des Bildes
+// Viewports as [ left, top, width, height ] in fractions of the picture
 const LAYOUTS = {
 	1: [ [ 0, 0, 1, 1 ] ],
 	2: [ [ 0, 0, 0.5, 1 ], [ 0.5, 0, 0.5, 1 ] ],
@@ -25,7 +25,7 @@ const LAYOUTS = {
 
 export class Versus {
 
-	// host: was main.js bereitstellt (renderer, input, built, fmt, drawTrack, fitted, setRows, dispose, backdrop, sound, muted, leave)
+	// host: what main.js provides (renderer, input, built, fmt, drawTrack, fitted, setRows, dispose, backdrop, sound, muted, leave)
 	constructor( host ) {
 
 		Object.assign( this, { host, mode: '', held: {}, seats: [], sounds: [], race: null } );
@@ -39,7 +39,7 @@ export class Versus {
 	humans() { return this.seats.filter( ( s ) => s.who !== null ); }
 	seat( who ) { return this.seats.find( ( s ) => s.who === who ); }
 
-	// ---------- Beitreten ----------
+	// ---------- Joining ----------
 	open( vehicle, trackId ) {
 
 		const rest = cars.filter( ( id ) => id !== vehicle ).sort( () => Math.random() - 0.5 );
@@ -56,7 +56,7 @@ export class Versus {
 		this.host.input.menu = true;
 		document.body.classList.add( 'inmenu' );
 		$( 'lobby' ).hidden = false;
-		for ( const p of this.pads() ) this.held[ p.index ] = this.buttons( p );   // schon gedrückte Knöpfe zählen nicht
+		for ( const p of this.pads() ) this.held[ p.index ] = this.buttons( p );   // buttons already held do not count
 		this.showLobby();
 
 	}
@@ -80,17 +80,17 @@ export class Versus {
 			g.clearRect( 0, 0, 150, 96 );
 			g.drawImage( this.thumb( s.vehicle ), 0, 0 );
 			q( 'strong' ).textContent = VEHICLES[ s.vehicle ].name;
-			q( '.who' ).textContent = s.who === null ? 'Computer' : `Spieler ${ i + 1 }: ${ label( s.who ) }`;
-			q( '.how' ).textContent = s.who === null ? 'Start drücken und mitmachen' : `◄ ► Fahrzeug, ${ s.who === 'keys' ? 'Esc' : 'B' } aussteigen`;
+			q( '.who' ).textContent = s.who === null ? 'Computer' : `Player ${ i + 1 }: ${ label( s.who ) }`;
+			q( '.how' ).textContent = s.who === null ? 'Press Start to join' : `◄ ► vehicle, ${ s.who === 'keys' ? 'Esc' : 'B' } to leave`;
 
 		} );
 		const n = this.humans().length;
-		$( 'vstrack' ).textContent = `Strecke: ${ TRACKS[ this.trackId ].name }`;
-		$( 'vshint' ).textContent = n ? `Los geht es mit A oder Enter. ▲ ▼ wechselt die Strecke.${ n < SEATS ? ' Freie Plätze fährt der Computer.' : '' }` : 'Mitmachen: Start am Gamepad drücken, an der Tastatur Enter.';
+		$( 'vstrack' ).textContent = `Track: ${ TRACKS[ this.trackId ].name }`;
+		$( 'vshint' ).textContent = n ? `Press A or Enter to go. ▲ ▼ changes the track.${ n < SEATS ? ' The computer drives the free seats.' : '' }` : 'To join, press Start on the gamepad or Enter on the keyboard.';
 
 	}
 
-	// Kleines Bild des Fahrzeugs: einmal in eine Ecke der Zeichenfläche rendern und kopieren
+	// Small picture of the vehicle: render once into a corner of the canvas and copy
 	thumb( id ) {
 
 		this.thumbs ??= {};
@@ -120,10 +120,10 @@ export class Versus {
 		s.who = who;
 		if ( this.mode === 'lobby' ) { this.showLobby(); return; }
 
-		// Mitten im Rennen: den Platz eines Computerfahrers übernehmen
+		// In mid-race: take over the place of a computer driver
 		const r = this.race.racers[ this.seats.indexOf( s ) ];
 		r.human = true; r.input = { x: 0, z: 0, nitro: false };
-		this.say( r, 'Du bist dran!' );
+		this.say( r, 'You take over!' );
 		this.arrange();
 
 	}
@@ -139,7 +139,7 @@ export class Versus {
 
 	}
 
-	// Einmalige Aktion eines Spielers
+	// One-off action by a player
 	act( who, what ) {
 
 		const s = this.seat( who ), keys = who === 'keys';
@@ -180,7 +180,7 @@ export class Versus {
 	pollPads() {
 
 		const pads = this.pads();
-		for ( const s of this.humans() ) if ( s.who !== 'keys' && ! pads.some( ( p ) => p.index === s.who ) ) this.drop( s.who );   // abgezogen: Computer übernimmt
+		for ( const s of this.humans() ) if ( s.who !== 'keys' && ! pads.some( ( p ) => p.index === s.who ) ) this.drop( s.who );   // unplugged: the computer takes over
 		for ( const p of pads ) {
 
 			const now = this.buttons( p ), old = this.held[ p.index ] || {};
@@ -193,7 +193,7 @@ export class Versus {
 
 	}
 
-	// ---------- Rennen ----------
+	// ---------- Race ----------
 	start() {
 
 		this.stopRace();
@@ -213,7 +213,7 @@ export class Versus {
 			r.model = buildCar( r.vehicle );
 			r.chase = new Chase( new THREE.PerspectiveCamera( 60, 1, 0.1, 900 ) );
 			r.snap = true; r.big = r.small = null;
-			// Bunter Pfeil über dem Dach, für alle anderen sichtbar
+			// Colourful arrow above the roof, visible to everyone else
 			r.tag = new THREE.Mesh( new THREE.ConeGeometry( 0.32, 0.6, 4 ).rotateX( Math.PI ), new THREE.MeshBasicMaterial( { color: COLORS[ r.i ] } ) );
 			this.scene.add( r.model.root, r.tag );
 
@@ -239,8 +239,8 @@ export class Versus {
 
 	}
 
-	// Bild aufteilen: ein Mensch sieht alles, zwei nebeneinander, ab drei im Karo.
-	// Bei dreien zeigt das vierte Feld den Computerfahrer.
+	// Split the picture: one human sees everything, two side by side, a grid from three up.
+	// With three, the fourth pane shows the computer driver.
 	arrange() {
 
 		const { racers } = this.race, people = racers.filter( ( r ) => r.human ), n = people.length;
@@ -255,7 +255,7 @@ export class Versus {
 			el.className = `pane p${ k }`;
 			el.style.cssText = `left:${ x * 100 }%;top:${ y * 100 }%;width:${ w * 100 }%;height:${ h * 100 }%;--c:${ COLORS[ r.i ] }`;
 			el.innerHTML = '<div class="pos"></div><div class="name"></div><div class="info"></div><div class="big"></div><div class="small"></div><div class="tank"><i></i></div><div class="kmh"></div>';
-			el.querySelector( '.name' ).textContent = `${ r.human ? 'Spieler ' + ( r.i + 1 ) : 'Computer' }, ${ VEHICLES[ r.vehicle ].name }`;
+			el.querySelector( '.name' ).textContent = `${ r.human ? 'Player ' + ( r.i + 1 ) : 'Computer' }, ${ VEHICLES[ r.vehicle ].name }`;
 			$( 'panes' ).append( el );
 			r.chase.snap = true;
 			return { r, box: boxes[ k ], el: Object.fromEntries( [ ...el.children ].map( ( c ) => [ c.className, c ] ) ), fill: el.querySelector( 'i' ) };
@@ -265,7 +265,7 @@ export class Versus {
 
 	}
 
-	// Je Mensch ein eigener Motorklang, zusammen nicht lauter als einer
+	// Every human gets their own engine sound, together no louder than one
 	tune() {
 
 		const main = this.host.sound(), people = this.race.racers.filter( ( r ) => r.human );
@@ -292,9 +292,9 @@ export class Versus {
 
 		const all = ( text, time ) => { for ( const q of this.race.racers ) this.say( q, text, time ); };
 		if ( kind === 'count' ) { all( String( d ), 0.95 ); this.race.racers.forEach( ( q ) => q.sound?.tick( d ) ); }
-		else if ( kind === 'go' ) { all( 'Los!', 1 ); this.race.racers.forEach( ( q ) => q.sound?.chime( 3 ) ); }
-		else if ( kind === 'lap' ) this.say( r, r.lap === LAPS ? 'Letzte Runde!' : `Runde ${ r.lap }` );
-		else if ( kind === 'finish' ) { this.say( r, r.place === 1 ? 'Gewonnen!' : `${ r.place }. Platz`, 4 ); r.sound?.fanfare( 5 - r.place ); }
+		else if ( kind === 'go' ) { all( 'Go!', 1 ); this.race.racers.forEach( ( q ) => q.sound?.chime( 3 ) ); }
+		else if ( kind === 'lap' ) this.say( r, r.lap === LAPS ? 'Final lap!' : `Lap ${ r.lap }` );
+		else if ( kind === 'finish' ) { this.say( r, r.place === 1 ? 'You won!' : `${ [ '1st', '2nd', '3rd', '4th' ][ r.place - 1 ] } place`, 4 ); r.sound?.fanfare( 5 - r.place ); }
 		else if ( kind === 'bump' ) r.sound?.crash( Math.min( 0.7, d / 14 ), false );
 		else if ( kind === 'style' ) this.styled( r, d );
 
@@ -302,9 +302,9 @@ export class Versus {
 
 	styled( r, { kind, d } ) {
 
-		const n = ( v ) => Math.round( v ).toLocaleString( 'de-DE' ), note = ( text, bad ) => { r.small = { text, bad, time: 1.6 }; };
+		const n = ( v ) => Math.round( v ).toLocaleString( 'en-GB' ), note = ( text, bad ) => { r.small = { text, bad, time: 1.6 }; };
 		if ( kind === 'award' ) { note( `${ d.name } +${ n( d.gain ) }` ); r.sound?.chime( d.combo ); }
-		else if ( kind === 'donut' ) { note( `${ d.hot >= 0.5 ? 'Nitro-' : '' }Donut ×${ d.n } +${ n( d.gain ) }` ); r.sound?.fanfare( d.n ); }
+		else if ( kind === 'donut' ) { note( `${ d.hot >= 0.5 ? 'Nitro ' : '' }Donut ×${ d.n } +${ n( d.gain ) }` ); r.sound?.fanfare( d.n ); }
 		else if ( kind === 'cost' ) note( `${ d.name }${ d.cost ? ` –${ n( d.cost ) }` : '' }`, true );
 		else if ( kind === 'crash' ) r.sound?.crash( d.power, d.block );
 		else if ( kind === 'trap' && r.human ) { this.world.flash( d.i, true ); this.flash = 0.14; this.flashAt = d.i; r.sound?.shutter(); }
@@ -318,7 +318,7 @@ export class Versus {
 
 			const li = document.createElement( 'li' );
 			li.style.setProperty( '--c', COLORS[ r.i ] );
-			li.textContent = `${ k + 1 }. ${ r.human ? 'Spieler ' + ( r.i + 1 ) : 'Computer' }, ${ VEHICLES[ r.vehicle ].name }: ${ r.done ? this.host.fmt( r.time ) : 'noch unterwegs' }, ${ Math.round( r.style.points ).toLocaleString( 'de-DE' ) } Punkte`;
+			li.textContent = `${ k + 1 }. ${ r.human ? 'Player ' + ( r.i + 1 ) : 'Computer' }, ${ VEHICLES[ r.vehicle ].name }: ${ r.done ? this.host.fmt( r.time ) : 'still driving' }, ${ Math.round( r.style.points ).toLocaleString( 'en-GB' ) } points`;
 			return li;
 
 		} ) );
@@ -356,7 +356,7 @@ export class Versus {
 
 		}
 
-		// Vorbei, wenn alle Menschen im Ziel sind; kurz warten, damit niemand aus Versehen weiterdrückt
+		// Over once all humans have finished; wait briefly so that nobody skips on by accident
 		const people = race.racers.filter( ( r ) => r.human );
 		if ( ! this.over && ( people.length ? people : race.racers ).every( ( r ) => r.done ) ) {
 
@@ -390,7 +390,7 @@ export class Versus {
 		renderer.setScissorTest( true );
 		for ( const { r, box: [ bx, by, bw, bh ], el, fill } of this.views ) {
 
-			// Die Zeichenfläche zählt von unten
+			// The canvas counts from the bottom
 			const x = Math.round( bx * size.x ), w = Math.round( ( bx + bw ) * size.x ) - x, top = Math.round( by * size.y ), h = Math.round( ( by + bh ) * size.y ) - top, cam = r.chase.camera;
 			cam.aspect = innerWidth * bw / ( innerHeight * bh );
 			r.chase.follow( r.car, r.at, r.style, r.model.flare, dt );
@@ -401,7 +401,7 @@ export class Versus {
 			r.tag.visible = true;
 
 			el.pos.textContent = `${ order.indexOf( r ) + 1 }.`;
-			el.info.textContent = `${ this.track.open ? `Noch ${ Math.max( 0, Math.round( race.goal - r.progress ) ).toLocaleString( 'de-DE' ) } m` : `Runde ${ r.lap }/${ LAPS }` }   ${ this.host.fmt( r.done ? r.time : race.time ) }${ r.style.combo > 1 ? `   Combo ×${ r.style.combo }` : '' }`;
+			el.info.textContent = `${ this.track.open ? `${ Math.max( 0, Math.round( race.goal - r.progress ) ).toLocaleString( 'en-GB' ) } m to go` : `Lap ${ r.lap }/${ LAPS }` }   ${ this.host.fmt( r.done ? r.time : race.time ) }${ r.style.combo > 1 ? `   Combo ×${ r.style.combo }` : '' }`;
 			el.kmh.textContent = `${ Math.round( r.car.speed * 9 ) }`;
 			el.big.textContent = r.big?.text || '';
 			el.small.textContent = r.small?.text || '';

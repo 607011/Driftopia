@@ -1,9 +1,9 @@
-// Tastatur und Gamepad. poll() liefert { x, z, nitro }, on.* sind einmalige Aktionen.
+// Keyboard and gamepad. poll() returns { x, z, nitro }, on.* are one-off actions.
 const LEFT = [ 'ArrowLeft', 'KeyA' ], RIGHT = [ 'ArrowRight', 'KeyD' ];
 const GAS = [ 'ArrowUp', 'KeyW' ], BRAKE = [ 'ArrowDown', 'KeyS' ], NITRO = [ 'Space', 'KeyN' ];
 const USED = new Set( [ ...LEFT, ...RIGHT, ...GAS, ...BRAKE, ...NITRO ] );
 
-// Fahrbefehle eines Gamepads; x und z sind null, solange nichts gedrückt ist
+// Driving commands of a gamepad; x and z are null while nothing is pressed
 export function padControls( pad ) {
 
 	const b = ( i ) => pad.buttons[ i ]?.value || 0;
@@ -11,7 +11,7 @@ export function padControls( pad ) {
 	let x = m > 0.12 ? Math.sign( a ) * Math.min( 1, ( m - 0.12 ) / 0.8 ) ** 1.4 : null;
 	if ( b( 14 ) ) x = - 1;
 	if ( b( 15 ) ) x = 1;
-	// Trigger stufenlos: kleiner toter Bereich, danach linear von 0 bis 1
+	// Analogue triggers: small dead zone, then linear from 0 to 1
 	const pedal = ( i ) => Math.min( 1, Math.max( 0, ( b( i ) - 0.05 ) / 0.92 ) );
 	const gas = Math.max( pedal( 7 ), b( 0 ) ), brake = Math.max( pedal( 6 ), b( 2 ) );
 	return { x, z: brake ? - brake : gas || null, nitro: !! ( b( 1 ) || b( 5 ) ) };
@@ -32,14 +32,14 @@ export class Input {
 			if ( this.menu ) {
 
 				const go = { ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', Enter: 'ok', Space: 'ok', Escape: 'back', Backspace: 'back' }[ e.code ];
-				if ( ! go || ( go === 'ok' && e.target.tagName === 'BUTTON' ) ) return;   // Knopf mit Tab gewählt
+				if ( ! go || ( go === 'ok' && e.target.tagName === 'BUTTON' ) ) return;   // button selected with Tab
 				e.preventDefault();
 				on.nav( go );
 				return;
 
 			}
 
-			if ( e.target.type === 'range' && e.code.startsWith( 'Arrow' ) ) return;   // Regler per Tastatur
+			if ( e.target.type === 'range' && e.code.startsWith( 'Arrow' ) ) return;   // slider via keyboard
 			if ( USED.has( e.code ) ) e.preventDefault();
 			if ( e.repeat ) return;
 			this.down.add( e.code );
@@ -56,11 +56,11 @@ export class Input {
 
 	}
 
-	// Menüsteuerung mit dem Gamepad: Steuerkreuz oder Stick, A = weiter, B = zurück, Y = Mehrspieler
+	// Menu control with the gamepad: d-pad or stick, A = continue, B = back, Y = multiplayer
 	pollMenu() {
 
 		let pads = [];
-		try { pads = navigator.getGamepads(); } catch { /* im Rahmen gesperrt */ }
+		try { pads = navigator.getGamepads(); } catch { /* blocked in frames */ }
 		const pad = [ ...pads ].find( ( p ) => p && p.connected );
 		this.padName = pad ? pad.id : '';
 		if ( ! pad ) return;
@@ -89,7 +89,7 @@ export class Input {
 
 		let { x, z, nitro } = this.keys();
 		let pads = [];
-		try { pads = navigator.getGamepads(); } catch { /* im Rahmen gesperrt */ }
+		try { pads = navigator.getGamepads(); } catch { /* blocked in frames */ }
 		const pad = [ ...pads ].find( ( p ) => p && p.connected );
 		this.padName = pad ? pad.id : '';
 

@@ -1,5 +1,5 @@
-// Fahrphysik: eine unsichtbare, rollende Kugel. Portiert und angepasst aus
-// Starter Kit Racing (MIT, (c) 2023 Kenney, (c) 2026 mrdoob), siehe LICENSES.txt.
+// Driving physics: an invisible rolling ball. Ported and adapted from
+// Starter Kit Racing (MIT, (c) 2023 Kenney, (c) 2026 mrdoob), see THIRD_PARTY.md.
 import {
 	createWorldSettings, createWorld, addBroadphaseLayer, addObjectLayer, enableCollision,
 	registerAll, updateWorld, rigidBody, box, sphere, MotionType, MotionQuality,
@@ -7,9 +7,9 @@ import {
 import { offset } from './track.js';
 import { TUNING } from './setup.js';
 
-const KMH = 92.3;   // Anzeige-km/h je Einheit Motorleistung
+const KMH = 92.3;   // displayed km/h per unit of engine power
 
-// Alle Werte fürs Fahrgefühl stehen in setup.js
+// All values that shape the driving feel live in setup.js
 export const STEP = 1 / 60;
 const R = 0.5;
 const lerp = ( a, b, t ) => a + ( b - a ) * Math.min( 1, t );
@@ -29,16 +29,16 @@ export function createPhysics( track, tuning ) {
 	const world = createWorld( settings );
 	const fixed = { motionType: MotionType.STATIC, objectLayer: STATIC };
 
-	// Fahrbahn: eine einzige glatte Platte, die jeden Schritt unter die Kugel geschoben
-	// und passend zum Höhenprofil geneigt wird. Ein Dreiecksnetz ließe die Kugel an
-	// jeder Naht hüpfen.
+	// Road: a single smooth plate that is moved under the ball every step and tilted
+	// to match the height profile. A triangle mesh would make the ball hop at
+	// every seam.
 	const S = track.samples;
 	const floor = rigidBody.create( world, {
 		...fixed, shape: box.create( { halfExtents: [ 8, 1, 8 ] } ),
 		position: [ 0, - 1, 0 ], friction: tuning.friction, restitution: 0,
 	} );
 
-	// Rückwand jeder Schanze, falls jemand von hinten dagegenfährt
+	// Back wall of each ramp, in case someone drives into it from behind
 	for ( const f of track.features ) if ( f.type === 'ramp' ) {
 
 		const p = { ...track.at( f.s1 - 0.35 ), h: track.halfAt( f.s1 ) }, h = f.height - 0.3;
@@ -50,8 +50,8 @@ export function createPhysics( track, tuning ) {
 
 	}
 
-	// Banden: reibungsfrei und unsichtbar höher als gezeichnet
-	const rails = new Set(), blocks = new Set(), rocks = new Set();   // zum Erkennen von Berührungen
+	// Rails: frictionless and invisibly higher than drawn
+	const rails = new Set(), blocks = new Set(), rocks = new Set();   // for detecting contacts
 	const barrier = ( ax, az, bx, bz, y ) => {
 
 		const yaw = Math.atan2( bx - ax, bz - az );
@@ -66,8 +66,8 @@ export function createPhysics( track, tuning ) {
 	};
 
 	const edge = ( p, side ) => offset( p, side * ( p.h + 0.3 ) );
-	// Seitliche Planken: je Seite eine glatte Platte, die neben dem Auto mitwandert. Aus
-	// Einzelstücken gebaut, gäbe es an jeder Naht einen Schlag zur Seite.
+	// Side rails: one smooth plate per side that travels along next to the car. Built from
+	// separate pieces, every seam would knock the car sideways.
 	const planks = [ - 1, 1 ].map( ( side ) => {
 
 		const body = rigidBody.create( world, { ...fixed, shape: box.create( { halfExtents: [ 0.3, 4, 4 ] } ), position: [ 0, - 500, 0 ], friction: 0, restitution: 0.05 } );
@@ -91,7 +91,7 @@ export function createPhysics( track, tuning ) {
 		motionQuality: MotionQuality.LINEAR_CAST, allowSleeping: false,
 	} );
 
-	ball.motionProperties.maxAngularVelocity = 200;   // sonst ist bei gut 200 km/h Schluss
+	ball.motionProperties.maxAngularVelocity = 200;   // otherwise it tops out at just over 200 km/h
 
 	for ( const A of track.arenas ) if ( A.rock ) rocks.add( rigidBody.create( world, {
 		...fixed, shape: sphere.create( { radius: A.rock } ), position: [ A.x, A.y + 0.7, A.z ], friction: 0, restitution: 0.2,
@@ -113,20 +113,20 @@ export function createPhysics( track, tuning ) {
 
 export class Car {
 
-	// tuning: Fahrwerte; ohne Angabe die gemeinsamen, an denen die Werkstatt dreht
+	// tuning: driving values; if omitted, the shared ones that the garage adjusts
 	constructor( track, tuning = TUNING ) {
 
 		this.track = track; this.tuning = tuning;
-		this.nitro = 1;   // Tankfüllung 0..1
+		this.nitro = 1;   // tank level 0..1
 		Object.assign( this, createPhysics( track, tuning ) );
 		this.placeAt( track.startS - 6 );
 
 	}
 
-	// side: Versatz zur Mittellinie, rechts positiv
+	// side: offset from the centre line, right is positive
 	placeAt( s, side = 0 ) {
 
-		for ( const b of this.track.blocks ) if ( Math.abs( s - b.s ) < 5 ) s = b.s - 7;   // nicht in einem Block landen
+		for ( const b of this.track.blocks ) if ( Math.abs( s - b.s ) < 5 ) s = b.s - 7;   // do not land inside a block
 		for ( const A of this.track.arenas ) if ( A.rock && Math.abs( s - A.s ) < A.rock + 3 ) s = A.s - A.rock - 7;
 		const p = this.track.at( s );
 		[ p.x, p.z ] = offset( p, side );
@@ -144,7 +144,7 @@ export class Car {
 
 	}
 
-	// Schubs von einem anderen Auto: Versatz und Tempoänderung. Die Kugel rollt passend mit.
+	// Shove from another car: offset and change of speed. The ball's roll is adjusted to match.
 	nudge( dx, dz, dvx, dvz ) {
 
 		this.x += dx; this.z += dz; this.vx += dvx; this.vz += dvz;
@@ -152,7 +152,7 @@ export class Car {
 		rigidBody.setPosition( this.world, this.ball, [ this.x, this.y, this.z ], true );
 		rigidBody.setLinearVelocity( this.world, this.ball, [ this.vx, this.vy, this.vz ] );
 		rigidBody.setAngularVelocity( this.world, this.ball, [ w[ 0 ] + dvz / R, w[ 1 ], w[ 2 ] - dvx / R ] );
-		for ( const v of this.trail ) { v[ 0 ] += dvx; v[ 1 ] += dvz; }   // zählt nicht als Aufprall an der Planke
+		for ( const v of this.trail ) { v[ 0 ] += dvx; v[ 1 ] += dvz; }   // does not count as hitting the rail
 		this.speed = Math.hypot( this.vx, this.vz );
 
 	}
@@ -161,13 +161,13 @@ export class Car {
 
 		const g = this.track.ground( x, z, this.where.index ), a = - Math.atan( g.slope ) / 2, b = g.yaw / 2;
 		const sa = Math.sin( a ), ca = Math.cos( a ), sb = Math.sin( b ), cb = Math.cos( b );
-		const l = Math.hypot( 1, g.slope );   // Normale = ( -Steigung * vorwärts + oben ) / l
+		const l = Math.hypot( 1, g.slope );   // normal = ( -slope * forward + up ) / l
 		rigidBody.setTransform( this.world, this.floor, [
 			x + Math.sin( g.yaw ) * g.slope / l, g.y - 1 / l, z + Math.cos( g.yaw ) * g.slope / l,
 		], [ cb * sa, sb * ca, - sb * sa, cb * ca ], false );
 
-		// Planken nur, wo die Strecke welche hat und das Auto noch dahinter ist
-		const slim = ( this.track.halfAt( g.s + 1 ) - this.track.halfAt( g.s - 1 ) ) / 2;   // Fahrbahn wird breiter/schmaler
+		// Rails only where the track has them and the car is still behind them
+		const slim = ( this.track.halfAt( g.s + 1 ) - this.track.halfAt( g.s - 1 ) ) / 2;   // road gets wider/narrower
 		for ( const { side, body } of this.planks ) {
 
 			const on = Math.abs( g.side ) < g.half + 0.2 && this.track.hasWall( g, side ), d = side * ( g.half + 0.3 ) - g.side;
@@ -178,12 +178,12 @@ export class Car {
 
 	}
 
-	// input: { x: -1..1 (rechts positiv), z: -1..1 (Gas positiv), nitro: bool }
+	// input: { x: -1..1 (right positive), z: -1..1 (throttle positive), nitro: bool }
 	step( input ) {
 
 		const T = this.tuning, dt = STEP, m = this.ball.motionProperties;
 
-		// Abstimmung wirkt sofort. Der Antrieb wächst mit dem Grip, damit das Höchsttempo gleich bleibt.
+		// Tuning takes effect immediately. Drive grows with grip so that top speed stays the same.
 		m.angularDamping = T.grip;
 		m.gravityFactor = T.gravity;
 		this.ball.friction = this.floor.friction = T.friction;
@@ -192,8 +192,8 @@ export class Car {
 		this.prev = { x: this.x, y: this.y, z: this.z, yaw: this.yaw };
 		this.steer = input.x;
 
-		// Lenken: dreht nur die Antriebsrichtung, die Kugel rutscht nach
-		// Nitro: braucht zum Zünden etwas Druck, brennt dann bis zum letzten Tropfen
+		// Steering only turns the drive direction, the ball slides after it
+		// Nitro: needs some pressure to ignite, then burns to the last drop
 		this.boost = !! input.nitro && input.z >= 0 && ! this.falling && this.nitro > ( this.boost ? 0 : 0.1 );
 		if ( this.boost ) { this.nitro = Math.max( 0, this.nitro - dt / T.nitroTime ); input = { ...input, z: 1 }; }
 		else this.nitro = Math.min( 1, this.nitro + dt / ( this.grounded && Math.abs( this.skid ) > 0.38 && this.speed > 5 ? T.nitroDrift : T.nitroRefill ) );
@@ -206,10 +206,10 @@ export class Car {
 		if ( input.z < 0 && this.throttle > 0.01 ) this.throttle = lerp( this.throttle, 0, dt * ( T.accel + ( T.brake - T.accel ) * - input.z ) );
 		else if ( input.z < 0 ) this.throttle = lerp( this.throttle, input.z / 2, dt * 2 );
 		else this.throttle = lerp( this.throttle, input.z * top * ( this.boost ? T.nitroSpeed : 1 ), dt * T.accel * ( this.boost ? 3 : 1 ) );
-		this.throttle *= 1 - ( this.where.road ? 0.1 : 1.8 ) * dt;   // neben der Straße zäh
+		this.throttle *= 1 - ( this.where.road ? 0.1 : 1.8 ) * dt;   // sluggish off the road
 		this.lag = lerp( this.lag, this.throttle * ( 1 + 0.25 * Math.abs( this.throttle ) ), dt );
 
-		// Antrieb: Drehimpuls um die Querachse der Kugel
+		// Drive: angular momentum around the ball's lateral axis
 		const fx = Math.sin( this.yaw ), fz = Math.cos( this.yaw );
 		const w = this.ball.motionProperties.angularVelocity, d = this.throttle * drive * dt;
 		rigidBody.setAngularVelocity( this.world, this.ball, [ w[ 0 ] + fz * d, w[ 1 ], w[ 2 ] - fx * d ] );
@@ -221,12 +221,12 @@ export class Car {
 
 		}
 
-		// Abtrieb drückt das Auto auf die Straße: mehr Haftung, weniger Abheben an Kuppen
+		// Downforce presses the car onto the road: more traction, less lift-off over crests
 		if ( T.downforce ) rigidBody.addLinearVelocity( this.world, this.ball, [ 0, - T.downforce * Math.min( 2.5, ( this.speed / 20 ) ** 2 ) * ( this.grounded ? 1 : 0.25 ) * dt, 0 ] );
 
-		// Bremse: Kraft proportional zum Pedalweg, nur gegen die Vorwärtsfahrt
+		// Brake: force proportional to pedal travel, only against forward motion
 		const ahead = this.vx * fx + this.vz * fz;
-		this.braking = input.z < - 0.03 && ahead > 0.8;   // für die Bremsleuchten
+		this.braking = input.z < - 0.03 && ahead > 0.8;   // for the brake lights
 		if ( input.z < 0 && this.grounded && ahead > 0.5 ) {
 
 			const k = Math.min( ahead, - input.z * T.brakeForce * dt ) / this.speed;
@@ -234,7 +234,7 @@ export class Car {
 
 		}
 
-		// Bergauf bremsen, bergab schieben. Im Stand hält das Auto von selbst.
+		// Slows uphill, pushes downhill. At a standstill the car holds by itself.
 		if ( this.grounded && this.where.road && this.where.slope ) {
 
 			if ( ! input.z && Math.hypot( this.vx, this.vz ) < 1.2 ) {
@@ -252,7 +252,7 @@ export class Car {
 		}
 
 		this.moveFloor( this.x + this.vx * dt, this.z + this.vz * dt );
-		// Tempo vor vier Schritten: Ein Aufprall verteilt sich auf mehrere Rechenschritte
+		// Speed four steps ago: an impact is spread over several physics steps
 		this.trail.push( [ this.vx, this.vz ] );
 		if ( this.trail.length > 4 ) this.trail.shift();
 		const [ ox, oz ] = this.trail[ 0 ];
@@ -262,7 +262,7 @@ export class Car {
 		[ this.x, this.y, this.z ] = this.ball.position;
 		[ this.vx, this.vy, this.vz ] = this.ball.motionProperties.linearVelocity;
 		this.speed = Math.hypot( this.vx, this.vz );
-		this.hit = this.touching.rail || this.touching.block || this.touching.rock ? Math.hypot( this.vx - ox, this.vz - oz ) : 0;   // Wucht in m/s
+		this.hit = this.touching.rail || this.touching.block || this.touching.rock ? Math.hypot( this.vx - ox, this.vz - oz ) : 0;   // force in m/s
 		this.where = this.track.ground( this.x, this.z, this.where.index );
 
 		const wasAir = this.airTime;
@@ -270,13 +270,13 @@ export class Car {
 		this.airTime = this.grounded ? 0 : this.airTime + dt;
 		this.landed = this.grounded && wasAir > 0.25 ? wasAir : 0;
 
-		// Winkel zwischen Blick- und Fahrtrichtung
+		// Angle between heading and direction of travel
 		const f = this.vx * fx + this.vz * fz, r = - this.vx * fz + this.vz * fx;
 		this.slip = this.speed > 3 && f > 0 ? Math.atan2( r, f ) : 0;
-		this.sideways = this.speed > 3 ? Math.abs( Math.atan2( r, f ) ) : 0;   // 0 bis π, auch wenn das Heck vorausfährt
-		this.skid = this.speed > 3 ? Math.atan2( r, Math.abs( f ) ) : 0;   // wie slip, aber ohne Sprung bei 90 Grad
+		this.sideways = this.speed > 3 ? Math.abs( Math.atan2( r, f ) ) : 0;   // 0 to π, even when the tail leads
+		this.skid = this.speed > 3 ? Math.atan2( r, Math.abs( f ) ) : 0;   // like slip, but without the jump at 90 degrees
 
-		// Abgestürzt oder im Gelände verirrt: an der letzten sicheren Stelle weiter
+		// Fallen off or lost in the terrain: continue at the last safe spot
 		const g = this.where;
 		if ( g.road && this.grounded && Math.abs( g.side ) < g.half - 0.4 ) { this.safeS = g.s; this.offroad = 0; }
 		if ( ! g.road ) this.offroad += dt;

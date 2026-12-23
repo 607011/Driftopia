@@ -1,12 +1,12 @@
-// Computerfahrer: hält die Spur, bremst vor Kurven, zündet auf freier Strecke Nitro.
-// Fährt als Gegner im Mehrspielermodus und als Testfahrer in tests/.
+// Computer driver: stays in lane, brakes before corners, fires nitro on clear stretches.
+// Drives as an opponent in multiplayer and as the test driver in tests/.
 const wrap = ( a ) => Math.atan2( Math.sin( a ), Math.cos( a ) );
 const clamp = ( v ) => Math.max( - 1, Math.min( 1, v ) );
 
-// Seitlicher Versatz, um Felsen und Schikanenblöcke zu umfahren
+// Lateral offset for getting around rocks and chicane blocks
 export function lane( track, s ) {
 
-	// An den Felsen auf den Donut-Plätzen rechts vorbei
+	// Pass the rocks on the donut areas on the right
 	for ( const A of track.arenas ) {
 
 		const left = A.rock + 19 - Math.abs( s - A.s );
@@ -23,8 +23,8 @@ export function lane( track, s ) {
 
 }
 
-// courage: Querbeschleunigung, die er sich in Kurven zutraut. own: eigene Spur in m,
-// rechts positiv; gilt nur, wo kein Hindernis die Spur vorgibt.
+// courage: lateral acceleration it dares to use in corners. own: its own line in m,
+// right is positive; only applies where no obstacle dictates the line.
 export function drive( car, { courage = 10, nitro = true, own = 0 } = {} ) {
 
 	const track = car.track, s = car.where.s, S = s + 3 + car.speed * 0.45, p = track.at( S );

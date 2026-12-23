@@ -1,44 +1,44 @@
-// Zuckerpunkte: belohnt Drifts, Sprünge, hohes Tempo und Blitzerfotos.
-// Jede Belohnung erhöht den Combo-Faktor und füllt etwas Nitro nach.
+// Sugar points: rewards drifts, jumps, high speed and speed camera photos.
+// Every reward raises the combo factor and tops up a little nitro.
 
 export const STYLE = {
-	minAir: 0.45,       // Sekunden Flugzeit, ab denen ein Sprung zählt
-	driftSlip: 0.38,    // Rutschwinkel in Radiant, ab dem es ein Drift ist
-	driftSpeed: 6,      // und Mindesttempo in m/s
-	driftGrace: 0.4,    // so lange darf der Drift abreißen, etwa beim Umsetzen in S-Kurven
-	driftMin: 1.5,      // Sekunden, ab denen er zählt; kürzer rutscht man in jeder Kurve
-	driftCombo: 2.5,    // Sekunden, ab denen er auch die Combo erhöht
-	driftPoints: 50,    // Punkte = driftPoints * Sekunden²
-	driftNitro: 2,      // Faktor, wenn der ganze Drift auf Nitro läuft; sonst anteilig
-	driftAngle: 80,     // Grad (90 = ganz quer), ab denen der Winkel extra zählt:
-	driftDouble: 10,    // je so viele Grad mehr verdoppeln sich die Punkte
-	donutPoints: 250,   // n Donuts am Stück bringen insgesamt donutPoints * n²
-	donutRock: 5,       // Faktor für einen Donut rund um den Felsen
-	donutTight: 3,      // Faktor für den engsten Donut, der weiteste zählt einfach
-	donutSpin: [ 1.5, 8 ],   // Kringel: gefahrener Radius in m für vollen und für keinen Bonus
-	donutNitro: 3,      // Faktor, wenn der ganze Donut auf Nitro läuft; sonst anteilig
-	donutTime: 20,      // Sekunden auf der Donut-Uhr, ab dem ersten Kringel
-	donutRate: 1.1,     // Mindestdrehrate in rad/s
-	orbitRate: 0.3,     // rund um den Felsen: Mindesttempo der Umrundung in rad/s
-	orbitSlide: 0.4,    // so viel der Runde muss das Auto dabei rutschen
-	donutGap: 0.6,      // so lange darf das Kreiseln stocken
-	rushFrom: 1.1,      // Temporausch ab diesem Vielfachen des Höchsttempos
-	comboTime: 10,      // Sekunden, in denen die nächste Belohnung kommen muss
+	minAir: 0.45,       // seconds of air time from which a jump counts
+	driftSlip: 0.38,    // slip angle in radians from which it is a drift
+	driftSpeed: 6,      // and minimum speed in m/s
+	driftGrace: 0.4,    // how long the drift may break off, for example when switching sides in S-bends
+	driftMin: 1.5,      // seconds from which it counts; every corner has shorter slides
+	driftCombo: 2.5,    // seconds from which it also raises the combo
+	driftPoints: 50,    // points = driftPoints * seconds²
+	driftNitro: 2,      // factor if the whole drift runs on nitro; otherwise proportional
+	driftAngle: 80,     // degrees (90 = fully sideways) from which the angle earns extra:
+	driftDouble: 10,    // points double for every so many additional degrees
+	donutPoints: 250,   // n donuts in a row earn donutPoints * n² in total
+	donutRock: 5,       // factor for a donut around the rock
+	donutTight: 3,      // factor for the tightest donut, the widest counts once
+	donutSpin: [ 1.5, 8 ],   // spins: driven radius in m for the full bonus and for none
+	donutNitro: 3,      // factor if the whole donut runs on nitro; otherwise proportional
+	donutTime: 20,      // seconds on the donut clock, starting with the first spin
+	donutRate: 1.1,     // minimum rate of turn in rad/s
+	orbitRate: 0.3,     // around the rock: minimum orbiting speed in rad/s
+	orbitSlide: 0.4,    // the share of the orbit during which the car has to slide
+	donutGap: 0.6,      // how long the spinning may falter
+	rushFrom: 1.1,      // speed rush from this multiple of top speed
+	comboTime: 10,      // seconds within which the next reward has to come
 	comboMax: 6,
-	crash: 6.5,         // Wucht in m/s, ab der eine Berührung ein Unfall ist
-	fallCost: 0.1,      // Anteil der Punkte, den ein Absturz kostet
-	scrapeCost: 200,    // Punkte je Sekunde Schrammen bei 180 km/h
-	scrapeStep: 0.5,    // nach so vielen Sekunden Schrammen sinkt die Combo um eine Stufe
+	crash: 6.5,         // force in m/s from which a contact is a crash
+	fallCost: 0.1,      // share of the points that falling off costs
+	scrapeCost: 200,    // points per second of scraping at 180 km/h
+	scrapeStep: 0.5,    // after so many seconds of scraping the combo drops one level
 };
 
 const KMH = 9;
-const JUMPS = [ [ 1.5, 'Mondflug' ], [ 1.15, 'Riesensatz' ], [ 0.8, 'Satter Sprung' ], [ 0, 'Hüpfer' ] ];
-const DRIFTS = [ [ 6, 'Endlosdrift' ], [ 4.5, 'Zuckerschleuder' ], [ 3.5, 'Powerslide' ], [ 2.5, 'Satter Drift' ], [ 0, 'Drift' ] ];
+const JUMPS = [ [ 1.5, 'Moon Flight' ], [ 1.15, 'Giant Leap' ], [ 0.8, 'Big Jump' ], [ 0, 'Hop' ] ];
+const DRIFTS = [ [ 6, 'Endless Drift' ], [ 4.5, 'Sugar Slingshot' ], [ 3.5, 'Powerslide' ], [ 2.5, 'Juicy Drift' ], [ 0, 'Drift' ] ];
 const round = ( v ) => Math.round( v / 10 ) * 10;
 
 export class Style {
 
-	// on( art, daten ): 'award' | 'drift' | 'driftSecond' | 'rush' | 'rushEnd' | 'trap' | 'lost' | 'cost' | 'scrape' | 'donut' | 'donutEnd'
+	// on( kind, data ): 'award' | 'drift' | 'driftSecond' | 'rush' | 'rushEnd' | 'trap' | 'lost' | 'cost' | 'scrape' | 'donut' | 'donutEnd'
 	constructor( on ) { this.on = on; this.reset(); }
 
 	reset() { Object.assign( this, { points: 0, combo: 1, timer: 0, rush: 0, rushPoints: 0, rushTop: 0, best: - Infinity, traps: new Set(), takeoff: null, drift: 0, driftBoost: 0, driftWide: 0, driftTop: 0, gap: 0, scrape: 0, scraped: 0, clean: 0, shock: 0, impact: null, spin: 0, donuts: 0, donutSum: 0, orbit: 0, orbitSlide: 0, orbitWide: 0, orbitHot: 0, spinPath: 0, spinHot: 0, whirl: 0, angle: 0, spinGap: 0, place: null, placeBest: new Map(), donutClock: STYLE.donutTime, lastYaw: null } ); }
@@ -62,7 +62,7 @@ export class Style {
 
 	}
 
-	// Strafe: Punkte abziehen, nie unter null
+	// Penalty: deduct points, never below zero
 	pay( name, cost, detail = '' ) {
 
 		cost = Math.min( this.points, round( cost ) );
@@ -71,13 +71,13 @@ export class Style {
 
 	}
 
-	// Leitplanken und Schikanen. Rückgabe: schrammt das Auto gerade?
+	// Rails and chicanes. Returns whether the car is scraping right now.
 	contact( car, dt ) {
 
 		const { rail, rock } = car.touching, block = car.touching.block || rock;
 		this.shock = Math.max( 0, this.shock - dt );
 
-		// Aufprall: nach der ersten Berührung noch kurz messen, dann nach der größten Wucht strafen
+		// Impact: keep measuring briefly after first contact, then punish by the greatest force
 		if ( ( rail || block ) && ! this.shock && ! this.impact && car.hit > ( block ? 3 : STYLE.crash ) ) this.impact = { left: 4, hit: 0, block: false, rock: false };
 		if ( this.impact ) {
 
@@ -87,8 +87,8 @@ export class Style {
 			this.impact = null;
 			this.shock = 0.8;
 			this.lose();
-			if ( m.block ) this.pay( m.rock ? 'Fels gerammt!' : 'Schikane gerammt!', 100 + 25 * m.hit, 'Combo weg' );
-			else this.pay( 'Crash!', 50 + 15 * m.hit, 'Combo weg' );
+			if ( m.block ) this.pay( m.rock ? 'Hit the rock!' : 'Hit the chicane!', 100 + 25 * m.hit, 'Combo lost' );
+			else this.pay( 'Crash!', 50 + 15 * m.hit, 'Combo lost' );
 			this.on( 'crash', { power: Math.min( 1, m.hit / 14 ), block: m.block } );
 			return true;
 
@@ -106,15 +106,15 @@ export class Style {
 
 		}
 
-		// Kurze Lücken gehören noch zur selben Schramme
+		// Short gaps still belong to the same scrape
 		if ( this.scrape && ( this.clean += dt ) > 0.35 ) { this.scrape = this.scraped = this.clean = 0; this.points = Math.round( this.points ); }
 		return false;
 
 	}
 
-	// Donuts auf dem Donut-Platz. Zwei Arten: Kringel (das Auto dreht sich einmal um sich
-	// selbst) und Felsen-Donut (einmal driftend um den Felsen herum). Der n-te am Stück
-	// bringt 2n-1 Anteile, die Summe wächst also mit n². Je enger, desto mehr (donutTight). Die Uhr läuft nur beim Kreiseln.
+	// Donuts on the donut area. Two kinds: spin (the car turns once around itself)
+	// and rock donut (once around the rock while drifting). The nth in a row
+	// earns 2n-1 shares, so the total grows with n². The tighter, the more (donutTight). The clock only runs while spinning.
 	donut( car, dt, scraping ) {
 
 		const a = this.place = car.track.arenas.find( ( p ) => car.where.s > p.s0 && car.where.s < p.s1 ) || this.place;
@@ -130,7 +130,7 @@ export class Style {
 		const orbiting = ready && a.rock > 0 && Math.hypot( dx, dz ) < a.outer - 1 && Math.abs( along ) / dt > STYLE.orbitRate;
 		const dir = this.whirl || ( spinning ? Math.sign( turn ) : orbiting ? Math.sign( along ) : 0 );
 
-		// Weiterzählen, solange es in derselben Richtung herumgeht
+		// Keep counting as long as it goes round in the same direction
 		const spinOn = spinning && turn * dir > 0, orbitOn = orbiting && along * dir > 0;
 		if ( ! dir ) return;
 		this.whirl = dir;
@@ -154,12 +154,12 @@ export class Style {
 
 		if ( this.orbit >= full ) {
 
-			// Eng heißt hier: im Mittel dicht am Felsen, gemessen an der Breite des Donuts
+			// Tight means: close to the rock on average, relative to the width of the donut
 			const slid = this.orbitSlide / this.orbit >= STYLE.orbitSlide, radius = this.orbitWide / this.orbit, hot = this.orbitHot / this.orbit;
 			this.spin = this.spinPath = this.spinHot = this.orbit = this.orbitSlide = this.orbitWide = this.orbitHot = 0;
 			if ( slid ) this.countDonut( car, true, hot, radius, a.rock + 1, a.outer - 1 );
 
-		} else if ( this.spin >= full && ( this.orbit < full * 0.55 || this.spin > full * 1.5 ) ) {   // sonst läuft gerade eine Felsenrunde
+		} else if ( this.spin >= full && ( this.orbit < full * 0.55 || this.spin > full * 1.5 ) ) {   // otherwise an orbit of the rock is in progress
 
 			const radius = this.spinPath / this.spin, hot = this.spinHot / this.spin;
 			this.spin -= full; this.spinPath = radius * this.spin; this.spinHot = hot * this.spin;
@@ -169,7 +169,7 @@ export class Style {
 
 	}
 
-	// hot: Anteil auf Nitro (0 bis 1); near, far: Radius für vollen und für keinen Bonus
+	// hot: share on nitro (0 to 1); near, far: radius for the full bonus and for none
 	countDonut( car, rock, hot, radius, near, far ) {
 
 		const tight = 1 + ( STYLE.donutTight - 1 ) * Math.min( 1, Math.max( 0, ( far - radius ) / ( far - near ) ) );
@@ -183,7 +183,7 @@ export class Style {
 
 	clearDonuts() {
 
-		// Üben: Uhr wieder voll, und je Platz bleibt nur die beste Serie der Runde stehen
+		// Practice: clock refilled, and only the best series of the lap stands per area
 		if ( this.practice ) {
 
 			const top = this.placeBest.get( this.place ) || 0;
@@ -197,7 +197,7 @@ export class Style {
 
 	}
 
-	// Rundkurs: jede Runde zählt für sich
+	// Circuit: every lap counts for itself
 	newLap() { this.points = 0; this.traps.clear(); this.placeBest.clear(); }
 
 	endDonuts() {
@@ -211,20 +211,20 @@ export class Style {
 
 	}
 
-	// Quadratisch mit der Dauer, dazu Nitroanteil und Winkel, beide über den Drift gemittelt
+	// Quadratic in duration, plus nitro share and angle, both averaged over the drift
 	driftValue() { return STYLE.driftPoints * this.drift ** 2 * this.driftWide / this.drift * ( 1 + ( STYLE.driftNitro - 1 ) * this.driftBoost / this.drift ); }
 
-	// progress: gefahrene Strecke; Belohnungen gibt es nur auf neuem Weg, nicht fürs Zurücksetzen
+	// progress: distance driven; rewards are only given on new ground, not for resetting
 	step( car, progress, dt ) {
 
 		const ratio = car.speed * KMH / car.tuning.topSpeed, fresh = progress > this.best;
 		if ( car.event ) this.lastYaw = null;
-		if ( car.event === 'fall' ) { this.lose(); this.pay( 'Abgestürzt!', this.points * STYLE.fallCost, 'Bergungskosten' ); return; }
+		if ( car.event === 'fall' ) { this.lose(); this.pay( 'You fell off!', this.points * STYLE.fallCost, 'Recovery costs' ); return; }
 		if ( car.event === 'respawn' ) { this.lose(); return; }
 		const scraping = this.contact( car, dt );
 		this.donut( car, dt, scraping );
 
-		// Sprung: zählt erst nach sauberer Landung auf der Straße
+		// Jump: only counts after a clean landing on the road
 		if ( ! car.grounded && ! this.takeoff ) this.takeoff = { x: car.x, z: car.z, fresh };
 		if ( car.grounded && this.takeoff ) {
 
@@ -233,15 +233,15 @@ export class Style {
 			if ( air >= STYLE.minAir && t.fresh && car.where.road && ! car.falling ) {
 
 				const far = Math.hypot( car.x - t.x, car.z - t.z );
-				this.award( JUMPS.find( ( j ) => air >= j[ 0 ] )[ 1 ], 250 * air ** 1.6, Math.min( 0.4, 0.22 * air ), car, `${ air.toFixed( 1 ).replace( '.', ',' ) } s, ${ Math.round( far ) } m weit` );
+				this.award( JUMPS.find( ( j ) => air >= j[ 0 ] )[ 1 ], 250 * air ** 1.6, Math.min( 0.4, 0.22 * air ), car, `${ air.toFixed( 1 ) } s, ${ Math.round( far ) } m far` );
 
 			}
 
 		}
 
-		// Drift: Punkte wachsen mit dem Quadrat der Dauer, ein langer schlägt also viele kurze.
-		// Erst beim Beenden gutgeschrieben: Wer vorher einschlägt, bekommt nichts.
-		// Rückwärts rollen oder im Rückwärtsgang fahren ist kein Drift.
+		// Drift: points grow with the square of the duration, so one long drift beats many short ones.
+		// Only credited when it ends: crash before that and you get nothing.
+		// Rolling backwards or driving in reverse is not a drift.
 		const wide = car.sideways, across = Math.abs( car.skid ) > STYLE.driftSlip && ( wide < Math.PI / 2 || car.throttle >= 0 );
 		const sliding = ! scraping && ! this.donuts && car.grounded && car.where.road && fresh && car.speed > STYLE.driftSpeed && across;
 		if ( sliding ) {
@@ -258,13 +258,13 @@ export class Style {
 
 		} else if ( this.drift && ( this.gap += dt ) > STYLE.driftGrace ) {
 
-			const time = this.drift, value = this.driftValue(), hot = this.driftBoost, top = this.driftTop, factor = this.driftWide / time, sec = ( v ) => v.toFixed( 1 ).replace( '.', ',' );
+			const time = this.drift, value = this.driftValue(), hot = this.driftBoost, top = this.driftTop, factor = this.driftWide / time, sec = ( v ) => v.toFixed( 1 );
 			this.drift = this.driftBoost = this.driftWide = this.driftTop = this.gap = 0;
-			if ( time > STYLE.driftMin ) this.award( ( hot >= 0.5 ? 'Nitro-' : '' ) + DRIFTS.find( ( d ) => time >= d[ 0 ] )[ 1 ], value, Math.min( 0.35, 0.02 * time ** 2 ), car, `${ sec( time ) } s quer${ hot >= 0.1 ? `, ${ sec( hot ) } s auf Nitro` : '' }, bis ${ Math.round( top ) }°${ factor >= 1.05 ? `, Winkel ×${ sec( factor ) }` : '' }`, time >= STYLE.driftCombo );
+			if ( time > STYLE.driftMin ) this.award( ( hot >= 0.5 ? 'Nitro ' : '' ) + DRIFTS.find( ( d ) => time >= d[ 0 ] )[ 1 ], value, Math.min( 0.35, 0.02 * time ** 2 ), car, `${ sec( time ) } s sideways${ hot >= 0.1 ? `, ${ sec( hot ) } s on nitro` : '' }, up to ${ Math.round( top ) }°${ factor >= 1.05 ? `, angle ×${ sec( factor ) }` : '' }`, time >= STYLE.driftCombo );
 
 		}
 
-		// Temporausch: läuft, solange das Auto schneller ist als sein Höchsttempo
+		// Speed rush: runs while the car is faster than its top speed
 		if ( ratio > STYLE.rushFrom && fresh && car.where.road ) {
 
 			this.rush += dt;
@@ -278,18 +278,18 @@ export class Style {
 			const { rush, rushPoints, rushTop } = this;
 			this.rush = this.rushPoints = this.rushTop = 0;
 			this.on( 'rushEnd' );
-			if ( rush > 0.4 ) this.award( 'Temporausch', rushPoints, Math.min( 0.2, rush * 0.07 ), car, `bis ${ Math.round( rushTop ) } km/h` );
+			if ( rush > 0.4 ) this.award( 'Speed Rush', rushPoints, Math.min( 0.2, rush * 0.07 ), car, `up to ${ Math.round( rushTop ) } km/h` );
 
 		}
 
-		// Blitzer: einmal pro Fahrt bzw. Runde
+		// Speed camera: once per run or lap
 		const traps = car.track.traps, s = car.where.s;
 		for ( let i = 0; i < traps.length; i ++ ) if ( car.where.road && ! this.traps.has( i ) && s >= traps[ i ].s && s < traps[ i ].s + 6 ) {
 
 			this.traps.add( i );
 			const kmh = Math.round( car.speed * KMH );
 			this.on( 'trap', { i, kmh } );
-			if ( ratio > 0.7 ) this.award( 'Geblitzt!', 100 + Math.max( 0, ratio - 0.8 ) * 1000, 0.08, car, `${ kmh } km/h` );
+			if ( ratio > 0.7 ) this.award( 'Flashed!', 100 + Math.max( 0, ratio - 0.8 ) * 1000, 0.08, car, `${ kmh } km/h` );
 
 		}
 

@@ -1,4 +1,4 @@
-// Vorführraum für die Fahrzeugwahl: das Auto dreht sich auf einer Tortenplatte.
+// Showroom for picking a vehicle: the car turns on a cake stand.
 import * as THREE from 'three';
 import { C } from './world.js';
 
@@ -21,7 +21,7 @@ export function buildGarage() {
 	const floor = add( new THREE.PlaneGeometry( 90, 90 ), '#5df0b0', 0, - 2.2, 0 );
 	floor.rotation.x = - Math.PI / 2;
 
-	// Tortenplatte mit Guss und Kirschen
+	// Cake with icing and cherries
 	scene.add( table );
 	add( new THREE.CylinderGeometry( 0.35, 0.9, 1.4, 12 ), C.white, 0, - 1.5, 0 );
 	add( new THREE.CylinderGeometry( 2.9, 2.7, 0.18, 24 ), C.white, 0, - 0.72, 0, table );
@@ -35,7 +35,7 @@ export function buildGarage() {
 
 	}
 
-	// Kulisse
+	// Backdrop
 	const candy = [ C.pink, C.yellow, C.blue, C.lime, C.orange ];
 	for ( let i = 0; i < 26; i ++ ) {
 
@@ -63,7 +63,7 @@ export function buildGarage() {
 			for ( const wh of model.wheels ) if ( wh.front ) wh.hub.rotation.y = Math.sin( performance.now() / 900 ) * 0.25;
 			camera.aspect = w / h;
 			camera.fov = wide ? 34 : 46;
-			// Auto in die freie Bildhälfte rücken: links neben bzw. über den Text
+			// Move the car into the free half of the picture: left of or above the text
 			if ( wide ) camera.setViewOffset( w, h, w * 0.17, h * 0.02, w, h ); else camera.setViewOffset( w, h, 0, h * 0.2, w, h );
 			camera.position.set( 0, 2.9, 10.4 );
 			camera.lookAt( 0, 0.75, 0 );

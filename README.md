@@ -1,40 +1,40 @@
 # Driftopia
 
-Ein kunterbuntes 3D-Arcade-Rennspiel im Pixel-Look, direkt im Browser. Drifte, springe und zünde Nitro auf einem Rundkurs durchs Bonbonland oder beim Bergrennen auf den Eisgipfel.
+A riotously colourful 3D arcade racer with a pixel look, right in your browser. Drift, jump and fire up the nitro on a circuit through Candyland or on the hill climb up Ice Peak.
 
-**[Jetzt spielen](https://607011.github.io/Driftopia/)**
+**[Play now](https://607011.github.io/Driftopia/)**
 
-![Der Eiswagen am Eisgipfel](docs/rennen.png)
+![The Ice Cream Truck on Ice Peak](docs/rennen.png)
 
-## Was drin ist
+## What's inside
 
-- **Sechs Fahrzeuge** mit eigenem Fahrverhalten und Klang, vom Lakritz-Muscle mit V8 bis zur vollelektrischen Formel Brause. Der Eiswagen spielt beim Nitro Musik, der Zitrusbus hupt.
-- **Fünf Strecken:** die Zuckerschleife, die Zuckerbrezel (eine Acht mit Brücke), der Eisgipfel (ein Bergrennen mit Serpentinen, Senken, Schikanen und Abgründen), Pikes Peak (das echte „Race to the Clouds“ nach GPX-Track, auf gut 3 km verkleinert, mit Tannen, Fels und Schnee statt Zucker) und die Kringelschule zum Donutüben.
-- **Zuckerpunkte** für lange Drifts (je querer, desto mehr), Sprünge und Höchsttempo, mit Combo. Jede Belohnung füllt das Nitro auf.
-- **Donut-Plätze** mit Felsen in der Mitte, von klein bis riesig: Je mehr Donuts am Stück, desto absurder die Punkte. Enge Donuts zählen bis zu dreifach, Donuts auf Nitro ebenso.
-- **Blitzer** mit Beweisfoto und Bußgeld in Lutschern.
-- **Medaillen, Zwischenzeiten und ein Geist** deiner Bestzeit.
-- **Mehrspieler** für bis zu vier am geteilten Bildschirm: Start am Gamepad drücken und mitmachen, auch mitten im Rennen. Freie Plätze fährt der Computer.
-- **Werkstatt** für Grip, Abtrieb, Federung und mehr, wirkt sofort.
+- **Six vehicles**, each with its own handling and sound, from the Licorice Muscle with its V8 to the fully electric Formula Fizz. The Ice Cream Truck plays music on nitro, the Citrus Bus honks its horn.
+- **Five tracks:** Sugar Loop, Sugar Pretzel (a figure eight with a bridge), Ice Peak (a hill climb with switchbacks, dips, chicanes and sheer drops), Pikes Peak (the real "Race to the Clouds" based on a GPX track, scaled down to just over 3 km, with firs, rock and snow instead of sugar) and Donut School for practising donuts.
+- **Sugar points** for long drifts (the more sideways, the better), jumps and top speed, with combos. Every reward tops up the nitro.
+- **Donut areas** with a rock in the middle, from small to huge: the more donuts in a row, the more absurd the points. Tight donuts count up to triple, and so do donuts on nitro.
+- **Speed cameras** with photographic evidence and fines payable in lollipops.
+- **Medals, split times and a ghost** of your best time.
+- **Multiplayer** for up to four on a split screen: press Start on a gamepad to join, even in the middle of a race. The computer drives the free seats.
+- **Garage** for grip, downforce, suspension and more, with immediate effect.
 
-![Fahrzeugwahl](docs/garage.png)
+![Choosing a vehicle](docs/garage.png)
 
-## Steuerung
+## Controls
 
-| | Tastatur | Gamepad |
+| | Keyboard | Gamepad |
 |---|---|---|
-| Lenken | ← → oder A D | linker Stick, Steuerkreuz |
-| Gas | ↑ oder W | RT (stufenlos), A |
-| Bremse, rückwärts | ↓ oder S | LT (stufenlos), X |
-| Nitro | Leertaste oder N | B, RB |
-| Zurück auf die Strecke | R | Y |
-| Neustart | Enter | Start |
-| Startbildschirm | Esc | Back |
-| Geist, Werkstatt, Ton | G, E, M | LB (Geist) |
+| Steer | ← → or A D | left stick, d-pad |
+| Throttle | ↑ or W | RT (analogue), A |
+| Brake, reverse | ↓ or S | LT (analogue), X |
+| Nitro | Space or N | B, RB |
+| Back onto the track | R | Y |
+| Restart | Enter | Start |
+| Start screen | Esc | Back |
+| Ghost, garage, sound | G, E, M | LB (ghost) |
 
-Bestzeiten, Geister und Einstellungen speichert nur dein Browser.
+Best times, ghosts and settings are stored only in your browser.
 
-## Lokal starten
+## Running locally
 
 ```sh
 git clone https://github.com/607011/Driftopia.git
@@ -42,10 +42,10 @@ cd Driftopia
 npm start        # http://localhost:8000
 ```
 
-Es gibt keinen Build-Schritt. `npm install && npm test` schickt einen Testfahrer mit allen Fahrzeugen über alle Strecken.
+There is no build step. `npm install && npm test` sends a test driver over every track with every vehicle.
 
-## Technik
+## Technology
 
-Three.js für die Grafik, crashcat für die Physik, sonst reines JavaScript. Modelle, Texturen und Klänge entstehen vollständig im Code. Die Fahrphysik baut auf [Starter Kit Racing](https://github.com/mrdoob/Starter-Kit-Racing) von mrdoob und Kenney auf. Lizenzen: [THIRD_PARTY.md](THIRD_PARTY.md).
+Three.js for graphics, crashcat for physics, plain JavaScript for everything else. Models, textures and sounds are created entirely in code. The driving physics builds on [Starter Kit Racing](https://github.com/mrdoob/Starter-Kit-Racing) by mrdoob and Kenney. Licenses: [THIRD_PARTY.md](THIRD_PARTY.md).
 
-Entstanden im Gespräch mit Claude.
+Created in conversation with Claude.

@@ -1,46 +1,46 @@
-// Streckendaten und Geometrie. Bewusst ohne Three.js und ohne Physik,
-// damit Editor und Generator später dasselbe Format benutzen können.
+// Track data and geometry. Deliberately without Three.js and without physics,
+// so that an editor and a generator can use the same format later.
 //
-// corners: [x, z, radius, höhe]  Eckpunkte in Fahrtrichtung, mit dem Radius
-//          ausgerundet. Die Höhe (Standard 0) verläuft dazwischen weich.
-// open:    true = Bergrennen von A nach B statt Rundkurs. Erste und letzte Ecke
-//          sind dann die Enden; dazu finish und splits (Zwischenzeiten).
-// rails:   nur bei offenen Strecken: Ecken mit Leitplanke außen. Sonst Abgrund!
-// mountain: Form des Bergs, an den sich die Straße schmiegt. Mit follow folgt der Berg der
-//          Strecke und fällt im Abstand von follow[ 0 ] bis follow[ 1 ] Metern ins Tal ab.
-// altitude: echte Höhe über dem Meer unten und oben, nur für die Anzeige.
-// features: Höhenprofil auf den Geraden. leg i ist die Gerade VOR Ecke i,
-//          at (0..1) die Position der Mitte bzw. bei Schanzen der Kante.
-//          dip = Senke; sie gräbt sich samt Gelände in den Berg.
-// arenas:  Donut-Plätze, sehr breite Abschnitte mit Leitplanken (siehe style.js),
-//          rock = Radius des Felsens in der Mitte, outer = Außenradius des Donuts,
-//          ease = Länge der Übergänge, icing = Farbe des Zuckergusses.
-// bridge:  Abschnitt, unter dem man durchfahren kann; die Höhe kommt von den Ecken. Der
-//          Rest der Hochstraße steht auf einem Damm. Nur ohne mountain.
-// pretzel: [ x, z ] einer Riesenbrezel als Wahrzeichen.
-// nature:  true = Tannen, Fels und Schnee statt Bonbonwelt.
-// practice: Übungsstrecke. Die Donut-Uhr startet mit jeder Serie neu, dafür zählt
-//          je Platz und Runde nur die beste Serie.
-// widths:  Abschnitte mit anderer Breite, length = Länge samt weicher Übergänge.
-// chicanes: count Blöcke abwechselnd von links und rechts, gap = freie Durchfahrt.
+// corners: [x, z, radius, height]  corner points in driving direction, rounded with the
+//          radius. The height (default 0) runs smoothly in between.
+// open:    true = hill climb from A to B instead of a circuit. The first and last corner
+//          are then the ends; add finish and splits (split times).
+// rails:   open tracks only: corners with a guard rail on the outside. Otherwise a drop!
+// mountain: shape of the mountain the road hugs. With follow, the mountain follows the
+//          track and falls away into the valley between follow[ 0 ] and follow[ 1 ] metres from it.
+// altitude: real altitude above sea level at the bottom and top, for display only.
+// features: height profile on the straights. leg i is the straight BEFORE corner i,
+//          at (0..1) the position of the middle, or of the edge for ramps.
+//          dip = hollow; it digs into the mountain together with the terrain.
+// arenas:  donut areas, very wide sections with guard rails (see style.js),
+//          rock = radius of the rock in the middle, outer = outer radius of the donut,
+//          ease = length of the transitions, icing = colour of the icing.
+// bridge:  section you can drive under; its height comes from the corners. The rest
+//          of the elevated road stands on an embankment. Only without mountain.
+// pretzel: [ x, z ] of a giant pretzel as a landmark.
+// nature:  true = firs, rock and snow instead of the candy world.
+// practice: practice track. The donut clock restarts with every series, but only the
+//          best series per area and lap counts.
+// widths:  sections with a different width, length = length including soft transitions.
+// chicanes: count blocks alternating from left and right, gap = clear passage.
 export const TRACKS = {
 	zuckerschleife: {
-		name: 'Zuckerschleife',
-		text: 'Schneller Rundkurs mit Schanze und Haarnadel',
-		medals: [ 45, 49, 56 ],   // Gold, Silber, Bronze in Sekunden
+		name: 'Sugar Loop',
+		text: 'Fast circuit with a ramp and a hairpin',
+		medals: [ 45, 49, 56 ],   // gold, silver, bronze in seconds
 		width: 10,
 		start: { leg: 0, at: 0.2 },
-		traps: [ { leg: 0, at: 0.93 }, { leg: 8, at: 0.94 } ],   // Blitzer
+		traps: [ { leg: 0, at: 0.93 }, { leg: 8, at: 0.94 } ],   // speed cameras
 		corners: [
-			[ 95, 0, 28 ],     // schnelle Rechts
-			[ 95, 72, 15 ],    // mittlere Rechts
-			[ 40, 72, 12 ],    // enge Rechts
-			[ 40, 34, 11 ],    // enge Links
-			[ - 26, 34, 8 ],   // Haarnadel, Teil 1
-			[ - 26, 50, 8 ],   // Haarnadel, Teil 2
+			[ 95, 0, 28 ],     // fast right
+			[ 95, 72, 15 ],    // medium right
+			[ 40, 72, 12 ],    // tight right
+			[ 40, 34, 11 ],    // tight left
+			[ - 26, 34, 8 ],   // hairpin, part 1
+			[ - 26, 50, 8 ],   // hairpin, part 2
 			[ 6, 50, 10 ],
 			[ 6, 108, 16 ],
-			[ - 95, 96, 38 ],  // langer Bogen
+			[ - 95, 96, 38 ],  // long bend
 			[ - 95, 0, 30 ],
 		],
 		features: [
@@ -51,62 +51,62 @@ export const TRACKS = {
 		],
 	},
 	eisgipfel: {
-		name: 'Eisgipfel',
-		text: 'Bergrennen mit Abgründen, Senken und Schikanen',
+		name: 'Ice Peak',
+		text: 'Hill climb with sheer drops, dips and chicanes',
 		medals: [ 148, 165, 195 ],
-		rev: 5,   // bei Streckenänderungen erhöhen: alte Bestzeiten gelten dann nicht mehr
+		rev: 5,   // increase when the track changes: old best times are then void
 		open: true,
 		width: 9.5,
 		start: { leg: 1, at: 0.08 },
 		splits: [ { leg: 9, at: 0.1 }, { leg: 17, at: 0.5 }, { leg: 26, at: 0.5 }, { leg: 31, at: 0.2 }, { leg: 41, at: 0.05 } ],
 		finish: { leg: 44, at: 0.78 },
-		traps: [ { leg: 11, at: 0.46 }, { leg: 27, at: 0.47 }, { leg: 39, at: 0.5 }, { leg: 42, at: 0.05 } ],   // Blitzer
+		traps: [ { leg: 11, at: 0.46 }, { leg: 27, at: 0.47 }, { leg: 39, at: 0.5 }, { leg: 42, at: 0.05 } ],   // speed cameras
 		corners: [
-			[ - 115, - 60, 0, 0 ],   // Start im Lutscherwald
+			[ - 115, - 60, 0, 0 ],   // start in the lollipop forest
 			[ 70, - 62, 16, 6 ],
 			[ 70, - 24, 16, 11 ],
-			[ 30, - 26, 17, 14 ],   // S-Kurve im Lutscherwald
+			[ 30, - 26, 17, 14 ],   // S-bend in the lollipop forest
 			[ 13.75, - 4, 17, 17 ],
 			[ - 17.5, - 4, 17, 20 ],
 			[ - 33.75, - 26, 17, 23 ],
-			[ - 86.25, - 22, 11, 30 ],   // Haarnadel
+			[ - 86.25, - 22, 11, 30 ],   // hairpin
 			[ - 86.25, 6, 11, 33 ],
 			[ - 50, 10, 30, 38 ],
 			[ - 10, 26, 30, 45 ],
-			[ 83.75, 30, 10, 57 ],   // große Senke, dann Haarnadel ohne Leitplanke
+			[ 83.75, 30, 10, 57 ],   // big dip, then a hairpin without a guard rail
 			[ 83.75, 54, 10, 60.5 ],
-			[ 43.75, 54, 18, 66 ],   // S-Kurve im Minzeis
+			[ 43.75, 54, 18, 66 ],   // S-bend in the mint ice
 			[ 27.5, 77, 18, 72 ],
 			[ - 3.75, 77, 18, 77 ],
 			[ - 20, 56, 18, 82 ],
-			[ - 38, 57, 8, 85 ],   // Bushaltestellen-Schikane: kurz raus und wieder rein
+			[ - 38, 57, 8, 85 ],   // bus stop chicane: quickly out and back in
 			[ - 45, 66, 8, 86.5 ],
 			[ - 60, 66, 8, 88 ],
 			[ - 67, 59, 8, 89 ],
-			[ - 86, 60, 10, 92 ],   // Haarnadel
+			[ - 86, 60, 10, 92 ],   // hairpin
 			[ - 86, 84, 10, 95.5 ],
 			[ - 50, 88, 25, 100 ],
 			[ - 20, 104, 25, 107 ],
-			[ 83.75, 108, 10, 147 ],   // Steilwand, oben keine Leitplanke
+			[ 83.75, 108, 10, 147 ],   // steep wall, no guard rail at the top
 			[ 83.75, 133, 10, 150 ],
-			[ - 10, 130, 20, 157 ],   // zweite Senke
+			[ - 10, 130, 20, 157 ],   // second dip
 			[ - 30, 151, 20, 162 ],
-			[ - 83.75, 147, 11, 171 ],   // Haarnadel
+			[ - 83.75, 147, 11, 171 ],   // hairpin
 			[ - 83.75, 173, 11, 175 ],
-			[ - 43.75, 173, 17, 180 ],   // S-Kurve im Schnee
+			[ - 43.75, 173, 17, 180 ],   // S-bend in the snow
 			[ - 27.5, 194, 17, 185 ],
 			[ 3.75, 194, 17, 190 ],
 			[ 20, 173, 17, 195 ],
 			[ 76.25, 173, 14, 205 ],
 			[ 76.25, 217, 14, 212 ],
-			[ 58, 217, 10, 212.5 ],    // Donut-Platz: eben, deshalb zwei Punkte gleicher Höhe
+			[ 58, 217, 10, 212.5 ],    // donut area: level, hence two points of equal height
 			[ 8, 217, 10, 212.5 ],
-			[ - 62, 217, 16, 224 ],    // Vorgipfel
+			[ - 62, 217, 16, 224 ],    // foresummit
 			[ - 62, 252, 16, 226 ],
-			[ 22, 258, 70, 205 ],      // langes Gefälle
-			[ 135, 250, 15, 176 ],     // Schikane, dann enge Kehre im Tal
+			[ 22, 258, 70, 205 ],      // long descent
+			[ 135, 250, 15, 176 ],     // chicane, then a tight switchback in the valley
 			[ 135, 287, 15, 179 ],
-			[ - 62, 287, 0, 242 ],     // Schlussanstieg zum Gipfel
+			[ - 62, 287, 0, 242 ],     // final climb to the summit
 		],
 		rails: [ 1, 2, 7, 8, 17, 18, 19, 20, 21, 22, 29, 30, 42 ],
 		features: [
@@ -120,34 +120,34 @@ export const TRACKS = {
 		chicanes: [
 			{ leg: 1, at: 0.76, count: 3, spacing: 19, gap: 6 },
 			{ leg: 25, at: 0.42, count: 3, spacing: 20, gap: 6.2 },
-			{ leg: 42, at: 0.68, count: 3, spacing: 21, gap: 6.2 },   // am Ende des Gefälles
+			{ leg: 42, at: 0.68, count: 3, spacing: 21, gap: 6.2 },   // at the end of the descent
 		],
 		widths: [
-			{ leg: 1, at: 0.76, width: 13, length: 78 },     // Platz für die Schikane
-			{ leg: 11, at: 0.42, width: 6.4, length: 64 },   // Nadelöhr in der Senke
-			{ leg: 12, at: 0.5, width: 13, length: 54 },     // breite Haarnadel
+			{ leg: 1, at: 0.76, width: 13, length: 78 },     // room for the chicane
+			{ leg: 11, at: 0.42, width: 6.4, length: 64 },   // bottleneck in the dip
+			{ leg: 12, at: 0.5, width: 13, length: 54 },     // wide hairpin
 			{ leg: 25, at: 0.42, width: 13.5, length: 84 },
-			{ leg: 27, at: 0.42, width: 13, length: 70 },    // Schanzentisch nach der zweiten Senke
-			{ leg: 33, at: 0.5, width: 6.6, length: 74 },    // schmales S im Schnee
+			{ leg: 27, at: 0.42, width: 13, length: 70 },    // jump table after the second dip
+			{ leg: 33, at: 0.5, width: 6.6, length: 74 },    // narrow S in the snow
 			{ leg: 42, at: 0.68, width: 13.5, length: 90 },
-			{ leg: 44, at: 0.84, width: 14, length: 90 },    // Zielplateau
+			{ leg: 44, at: 0.84, width: 14, length: 90 },    // finish plateau
 		],
 		arenas: [ { leg: 38, at: 0.5, width: 35, length: 56, rock: 3, outer: 15 } ],
 		mountain: { height: 244, z0: - 40, z1: 290, side: [ 92, 150 ], back: [ 308, 380 ] },
 	},
 	pikespeak: {
 		name: 'Pikes Peak',
-		text: 'Das Rennen zu den Wolken: echter Kurs, echte Tannen, kaum Leitplanken',
+		text: 'The race to the clouds: real course, real firs, hardly any guard rails',
 		nature: true,
 		medals: [ 212, 238, 280 ],
 		open: true,
 		width: 9.5,
 		altitude: [ 2857, 4301 ],
 		start: { leg: 1, at: 0.4 },
-		splits: [ { leg: 55, at: 0.5 }, { leg: 105, at: 0.5 }, { leg: 141, at: 0.1 }, { leg: 174, at: 0.5 } ],   // 2 und 3: Glen Cove, Devil's Playground
+		splits: [ { leg: 55, at: 0.5 }, { leg: 105, at: 0.5 }, { leg: 141, at: 0.1 }, { leg: 174, at: 0.5 } ],   // 2 and 3: Glen Cove, Devil's Playground
 		finish: { leg: 208, at: 0.3 },
-		traps: [ { leg: 60, at: 0.05 }, { leg: 94, at: 0.6 }, { leg: 126, at: 0.5 }, { leg: 158, at: 0.5 } ],   // Blitzer
-		// Aus dem GPX-Track des echten Bergrennens, siehe tools/gpx2track.mjs. Start und Ziel von Hand verlängert.
+		traps: [ { leg: 60, at: 0.05 }, { leg: 94, at: 0.6 }, { leg: 126, at: 0.5 }, { leg: 158, at: 0.5 } ],   // speed cameras
+		// From the GPX track of the real hill climb, see tools/gpx2track.mjs. Start and finish extended by hand.
 		corners: [
 			[ 38, 8, 0, 0 ], [ - 28.3, 2.9, 26.6, 0.8 ], [ - 37.2, 2.7, 24.7, 1 ], [ - 59.6, - 5.9, 50, 1.9 ], [ - 77.6, - 16.6, 13.1, 2.6 ], [ - 81, - 21.5, 18.3, 2.7 ],
 			[ - 82.7, - 27.3, 23.3, 2.8 ], [ - 83.6, - 45.2, 28.7, 3 ], [ - 81.4, - 53.9, 48.4, 3.1 ], [ - 71.4, - 75.7, 45.2, 3 ], [ - 69.4, - 87.5, 20.2, 3 ], [ - 71.5, - 96.2, 30.6, 3.1 ],
@@ -196,26 +196,26 @@ export const TRACKS = {
 		],
 		chicanes: [ { leg: 194, at: 0.55, count: 3, spacing: 20, gap: 6.2 } ],
 		widths: [
-			{ leg: 141, at: 0.5, width: 6.8, length: 50 },   // Nadelöhr in der Senke
+			{ leg: 141, at: 0.5, width: 6.8, length: 50 },   // bottleneck in the dip
 			{ leg: 194, at: 0.55, width: 13.5, length: 84 },
-			{ leg: 208, at: 0.6, width: 14, length: 60 },    // Gipfelplateau
+			{ leg: 208, at: 0.6, width: 14, length: 60 },    // summit plateau
 		],
 		mountain: { height: 300, follow: [ 70, 190 ] },
 	},
 	zuckerbrezel: {
-		name: 'Zuckerbrezel',
-		text: 'Eine Acht mit Brücke: erst unten durch, dann oben drüber',
+		name: 'Sugar Pretzel',
+		text: 'A figure eight with a bridge: first under it, then over it',
 		medals: [ 39.5, 43, 49 ],
 		width: 11,
 		start: { leg: 0, at: 0.17 },
 		traps: [ { leg: 0, at: 0.88 } ],
 		corners: [
-			[ 66, 44, 20, 0 ],       // unten durch, dann rechte Schleife hinauf
+			[ 66, 44, 20, 0 ],       // under the bridge, then up the right-hand loop
 			[ 116, 40, 16, 1.6 ],
 			[ 122, - 40, 18, 5.4 ],
-			[ 66, - 44, 18, 7 ],     // oben: Brücke
+			[ 66, - 44, 18, 7 ],     // at the top: bridge
 			[ - 66, 44, 20, 7 ],
-			[ - 122, 40, 16, 5.4 ],  // linke Schleife hinunter
+			[ - 122, 40, 16, 5.4 ],  // down the left-hand loop
 			[ - 116, - 40, 16, 1.4 ],
 			[ - 66, - 44, 18, 0 ],
 		],
@@ -227,8 +227,8 @@ export const TRACKS = {
 		pretzel: [ 88, 0 ],
 	},
 	kringelschule: {
-		name: 'Kringelschule',
-		text: 'Kurze Übungsrunde mit drei Donut-Plätzen: klein, mittel, riesig',
+		name: 'Donut School',
+		text: 'Short practice lap with three donut areas: small, medium, huge',
 		medals: [ 22.5, 24.5, 28 ],
 		practice: true,
 		width: 10,
@@ -255,7 +255,7 @@ export function buildTrack( def ) {
 	const n = def.corners.length;
 	const half = def.width / 2, open = !! def.open;
 
-	// 1. Ecken ausrunden
+	// 1. Round the corners
 	const C = def.corners.map( ( [ x, z, r, h = 0 ], i ) => {
 
 		if ( open && ( i === 0 || i === n - 1 ) ) {
@@ -274,7 +274,7 @@ export function buildTrack( def ) {
 
 	} );
 
-	// 2. Geraden und Bögen aneinanderhängen
+	// 2. Chain straights and arcs together
 	const pieces = [], legs = [], arcs = [], knots = [];
 	let s = 0;
 
@@ -283,7 +283,7 @@ export function buildTrack( def ) {
 		if ( open && i === 0 ) { legs.push( { s: 0, len: 0 } ); arcs.push( [ 0, 0 ] ); knots.push( [ 0, c.h ] ); return; }
 		const p = C[ ( i + n - 1 ) % n ];
 		const len = Math.hypot( c.x - p.x, c.z - p.z ) - p.cut - c.cut;
-		if ( len < - 0.01 ) throw new Error( `Gerade ${ i } ist zu kurz für die Radien` );
+		if ( len < - 0.01 ) throw new Error( `Straight ${ i } is too short for the radii` );
 
 		const sin = Math.sin( c.inYaw ), cos = Math.cos( c.inYaw );
 		legs.push( { s, len } );
@@ -309,7 +309,7 @@ export function buildTrack( def ) {
 
 	} );
 
-	// Grundhöhe: monotone kubische Kurve durch die Eckenhöhen, ohne Überschwinger
+	// Base height: monotone cubic curve through the corner heights, without overshoot
 	const rise = knots.some( ( k ) => k[ 1 ] !== 0 );
 	if ( ! open ) { const [ a, b ] = [ knots[ 0 ], knots[ n - 1 ] ]; knots.unshift( [ b[ 0 ] - length, b[ 1 ] ] ); knots.push( [ a[ 0 ] + length, a[ 1 ] ] ); }
 	const sec = knots.slice( 1 ).map( ( k, i ) => ( k[ 1 ] - knots[ i ][ 1 ] ) / ( k[ 0 ] - knots[ i ][ 0 ] ) );
@@ -322,7 +322,7 @@ export function buildTrack( def ) {
 
 	const dips = features.filter( ( f ) => f.type === 'dip' ), bumps = features.filter( ( f ) => f.type !== 'dip' );
 
-	function base( s ) {   // [ Höhe, Steigung ] samt Senken
+	function base( s ) {   // [ height, slope ] including dips
 
 		const r = grade( s );
 		for ( const f of dips ) if ( s > f.s0 && s < f.s1 ) {
@@ -366,7 +366,7 @@ export function buildTrack( def ) {
 
 	}
 
-	function slopeAt( s ) {   // exakte Ableitung, damit Schanzenkanten sauber bleiben
+	function slopeAt( s ) {   // exact derivative, so that ramp edges stay clean
 
 		let k = base( s )[ 1 ];
 		for ( const f of bumps ) {
@@ -394,7 +394,7 @@ export function buildTrack( def ) {
 
 	}
 
-	// Halbe Fahrbahnbreite an der Stelle s
+	// Half the road width at position s
 	const widths = [ ...( def.widths || [] ), ...( def.arenas || [] ) ].map( ( w ) => ( { d: ( w.width - def.width ) / 2, c: onLeg( w ), l: w.length / 2, ease: w.ease || 14 } ) );
 	function halfAt( s ) {
 
@@ -410,7 +410,7 @@ export function buildTrack( def ) {
 
 	}
 
-	// 3. Abtasten. An Schanzenkanten doppelt, damit eine echte Kante entsteht.
+	// 3. Sampling. Twice at ramp edges, to create a real edge.
 	const stops = [];
 	const count = Math.round( length / STEP );
 	for ( let i = 0; i < count + open; i ++ ) stops.push( i * length / count );
@@ -418,8 +418,8 @@ export function buildTrack( def ) {
 	stops.sort( ( a, b ) => a - b );
 	const samples = stops.map( ( s ) => Object.assign( at( s ), { h: halfAt( s ) } ) );
 
-	// Nächste Stelle auf der Mittellinie. hint = letzter Index: nur in der Nähe suchen,
-	// damit man an der Haarnadel nicht auf die Nachbarspur springt.
+	// Nearest point on the centre line. hint = last index: only search nearby,
+	// so that hairpins do not make you jump to the neighbouring lane.
 	function locate( x, z, hint = - 1 ) {
 
 		const N = samples.length;
@@ -437,21 +437,21 @@ export function buildTrack( def ) {
 		const p = samples[ best ];
 		const dx = x - p.x, dz = z - p.z;
 		const along = dx * Math.sin( p.yaw ) + dz * Math.cos( p.yaw );
-		const side = - dx * Math.cos( p.yaw ) + dz * Math.sin( p.yaw );   // rechts positiv
+		const side = - dx * Math.cos( p.yaw ) + dz * Math.sin( p.yaw );   // right is positive
 		const s = open ? Math.min( length, Math.max( 0, p.s + along ) ) : ( p.s + along + length ) % length;
 		return { index: best, s, side, half: halfAt( s ), y: heightAt( s ), yaw: p.yaw, slope: slopeAt( s ), road: true };
 
 	}
 
-	// Abtastpunkt zu einer Stelle s, als hint für locate: An Brücken liegen zwei übereinander
+	// Sample at a position s, as a hint for locate: at bridges two lie on top of each other
 	const indexAt = ( s ) => { const i = samples.findIndex( ( p ) => p.s >= s ); return i < 0 ? samples.length - 1 : i; };
 
-	// 4. Gelände: an der Straße auf Straßenhöhe, weiter weg die Bergform. Zwischen
-	// zwei Serpentinen entsteht so von selbst eine Wand bzw. ein Abhang.
+	// 4. Terrain: at road height next to the road, the mountain shape further away. Between
+	// two switchbacks this naturally creates a wall or a slope.
 	const smooth = ( a, b, v ) => { const u = Math.min( 1, Math.max( 0, ( v - a ) / ( b - a ) ) ); return u * u * ( 3 - 2 * u ); };
 	const GROUND = - 0.3, SHOULDER = 2.8, GROUP = 24;
 
-	// Berg entlang der Strecke: grober Verlauf alle 20 m, dazu je Abschnitt ein Kasten
+	// Mountain along the track: rough course every 20 m, plus one box per section
 	const follow = def.mountain?.follow, spine = [], boxes = [];
 	if ( follow ) {
 
@@ -459,7 +459,7 @@ export function buildTrack( def ) {
 
 			const l = samples.slice( Math.max( 0, i - 60 ), i + 61 ), avg = ( k ) => l.reduce( ( a, p ) => a + p[ k ], 0 ) / l.length;
 			const a = l[ 0 ], b = l.at( - 1 ), yaw = Math.atan2( b.x - a.x, b.z - a.z );
-			// tilt: mal liegt der Hang links, mal rechts
+			// tilt: the slope is on the left at times, on the right at others
 			spine.push( { x: avg( 'x' ), z: avg( 'z' ), b: avg( 'b' ), sin: Math.sin( yaw ), cos: Math.cos( yaw ), tilt: Math.sin( i / 170 ) } );
 
 		}
@@ -504,13 +504,13 @@ export function buildTrack( def ) {
 
 	}
 
-	function terrain( x, z ) {   // [ Höhe, Abstand zum Fahrbahnrand ]
+	function terrain( x, z ) {   // [ height, distance to the road edge ]
 
 		if ( ! def.mountain ) return [ GROUND, 99 ];
 		let w = 1 / 216, h = mountain( x, z ) * w, near = Infinity;
 		for ( let g = 0; g < samples.length; g += GROUP ) {
 
-			if ( follow && apart( boxes[ g / GROUP ], x, z ) > 70 ) continue;   // zählt so weit weg nicht mehr
+			if ( follow && apart( boxes[ g / GROUP ], x, z ) > 70 ) continue;   // does not count any more this far away
 			let bd = Infinity, best = null, at = 0;
 			for ( let i = g, e = Math.min( g + GROUP, samples.length ); i < e; i ++ ) {
 
@@ -519,8 +519,8 @@ export function buildTrack( def ) {
 
 			}
 
-			// Nur echte Nahpunkte zählen, nicht das Ende eines Abschnitts,
-			// dessen Nachbarabschnitt näher liegt
+			// Only count genuine nearest points, not the end of a section
+			// whose neighbouring section is closer
 			const q = samples[ at === g ? g - 1 : at + 1 ];
 			if ( q && ( at === g || at === g + GROUP - 1 ) && ( q.x - x ) ** 2 + ( q.z - z ) ** 2 < bd ) continue;
 
@@ -536,8 +536,8 @@ export function buildTrack( def ) {
 
 	}
 
-	// Untergrund für die Physik: Fahrbahn oder Gelände. yaw/slope = Richtung und
-	// Stärke des steilsten Anstiegs.
+	// Ground for the physics: road or terrain. yaw/slope = direction and
+	// strength of the steepest ascent.
 	function ground( x, z, hint ) {
 
 		const g = locate( x, z, hint );
@@ -558,7 +558,7 @@ export function buildTrack( def ) {
 
 	const bridge = def.bridge ? { s0: onLeg( def.bridge ) - def.bridge.length / 2, s1: onLeg( def.bridge ) + def.bridge.length / 2 } : null;
 
-	// Schikanenblöcke
+	// Chicane blocks
 	const blocks = [], zones = [];
 	for ( const c of def.chicanes || [] ) {
 
@@ -576,7 +576,7 @@ export function buildTrack( def ) {
 
 	const traps = ( def.traps || [] ).map( ( t ) => { const s = onLeg( t ); return { s, h: halfAt( s ), ...at( s ) }; } );
 
-	// Leitplanken: Rundkurse überall, Bergrennen nur an den genannten Ecken und am Ziel
+	// Guard rails: everywhere on circuits, on hill climbs only at the listed corners and at the finish
 	const finishS = open ? onLeg( def.finish ) : null;
 	function hasWall( p, side ) {
 
@@ -593,5 +593,5 @@ export function buildTrack( def ) {
 
 }
 
-// Punkt seitlich der Mittellinie, rechts positiv
+// Point beside the centre line, right is positive
 export const offset = ( p, d ) => [ p.x - Math.cos( p.yaw ) * d, p.z + Math.sin( p.yaw ) * d ];

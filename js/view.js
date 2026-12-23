@@ -1,5 +1,5 @@
-// Darstellung eines fahrenden Autos: Lage, Räder, Flammen, Reifenspuren und die
-// Verfolgerkamera. Für Einzel- und Mehrspieler.
+// Displays a moving car: pose, wheels, flames, tyre marks and the
+// chase camera. For single player and multiplayer.
 import * as THREE from 'three';
 import { STEP } from './car.js';
 
@@ -7,13 +7,13 @@ const up = new THREE.Vector3(), fwd = new THREE.Vector3(), right = new THREE.Vec
 const wrap = ( a ) => Math.atan2( Math.sin( a ), Math.cos( a ) );
 const ease = ( k, dt ) => 1 - Math.exp( - k * dt );
 
-// Modell zwischen zwei Rechenschritten einpassen (t = 0..1). Rückgabe: Ort und Blickrichtung
+// Fit the model between two physics steps (t = 0..1). Returns position and heading
 export function pose( car, model, springs, dt, t, snap ) {
 
 	const p = car.prev, x = p.x + ( car.x - p.x ) * t, y = p.y + ( car.y - p.y ) * t - 0.5, z = p.z + ( car.z - p.z ) * t;
 	const yaw = p.yaw + ( car.yaw - p.yaw ) * t, w = car.where;
 
-	// Neigung: am Boden wie die Fahrbahn, in der Luft entlang der Flugbahn
+	// Tilt: like the road when on the ground, along the flight path in the air
 	const slope = car.grounded ? Math.min( 1.5, w.slope ) : 0.5 * car.vy / Math.max( 6, car.speed );
 	const dir = car.grounded ? w.yaw : yaw;
 	up.set( - Math.sin( dir ) * slope, 1, - Math.cos( dir ) * slope ).normalize();
@@ -24,7 +24,7 @@ export function pose( car, model, springs, dt, t, snap ) {
 	if ( snap ) model.root.quaternion.copy( quat ); else model.root.quaternion.slerp( quat, ease( 14, dt ) );
 	model.root.position.set( x, y, z );
 
-	// Karosserie hängt an den Federn, Räder bleiben am Boden
+	// The body hangs on the springs, the wheels stay on the ground
 	const b = model.body;
 	b.rotation.set( springs.pitch, 0, springs.roll );
 	b.position.y = springs.y;
@@ -42,7 +42,7 @@ export function pose( car, model, springs, dt, t, snap ) {
 
 }
 
-// Verfolgerkamera: schaut zwischen Fahrzeugnase und Fahrtrichtung. snap = beim nächsten Bild springen
+// Chase camera: looks between the car's nose and its direction of travel. snap = jump on the next frame
 export class Chase {
 
 	constructor( camera ) { Object.assign( this, { camera, snap: true, yaw: 0, y: 0, fov: 60, tilt: 0, calm: 0 } ); }
@@ -51,12 +51,12 @@ export class Chase {
 
 		const camera = this.camera, w = car.where, target = yaw - car.skid * 0.45;
 		if ( this.snap ) { this.yaw = target; this.y = y; }
-		// Beim Donutfahren hält die Kamera still und rückt ab, sonst wird einem schwindelig
+		// During donuts the camera keeps still and backs off, otherwise you get dizzy
 		this.calm += ( ( style.spin > 2.2 && style.orbit < style.spin * 0.6 ? 1 : 0 ) - this.calm ) * ease( 3, dt );
 		this.yaw += wrap( target - this.yaw ) * ease( 5 * ( 1 - this.calm ) ** 2, dt );
 		this.y += ( y - this.y ) * ease( car.grounded ? 9 : 4, dt );
 		const pace = Math.min( 1, car.speed / 20 ), dist = 6.2 + pace * 0.8 + this.calm * 5;
-		if ( car.falling ) camera.lookAt( x, y, z );   // beim Absturz oben stehen bleiben und hinterherschauen
+		if ( car.falling ) camera.lookAt( x, y, z );   // on a fall, stay at the top and watch the car go
 		else {
 
 			const cx = x - Math.sin( this.yaw ) * dist, cz = z - Math.cos( this.yaw ) * dist;
@@ -76,7 +76,7 @@ export class Chase {
 
 }
 
-// Reifenspuren und Zuckerstaub, einmal je Rechenschritt
+// Tyre marks and sugar dust, once per physics step
 export function trails( car, model, fx ) {
 
 	const sliding = car.grounded && car.where.road && Math.abs( car.skid ) > 0.38 && car.speed > 5;

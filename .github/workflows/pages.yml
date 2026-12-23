@@ -8,14 +8,14 @@ on:
 permissions:
   contents: read
 
-# Laufende Auslieferung nicht abbrechen, von wartenden zählt nur die neueste
+# Do not cancel a running deployment; of those waiting, only the latest counts
 concurrency:
   group: pages
   cancel-in-progress: false
 
 jobs:
   test:
-    name: Testfahrt
+    name: Test drive
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -28,7 +28,7 @@ jobs:
       - run: npm test
 
   deploy:
-    name: Ausliefern
+    name: Deploy
     needs: test
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -41,7 +41,7 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v7
-      - name: Spiel zusammenstellen
+      - name: Assemble the game
         run: |
           mkdir _site
           cp -r index.html js vendor THIRD_PARTY.md _site/

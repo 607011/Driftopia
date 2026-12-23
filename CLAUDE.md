@@ -1,58 +1,59 @@
 # Driftopia
 
-3D-Arcade-Rennspiel für den Browser: Three.js für die Grafik, crashcat für die Physik, sonst reines JavaScript. Kein Build-Schritt: Jeder Push auf `main` liefert nach bestandener Testfahrt `index.html`, `js/` und `vendor/` auf GitHub Pages aus (`.github/workflows/pages.yml`). Neue Dateien außerhalb davon dort ergänzen.
+3D arcade racer for the browser: Three.js for graphics, crashcat for physics, plain JavaScript for everything else. No build step: once the test drive has passed, every push to `main` deploys `index.html`, `js/` and `vendor/` to GitHub Pages (`.github/workflows/pages.yml`). Add new files outside of these there.
 
-## Befehle
+## Commands
 
-- `npm start`: lokaler Server auf http://localhost:8000 (Module laden nicht über `file://`)
-- `npm install && npm test`: Testfahrer fährt alle Fahrzeuge auf allen Strecken, ohne Browser. Nach jeder Änderung an Strecke, Physik oder Fahrwerten ausführen. Nur einzelne Strecken: `npm test -- pikespeak eisgipfel`.
-- `node tools/gpx2track.mjs datei.gpx [Maßstab] [Höhe in m] [Kurven]`: macht aus einem GPX-Track eine Eckenliste für `js/track.js` (Pikes Peak: `5 300 1.6`, Start und Ziel danach von Hand verlängert).
+- `npm start`: local server at http://localhost:8000 (modules do not load via `file://`)
+- `npm install && npm test`: a test driver drives every vehicle on every track, without a browser. Run after every change to tracks, physics or driving values. Individual tracks only: `npm test -- pikespeak eisgipfel`.
+- `node tools/gpx2track.mjs file.gpx [scale] [height in m] [curves]`: turns a GPX track into a corner list for `js/track.js` (Pikes Peak: `5 300 1.6`, with start and finish then extended by hand).
 
-## Aufbau
+## Structure
 
-| Datei | Aufgabe |
+| File | Purpose |
 |---|---|
-| `js/track.js` | Streckendaten (`TRACKS`) und Geometrie, ohne Three.js und ohne Physik |
-| `js/car.js` | Fahrphysik: eine rollende Kugel, fester Schritt von 1/60 s |
-| `js/setup.js` | Grundwerte (`TUNING`), Voreinstellungen, Werkstattregler, sichtbare Federung |
-| `js/cars.js` | Fahrzeuge: Fahrwerte, Klang, Medaillenfaktor, Karosserie, Bremsleuchten |
-| `js/style.js` | Zuckerpunkte: Drifts, Sprünge, Temporausch, Blitzer, Combo, Strafen |
-| `js/world.js` | Sichtbare Welt: Strecke, Gelände, Landschaft, Blitzer, Partikel |
-| `js/garage.js` | Drehteller auf dem Startbildschirm |
-| `js/sound.js` | Alle Klänge, komplett synthetisch |
-| `js/view.js` | Auto im Bild: Lage, Spuren, Verfolgerkamera; für Einzel- und Mehrspieler |
-| `js/driver.js` | Computerfahrer, auch als Testfahrer |
-| `js/race.js` | Mehrspieler-Rennen ohne Grafik: Aufstellung, Rempeln, Platzierung |
-| `js/versus.js` | Mehrspieler: Beitreten, geteiltes Bild, Anzeige |
-| `js/input.js` | Tastatur und Gamepad, für Rennen und Menü |
-| `js/main.js` | Schleife, Kamera, Zeitnahme, Geist, Werkstatt, Startbildschirm, Blitzerfoto |
-| `vendor/` | Bibliotheken und Schrift, unverändert. Nichts von fremden Servern laden. |
+| `js/track.js` | Track data (`TRACKS`) and geometry, without Three.js and without physics |
+| `js/car.js` | Driving physics: a rolling ball, fixed step of 1/60 s |
+| `js/setup.js` | Base values (`TUNING`), presets, garage sliders, visible suspension |
+| `js/cars.js` | Vehicles: driving values, sound, medal factor, bodywork, brake lights |
+| `js/style.js` | Sugar points: drifts, jumps, speed rush, speed cameras, combo, penalties |
+| `js/world.js` | Visible world: track, terrain, landscape, speed cameras, particles |
+| `js/garage.js` | Turntable on the start screen |
+| `js/sound.js` | All sounds, fully synthetic |
+| `js/view.js` | The car on screen: pose, marks, chase camera; for single player and multiplayer |
+| `js/driver.js` | Computer driver, also used as the test driver |
+| `js/race.js` | Multiplayer race without graphics: grid, bumping, placing |
+| `js/versus.js` | Multiplayer: joining, split screen, display |
+| `js/input.js` | Keyboard and gamepad, for racing and menus |
+| `js/main.js` | Loop, camera, timing, ghost, garage, start screen, speed camera photo |
+| `vendor/` | Libraries and font, unmodified. Do not load anything from third-party servers. |
 
-## Streckenformat
+## Track format
 
-`corners: [x, z, radius, höhe]` sind Eckpunkte, die mit dem Radius ausgerundet werden. Rundkurse schließen sich von selbst, `open: true` macht ein Bergrennen. `leg i` ist die Gerade vor Ecke i, `at` (0 bis 1) die Stelle darauf. So werden `features` (ramp, hill, dip), `widths`, `chicanes`, `splits`, `traps`, `bridge`, `arenas` (Donut-Plätze mit Felsen, Innen- und Außenradius), `start` und `finish` platziert. Das Gelände schmiegt sich automatisch an die Straße. Mit `mountain.follow` folgt der Berg einer langen Strecke, sonst ist er ein Kegelstumpf um die Mitte (x = 0).
+`corners: [x, z, radius, height]` are corner points that get rounded with the radius. Circuits close by themselves, `open: true` makes a hill climb. `leg i` is the straight before corner i, `at` (0 to 1) the position on it. This is how `features` (ramp, hill, dip), `widths`, `chicanes`, `splits`, `traps`, `bridge`, `arenas` (donut areas with rocks, inner and outer radius), `start` and `finish` are placed. The terrain hugs the road automatically. With `mountain.follow` the mountain follows a long track, otherwise it is a truncated cone around the centre (x = 0).
 
-Ändert sich der Verlauf einer Strecke, `rev` erhöhen: Bestzeiten und Geister gelten dann nicht mehr.
+If the course of a track changes, increase `rev`: best times and ghosts are then void.
 
-## Fallstricke
+## Pitfalls
 
-- **Boden:** Eine einzige glatte Platte wird jeden Schritt unter die Kugel geschoben. Kein Dreiecksnetz verwenden, die Kugel hüpft dort an jeder Naht.
-- **Leitplanken:** Gleiches Prinzip, je Seite eine glatte Platte neben dem Auto. Nicht aus Einzelstücken bauen, sonst gibt es an jeder Naht einen Schlag zur Seite.
-- **Grip und Tempo:** `grip` ist die Drehdämpfung der Kugel. Der Antrieb wird mitskaliert, damit das Höchsttempo gleich bleibt. `friction` wirkt erst ab etwa 1 abwärts.
-- **`maxAngularVelocity`** muss hoch gesetzt bleiben, sonst ist bei gut 200 km/h Schluss.
-- **Mehrspieler:** Jedes Auto hat seine eigene Physikwelt und eigene Fahrwerte (`car.tuning`). Autos stoßen sich nur über `Race.bump` und `car.nudge`. `TUNING` gilt nur im Einzelspiel.
-- **`track.locate`** sucht mit `hint` nur in der Nähe, damit man an Haarnadeln nicht auf die Nachbarspur und an Brücken nicht auf die andere Ebene springt. Beim Versetzen `track.indexAt( s )` als `hint` nehmen.
-- **Speicherschlüssel** (`recordKey` in `main.js`): Strecke, `rev`, Fahrzeug, Setup. Buggy und Setup „Serie“ haben absichtlich keinen Zusatz. Nicht umbenennen, sonst verlieren Spieler ihre Bestzeiten.
-- **`zuckerpiste.`** vor allen Speicherschlüsseln ist der alte Arbeitstitel des Spiels. So lassen, sonst sind Bestzeiten weg.
-- **Ton** startet erst nach Klick oder Tastendruck, ein Gamepad zählt für Browser nicht.
-- Anzeige: 1 m/s entspricht 9 „km/h“.
+- **Ground:** A single smooth plate is moved under the ball every step. Do not use a triangle mesh, the ball hops at every seam.
+- **Guard rails:** Same principle, one smooth plate per side next to the car. Do not build them from separate pieces, or every seam will knock the car sideways.
+- **Grip and speed:** `grip` is the angular damping of the ball. Drive is scaled along with it so that top speed stays the same. `friction` only has an effect from about 1 downwards.
+- **`maxAngularVelocity`** must stay high, otherwise the car tops out at just over 200 km/h.
+- **Multiplayer:** Every car has its own physics world and its own driving values (`car.tuning`). Cars only push each other via `Race.bump` and `car.nudge`. `TUNING` applies to single player only.
+- **`track.locate`** with a `hint` only searches nearby, so that hairpins do not make you jump to the neighbouring lane, nor bridges to the other level. When moving the car, use `track.indexAt( s )` as the `hint`.
+- **Storage keys** (`recordKey` in `main.js`): track, `rev`, vehicle, setup. The buggy and the "Stock" setup deliberately have no suffix. Do not rename them, or players will lose their best times.
+- **German IDs:** Track, vehicle and preset IDs (`zuckerschleife`, `eiswagen`, `eigen` and so on) are part of the storage keys and therefore stay as they are. Only their display names are in English.
+- **`zuckerpiste.`** in front of all storage keys is the game's old working title. Leave it, or best times will be gone.
+- **Sound** only starts after a click or key press; a gamepad does not count for browsers.
+- Display: 1 m/s equals 9 "km/h".
 
-## Stil
+## Style
 
-- Texte im Spiel auf Deutsch, Anrede „du“, Ton verspielt.
-- Kunterbunte Bonbonwelt, grobe Pixel, flache Schattierung. Ausnahme: Strecken mit `nature: true` (Pikes Peak) haben natürliche Farben (`NATURE`) und Landschaft (`buildWilderness`) in `js/world.js`. Modelle, Texturen und Klänge entstehen im Code, keine Asset-Dateien.
-- Code: Tabs und Leerzeichen in Klammern wie bei Three.js, Kommentare auf Deutsch und knapp.
+- In-game text in English, informal and playful.
+- Riotously colourful candy world, coarse pixels, flat shading. Exception: tracks with `nature: true` (Pikes Peak) have natural colours (`NATURE`) and landscape (`buildWilderness`) in `js/world.js`. Models, textures and sounds are created in code, no asset files.
+- Code: tabs and spaces inside parentheses as in Three.js, comments in English and concise.
 
-## Ideen für später
+## Ideas for later
 
-Zufallsgenerator für Strecken, Streckeneditor, Fotoalbum der Blitzerfotos mit Lutscher-Schuldenkonto.
+Random track generator, track editor, photo album of the speed camera photos with a lollipop debt account.

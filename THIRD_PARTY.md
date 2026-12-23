@@ -1,14 +1,14 @@
-# Fremde Bestandteile
+# Third-party components
 
-| Bestandteil | Lizenz | Verwendung |
+| Component | License | Use |
 |---|---|---|
-| [Starter Kit Racing](https://github.com/mrdoob/Starter-Kit-Racing), © 2023 Kenney, © 2026 mrdoob | MIT | Vorbild und Grundlage der Fahrphysik in `js/car.js` (portiert und stark verändert) |
+| [Starter Kit Racing](https://github.com/mrdoob/Starter-Kit-Racing), © 2023 Kenney, © 2026 mrdoob | MIT | Model and basis for the driving physics in `js/car.js` (ported and heavily modified) |
 | [Three.js](https://threejs.org) 0.185.1 | MIT | `vendor/three` |
 | [crashcat](https://github.com/isaac-mason/crashcat) 0.0.3, © 2026 Isaac Mason | MIT | `vendor/crashcat` |
 | mathcat 0.0.11, Isaac Mason | MIT | `vendor/mathcat` |
 | Pixelify Sans | SIL Open Font License 1.1 | `vendor/fonts` |
 
-Die Lizenztexte liegen in den jeweiligen Ordnern. Für Starter Kit Racing gilt:
+The license texts are in the respective folders. The following applies to Starter Kit Racing:
 
 > MIT License
 > 

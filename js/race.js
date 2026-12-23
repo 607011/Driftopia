@@ -1,19 +1,19 @@
-// Rennen mit vier Autos: Startaufstellung, Rempeln, Computerfahrer, Platzierung.
-// Ohne Grafik und ohne Eingabe, damit der Testfahrer es prüfen kann.
+// Race with four cars: starting grid, bumping, computer drivers, placing.
+// Without graphics or input, so that the test driver can check it.
 import { Car, STEP } from './car.js';
 import { setupValues, Suspension } from './setup.js';
 import { VEHICLES } from './cars.js';
 import { Style } from './style.js';
 import { drive } from './driver.js';
 
-export const LAPS = 3;         // Runden auf Rundkursen
-const COUNTDOWN = 3;           // Sekunden
-const GRID = [ [ - 5, - 2.2 ], [ - 5, 2.2 ], [ - 9.5, - 2.2 ], [ - 9.5, 2.2 ] ];   // [ vor/hinter der Linie, seitlich ]
+export const LAPS = 3;         // laps on circuits
+const COUNTDOWN = 3;           // seconds
+const GRID = [ [ - 5, - 2.2 ], [ - 5, 2.2 ], [ - 9.5, - 2.2 ], [ - 9.5, 2.2 ] ];   // [ ahead of/behind the line, sideways ]
 const clamp = ( v, a, b ) => Math.min( b, Math.max( a, v ) );
 
 export class Race {
 
-	// entries: [ { vehicle, human } ]. on( art, fahrer, daten ): 'count' | 'go' | 'lap' | 'finish' | 'bump' | 'style'
+	// entries: [ { vehicle, human } ]. on( kind, racer, data ): 'count' | 'go' | 'lap' | 'finish' | 'bump' | 'style'
 	constructor( track, entries, on = () => {} ) {
 
 		this.track = track; this.on = on;
@@ -35,7 +35,7 @@ export class Race {
 
 	}
 
-	// Wer liegt vorn? Im Ziel zählt die Ankunft, sonst der gefahrene Weg
+	// Who is ahead? Arrival order counts at the finish, distance driven before that
 	order() { return [ ...this.racers ].sort( ( a, b ) => ( a.place || 9 ) - ( b.place || 9 ) || b.progress - a.progress ); }
 
 	step() {
@@ -62,7 +62,7 @@ export class Race {
 		const { car, track } = { car: r.car, track: this.track }, from = car.where.s;
 		let input = r.input;
 		if ( ! r.human || r.done ) input = this.steer( r );
-		if ( r.done && track.open ) input = { x: input.x, z: car.speed > 2 ? - 1 : 0 };   // am Gipfel ausrollen
+		if ( r.done && track.open ) input = { x: input.x, z: car.speed > 2 ? - 1 : 0 };   // coast to a stop at the summit
 		car.step( input );
 		r.springs.step( car, STEP );
 		if ( car.event === 'respawn' ) r.springs.reset();
@@ -87,7 +87,7 @@ export class Race {
 
 	}
 
-	// Computerfahrer: hält das Feld zusammen, weicht aus und befreit sich, wenn er festhängt
+	// Computer driver: keeps the field together, dodges others and frees itself when stuck
 	steer( r ) {
 
 		const { car } = r, humans = this.racers.filter( ( q ) => q.human && ! q.done );
@@ -109,7 +109,7 @@ export class Race {
 
 	}
 
-	// Rempeln: Jedes Auto besteht aus zwei Scheiben, vorn und hinten. Schwere Autos schieben leichte.
+	// Bumping: every car consists of two discs, front and rear. Heavy cars push light ones.
 	bump( a, b ) {
 
 		const p = a.car, q = b.car;

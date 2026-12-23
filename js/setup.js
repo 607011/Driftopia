@@ -1,38 +1,38 @@
-// Abstimmung des Autos: Regler, Voreinstellungen und Federung.
-// Fahrzeuge (cars.js) überschreiben die Grundwerte.
+// Car tuning: sliders, presets and suspension.
+// Vehicles (cars.js) override the base values.
 export const TUNING = {
-	topSpeed: 180,      // km/h in der Ebene
-	accel: 1.5,         // wie schnell der Motor auf das Gas anspricht
-	brake: 8,           // wie schnell der Antrieb beim Bremsen wegfällt
-	brakeForce: 6,      // Bremskraft in m/s² bei voll getretenem Pedal
-	steer: 2.7,         // Lenkrate
+	topSpeed: 180,      // km/h on the flat
+	accel: 1.5,         // how quickly the engine responds to the throttle
+	brake: 8,           // how quickly drive fades when braking
+	brakeForce: 6,      // braking force in m/s² with the pedal fully pressed
+	steer: 2.7,         // steering rate
 	steerResponse: 5,
-	grip: 4,            // höher = weniger Rutschen, Höchsttempo bleibt gleich
-	friction: 5,        // Haftgrenze des Reifens; ab etwa 1 spürbar, darunter Eis
-	downforce: 0,       // Anpressdruck in m/s² bei 180 km/h, wächst quadratisch
-	gravity: 1.5,       // niedriger = weitere Sprünge
-	airSteer: 0.45,     // Lenkwirkung in der Luft
-	nitroSpeed: 1.32,   // Faktor auf die Höchstgeschwindigkeit
-	nitroPush: 9,       // Schub in m/s²
-	nitroTime: 2.4,     // Sekunden mit vollem Tank
-	nitroRefill: 16,    // Sekunden bis voll, einfach so
-	nitroDrift: 5,      // Sekunden bis voll beim Rutschen
-	hillDrag: 1.3,      // zusätzliche Bremswirkung von Steigungen
-	fallTime: 1.6,      // Sekunden vom Absturz bis zum Zurücksetzen
-	springRate: 2.6,    // Federhärte als Eigenfrequenz in Hz
-	springDamping: 0.35, // 0 = schwingt ewig, 1 = gar nicht
+	grip: 4,            // higher = less sliding, top speed stays the same
+	friction: 5,        // grip limit of the tyre; noticeable from about 1, below that it is ice
+	downforce: 0,       // downforce in m/s² at 180 km/h, grows quadratically
+	gravity: 1.5,       // lower = longer jumps
+	airSteer: 0.45,     // steering effect in the air
+	nitroSpeed: 1.32,   // factor applied to top speed
+	nitroPush: 9,       // thrust in m/s²
+	nitroTime: 2.4,     // seconds with a full tank
+	nitroRefill: 16,    // seconds until full, just like that
+	nitroDrift: 5,      // seconds until full while sliding
+	hillDrag: 1.3,      // extra braking effect of slopes
+	fallTime: 1.6,      // seconds from falling off to being reset
+	springRate: 2.6,    // spring stiffness as natural frequency in Hz
+	springDamping: 0.35, // 0 = bounces forever, 1 = not at all
 };
 
 const BASE = { ...TUNING };
 
 export const PRESETS = {
-	original: { name: 'Serie', set: {} },
+	original: { name: 'Stock', set: {} },
 	grip: { name: 'Grip', set: { grip: 7.5, friction: 2.5, downforce: 14, steer: 2.5, brakeForce: 9, springRate: 4.6, springDamping: 0.6 } },
 	drift: { name: 'Drift', set: { grip: 2.9, steer: 3.1, accel: 1.8, springRate: 1.9, springDamping: 0.25 } },
-	eis: { name: 'Eis', set: { grip: 2.6, friction: 1.4, downforce: 2, steer: 2.5, brakeForce: 2, hillDrag: 0.1, springRate: 2.2 } },
+	eis: { name: 'Ice', set: { grip: 2.6, friction: 1.4, downforce: 2, steer: 2.5, brakeForce: 2, hillDrag: 0.1, springRate: 2.2 } },
 };
 
-// Fahrzeugwerte, darauf die Voreinstellung im Verhältnis zum Grundwert
+// Vehicle values, with the preset applied relative to the base value
 export function setupValues( vehicleSet, preset ) {
 
 	const v = { ...BASE, ...vehicleSet };
@@ -42,23 +42,23 @@ export function setupValues( vehicleSet, preset ) {
 
 }
 
-// Regler der Werkstatt: [ Schlüssel, Name, min, max, Schritt, Einheit ]
+// Garage sliders: [ key, name, min, max, step, unit ]
 export const SLIDERS = [
-	[ 'topSpeed', 'Höchsttempo', 100, 300, 5, ' km/h' ],
-	[ 'accel', 'Beschleunigung', 0.6, 3, 0.1, '' ],
-	[ 'brakeForce', 'Bremskraft', 0, 15, 0.5, '' ],
-	[ 'steer', 'Lenkung', 1.5, 4.5, 0.1, '' ],
+	[ 'topSpeed', 'Top speed', 100, 300, 5, ' km/h' ],
+	[ 'accel', 'Acceleration', 0.6, 3, 0.1, '' ],
+	[ 'brakeForce', 'Brake force', 0, 15, 0.5, '' ],
+	[ 'steer', 'Steering', 1.5, 4.5, 0.1, '' ],
 	[ 'grip', 'Grip', 2, 10, 0.1, '' ],
-	[ 'friction', 'Reibung', 0.6, 5, 0.05, '' ],
-	[ 'downforce', 'Abtrieb', 0, 25, 1, '' ],
-	[ 'gravity', 'Schwerkraft', 0.6, 3, 0.1, '' ],
-	[ 'nitroPush', 'Nitroschub', 0, 25, 1, '' ],
-	[ 'springRate', 'Federhärte', 1, 7, 0.1, ' Hz' ],
-	[ 'springDamping', 'Dämpfung', 0.05, 1.2, 0.05, '' ],
+	[ 'friction', 'Friction', 0.6, 5, 0.05, '' ],
+	[ 'downforce', 'Downforce', 0, 25, 1, '' ],
+	[ 'gravity', 'Gravity', 0.6, 3, 0.1, '' ],
+	[ 'nitroPush', 'Nitro thrust', 0, 25, 1, '' ],
+	[ 'springRate', 'Spring rate', 1, 7, 0.1, ' Hz' ],
+	[ 'springDamping', 'Damping', 0.05, 1.2, 0.05, '' ],
 ];
 
-// Sichtbare Federung: drei gedämpfte Federn für Einfedern, Nicken und Wanken,
-// angeregt von den echten Beschleunigungen des Autos. Rein optisch.
+// Visible suspension: three damped springs for heave, pitch and roll,
+// driven by the car's real accelerations. Purely visual.
 const clamp = ( v, m ) => Math.min( m, Math.max( - m, v ) );
 
 export class Suspension {
@@ -73,10 +73,10 @@ export class Suspension {
 		this.last = [ car.vx, car.vy, car.vz ];
 		if ( ! l ) return;
 
-		// Beschleunigungen im Fahrzeugsystem, geglättet
+		// Accelerations in the car's frame, smoothed
 		const ax = ( car.vx - l[ 0 ] ) / dt, ay = ( car.vy - l[ 1 ] ) / dt, az = ( car.vz - l[ 2 ] ) / dt, k = 1 - Math.exp( - 14 * dt );
 		this.along += ( clamp( ax * sin + az * cos, 30 ) - this.along ) * k;
-		this.side += ( clamp( - ax * cos + az * sin, 30 ) - this.side ) * k;   // rechts positiv
+		this.side += ( clamp( - ax * cos + az * sin, 30 ) - this.side ) * k;   // right is positive
 		this.up += ( ( car.grounded ? clamp( ay, 25 ) : - 12 ) - this.up ) * k;
 		if ( car.landed ) this.vy -= Math.min( 2.4, 1 + car.landed * 1.6 );
 
@@ -85,7 +85,7 @@ export class Suspension {
 
 			v += ( - w * w * x - d * v + force ) * dt;
 			x += v * dt;
-			if ( Math.abs( x ) > limit ) { x = clamp( x, limit ); v *= - 0.2; }   // Anschlag
+			if ( Math.abs( x ) > limit ) { x = clamp( x, limit ); v *= - 0.2; }   // end stop
 			return [ x, v ];
 
 		};
