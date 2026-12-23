@@ -1,0 +1,326 @@
+// Sound komplett synthetisch, ohne Audiodateien.
+//
+// V8: Eine Schleife enthält nur die Zündimpulse. Ihre Abspielgeschwindigkeit ist die
+// Drehzahl. Die festen Filter dahinter sind der Auspuff, deshalb bleibt sein Klang
+// gleich, während der Motor hochdreht.
+export const SOUND = {
+	volume: 0.75, engine: 0.42, squeal: 1.5, pops: 1.2, nitro: 0.75,
+		squealFrom: 0.34, squealFull: 0.95,       // Rutschwinkel in Radiant
+};
+
+const BASE_RPM = 1500, CYCLES = 24;
+const clamp = ( v, a = 0, b = 1 ) => Math.min( b, Math.max( a, v ) );
+
+// Zündungen je Arbeitsspiel: [ Zeitpunkt 0..1, Lautstärke ]
+const FIRING = {
+	// V8, Zündfolge 1-8-4-3-6-5-7-2: Die Bänke zünden ungleichmäßig, eine ist lauter -> Blubbern
+	v8: { fires: [ 0, 1, 1, 0, 1, 0, 0, 1 ].map( ( bank, i ) => [ i / 8 + bank * 0.055, bank ? 0.34 : 1 ] ), decay: 34, jitter: 0.012, wild: 0.5 },
+	kart: { fires: [ [ 0, 1 ], [ 0.5, 0.9 ] ], decay: 9, jitter: 0.004, wild: 0.16 },
+	putt: { fires: [ [ 0, 1 ], [ 0.25, 0.55 ], [ 0.5, 0.85 ], [ 0.75, 0.6 ] ], decay: 24, jitter: 0.01, wild: 0.35 },
+};
+
+function firingLoop( ctx, { fires, decay, jitter, wild } ) {
+
+	const cycle = 120 / BASE_RPM * ctx.sampleRate;   // ein Arbeitsspiel = 2 Umdrehungen
+	const n = Math.round( cycle * CYCLES ), buf = ctx.createBuffer( 1, n, ctx.sampleRate ), d = buf.getChannelData( 0 );
+
+	for ( let c = 0; c < CYCLES; c ++ ) for ( const [ at, loud ] of fires ) {
+
+		const t0 = ( c + at + ( Math.random() - 0.5 ) * jitter ) * cycle;
+		const amp = loud * ( 1 - wild / 2 + Math.random() * wild );
+		const len = cycle * Math.min( 0.9, 10 / decay );
+		for ( let k = 0; k < len; k ++ ) {
+
+			const u = k / cycle;
+			const p = Math.min( 1, u / 0.006 ) * ( Math.exp( - u * decay ) - 0.42 * Math.exp( - u * decay * 0.44 ) );
+			const hiss = ( Math.random() * 2 - 1 ) * 0.22 * Math.exp( - u * 45 );
+			d[ ( Math.floor( t0 ) + k + n ) % n ] += amp * ( p + hiss );
+
+		}
+
+	}
+
+	let mean = 0, max = 0;
+	for ( const v of d ) mean += v / n;
+	for ( let i = 0; i < n; i ++ ) { d[ i ] -= mean; max = Math.max( max, Math.abs( d[ i ] ) ); }
+	for ( let i = 0; i < n; i ++ ) d[ i ] /= max;
+	return buf;
+
+}
+
+export class Sound {
+
+	constructor( ctx, spec ) {
+
+		this.ctx = ctx;
+		this.gear = 0; this.load = 0; this.shift = 0; this.overrun = 0; this.muted = false;
+
+		const filter = ( type, f, Q = 1, gain = 0 ) => { const b = ctx.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = Q; b.gain.value = gain; return b; };
+		const gain = ( v ) => { const g = ctx.createGain(); g.gain.value = v; return g; };
+		const chain = ( ...nodes ) => { nodes.reduce( ( a, b ) => ( a.connect( b ), b ) ); return nodes[ 0 ]; };
+		const loop = ( buffer ) => { const s = ctx.createBufferSource(); s.buffer = buffer; s.loop = true; s.start(); return s; };
+
+		this.master = gain( SOUND.volume );
+		const limit = ctx.createDynamicsCompressor();
+		limit.threshold.value = - 10; limit.ratio.value = 6;
+		chain( this.master, limit, ctx.destination );
+
+		this.noise = ctx.createBuffer( 1, ctx.sampleRate * 2, ctx.sampleRate );
+		const nd = this.noise.getChannelData( 0 );
+		for ( let i = 0; i < nd.length; i ++ ) nd[ i ] = Math.random() * 2 - 1;
+
+		// Motor -> Verzerrer -> Auspuffresonanzen -> Schalldämpfer
+		const curve = new Float32Array( 1025 );
+		for ( let i = 0; i < 1025; i ++ ) { const x = i / 512 - 1; curve[ i ] = Math.tanh( x * 2.6 + 0.25 ) - Math.tanh( 0.25 ); }
+		const shaper = ctx.createWaveShaper();
+		shaper.curve = curve; shaper.oversample = '2x';
+		this.loop = loop;
+		this.drive = gain( 0.5 );
+		this.muffler = filter( 'lowpass', 600, 0.8 );
+		this.engineGain = gain( 0 );
+		this.exhaust = filter( 'peaking', 58, 1.3, 10 );
+		this.body = [ filter( 'peaking', 128, 1.5, 9 ), filter( 'peaking', 340, 1.5, 13 ) ];
+		chain( this.drive, shaper, this.exhaust, ...this.body, filter( 'highpass', 30 ), this.muffler, this.engineGain, this.master );
+
+		// Reifen: mehrere schmale Pfeiftöne, von Rauschen angeregt und zum Zittern gebracht
+		this.squeal = gain( 0 );
+		this.squeal.connect( this.master );
+		const hiss = loop( this.noise );
+		const wobble = gain( 45 );
+		chain( loop( this.noise ), filter( 'lowpass', 22 ), gain( 14 ), wobble );
+		this.tones = [ [ 1, 0.5 ], [ 1.34, 0.32 ], [ 2.03, 0.16 ] ].map( ( [ ratio, level ] ) => {
+
+			const osc = ctx.createOscillator(), band = filter( 'bandpass', 900 * ratio, 28 );
+			osc.type = 'sawtooth'; osc.frequency.value = 900 * ratio;
+			wobble.connect( osc.frequency ); wobble.connect( band.frequency );
+			chain( osc, gain( 0.22 * level ), filter( 'lowpass', 3400 ), this.squeal );
+			hiss.connect( band );
+			chain( band, gain( 3.2 * level ), this.squeal );
+			osc.start();
+			return { ratio, osc, band };
+
+		} );
+		chain( hiss, filter( 'bandpass', 2400, 0.7 ), gain( 0.12 ), this.squeal );
+		this.voice( spec );
+
+	}
+
+	// Klang des Fahrzeugs einsetzen
+	voice( spec ) {
+
+		this.spec = spec;
+		this.rpm = spec.idle || 0; this.gear = 0; this.load = 0; this.overrun = 0; this.step = 0; this.next = 0;
+		this.engine?.stop(); this.engine = null;
+		this.whine?.forEach( ( w ) => w.osc.stop() ); this.whine = null;
+		this.set( this.engineGain.gain, 0, 0.01 );
+
+		if ( spec.type === 'electric' ) {
+
+			// Elektromotor: gestapelte Töne, deren Höhe direkt am Tempo hängt
+			// Verstimmte Sägezähne liefern dichte Obertöne, der Verzerrer mischt weitere dazu,
+			// die krummen Verhältnisse klingen nach Getriebe und Wechselrichter.
+			const c = this.ctx, sum = c.createGain(), bite = c.createWaveShaper(), air = c.createBiquadFilter(), soft = c.createBiquadFilter(), out = c.createGain();
+			bite.curve = Float32Array.from( { length: 513 }, ( _, i ) => { const x = i / 256 - 1; return Math.tanh( x * 2.4 ) * 0.7 + Math.sin( x * 7 ) * 0.16; } );
+			bite.oversample = '4x';
+			air.type = 'peaking'; air.Q.value = 0.8; air.gain.value = 7; air.frequency.value = 3000;
+			soft.type = 'lowpass'; soft.Q.value = 0.5; soft.frequency.value = 6000;
+			out.gain.value = 0;
+			sum.connect( bite ).connect( air ).connect( soft ).connect( out ).connect( this.master );
+			this.whineGain = out; this.whineAir = air; this.whineSoft = soft;
+			this.whine = [ [ 'sawtooth', 1, 0.24 ], [ 'sawtooth', 1.007, 0.2 ], [ 'sawtooth', 2.013, 0.14 ], [ 'square', 3.51, 0.07 ], [ 'sawtooth', 5.98, 0.06 ], [ 'triangle', 8.03, 0.06 ] ].map( ( [ type, ratio, level ] ) => {
+
+				const osc = c.createOscillator(), g = c.createGain();
+				osc.type = type; osc.frequency.value = 150 * ratio; g.gain.value = level;
+				osc.connect( g ).connect( sum ); osc.start();
+				return { osc, ratio };
+
+			} );
+
+			// Spulenfiepen: leise, hoch, auch im Stand; geht beim Fahren im Sirren auf
+			const coil = c.createGain(), flutter = c.createGain(), slow = this.loop( this.noise ), lp = c.createBiquadFilter();
+			coil.gain.value = 0; coil.connect( this.master );
+			lp.type = 'lowpass'; lp.frequency.value = 9; flutter.gain.value = 260;
+			slow.connect( lp ).connect( flutter );
+			this.coilGain = coil;
+			for ( const [ type, ratio, level ] of [ [ 'triangle', 1, 0.6 ], [ 'sine', 1.335, 0.35 ], [ 'sine', 2.67, 0.2 ] ] ) {
+
+				const osc = c.createOscillator(), g = c.createGain();
+				osc.type = type; osc.frequency.value = 2900 * ratio; g.gain.value = level;
+				flutter.connect( osc.frequency );
+				osc.connect( g ).connect( coil ); osc.start();
+				this.whine.push( { osc, ratio, coil: true } );
+
+			}
+
+			this.whine.push( { osc: slow } );
+			return;
+
+		}
+
+		this.engine = this.loop( firingLoop( this.ctx, FIRING[ spec.type ] ) );
+		this.engine.connect( this.drive );
+		this.body[ 0 ].frequency.value = 128 * spec.tone;
+		this.body[ 1 ].frequency.value = 340 * spec.tone;
+
+	}
+
+	// Spieluhr des Eiswagens, solange das Nitro brennt
+	music() {
+
+		const c = this.ctx, notes = [ 0, 4, 7, 12, 11, 7, 9, 5, 7, 4, 5, 2, 4, 7, 2, - 1 ];
+		if ( this.next < c.currentTime ) this.next = c.currentTime + 0.02;
+		while ( this.next < c.currentTime + 0.12 ) {
+
+			const f = 1046.5 * 2 ** ( notes[ this.step ++ % notes.length ] / 12 ), t = this.next;
+			for ( const [ k, v ] of [ [ 1, 0.2 ], [ 3.01, 0.05 ] ] ) {
+
+				const o = c.createOscillator(), g = c.createGain();
+				o.type = 'triangle'; o.frequency.value = f * k;
+				g.gain.setValueAtTime( v, t ); g.gain.exponentialRampToValueAtTime( 0.001, t + 0.32 );
+				o.connect( g ).connect( this.master ); o.start( t ); o.stop( t + 0.34 );
+
+			}
+
+			this.next += 0.15;
+
+		}
+
+	}
+
+	// Nitro: fauchendes Rauschen, beim Zünden und Loslassen ein Zischen
+	jet( on, dt ) {
+
+		if ( ! this.jetGain ) {
+
+			const c = this.ctx, s = c.createBufferSource(), lo = c.createBiquadFilter(), hi = c.createBiquadFilter(), g = c.createGain();
+			s.buffer = this.noise; s.loop = true;
+			lo.type = 'bandpass'; lo.frequency.value = 500; lo.Q.value = 0.6;
+			hi.type = 'highshelf'; hi.frequency.value = 2500; hi.gain.value = - 8;
+			g.gain.value = 0;
+			s.connect( lo ).connect( hi ).connect( g ).connect( this.master );
+			s.start();
+			this.jetGain = g; this.jetTone = lo;
+
+		}
+
+		if ( on && ! this.jetOn ) { this.burst( this.master, 0.5, 0.25, 5000 ); this.jetHeat = 0; }
+		if ( ! on && this.jetOn ) this.burst( this.master, 0.28, 0.4, 7000 );
+		this.jetOn = on;
+		this.jetHeat = on ? Math.min( 1, ( this.jetHeat || 0 ) + dt * 1.2 ) : 0;
+		this.set( this.jetGain.gain, on ? SOUND.nitro : 0, on ? 0.04 : 0.1 );
+		this.set( this.jetTone.frequency, 450 + ( this.jetHeat || 0 ) * 900, 0.08 );
+
+	}
+
+	set( param, value, tau = 0.03 ) { param.setTargetAtTime( value, this.ctx.currentTime, tau ); }
+
+	burst( to, level, length, freq, delay = 0 ) {
+
+		const c = this.ctx, t = c.currentTime + delay, s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
+		s.buffer = this.noise; f.type = 'lowpass'; f.frequency.value = freq;
+		g.gain.setValueAtTime( level, t ); g.gain.exponentialRampToValueAtTime( 0.001, t + length );
+		s.connect( f ).connect( g ).connect( to );
+		s.start( t, Math.random() * 1.5, length );
+
+	}
+
+	// Belohnung: heller Zweiklang, mit jeder Combo-Stufe höher
+	chime( step ) {
+
+		const c = this.ctx, scale = [ 0, 2, 4, 7, 9, 12 ], root = 784 * 2 ** ( scale[ Math.min( 5, step - 1 ) ] / 12 );
+		for ( const [ k, d, v ] of [ [ 1, 0, 0.16 ], [ 1.498, 0.07, 0.16 ], [ 2, 0.14, 0.12 ] ] ) {
+
+			const o = c.createOscillator(), g = c.createGain(), t = c.currentTime + d;
+			o.type = 'square'; o.frequency.value = root * k;
+			g.gain.setValueAtTime( 0.0001, t ); g.gain.linearRampToValueAtTime( v, t + 0.008 ); g.gain.exponentialRampToValueAtTime( 0.001, t + 0.22 );
+			o.connect( g ).connect( this.master ); o.start( t ); o.stop( t + 0.24 );
+
+		}
+
+	}
+
+	shutter() { this.burst( this.master, 0.6, 0.05, 6000 ); this.burst( this.master, 0.4, 0.07, 3500, 0.09 ); }
+
+	// Dumpfer Schlag bei der Landung
+	thump( power ) {
+
+		const c = this.ctx, t = c.currentTime, o = c.createOscillator(), g = c.createGain();
+		o.frequency.setValueAtTime( 130, t ); o.frequency.exponentialRampToValueAtTime( 38, t + 0.18 );
+		g.gain.setValueAtTime( 0.55 * power, t ); g.gain.exponentialRampToValueAtTime( 0.001, t + 0.28 );
+		o.connect( g ).connect( this.master );
+		o.start( t ); o.stop( t + 0.3 );
+		this.burst( this.master, 0.3 * power, 0.12, 900 );
+
+	}
+
+	setMuted( m ) { this.muted = m; this.set( this.master.gain, m ? 0 : SOUND.volume ); }
+
+	update( dt, car, input ) {
+
+		this.jet( car.boost, dt );
+		if ( car.boost && this.spec.jingle ) this.music();
+		const S = { ...SOUND, ...this.spec }, gas = car.boost ? 1 : Math.max( 0, input.z ), v = car.speed / 20;
+
+		if ( this.whine ) this.electric( car, gas, v ); else this.combust( dt, car, gas, v, S );
+		this.tyres( car, v, S );
+
+	}
+
+	electric( car, gas, v ) {
+
+		const f = 340 + 760 * v ** 0.95 + ( car.grounded ? 0 : gas * 250 );
+		const coil = 2900 + this.load * 450 + Math.min( 1.5, v ) * 1500;
+		for ( const w of this.whine ) if ( w.ratio ) this.set( w.osc.frequency, ( w.coil ? coil : f ) * w.ratio, 0.05 );
+		this.set( this.coilGain.gain, this.spec.level * ( 0.022 + this.load * 0.012 ), 0.08 );
+		this.load += ( gas - this.load ) * 0.12;
+		this.set( this.whineAir.frequency, Math.min( 9000, 1800 + f * 3.2 ), 0.08 );
+		this.set( this.whineSoft.frequency, Math.min( 15000, 2600 + f * 6 + this.load * 3500 ), 0.08 );   // unter Last heller
+		this.set( this.whineGain.gain, this.spec.level * Math.min( 1, v * 2 ) * ( 0.1 + this.load * 0.13 ), 0.06 );
+
+	}
+
+	combust( dt, car, gas, v, S ) {
+
+		// Automatikgetriebe
+		const top = S.gears[ this.gear ];
+		if ( car.grounded && v > top * 0.96 && this.gear < S.gears.length - 1 ) { this.gear ++; this.shift = 0.16; }
+		else if ( this.gear && v < S.gears[ this.gear - 1 ] * 0.72 ) { this.gear --; this.shift = 0.08; }
+		this.shift = Math.max( 0, this.shift - dt );
+
+		let target = S.idle + ( S.redline - S.idle ) * clamp( v / S.gears[ this.gear ], 0, 1.05 );
+		target = Math.max( target, S.idle + gas * ( S.redline - S.idle ) * 0.33 );
+		if ( ! car.grounded && gas ) target = S.redline * 1.1;      // Räder drehen in der Luft frei
+		target += Math.min( 1, Math.abs( car.slip ) ) * gas * 500;   // und beim Rutschen etwas
+		this.rpm += ( target - this.rpm ) * ( 1 - Math.exp( - 9 * dt ) );
+
+		const before = this.load;
+		this.load += ( gas * ( this.shift ? 0.25 : 1 ) - this.load ) * ( 1 - Math.exp( - 14 * dt ) );
+		const r = clamp( ( this.rpm - S.idle ) / ( S.redline - S.idle ) ), l = this.load;
+		this.set( this.engine.playbackRate, this.rpm / BASE_RPM );
+		this.set( this.drive.gain, 0.7 + l * 0.6 + r * 0.2 );
+		this.set( this.exhaust.frequency, S.tone * ( 55 + r * 38 ) );
+		this.set( this.muffler.frequency, Math.min( 9000, S.tone * ( 650 + r * 650 + l * ( 750 + r * 1100 ) ) ) );
+		this.set( this.engineGain.gain, S.engine * S.level * ( 0.3 + l * 0.3 + r * 0.1 ) );
+
+		// Schubblubbern: unregelmäßige Fehlzündungen nach dem Gaswegnehmen
+		if ( gas < 0.1 && before > 0.6 && r > 0.3 ) this.overrun = 0.8 + r * 1;
+		if ( gas > 0.1 ) this.overrun = 0;
+		if ( this.overrun > 0 && S.pops ) {
+
+			this.overrun -= dt;
+			if ( Math.random() < dt * 24 ) this.burst( this.exhaust, S.pops * ( 1 + Math.random() * 2 ), 0.05 + Math.random() * 0.06, 350 + Math.random() * 700 );
+
+		}
+
+	}
+
+	tyres( car, v, S ) {
+
+		const slide = car.grounded && car.speed > 4 ? clamp( ( Math.abs( car.slip ) - S.squealFrom ) / ( S.squealFull - S.squealFrom ) ) : 0;
+		this.set( this.squeal.gain, S.squeal * slide ** 0.8 * clamp( car.speed / 10, 0.3 ), slide ? 0.05 : 0.08 );
+		const pitch = 930 + slide * 330 + Math.min( 1, v ) * 200;
+		for ( const t of this.tones ) { this.set( t.osc.frequency, pitch * t.ratio, 0.06 ); this.set( t.band.frequency, pitch * t.ratio, 0.06 ); }
+
+	}
+
+}

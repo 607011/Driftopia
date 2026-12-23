@@ -1,0 +1,101 @@
+// Tastatur und Gamepad. poll() liefert { x, z, nitro }, on.* sind einmalige Aktionen.
+const LEFT = [ 'ArrowLeft', 'KeyA' ], RIGHT = [ 'ArrowRight', 'KeyD' ];
+const GAS = [ 'ArrowUp', 'KeyW' ], BRAKE = [ 'ArrowDown', 'KeyS' ], NITRO = [ 'Space', 'KeyN' ];
+const USED = new Set( [ ...LEFT, ...RIGHT, ...GAS, ...BRAKE, ...NITRO ] );
+
+export class Input {
+
+	constructor( on ) {
+
+		this.on = on;
+		this.down = new Set();
+		this.padName = '';
+		this.padHeld = {};
+		addEventListener( 'keydown', ( e ) => {
+
+			if ( e.ctrlKey || e.metaKey || e.altKey ) return;
+			if ( this.menu ) {
+
+				const go = { ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', Enter: 'ok', Space: 'ok', Escape: 'back', Backspace: 'back' }[ e.code ];
+				if ( ! go || ( go === 'ok' && e.target.tagName === 'BUTTON' ) ) return;   // Knopf mit Tab gewählt
+				e.preventDefault();
+				on.nav( go );
+				return;
+
+			}
+
+			if ( e.target.type === 'range' && e.code.startsWith( 'Arrow' ) ) return;   // Regler per Tastatur
+			if ( USED.has( e.code ) ) e.preventDefault();
+			if ( e.repeat ) return;
+			this.down.add( e.code );
+			if ( e.code === 'KeyR' ) on.reset();
+			else if ( e.code === 'Enter' ) on.restart();
+			else if ( e.code === 'Escape' ) on.openMenu();
+			else if ( e.code === 'KeyG' ) on.toggleGhost();
+			else if ( e.code === 'KeyE' ) on.toggleShop();
+			else if ( USED.has( e.code ) ) on.start();
+
+		} );
+		addEventListener( 'keyup', ( e ) => this.down.delete( e.code ) );
+		addEventListener( 'blur', () => this.down.clear() );
+
+	}
+
+	// Menüsteuerung mit dem Gamepad: Steuerkreuz oder Stick, A = weiter, B = zurück
+	pollMenu() {
+
+		let pads = [];
+		try { pads = navigator.getGamepads(); } catch { /* im Rahmen gesperrt */ }
+		const pad = [ ...pads ].find( ( p ) => p && p.connected );
+		this.padName = pad ? pad.id : '';
+		if ( ! pad ) return;
+		const b = ( i ) => ( pad.buttons[ i ]?.value || 0 ) > 0.5, [ ax = 0, ay = 0 ] = pad.axes;
+		const now = { left: b( 14 ) || ax < - 0.6, right: b( 15 ) || ax > 0.6, up: b( 12 ) || ay < - 0.6, down: b( 13 ) || ay > 0.6, ok: b( 0 ) || b( 9 ), back: b( 1 ) || b( 8 ) };
+		for ( const [ k, v ] of Object.entries( now ) ) {
+
+			if ( v && ! this.navHeld?.[ k ] ) this.on.nav( k );
+			if ( ! this.menu ) break;
+
+		}
+
+		this.navHeld = now;
+		this.padHeld = { 8: b( 8 ), 9: b( 9 ), 3: b( 3 ), 4: b( 4 ) };
+
+	}
+
+	poll() {
+
+		const held = ( keys ) => keys.some( ( k ) => this.down.has( k ) );
+		let x = held( RIGHT ) - held( LEFT ), z = held( BRAKE ) ? - 1 : + held( GAS ), nitro = held( NITRO );
+
+		let pads = [];
+		try { pads = navigator.getGamepads(); } catch { /* im Rahmen gesperrt */ }
+		const pad = [ ...pads ].find( ( p ) => p && p.connected );
+		this.padName = pad ? pad.id : '';
+
+		if ( pad ) {
+
+			const b = ( i ) => pad.buttons[ i ]?.value || 0;
+			const a = pad.axes[ 0 ] || 0, m = Math.abs( a );
+			if ( m > 0.12 ) x = Math.sign( a ) * Math.min( 1, ( m - 0.12 ) / 0.8 ) ** 1.4;
+			if ( b( 14 ) ) x = - 1;
+			if ( b( 15 ) ) x = 1;
+			// Trigger stufenlos: kleiner toter Bereich, danach linear von 0 bis 1
+			const pedal = ( i ) => Math.min( 1, Math.max( 0, ( b( i ) - 0.05 ) / 0.92 ) );
+			const gas = Math.max( pedal( 7 ), b( 0 ) ), brake = Math.max( pedal( 6 ), b( 2 ) );
+			if ( gas || brake ) { z = brake ? - brake : gas; this.on.start(); }
+			if ( b( 1 ) || b( 5 ) ) { nitro = true; this.on.start(); }
+			for ( const [ i, act ] of [ [ 3, 'reset' ], [ 9, 'restart' ], [ 8, 'openMenu' ], [ 4, 'toggleGhost' ] ] ) {
+
+				if ( b( i ) && ! this.padHeld[ i ] ) this.on[ act ]();
+				this.padHeld[ i ] = b( i ) > 0;
+
+			}
+
+		}
+
+		return { x, z, nitro };
+
+	}
+
+}

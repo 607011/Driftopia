@@ -1,0 +1,552 @@
+// Alles Sichtbare: Strecke, Bonbonlandschaft, Auto, Zuckerstaub.
+// Sämtliche Texturen werden als kleine Pixelbilder im Code gemalt.
+import * as THREE from 'three';
+import { offset } from './track.js';
+
+export const C = {
+	sky: [ '#2fc4ff', '#5fd6ff', '#93e4ff', '#c8efff', '#ffe0f4', '#ffb8e4' ], fog: '#ffb8e4',
+	ground: '#5df0b0', road: '#7a4bff', roadDark: '#6c3cf0', pink: '#ff3fa4', white: '#fff6fb',
+	yellow: '#ffe135', orange: '#ff8a1f', red: '#ff2f4e', blue: '#1fa8ff', lime: '#a8f03a', night: '#35137a',
+};
+
+function rng( seed ) {
+
+	return () => {
+
+		seed = ( seed + 0x6D2B79F5 ) | 0;
+		let t = Math.imul( seed ^ ( seed >>> 15 ), 1 | seed );
+		t = ( t + Math.imul( t ^ ( t >>> 7 ), 61 | t ) ) ^ t;
+		return ( ( t ^ ( t >>> 14 ) ) >>> 0 ) / 4294967296;
+
+	};
+
+}
+
+function pixels( w, h, paint ) {
+
+	const c = document.createElement( 'canvas' );
+	c.width = w; c.height = h;
+	const g = c.getContext( '2d' );
+	paint( ( col, x, y, a = 1, b = 1 ) => { g.fillStyle = col; g.fillRect( x, y, a, b ); }, g );
+	const t = new THREE.CanvasTexture( c );
+	t.magFilter = THREE.NearestFilter;
+	t.minFilter = THREE.NearestMipmapLinearFilter;
+	t.wrapS = t.wrapT = THREE.RepeatWrapping;
+	t.colorSpace = THREE.SRGBColorSpace;
+	return t;
+
+}
+
+const mat = ( o ) => new THREE.MeshLambertMaterial( { flatShading: true, ...o } );
+
+// Band über die ganze Fahrbahnbreite, inset = Abstand zum Rand
+function ribbon( track, from, to, inset, lift, vLen ) {
+
+	const S = track.samples.filter( ( p ) => p.s >= from && p.s <= to );
+	if ( to >= track.length && ! track.open ) S.push( { ...track.samples[ 0 ], s: track.length } );
+	const pos = [], uv = [], idx = [];
+	S.forEach( ( p, i ) => {
+
+		for ( const [ d, u ] of [ [ inset - p.h, 0 ], [ p.h - inset, 1 ] ] ) {
+
+			const [ x, z ] = offset( p, d );
+			pos.push( x, p.y + lift, z );
+			uv.push( u, ( p.s - from ) / vLen );
+
+		}
+
+		if ( i ) { const a = i * 2 - 2; idx.push( a, a + 1, a + 2, a + 1, a + 3, a + 2 ); }
+
+	} );
+	const g = new THREE.BufferGeometry();
+	g.setAttribute( 'position', new THREE.Float32BufferAttribute( pos, 3 ) );
+	g.setAttribute( 'uv', new THREE.Float32BufferAttribute( uv, 2 ) );
+	g.setIndex( idx );
+	g.computeVertexNormals();
+	return g;
+
+}
+
+// Zuckerstangen-Bande mit Kappe, Innen- und Außenseite
+function wall( track, side ) {
+
+	const pos = [], col = [], a = new THREE.Color( C.pink ), b = new THREE.Color( C.white );
+	const S = track.samples;
+	const ring = ( p ) => [ [ p.h, - 0.05 ], [ p.h, 0.55 ], [ p.h + 0.6, 0.55 ], [ p.h + 0.6, p.b - p.y - 0.4 ] ].map( ( [ d, y ] ) => {
+
+		const [ x, z ] = offset( p, d * side );
+		return [ x, p.y + y, z ];
+
+	} );
+	S.forEach( ( p, i ) => {
+
+		if ( ! track.hasWall( p, side ) || ( track.open && i === S.length - 1 ) ) return;
+		const r = ring( p ), q = ring( S[ ( i + 1 ) % S.length ] );
+		const c = Math.floor( p.s / 2 ) % 2 ? a : b;
+		for ( let k = 0; k < 3; k ++ ) {
+
+			const quad = [ r[ k ], q[ k ], r[ k + 1 ], r[ k + 1 ], q[ k ], q[ k + 1 ] ];
+			for ( const v of quad ) { pos.push( ...v ); col.push( c.r, c.g, c.b ); }
+
+		}
+
+	} );
+	const g = new THREE.BufferGeometry();
+	g.setAttribute( 'position', new THREE.Float32BufferAttribute( pos, 3 ) );
+	g.setAttribute( 'color', new THREE.Float32BufferAttribute( col, 3 ) );
+	g.computeVertexNormals();
+	return new THREE.Mesh( g, mat( { vertexColors: true, side: THREE.DoubleSide } ) );
+
+}
+
+// Senkrechte Seiten der Fahrbahn, damit Hügel und Schanzen nicht hohl wirken
+function skirt( track, side ) {
+
+	const pos = [], idx = [], S = track.samples;
+	S.forEach( ( p, i ) => {
+
+		const [ x, z ] = offset( p, side * p.h );
+		pos.push( x, p.y, z, x, p.b - 0.8, z );
+		if ( i ) { const a = i * 2 - 2; idx.push( a, a + 1, a + 2, a + 1, a + 3, a + 2 ); }
+
+	} );
+	const g = new THREE.BufferGeometry();
+	g.setAttribute( 'position', new THREE.Float32BufferAttribute( pos, 3 ) );
+	g.setIndex( idx );
+	return new THREE.Mesh( g, mat( { color: C.roadDark, side: THREE.DoubleSide } ) );
+
+}
+
+// Eisberg: Gitter über track.terrain, Farbe je Dreieck. Steile Flächen zeigen
+// Eisschichten, flache unten Waffel, dann Minzeis, oben Sahne.
+function buildMountain( track, rnd, box ) {
+
+	const cell = 2.5, pad = 100;
+	const x0 = box.minX - pad, z0 = box.minZ - pad, nx = Math.ceil( ( box.maxX - box.minX + pad * 2 ) / cell ), nz = Math.ceil( ( box.maxZ - box.minZ + pad * 2 ) / cell );
+	const H = new Float32Array( ( nx + 1 ) * ( nz + 1 ) );
+	for ( let j = 0; j <= nz; j ++ ) for ( let i = 0; i <= nx; i ++ ) {
+
+		const [ y, d ] = track.terrain( x0 + i * cell, z0 + j * cell );
+		H[ j * ( nx + 1 ) + i ] = y - ( d < 0.6 ? 0.3 : 0 );   // unter der Fahrbahn etwas tiefer
+
+	}
+
+	const hex = ( l ) => l.map( ( c ) => new THREE.Color( c ) );
+	const layers = hex( [ '#ff86c4', '#fff0bd', '#8ff0cc', '#ff9f6b', '#c79bff' ] );
+	const waffle = hex( [ '#ffc36e', '#f7ae52' ] ), mint = hex( [ '#6ff2bb', '#5fe6ad' ] ), cream = hex( [ '#fffafd', '#ffe6f4' ] );
+	const n = nx * nz * 6, pos = new Float32Array( n * 3 ), col = new Float32Array( n * 3 );
+	const A = new THREE.Vector3(), B = new THREE.Vector3(), N = new THREE.Vector3();
+	let o = 0;
+	const P = ( i, j ) => [ x0 + i * cell, H[ j * ( nx + 1 ) + i ], z0 + j * cell ];
+	for ( let j = 0; j < nz; j ++ ) for ( let i = 0; i < nx; i ++ ) {
+
+		const a = P( i, j ), b = P( i + 1, j ), c = P( i, j + 1 ), d = P( i + 1, j + 1 );
+		for ( const tri of [ [ a, c, b ], [ b, c, d ] ] ) {
+
+			A.fromArray( tri[ 1 ] ).sub( N.fromArray( tri[ 0 ] ) );
+			B.fromArray( tri[ 2 ] ).sub( N );
+			N.crossVectors( A, B ).normalize();
+			const y = ( tri[ 0 ][ 1 ] + tri[ 1 ][ 1 ] + tri[ 2 ][ 1 ] ) / 3, wob = Math.sin( i * 0.21 ) * 2 + Math.sin( j * 0.17 + i * 0.05 ) * 2;
+			const flat = ( y + wob + rnd() * 7 ) / track.def.mountain.height;
+			const pal = N.y < 0.8 ? null : flat < 0.2 ? waffle : flat < 0.58 ? mint : cream;
+			const k = pal ? pal[ pal === waffle ? ( i >> 1 ) + ( j >> 1 ) & 1 : + ( rnd() < 0.25 ) ] : layers[ Math.floor( ( y + wob + 40 ) / 4.5 ) % 5 ];
+			for ( const v of tri ) { pos.set( v, o ); col[ o ] = k.r; col[ o + 1 ] = k.g; col[ o + 2 ] = k.b; o += 3; }
+
+		}
+
+	}
+
+	const g = new THREE.BufferGeometry();
+	g.setAttribute( 'position', new THREE.BufferAttribute( pos, 3 ) );
+	g.setAttribute( 'color', new THREE.BufferAttribute( col, 3 ) );
+	g.computeVertexNormals();
+	const m = new THREE.Mesh( g, mat( { vertexColors: true } ) );
+	m.castShadow = m.receiveShadow = true;
+	return m;
+
+}
+
+export function buildWorld( scene, track ) {
+
+	const hill = !! track.def.mountain;
+
+	const add = ( geo, material, shadow = true ) => {
+
+		const m = new THREE.Mesh( geo, material );
+		m.castShadow = shadow; m.receiveShadow = true;
+		scene.add( m );
+		return m;
+
+	};
+
+	// Himmel in Farbstufen
+	const sky = pixels( 1, 32, ( px ) => {
+
+		for ( let y = 0; y < 32; y ++ ) px( C.sky[ Math.min( 5, Math.max( 0, Math.floor( ( y - 3 ) / 2.2 ) ) ) ], 0, y );
+
+	} );
+	sky.generateMipmaps = false; sky.minFilter = THREE.NearestFilter;
+	const dome = new THREE.Mesh( new THREE.SphereGeometry( 420, 24, 16 ), new THREE.MeshBasicMaterial( { map: sky, side: THREE.BackSide, fog: false } ) );
+	scene.add( dome );
+	scene.fog = new THREE.Fog( C.fog, 70, hill ? 430 : 300 );
+
+	const sun = new THREE.DirectionalLight( '#fff4d8', 2.3 );
+	sun.castShadow = true;
+	sun.shadow.mapSize.setScalar( 1024 );
+	Object.assign( sun.shadow.camera, { left: - 38, right: 38, top: 38, bottom: - 38, near: 1, far: 130 } );
+	sun.shadow.bias = - 0.002;
+	scene.add( sun, sun.target, new THREE.HemisphereLight( '#ffffff', '#ffb0e0', 2 ) );
+
+	// Boden mit Streuseln
+	const rnd = rng( 7 );
+	const box3 = { minX: Infinity, maxX: - Infinity, minZ: Infinity, maxZ: - Infinity };
+	for ( const p of track.samples ) {
+
+		box3.minX = Math.min( box3.minX, p.x ); box3.maxX = Math.max( box3.maxX, p.x );
+		box3.minZ = Math.min( box3.minZ, p.z ); box3.maxZ = Math.max( box3.maxZ, p.z );
+
+	}
+
+	const cx = ( box3.minX + box3.maxX ) / 2, cz = ( box3.minZ + box3.maxZ ) / 2;
+	const sprinkles = pixels( 64, 64, ( px ) => {
+
+		px( C.ground, 0, 0, 64, 64 );
+		for ( let i = 0; i < 10; i ++ ) px( '#4be3a2', rnd() * 56 | 0, rnd() * 56 | 0, 8, 8 );
+		for ( let i = 0; i < 26; i ++ ) {
+
+			const flat = rnd() < 0.5;
+			px( [ C.pink, C.yellow, C.white, C.blue, C.orange ][ i % 5 ], rnd() * 60 | 0, rnd() * 60 | 0, flat ? 3 : 1, flat ? 1 : 3 );
+
+		}
+
+	} );
+	sprinkles.repeat.set( 900 / 11, 900 / 11 );
+	const ground = add( new THREE.PlaneGeometry( 900, 900 ), mat( { map: sprinkles } ), false );
+	ground.rotation.x = - Math.PI / 2;
+	ground.position.set( cx, hill ? - 0.45 : - 0.3, cz );
+	if ( hill ) {
+
+		scene.add( buildMountain( track, rnd, box3 ) );
+		for ( const side of [ - 1, 1 ] ) scene.add( skirt( track, side ) );
+
+	}
+
+	// Fahrbahn
+	const L = track.length, h = track.half;
+	const roadTex = pixels( 80, 64, ( px ) => {
+
+		px( C.road, 0, 0, 80, 64 );
+		for ( let i = 0; i < 70; i ++ ) px( i % 2 ? C.roadDark : '#8a5cff', 6 + rnd() * 66 | 0, rnd() * 62 | 0, 2, 2 );
+		for ( let y = 0; y < 64; y += 16 ) for ( const x of [ 0, 75 ] ) { px( C.white, x, y, 5, 8 ); px( C.pink, x, y + 8, 5, 8 ); }
+		px( C.yellow, 39, 8, 2, 28 );
+
+	} );
+	add( ribbon( track, 0, L, 0, 0, L / Math.round( L / 8 ) ), mat( { map: roadTex, flatShading: false } ), false );
+
+	// Zielstreifen und Schanzenpfeile liegen knapp über der Fahrbahn
+	const check = pixels( 20, 4, ( px ) => { for ( let y = 0; y < 4; y ++ ) for ( let x = 0; x < 20; x ++ ) px( ( x + y ) % 2 ? C.white : C.night, x, y ); } );
+	const line = ( s ) => add( ribbon( track, s - 1.2, s + 2.2, 0.6, 0.03, 2 ), mat( { map: check, flatShading: false } ), false );
+	line( Math.floor( track.startS ) );
+	if ( track.open ) line( Math.floor( track.finishS ) );
+	const arrows = pixels( 32, 16, ( px ) => {
+
+		px( C.orange, 0, 0, 32, 16 );
+		for ( let x = 0; x < 32; x ++ ) px( C.yellow, x, ( Math.abs( x % 16 - 7.5 ) | 0 ) + 1, 1, 6 );
+
+	} );
+	for ( const f of track.features ) if ( f.type === 'ramp' ) add( ribbon( track, f.s0, f.s1, 0.6, 0.04, 2.6 ), mat( { map: arrows, flatShading: false } ), false );
+
+	for ( const side of [ - 1, 1 ] ) { const w = wall( track, side ); w.castShadow = w.receiveShadow = true; scene.add( w ); }
+
+	// Bögen an Start, Zwischenzeiten und Ziel
+	const stripes = pixels( 8, 8, ( px ) => { px( C.white, 0, 0, 8, 8 ); for ( let i = 0; i < 8; i ++ ) for ( let k = 0; k < 4; k ++ ) px( C.red, ( i + k ) % 8, i ); } );
+	stripes.repeat.set( 2, 5 );
+	const arch = ( s, color, knobColor ) => {
+
+		const gate = track.at( s ), h = track.halfAt( s ), g = new THREE.Group();
+		for ( const x of [ - h - 1.2, h + 1.2 ] ) {
+
+			const post = new THREE.Mesh( new THREE.CylinderGeometry( 0.45, 0.45, 8, 8 ), mat( { map: stripes } ) );
+			post.position.set( x, 2.7, 0 );
+			const knob = new THREE.Mesh( new THREE.IcosahedronGeometry( 0.95, 1 ), mat( { color: knobColor } ) );
+			knob.position.set( x, 7.2, 0 );
+			g.add( post, knob );
+
+		}
+
+		const banner = new THREE.Mesh( new THREE.BoxGeometry( h * 2 + 2.4, 1.6, 0.4 ), mat( { map: pixels( 48, 8, ( px ) => {
+
+			px( color, 0, 0, 48, 8 );
+			for ( let x = 0; x < 48; x ++ ) for ( const y of [ 0, 1, 6, 7 ] ) px( ( x + y ) % 2 ? C.white : C.night, x, y );
+
+		} ) } ) );
+		banner.position.y = 5.8;
+		g.add( banner );
+		g.traverse( ( o ) => o.castShadow = true );
+		g.position.set( gate.x, gate.y, gate.z );
+		g.rotation.y = gate.yaw;
+		scene.add( g );
+
+	};
+
+	arch( track.startS, C.pink, C.yellow );
+	for ( const s of track.splits ) arch( s, C.blue, C.lime );
+	if ( track.open ) arch( track.finishS, C.red, C.yellow );
+
+	// Marshmallow-Pfosten markieren Kanten ohne Leitplanke
+	const edge = [];
+	track.samples.forEach( ( p, i ) => { if ( i % 5 === 0 ) for ( const side of [ - 1, 1 ] ) if ( ! track.hasWall( p, side ) ) edge.push( [ ...offset( p, side * ( p.h + 0.35 ) ), p.y ] ); } );
+	if ( edge.length ) {
+
+		const m = new THREE.InstancedMesh( new THREE.CylinderGeometry( 0.24, 0.24, 0.6, 7 ), mat( {} ), edge.length ), o = new THREE.Object3D();
+		edge.forEach( ( [ x, z, y ], i ) => { o.position.set( x, y + 0.25, z ); o.updateMatrix(); m.setMatrixAt( i, o.matrix ); m.setColorAt( i, new THREE.Color( ( i >> 1 ) % 2 ? C.pink : C.white ) ); } );
+		m.castShadow = true; m.frustumCulled = false;
+		scene.add( m );
+
+	}
+
+	// Pfeiltafeln außen an engen Kurven
+	const boardGeo = new THREE.BoxGeometry( 2.2, 1.6, 0.2 );
+	const board = ( dir ) => mat( { map: pixels( 11, 8, ( px ) => {
+
+		px( C.yellow, 0, 0, 11, 8 );
+		for ( let y = 0; y < 8; y ++ ) { const x = 3 + ( y < 4 ? y : 7 - y ); px( C.red, dir > 0 ? x : 8 - x, y, 3, 1 ); }
+
+	} ) } );
+	const boards = { 1: board( 1 ), [ - 1 ]: board( - 1 ) };
+	let last = - 99;
+	for ( const p of track.samples ) {
+
+		if ( Math.abs( p.k ) < 1 / 13 || p.s - last < 4 ) continue;
+		last = p.s;
+		const right = p.k < 0 ? 1 : - 1;   // Gierwinkel nimmt in Rechtskurven ab
+		const [ x, z ] = offset( p, - right * ( p.h + 1.8 ) );
+		const m = add( boardGeo, boards[ right ] );
+		m.position.set( x, p.y + 1.3, z );
+		m.rotation.y = p.yaw + Math.PI - right * 0.75;
+
+	}
+
+	// Schikanenblöcke: Pfeile zeigen zur freien Seite, obendrauf Zuckerguss
+	for ( const b of track.blocks ) {
+
+		const g = new THREE.Group(), tex = pixels( 11, 8, ( px ) => {
+
+			px( C.yellow, 0, 0, 11, 8 );
+			for ( let y = 0; y < 8; y ++ ) { const x = 3 + ( y < 4 ? y : 7 - y ); px( C.red, b.side < 0 ? x : 8 - x, y, 3, 1 ); }
+
+		} );
+		tex.repeat.set( Math.round( b.w / 2 ), 1 );
+		const core = new THREE.Mesh( new THREE.BoxGeometry( b.w, 2, 1.2 ), mat( { map: tex } ) );
+		core.position.y = 0.45;
+		const icing = new THREE.Mesh( new THREE.BoxGeometry( b.w + 0.2, 0.3, 1.45 ), mat( { color: C.pink } ) );
+		icing.position.y = 1.55;
+		const drop = new THREE.Mesh( new THREE.IcosahedronGeometry( 0.6, 1 ), mat( { color: C.lime } ) );
+		drop.position.set( b.side * ( b.w / 2 - 0.6 ), 2.05, 0 );
+		g.add( core, icing, drop );
+		g.traverse( ( o ) => { o.castShadow = o.receiveShadow = true; } );
+		g.position.set( b.x, b.y, b.z );
+		g.rotation.y = b.yaw;
+		scene.add( g );
+
+	}
+
+	// Blitzer: Kamerakasten am rechten Rand und Messlinie auf der Straße
+	// Der Kasten steht ein Stück hinter der Linie und schaut dem Auto entgegen.
+	const eyes = [];
+	const flashes = track.traps.map( ( p ) => {
+
+		const b = track.at( p.s + 7.5 ), g = new THREE.Group(), [ x, z ] = offset( b, track.halfAt( b.s ) + 1.5 );
+		const put = ( geo, m, px, py, pz ) => { const o = new THREE.Mesh( geo, m ); o.position.set( px, py, pz ); o.castShadow = true; g.add( o ); return o; };
+		put( new THREE.CylinderGeometry( 0.16, 0.2, 2, 7 ), mat( { color: C.white } ), 0, 0.8, 0 );
+		put( new THREE.BoxGeometry( 1, 1.3, 0.8 ), mat( { color: C.yellow } ), 0, 2.3, 0 );
+		put( new THREE.BoxGeometry( 1.12, 0.2, 0.92 ), mat( { color: C.pink } ), 0, 3, 0 );
+		put( new THREE.CylinderGeometry( 0.27, 0.27, 0.2, 9 ).rotateX( Math.PI / 2 ), mat( { color: C.night } ), 0, 2.45, - 0.44 );
+		put( new THREE.BoxGeometry( 0.6, 0.26, 0.1 ), new THREE.MeshBasicMaterial( { color: '#dffaff' } ), 0, 1.95, - 0.42 );
+		const f = put( new THREE.IcosahedronGeometry( 1.1, 1 ), new THREE.MeshBasicMaterial( { color: '#ffffff', transparent: true, opacity: 0.85, fog: false } ), 0, 2, - 0.7 );
+		f.castShadow = false; f.visible = false;
+		g.position.set( x, b.y, z );
+		g.rotation.y = Math.atan2( x - p.x, z - p.z );   // Linse (-z) zeigt auf die Messlinie
+		eyes.push( [ x + ( p.x - x ) * 0.12, b.y + 2.4, z + ( p.z - z ) * 0.12 ] );
+		scene.add( g );
+		add( ribbon( track, p.s - 0.6, p.s + 1.4, 0.6, 0.035, 2 ), mat( { map: pixels( 16, 2, ( px ) => { px( C.blue, 0, 0, 16, 2 ); for ( let i = 0; i < 16; i += 2 ) px( C.white, i, 0, 1, 2 ); } ), flatShading: false } ), false );
+		return f;
+
+	} );
+
+	// Landschaft
+	const spots = [], top = ( track.def.mountain?.height || 118 ) / 118;   // Höhenzonen wachsen mit dem Berg
+	const roomy = hill ? 3 : 0;
+	const free = ( x, z, r ) => track.samples.every( ( p, i ) => i % 3 || ( p.x - x ) ** 2 + ( p.z - z ) ** 2 > ( p.h + r + roomy ) ** 2 ) && spots.every( ( q ) => ( q[ 0 ] - x ) ** 2 + ( q[ 1 ] - z ) ** 2 > ( q[ 2 ] + r ) ** 2 );
+	const scatter = ( n, r, margin, parts, colors, scale, tilt = 0, zone = [ - 9, 999 ] ) => {
+
+		const at = [];
+		for ( let tries = 0; at.length < n && tries < n * 30; tries ++ ) {
+
+			const x = box3.minX - margin + rnd() * ( box3.maxX - box3.minX + margin * 2 );
+			const z = box3.minZ - margin + rnd() * ( box3.maxZ - box3.minZ + margin * 2 );
+			const s = scale[ 0 ] + rnd() * ( scale[ 1 ] - scale[ 0 ] );
+			if ( ! free( x, z, r * s + 1 ) ) continue;
+			let y = - 0.3;
+			if ( hill ) {
+
+				y = track.terrain( x, z )[ 0 ];
+				const e = 2, dy = Math.max( Math.abs( track.terrain( x + e, z )[ 0 ] - y ), Math.abs( track.terrain( x, z + e )[ 0 ] - y ) );
+				if ( dy / e > 0.8 || y < zone[ 0 ] * top || y > zone[ 1 ] * top ) continue;
+				y -= dy * 0.4;
+
+			}
+
+			spots.push( [ x, z, r * s ] );
+			at.push( [ x, z, s, rnd() * Math.PI * 2, colors[ rnd() * colors.length | 0 ], ( rnd() - 0.5 ) * tilt, y ] );
+
+		}
+
+		const o = new THREE.Object3D();
+		for ( const { geo, material, tint } of parts ) {
+
+			const m = new THREE.InstancedMesh( geo, material, at.length );
+			at.forEach( ( [ x, z, s, ry, col, t, y ], i ) => {
+
+				o.position.set( x, y, z ); o.scale.setScalar( s ); o.rotation.set( t, ry, t );
+				o.updateMatrix(); m.setMatrixAt( i, o.matrix );
+				if ( tint ) m.setColorAt( i, new THREE.Color( col ) );
+
+			} );
+			m.castShadow = m.receiveShadow = true;
+			m.frustumCulled = false;
+			scene.add( m );
+
+		}
+
+	};
+
+	const swirl = pixels( 32, 32, ( px ) => {
+
+		for ( let y = 0; y < 32; y ++ ) for ( let x = 0; x < 32; x ++ ) {
+
+			const dx = x - 15.5, dy = y - 15.5, a = Math.atan2( dy, dx ) / Math.PI + Math.hypot( dx, dy ) / 9;
+			px( ( Math.floor( a * 3 ) & 1 ) ? '#ffffff' : '#9a9a9a', x, y );
+
+		}
+
+	} );
+	const disc = new THREE.CylinderGeometry( 1.7, 1.7, 0.5, 14 ).rotateX( Math.PI / 2 ).translate( 0, 5, 0 );
+	const stick = new THREE.CylinderGeometry( 0.16, 0.16, 4, 6 ).translate( 0, 2, 0 );
+	const white = mat( { color: C.white } );
+	const candy = [ C.pink, C.yellow, C.orange, C.blue, C.lime, C.red, '#c65bff' ];
+
+	// Eistüten als ferne Berge
+	const cone = pixels( 16, 16, ( px ) => { px( '#ffb35c', 0, 0, 16, 16 ); for ( let i = 0; i < 16; i ++ ) { px( '#e8842e', i, i ); px( '#e8842e', 15 - i, i ); } } );
+	cone.repeat.set( 10, 5 );
+	scatter( 16, 9, 110, [
+		{ geo: new THREE.CylinderGeometry( 8, 5, 9, 12 ).translate( 0, 4.5, 0 ), material: mat( { map: cone } ) },
+		{ geo: new THREE.IcosahedronGeometry( 8.6, 1 ).translate( 0, 12, 0 ), material: mat( {} ), tint: true },
+		{ geo: new THREE.IcosahedronGeometry( 5.6, 1 ).translate( 0, 21, 0 ), material: white },
+		{ geo: new THREE.IcosahedronGeometry( 1.7, 1 ).translate( 0, 27.5, 0 ), material: mat( { color: C.red } ) },
+	], [ '#ff8fd0', '#8ff0d8', '#ffe88a', '#c9a0ff' ], [ 0.7, 1.7 ], 0, [ - 9, 0.5 ] );
+
+	scatter( 70, 1.8, 30, [ { geo: disc, material: mat( { map: swirl } ), tint: true }, { geo: stick, material: white } ], candy, [ 0.7, 1.4 ], 0.15, [ - 9, 40 ] );
+
+	const cane = new THREE.TubeGeometry( new THREE.CatmullRomCurve3( [ [ 0, 0 ], [ 0, 3.2 ], [ 0.35, 4.1 ], [ 1.1, 4.4 ], [ 1.8, 4 ], [ 2, 3.2 ] ].map( ( [ x, y ] ) => new THREE.Vector3( x, y, 0 ) ) ), 14, 0.3, 6 );
+	const caneTex = stripes.clone(); caneTex.repeat.set( 6, 1 );
+	scatter( 45, 1.6, 25, [ { geo: cane, material: mat( { map: caneTex } ) } ], candy, [ 0.7, 1.3 ], 0.2, [ - 9, 95 ] );
+
+	const drop = new THREE.LatheGeometry( [ [ 0, 2 ], [ 0.6, 1.8 ], [ 0.95, 1.1 ], [ 1.25, 0 ] ].map( ( [ x, y ] ) => new THREE.Vector2( x, y ) ).reverse(), 9 );
+	scatter( 150, 1.3, 25, [ { geo: drop, material: mat( {} ), tint: true } ], candy, [ 0.4, 1.3 ], 0, [ - 9, 75 ] );
+
+	if ( hill ) {
+
+		// Sahnetupfen im Schnee und die Kirsche auf dem Gipfel
+		const swirlGeo = new THREE.LatheGeometry( [ [ 1.5, 0 ], [ 1.6, 0.5 ], [ 1.1, 0.8 ], [ 1.2, 1.2 ], [ 0.7, 1.6 ], [ 0.75, 1.9 ], [ 0, 2.8 ] ].map( ( [ x, y ] ) => new THREE.Vector2( x, y ) ), 9 );
+		scatter( 90, 1.7, 0, [ { geo: swirlGeo, material: mat( { color: C.white, side: THREE.DoubleSide } ) } ], candy, [ 0.5, 1.8 ], 0, [ 62, 999 ] );
+		const end = track.at( track.length ), cx = end.x + Math.sin( end.yaw ) * 17, cz = end.z + Math.cos( end.yaw ) * 17;
+		const put = ( geo, color, x, y, z, s ) => { const m = add( geo, mat( { color, side: THREE.DoubleSide } ) ); m.position.set( x, y, z ); m.scale.setScalar( s ); return m; };
+		put( swirlGeo, C.white, cx, end.y - 5, cz, 8 );
+		put( new THREE.IcosahedronGeometry( 7, 2 ), C.red, cx, end.y + 17, cz, 1 );
+		put( new THREE.TubeGeometry( new THREE.CatmullRomCurve3( [ [ 0, 0, 0 ], [ 0.5, 5, 0 ], [ 3, 9, 1 ] ].map( ( v ) => new THREE.Vector3( ...v ) ) ), 8, 0.45, 6 ), C.lime, cx, end.y + 23, cz, 1 );
+
+	}
+
+	// Zuckerwattewolken
+	const puff = new THREE.IcosahedronGeometry( 1, 1 ), puffs = new THREE.InstancedMesh( puff, new THREE.MeshLambertMaterial( { flatShading: true, fog: false } ), 90 );
+	const o = new THREE.Object3D();
+	for ( let i = 0; i < 90; i += 5 ) {
+
+		const a = i / 90 * Math.PI * 2 + rnd() * 0.2, d = 210 + rnd() * 100, y = 48 + rnd() * 70, col = new THREE.Color( rnd() < 0.5 ? '#ffffff' : '#ffc4ea' );
+		for ( let k = 0; k < 5; k ++ ) {
+
+			const r = [ 9, 13, 16, 12, 8 ][ k ];
+			o.position.set( cx + Math.cos( a ) * d - Math.sin( a ) * ( k - 2 ) * 12, y + ( r - 12 ) * 0.5, cz + Math.sin( a ) * d + Math.cos( a ) * ( k - 2 ) * 12 );
+			o.scale.set( r, r * 0.65, r ); o.updateMatrix();
+			puffs.setMatrixAt( i + k, o.matrix ); puffs.setColorAt( i + k, col );
+
+		}
+
+	}
+
+	puffs.frustumCulled = false;
+	scene.add( puffs );
+
+	return { eyes, flash( i, on ) { if ( flashes[ i ] ) flashes[ i ].visible = on; }, follow( x, y, z ) {
+
+		dome.position.set( x, hill ? y * 0.8 : 0, z );
+		sun.position.set( x + 32, y + 55, z - 26 );
+		sun.target.position.set( x, y, z );
+
+	} };
+
+}
+
+// Zuckerstaub (kleine Würfel) und Reifenspuren
+export class Effects {
+
+	constructor( scene ) {
+
+		this.N = 140; this.M = 700; this.i = 0; this.j = 0;
+		this.dust = new THREE.InstancedMesh( new THREE.BoxGeometry( 1, 1, 1 ), mat( {} ), this.N );
+		this.marks = new THREE.InstancedMesh( new THREE.PlaneGeometry( 0.24, 1 ).rotateX( - Math.PI / 2 ), new THREE.MeshBasicMaterial( { color: '#3c1a9c', transparent: true, opacity: 0.55, depthWrite: false } ), this.M );
+		this.p = Array.from( { length: this.N }, () => ( { life: 0 } ) );
+		this.o = new THREE.Object3D();
+		this.o.scale.setScalar( 0 ); this.o.updateMatrix();
+		const c = [ '#ffffff', '#ffb0e0', '#ff7cc8', '#fff0a0' ].map( ( x ) => new THREE.Color( x ) );
+		for ( let i = 0; i < this.N; i ++ ) { this.dust.setMatrixAt( i, this.o.matrix ); this.dust.setColorAt( i, c[ i % 4 ] ); }
+		for ( let i = 0; i < this.M; i ++ ) this.marks.setMatrixAt( i, this.o.matrix );
+		this.dust.frustumCulled = this.marks.frustumCulled = false;
+		scene.add( this.dust, this.marks );
+
+	}
+
+	puff( x, y, z, power ) {
+
+		const r = () => Math.random() - 0.5;
+		this.p[ this.i ++ % this.N ] = { x: x + r() * 0.3, y: y + 0.15, z: z + r() * 0.3, vx: r() * 2, vy: 0.8 + Math.random() * 1.6 * power, vz: r() * 2, life: 1, size: 0.16 + Math.random() * 0.26 * power };
+
+	}
+
+	mark( x, y, z, yaw, len, pitch ) {
+
+		const o = this.o;
+		o.position.set( x, y + 0.055, z ); o.rotation.set( pitch, yaw, 0, 'YXZ' ); o.scale.set( 1, 1, len + 0.05 ); o.updateMatrix();
+		this.marks.setMatrixAt( this.j ++ % this.M, o.matrix );
+		this.marks.instanceMatrix.needsUpdate = true;
+
+	}
+
+	update( dt ) {
+
+		const o = this.o;
+		this.p.forEach( ( p, i ) => {
+
+			if ( p.life <= 0 ) return;
+			p.life -= dt * 1.7;
+			p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.vy -= dt * 2;
+			o.position.set( p.x, p.y, p.z ); o.rotation.set( p.life * 3, p.life * 4, 0 ); o.scale.setScalar( Math.max( 0, p.life ) * p.size ); o.updateMatrix();
+			this.dust.setMatrixAt( i, o.matrix );
+
+		} );
+		this.dust.instanceMatrix.needsUpdate = true;
+
+	}
+
+}

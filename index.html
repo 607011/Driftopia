@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Zuckerpiste</title>
+<meta name="description" content="Zuckerpiste: ein kunterbuntes 3D-Arcade-Rennspiel im Pixel-Look, direkt im Browser. Fünf Fahrzeuge, zwei Strecken, Drift, Nitro, Sprünge und Blitzer.">
+<meta property="og:title" content="Zuckerpiste">
+<meta property="og:description" content="Kunterbuntes 3D-Arcade-Rennspiel im Pixel-Look, direkt im Browser.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' shape-rendering='crispEdges'%3E%3Cpath fill='%23ff3fa4' d='M4 1h8v2h2v6h-2v2H4V9H2V3h2z'/%3E%3Cpath fill='%23fff6fb' d='M5 3h6v1H6v4h3V6H8V5h2v4H5z'/%3E%3Cpath fill='%2335137a' d='M7 11h2v5H7z'/%3E%3C/svg%3E">
+<meta name="viewport" content="width=device-width">
+<style>
+@font-face{font-family:"Pixelify Sans";font-weight:500;font-display:swap;src:url(vendor/fonts/pixelify-sans-latin-500-normal.woff2) format("woff2")}
+@font-face{font-family:"Pixelify Sans";font-weight:700;font-display:swap;src:url(vendor/fonts/pixelify-sans-latin-700-normal.woff2) format("woff2")}
+:root{color-scheme:light;--night:#35137a;--pink:#ff3fa4;--yellow:#ffe135;--white:#fff6fb}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;overflow:hidden;background:#5fd6ff;color:var(--white);font:500 18px/1.3 "Pixelify Sans","Courier New",monospace;user-select:none}
+#view{position:fixed;inset:0;width:100%;height:100%;image-rendering:pixelated;display:block}
+.hud{position:fixed;pointer-events:none;text-shadow:2px 0 var(--night),-2px 0 var(--night),0 2px var(--night),0 -2px var(--night),2px 3px var(--night)}
+#times{left:16px;top:12px;font-variant-numeric:tabular-nums}
+#time{font-size:36px;font-weight:700;line-height:1.05;color:var(--yellow)}
+#score{margin-top:10px}#score b{font-size:24px;color:var(--yellow)}#combo{color:#ff8fd0!important;font-size:28px!important}#score div{height:6px;width:150px;margin-top:2px}#comboleft{display:block;height:100%;width:0;background:var(--pink)}
+#feed{left:0;right:0;top:35%;text-align:center;opacity:0;transform:scale(.9);transition:opacity .12s,transform .12s}#feed.on{opacity:1;transform:none}
+#feedmain{font-size:clamp(24px,4vw,36px);font-weight:700;color:var(--yellow);line-height:1.1}#feedsub{font-size:18px;white-space:pre-wrap}
+#photo{position:fixed;left:20px;bottom:20px;width:236px;margin:0;padding:10px 10px 8px;background:var(--white);color:var(--night);border:3px solid var(--night);pointer-events:none;transform:translateY(130%) rotate(5deg);visibility:hidden;transition:transform .28s ease-out,visibility 0s .28s}
+#photo.on{transform:rotate(-3deg);visibility:visible;transition:transform .28s ease-out}
+#photopic{display:block;width:100%;image-rendering:pixelated;background:#888}
+#photo figcaption{display:grid;font-size:14px;line-height:1.3;margin-top:6px}#photospeed{font-size:26px;line-height:1.05}#photofine{color:#c4125f;font-weight:700}
+#kmh{right:16px;bottom:12px;text-align:right}
+#speed{font-size:60px;font-weight:700;line-height:.9;color:var(--yellow)}
+#pedals{position:fixed;right:200px;bottom:16px;display:flex;gap:5px;pointer-events:none}#pedals[hidden]{display:none}
+#pedals div{width:18px;height:76px;display:flex;align-items:flex-end;background:var(--night);border:3px solid var(--white)}
+#pedals i{display:block;width:100%;height:0}#gas{background:#a8f03a}#brake{background:#ff2f4e}
+#nitro{right:16px;bottom:100px;width:170px;text-align:right}
+#nitro div{height:20px;margin-top:3px;background:var(--night);border:3px solid var(--white)}
+#tank{display:block;height:100%;width:100%;background:#3ad8ff}
+#nitro.on #tank{background:var(--pink)}#nitro.low{opacity:.6}
+#map{position:fixed;right:12px;top:12px;width:150px;height:110px;image-rendering:pixelated;pointer-events:none}
+#side{position:fixed;right:12px;top:130px;display:grid;gap:8px;justify-items:end}
+button{min-height:44px;padding:0 14px;font:inherit;color:var(--white);background:var(--night);border:3px solid var(--pink);cursor:pointer}
+button[aria-pressed=true][data-setup]{background:var(--yellow);color:var(--night);border-color:var(--white)}
+
+button:focus-visible,input:focus-visible{outline:3px solid var(--yellow)}
+.inmenu :is(.hud,#photo,#map,#side,#pedals){display:none}
+#menu{position:fixed;inset:0;display:flex;flex-direction:column;padding:16px clamp(16px,4vw,48px);z-index:1}#menu[hidden]{display:none}
+#menu h1{margin:0;font-size:clamp(36px,6vw,64px);line-height:1;color:var(--white);text-shadow:3px 0 var(--night),-3px 0 var(--night),0 3px var(--night),0 -3px var(--night),3px 5px var(--pink)}
+#step{margin:6px 0 0;color:var(--night);font-size:20px;font-weight:700}
+#carpage{flex:1;display:grid;grid-template-columns:52px minmax(0,1fr) 52px minmax(0,380px);align-items:center;gap:12px}#carpage[hidden],#trackpage[hidden]{display:none}
+#prev,#next{font-size:34px;height:76px;padding:0;width:52px}#next{grid-column:3}
+#carbox{grid-column:4;padding:18px 20px;background:var(--night);border:4px solid var(--pink);box-shadow:0 0 0 4px var(--white)}
+#carbox h2{font-size:32px}#carbox p{margin:8px 0 14px;min-height:4.2em;font-size:17px;line-height:1.4}
+#stats{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 12px;align-items:center;font-size:16px}
+#stats div{height:16px;background:#1f0a4d;border:2px solid var(--white)}#stats i{display:block;height:100%;background:var(--yellow);transition:width .25s}
+#dots{display:flex;gap:4px;justify-content:center;margin-top:14px}#dots button{width:44px;height:44px;padding:0;border:0;background:none}#dots button::after{content:"";display:block;width:16px;height:16px;margin:auto;background:#8a6bd0}#dots button[aria-pressed=true]::after{background:var(--yellow);transform:scale(1.35)}
+#trackpage{flex:1;display:grid;align-items:center;overflow-y:auto;min-height:0}
+#cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),1fr));gap:22px;max-width:860px;width:100%;margin:auto;padding:8px 6px}
+#cards button{display:grid;gap:4px;padding:14px 16px;text-align:left;border-width:4px;font-size:16px;line-height:1.35}
+#cards canvas{width:100%;max-height:26vh;object-fit:contain;background:#5df0b0;image-rendering:pixelated}
+#cards strong{font-size:26px;color:var(--yellow)}#cards [aria-pressed=true]{background:var(--night);color:var(--white);border-color:var(--yellow);box-shadow:0 0 0 4px var(--white)}
+.rec{font-size:18px;font-weight:700}.rec[data-medal=Gold]{color:var(--yellow)}.rec[data-medal=Silber]{color:#dfe9ff}.rec[data-medal=Bronze]{color:#ffab66}.aim{color:#ffb8e4}.pts:empty{display:none}
+#menu footer{display:flex;justify-content:flex-end;gap:12px;padding-top:12px}#menu footer button{font-size:22px;min-height:54px;padding:0 24px}#go{background:var(--yellow);color:var(--night);border-color:var(--white)}
+@media(max-width:760px){#carpage{grid-template-columns:52px minmax(0,1fr) 52px;grid-template-rows:minmax(0,1fr) auto}#carbox{grid-column:1/-1;grid-row:2;padding:12px 16px}#carbox p{min-height:0;margin:4px 0 8px}#carbox h2{font-size:26px}#dots{margin-top:4px}}
+#shop{position:fixed;left:16px;top:190px;bottom:16px;width:min(320px,calc(100% - 32px));padding:12px 16px;overflow-y:auto;background:var(--night);border:4px solid var(--pink);box-shadow:0 0 0 4px var(--white);z-index:2}
+#shop[hidden]{display:none}
+#shop header{display:flex;justify-content:space-between;align-items:center}
+h2{margin:0;font-size:28px;line-height:1.05;color:var(--yellow)}
+#shop p{margin:6px 0 8px;font-size:16px}
+#presets{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}#presets button{padding:0 10px}
+#sliders{display:grid}#sliders label{display:flex;justify-content:space-between;font-size:16px;margin-top:4px}
+#sliders output{color:var(--yellow);font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;height:28px;margin:0;accent-color:var(--pink);cursor:pointer}
+#toast{left:0;right:0;top:24%;text-align:center;white-space:pre-line;line-height:1.15;font-size:clamp(30px,6vw,52px);font-weight:700;opacity:0;transform:translateY(8px);transition:opacity .15s,transform .15s}
+#toast.on{opacity:1;transform:none}
+#help{z-index:3;position:fixed;left:16px;bottom:16px;width:min(390px,calc(100% - 32px));padding:14px 18px 16px;background:var(--night);border:4px solid var(--pink);box-shadow:0 0 0 4px var(--white)}
+#help[hidden]{display:none}
+h1{margin:0 0 8px;font-size:34px;line-height:1.05;color:var(--yellow)}
+dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:3px 14px;margin:0 0 10px;font-size:17px}
+dt{color:#ffb8e4}dd{margin:0}
+#help p{margin:0;font-size:16px}
+#load{position:fixed;inset:0;display:grid;place-items:center;text-align:center;padding:16px;background:#5fd6ff;color:var(--night);font-size:26px;font-weight:700}
+@media(max-width:480px){#map{width:110px;height:80px}#kmh{bottom:auto;top:96px}#nitro{bottom:16px;width:120px}#photo{width:176px;left:16px}#side{top:170px}#speed{font-size:36px}}
+@media(prefers-reduced-motion:reduce){#photo,#photo.on{transition:none}#toast{transition:none}}
+</style>
+</head>
+<body>
+<canvas id="view" aria-label="Rennspiel"></canvas>
+<div class="hud" id="times"><div id="lap">Runde 1</div><div id="time">0:00,00</div><div>Letzte <span id="last"></span></div><div>Beste <span id="best"></span></div><div id="score"><b id="points">0</b> Punkte <b id="combo"></b><div><i id="comboleft"></i></div></div></div>
+<figure id="photo"><canvas id="photopic" width="208" height="130" role="img" aria-label="Blitzerfoto"></canvas><figcaption><b id="photospeed"></b><span id="photoinfo"></span><span id="photofine"></span></figcaption></figure>
+<div class="hud" id="feed" role="status"><div id="feedmain"></div><div id="feedsub"></div></div>
+<canvas id="map" width="150" height="110" aria-hidden="true"></canvas>
+<div id="side"><button id="mute" type="button">Ton an</button><button id="menubtn" type="button">Fahrzeug und Strecke</button><button id="shopbtn" type="button">Werkstatt</button></div>
+<div class="hud" id="toast" role="status"></div>
+<div id="pedals" hidden aria-hidden="true"><div><i id="brake"></i></div><div><i id="gas"></i></div></div>
+<div class="hud" id="nitro"><span id="nitroname">Nitro</span><div><i id="tank"></i></div></div>
+<div class="hud" id="kmh"><div id="speed">0</div>km/h</div>
+<section id="shop" hidden>
+<header><h2>Werkstatt</h2><button id="shopclose" type="button">Zu</button></header>
+<p id="setname"></p>
+<div id="presets"></div>
+<div id="sliders"></div>
+<p>Alles wirkt sofort. Bestzeit und Geist gelten je Setup.</p>
+</section>
+<main id="menu" hidden>
+<header><h1>Zuckerpiste</h1><p id="step"></p></header>
+<div id="carpage">
+<button id="prev" type="button" aria-label="Voriges Fahrzeug">‹</button>
+<button id="next" type="button" aria-label="Nächstes Fahrzeug">›</button>
+<div id="carbox" aria-live="polite"><h2 id="carname"></h2><p id="cartext"></p><div id="stats"></div><div id="dots"></div></div>
+</div>
+<div id="trackpage" hidden><div id="cards"></div></div>
+<footer><button id="back" type="button">Steuerung</button><button id="go" type="button">Weiter</button></footer>
+</main>
+<section id="help" hidden>
+<h2>Steuerung</h2>
+<dl>
+<dt>Lenken</dt><dd>← → oder A D, linker Stick</dd>
+<dt>Gas</dt><dd>↑ oder W, RT (stufenlos) oder A</dd>
+<dt>Bremse</dt><dd>↓ oder S, LT (stufenlos) oder X</dd>
+<dt>Nitro</dt><dd>Leertaste oder N, am Pad B oder RB</dd>
+<dt>Zurücksetzen</dt><dd>R, am Pad Y</dd>
+<dt>Neustart</dt><dd>Enter, am Pad Start</dd>
+<dt>Startbildschirm</dt><dd>Esc, am Pad Back</dd>
+<dt>Geist an/aus</dt><dd>G, am Pad LB</dd>
+<dt>Werkstatt</dt><dd>E</dd>
+<dt>Ton an/aus</dt><dd>M</dd>
+</dl>
+<p>Klick ins Bild und gib Gas.<br><span id="pad"></span></p>
+</section>
+<div id="load">Zucker wird gekocht …</div>
+<script>
+addEventListener('error',e=>{const l=document.getElementById('load');if(l)l.textContent='Das Spiel konnte nicht starten: '+(e.message||'Eine Datei wurde nicht geladen.')},true);
+</script>
+<script type="importmap">
+{"imports":{
+"three":"./vendor/three/three.module.min.js",
+"crashcat":"./vendor/crashcat/index.js",
+"mathcat":"./vendor/mathcat/index.js"
+}}
+</script>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

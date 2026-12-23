@@ -1,0 +1,257 @@
+// Die Fahrzeuge: Fahrwerte, Klang, Medaillenfaktor und Karosserie.
+// set überschreibt die Grundwerte aus setup.js. par: Medaillenzeiten mal Faktor.
+import * as THREE from 'three';
+import { C } from './world.js';
+
+export const VEHICLES = {
+	buggy: {
+		name: 'Bonbon-Buggy', text: 'Der Allrounder. Rutscht willig, verzeiht viel.', par: 1,
+		stats: [ 0.6, 0.55, 0.45, 0.5 ], set: {},
+		sound: { type: 'v8', idle: 600, redline: 3900, gears: [ 0.22, 0.4, 0.61, 0.83, 1.2 ], tone: 1, pops: 1.2, level: 1 },
+	},
+	muscle: {
+		name: 'Lakritz-Muscle', text: 'Acht Zylinder, wenig Grip. Geradeaus eine Wucht, in Kurven ein Tier.', par: 1,
+		stats: [ 0.85, 0.7, 0.25, 0.55 ],
+		set: { topSpeed: 225, accel: 1.7, grip: 3.2, steer: 2.75, brakeForce: 6.5, nitroPush: 10, springRate: 1.9, springDamping: 0.22 },
+		sound: { type: 'v8', idle: 500, redline: 3300, gears: [ 0.3, 0.55, 0.85, 1.4 ], tone: 0.8, pops: 1.7, level: 0.98 },
+	},
+	kart: {
+		name: 'Gummi-Kart', text: 'Klein, leicht, klebt an der Straße. Dafür ist früher Schluss.', par: 0.94,
+		stats: [ 0.4, 0.75, 0.9, 0.35 ],
+		set: { topSpeed: 158, accel: 2.4, grip: 8.5, steer: 3.1, steerResponse: 8, brakeForce: 9, nitroTime: 1.8, springRate: 6, springDamping: 0.7 },
+		sound: { type: 'kart', idle: 1900, redline: 10500, gears: [ 1.0 ], tone: 2.6, pops: 0, level: 0.6 },
+	},
+	eiswagen: {
+		name: 'Eiswagen', text: 'Schwer, weich und träge. Aber der Nitrotank ist riesig, und er spielt Musik.', par: 1.02,
+		stats: [ 0.45, 0.3, 0.5, 1 ],
+		set: { topSpeed: 168, accel: 1.05, grip: 4.6, steer: 2.35, steerResponse: 4, brakeForce: 5, nitroTime: 6, nitroRefill: 24, nitroDrift: 8, nitroPush: 9, springRate: 1.35, springDamping: 0.16 },
+		sound: { type: 'putt', idle: 620, redline: 3400, gears: [ 0.25, 0.5, 0.8, 1.2 ], tone: 1.3, pops: 0, level: 0.8, jingle: true },
+	},
+	formel: {
+		name: 'Formel Brause', text: 'Vollelektrisch. Der Abtrieb klebt sie bei Tempo an die Straße, langsam ist sie zickig.', par: 0.88, boost: 'Boost',
+		stats: [ 1, 0.95, 0.8, 0.4 ],
+		set: { topSpeed: 245, accel: 2.6, grip: 7, friction: 1.5, downforce: 22, steer: 2.6, steerResponse: 7, brakeForce: 13, nitroTime: 1.7, nitroPush: 7, springRate: 6.5, springDamping: 0.9 },
+		sound: { type: 'electric', level: 1 },
+	},
+};
+
+const mat = ( o ) => new THREE.MeshLambertMaterial( { flatShading: true, ...o } );
+
+function kit() {
+
+	const root = new THREE.Group(), body = new THREE.Group(), wheels = [], flames = [];
+	root.add( body );
+	const add = ( geo, color, x, y, z, parent = body, basic ) => {
+
+		const m = new THREE.Mesh( geo, basic ? new THREE.MeshBasicMaterial( { color } ) : mat( { color } ) );
+		m.position.set( x, y, z ); m.castShadow = true;
+		parent.add( m );
+		return m;
+
+	};
+
+	const box = ( w, h, l, x, y, z, color, parent, basic ) => add( new THREE.BoxGeometry( w, h, l ), color, x, y, z, parent, basic );
+	// Bremsleuchte: dunkelrot, beim Bremsen hell mit Lichtschein nach hinten
+	const lamps = [];
+	const lamp = ( w, h, x, y, z ) => {
+
+		box( w + 0.07, h + 0.07, 0.04, x, y, z + 0.02, '#24123f' );   // dunkle Fassung
+		const m = box( w, h, 0.05, x, y, z, '#7a0f30', undefined, true );
+		const core = box( w * 0.5, h * 0.45, 0.02, x, y, z - 0.03, '#ffe9b0', undefined, true );
+		core.visible = false;
+		const glow = new THREE.Mesh( new THREE.PlaneGeometry( w + 0.26, h + 0.26 ).rotateY( Math.PI ), new THREE.MeshBasicMaterial( { color: '#ff1236', transparent: true, opacity: 0.5, depthWrite: false } ) );
+		glow.position.set( x, y, z - 0.024 ); glow.visible = false;
+		body.add( glow );
+		lamps.push( { m, glow, core } );
+
+	};
+
+	const brake = ( on ) => { for ( const l of lamps ) { l.m.material.color.set( on ? '#ff1a2e' : '#7a0f30' ); l.glow.visible = l.core.visible = on; } };
+
+	const ball = ( r, x, y, z, color, sy = 1 ) => { const m = add( new THREE.IcosahedronGeometry( r, 1 ), color, x, y, z ); m.scale.y = sy; return m; };
+
+	// Räder: Achsabstand vorn/hinten, halbe Spur, Radius, Breite
+	const axle = ( z, x, r, w, color, hub, front ) => {
+
+		for ( const side of [ - 1, 1 ] ) {
+
+			const h = new THREE.Group(), t = add( new THREE.CylinderGeometry( r, r, w, 10 ).rotateZ( Math.PI / 2 ), color, 0, 0, 0, h );
+			box( w + 0.03, r * 0.8, r * 0.8, 0, 0, 0, hub, t );
+			h.position.set( x * side, r, z );
+			root.add( h );
+			wheels.push( { hub: h, w: t, front } );
+
+		}
+
+	};
+
+	const jets = ( x, y, z, size = 1, outer = '#ff3fd0', inner = '#6ff0ff' ) => {
+
+		for ( const side of x ? [ - 1, 1 ] : [ 1 ] ) {
+
+			const f = new THREE.Group();
+			for ( const [ rad, len, col ] of [ [ 0.17, 1.1, outer ], [ 0.1, 0.75, inner ] ] ) add( new THREE.ConeGeometry( rad * size, len * size, 6 ).rotateX( - Math.PI / 2 ).translate( 0, 0, - len * size / 2 ), col, 0, 0, 0, f, true ).castShadow = false;
+			f.position.set( x * side, y, z );
+			f.visible = false;
+			body.add( f );
+			flames.push( f );
+
+		}
+
+	};
+
+	return { root, body, wheels, flames, box, ball, add, axle, jets, lamp, brake };
+
+}
+
+const BODIES = {
+
+	buggy( { box, axle, jets, lamp } ) {
+
+		box( 1.05, 0.34, 2, 0, 0.45, 0, C.red );
+		box( 0.9, 0.16, 0.7, 0, 0.68, 0.6, C.red );
+		box( 0.28, 0.02, 2.02, 0, 0.625, 0, C.white );
+		box( 0.28, 0.02, 0.72, 0, 0.77, 0.6, C.white );
+		box( 0.86, 0.36, 0.85, 0, 0.8, - 0.12, '#2a1a6e' );
+		box( 0.8, 0.1, 0.72, 0, 1.02, - 0.14, C.white );
+		for ( const z of [ 1, - 1 ] ) box( 1.12, 0.12, 0.2, 0, 0.36, z, C.yellow );
+		for ( const x of [ - 0.36, 0.36 ] ) {
+
+			box( 0.22, 0.14, 0.04, x, 0.52, 1.01, '#fffbd0' );
+			lamp( 0.26, 0.13, x, 0.52, - 1.02 );
+			box( 0.08, 0.32, 0.1, x, 0.76, - 0.86, C.white );
+
+		}
+
+		box( 1.2, 0.08, 0.36, 0, 0.95, - 0.9, C.yellow );
+		axle( 0.62, 0.58, 0.3, 0.26, '#2b1650', C.yellow, true );
+		axle( - 0.62, 0.58, 0.3, 0.26, '#2b1650', C.yellow );
+		jets( 0.26, 0.36, - 1.08 );
+
+	},
+
+	muscle( { box, axle, jets, lamp } ) {
+
+		const black = '#2b1d3a', dark = '#1a1026';
+		box( 1.16, 0.3, 2.5, 0, 0.46, 0, black );
+		box( 1.1, 0.16, 1.05, 0, 0.68, 0.7, black );
+		box( 1.1, 0.14, 0.6, 0, 0.67, - 0.92, black );
+		box( 0.94, 0.3, 0.8, 0, 0.83, - 0.2, '#7fe3ff' );
+		box( 0.88, 0.1, 0.72, 0, 1.02, - 0.24, black );
+		for ( const x of [ - 0.17, 0.17 ] ) {
+
+			box( 0.18, 0.02, 1.07, x, 0.77, 0.7, C.pink );
+			box( 0.18, 0.02, 0.73, x, 1.08, - 0.24, C.pink );
+			box( 0.18, 0.02, 0.62, x, 0.75, - 0.92, C.pink );
+
+		}
+
+		box( 0.36, 0.22, 0.4, 0, 0.87, 0.72, C.white );        // Kompressor
+		box( 0.3, 0.12, 0.05, 0, 0.9, 0.94, dark );
+		box( 1.2, 0.13, 0.14, 0, 0.36, 1.27, C.white );
+		box( 1.2, 0.13, 0.14, 0, 0.36, - 1.27, C.white );
+		for ( const x of [ - 0.42, 0.42 ] ) { box( 0.2, 0.14, 0.04, x, 0.54, 1.26, C.yellow ); lamp( 0.34, 0.12, x, 0.54, - 1.27 ); }
+		for ( const x of [ - 0.6, 0.6 ] ) box( 0.12, 0.1, 0.9, x, 0.3, 0, C.white );   // Sidepipes
+		box( 1.1, 0.07, 0.24, 0, 0.86, - 1.14, C.pink );
+		axle( 0.8, 0.6, 0.3, 0.26, dark, C.white, true );
+		axle( - 0.78, 0.62, 0.36, 0.4, dark, C.white );
+		jets( 0.32, 0.34, - 1.34, 1.15 );
+
+	},
+
+	kart( { box, ball, axle, jets, lamp } ) {
+
+		const g = '#8cf02e', dg = '#54c21c';
+		box( 0.62, 0.14, 1.4, 0, 0.26, 0, g );
+		box( 0.86, 0.2, 0.26, 0, 0.28, 0.74, dg );
+		box( 0.24, 0.22, 0.7, - 0.42, 0.3, 0, dg );
+		box( 0.24, 0.22, 0.7, 0.42, 0.3, 0, dg );
+		box( 0.4, 0.26, 0.24, 0, 0.42, 0.42, C.yellow );
+		box( 0.46, 0.5, 0.12, 0, 0.55, - 0.34, dg );
+		box( 0.4, 0.3, 0.28, 0, 0.42, - 0.56, C.white );       // Motor
+		ball( 0.23, 0, 0.62, - 0.12, C.orange, 1.15 );          // Fahrer: ein Geleebonbon
+		ball( 0.21, 0, 1, - 0.1, C.pink );
+		box( 0.32, 0.1, 0.08, 0, 1.02, 0.08, '#7fe3ff' );
+		for ( const x of [ - 0.15, 0.15 ] ) lamp( 0.17, 0.13, x, 0.71, - 0.43 );
+		axle( 0.52, 0.52, 0.2, 0.22, '#2b1650', C.pink, true );
+		axle( - 0.5, 0.56, 0.24, 0.32, '#2b1650', C.pink );
+		jets( 0.16, 0.4, - 0.74, 0.8 );
+
+	},
+
+	eiswagen( { box, ball, add, axle, jets, lamp } ) {
+
+		box( 1.2, 0.5, 2.3, 0, 0.56, 0, '#8ff0cc' );
+		box( 1.16, 0.72, 1.5, 0, 1.16, - 0.36, C.white );
+		box( 1.1, 0.5, 0.55, 0, 1.0, 0.66, '#7fe3ff' );
+		box( 1.16, 0.08, 0.7, 0, 1.28, 0.6, C.white );
+		box( 1.24, 0.1, 2.34, 0, 0.8, 0, C.pink );
+		for ( let i = 0; i < 6; i ++ ) for ( const x of [ - 0.68, 0.68 ] ) box( 0.3, 0.06, 0.2, x, 1.36, - 0.86 + i * 0.2, i % 2 ? C.white : C.pink );
+		for ( const x of [ - 0.59, 0.59 ] ) box( 0.03, 0.36, 1.1, x, 1.12, - 0.36, '#5a2a86' );
+		for ( const z of [ 1.18, - 1.18 ] ) box( 1.24, 0.14, 0.12, 0, 0.38, z, C.yellow );
+		for ( const x of [ - 0.4, 0.4 ] ) { box( 0.2, 0.16, 0.04, x, 0.62, 1.16, '#fffbd0' ); lamp( 0.22, 0.17, x, 0.62, - 1.18 ); }
+		add( new THREE.CylinderGeometry( 0.3, 0.12, 0.6, 9 ), '#ffb35c', 0, 1.8, - 0.4 );
+		ball( 0.36, 0, 2.2, - 0.4, C.pink );
+		ball( 0.26, 0, 2.56, - 0.4, C.white );
+		ball( 0.1, 0, 2.84, - 0.4, C.red );
+		axle( 0.72, 0.6, 0.3, 0.24, '#2b1650', C.white, true );
+		axle( - 0.72, 0.6, 0.3, 0.24, '#2b1650', C.white );
+		jets( 0.34, 0.42, - 1.24, 1.2 );
+
+	},
+
+	formel( { box, ball, axle, jets, lamp } ) {
+
+		const w = C.white, cy = '#19d3ff';
+		box( 0.52, 0.2, 1.5, 0, 0.32, - 0.1, w );
+		box( 0.34, 0.16, 0.9, 0, 0.3, 0.95, w );
+		box( 0.24, 0.1, 0.4, 0, 0.26, 1.5, C.pink );
+		box( 1.3, 0.05, 0.3, 0, 0.16, 1.6, cy );                // Frontflügel
+		for ( const x of [ - 0.64, 0.64 ] ) box( 0.05, 0.18, 0.36, x, 0.22, 1.58, C.pink );
+		for ( const x of [ - 0.42, 0.42 ] ) { box( 0.34, 0.24, 0.95, x, 0.3, - 0.3, cy ); box( 0.36, 0.04, 0.8, x, 0.44, - 0.3, C.pink, undefined, true ); }
+		box( 0.26, 0.34, 0.7, 0, 0.56, - 0.62, w );              // Airbox
+		box( 0.05, 0.26, 0.6, 0, 0.72, - 0.85, C.pink );
+		ball( 0.17, 0, 0.56, - 0.02, C.yellow );
+		box( 0.3, 0.07, 0.06, 0, 0.58, 0.13, '#2a1a6e' );
+		box( 0.42, 0.05, 0.05, 0, 0.7, 0.16, '#2a1a6e' );        // Halo
+		for ( const x of [ - 0.2, 0.2 ] ) box( 0.05, 0.05, 0.42, x, 0.7, - 0.04, '#2a1a6e' );
+		box( 1.12, 0.05, 0.3, 0, 0.92, - 1.32, C.pink );         // Heckflügel
+		box( 1.12, 0.05, 0.2, 0, 0.8, - 1.24, cy );
+		for ( const x of [ - 0.56, 0.56 ] ) box( 0.04, 0.44, 0.4, x, 0.76, - 1.3, w );
+		box( 0.14, 0.3, 0.1, 0, 0.6, - 1.2, w );
+		lamp( 0.26, 0.13, 0, 0.5, - 1.3 );
+		for ( const x of [ - 0.56, 0.56 ] ) lamp( 0.06, 0.34, x, 0.76, - 1.52 );   // Leisten am Heckflügel
+		axle( 0.98, 0.62, 0.31, 0.3, '#24123f', cy, true );
+		axle( - 0.92, 0.62, 0.34, 0.4, '#24123f', cy );
+		jets( 0.12, 0.32, - 1.3, 0.95, '#19d3ff', '#ffffff' );
+
+	},
+
+};
+
+export function buildCar( id ) {
+
+	const k = kit();
+	BODIES[ id ]( k );
+	const rear = k.wheels[ 2 ].hub.position;
+	return { root: k.root, body: k.body, wheels: k.wheels, flames: k.flames, brake: k.brake, id, tx: rear.x < 0 ? - rear.x : rear.x, tz: - rear.z };
+
+}
+
+// Durchscheinendes Auto für die Bestzeit
+export function buildGhost( id ) {
+
+	const g = buildCar( id );
+	const m = new THREE.MeshLambertMaterial( { color: '#b8f2ff', emissive: '#1f8cff', emissiveIntensity: 0.6, flatShading: true, transparent: true, opacity: 0.45 } );
+	g.root.traverse( ( o ) => { if ( o.isMesh ) { o.material.dispose(); o.material = m; o.castShadow = false; } } );
+	g.material = m;
+	return g;
+
+}
+
+export function disposeCar( c ) {
+
+	c.root.removeFromParent();
+	c.root.traverse( ( o ) => { o.geometry?.dispose(); o.material?.dispose(); } );
+
+}
