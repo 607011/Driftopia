@@ -1,0 +1,110 @@
+// Night: faint moonlight, headlights, and a few things that glow by themselves.
+// Laid over a finished world; the day is not touched. Single player only so far.
+import * as THREE from 'three';
+import { pixels } from './world.js';
+
+export const NIGHT = {
+	moon: 0.1,           // brightness of the moon, casts the shadows
+	sky: 0.05,           // glow from all sides, keeps silhouettes visible
+	haze: [ 20, 170 ],   // m, from where to where everything sinks into the dark
+	lean: 0.45,          // share by which the headlights follow the direction of travel in a drift
+	glow: 0.7,           // factor for boards, arches and posts
+	flash: 5,            // how quickly the light of a speed camera fades
+};
+
+// Headlights: brightness, half cone angle in radians, reach in m
+const LAMPS = {
+	buggy: [ 1, 0.5, 75 ], muscle: [ 1.1, 0.46, 85 ], kart: [ 0.7, 0.54, 55 ],
+	eiswagen: [ 1, 0.56, 70 ], zitrusbus: [ 1.25, 0.66, 75 ], formel: [ 1.35, 0.34, 120 ],
+};
+
+const SKY = '#060923', HAZE = '#070a26';
+
+function starrySky() {
+
+	return pixels( 1024, 512, ( px ) => {
+
+		for ( let y = 0; y < 512; y ++ ) px( y < 120 ? '#03051a' : y < 192 ? '#04071e' : y < 240 ? SKY : HAZE, 0, y, 1024 );
+		for ( let i = 0; i < 700; i ++ ) px( [ '#ffffff', '#b9ccff', '#ffd9ef', '#6d7fc4' ][ i % 4 ], Math.random() * 1022 | 0, 20 + Math.random() * 215 | 0, i % 9 ? 1 : 2, i % 9 ? 1 : 2 );
+
+	} );
+
+}
+
+export class Night {
+
+	constructor( scene, world, model, vehicle ) {
+
+		this.world = world; this.model = model; this.white = 0;
+		const { sun, hemi, dome } = world;
+		sun.color.set( '#9db8ff' ); sun.intensity = NIGHT.moon;
+		hemi.color.set( '#7f98ff' ); hemi.groundColor.set( '#3a2c78' );
+		scene.fog.color.set( HAZE ); [ scene.fog.near, scene.fog.far ] = NIGHT.haze;
+
+		dome.material.map.dispose();
+		dome.material.map = starrySky();
+		dome.material.map.generateMipmaps = false; dome.material.map.minFilter = THREE.NearestFilter;
+		const moon = new THREE.Mesh( new THREE.CircleGeometry( 17, 14 ), new THREE.MeshBasicMaterial( { color: '#fff6d6', fog: false } ) );
+		moon.position.set( 32, 55, - 26 ).setLength( 395 );   // where its light comes from
+		moon.lookAt( 0, 0, 0 );
+		dome.add( moon );
+
+		// Things that glow: userData.glow is set in world.js
+		const done = new Set();
+		scene.traverse( ( { material: m } ) => {
+
+			if ( ! m?.userData.glow || done.has( m ) ) return;
+			done.add( m );
+			m.emissive.set( '#ffffff' ); if ( m.map ) m.emissiveMap = m.map; else m.emissive.copy( m.color );
+			m.emissiveIntensity = m.userData.glow * NIGHT.glow;
+			m.needsUpdate = true;
+
+		} );
+		model.root.traverse( ( { material: m } ) => { if ( m?.emissive && m.color.getHexString() === 'fffbd0' ) m.emissive.copy( m.color ); } );
+
+		// The beams start higher up and further back than the lamps: at lamp height they would only graze the road
+		const [ power, angle, reach ] = LAMPS[ vehicle ];
+		this.power = power * 80; this.reach = reach; this.angle = angle;
+		this.beams = [ - 1, 1 ].map( ( side ) => {
+
+			const l = new THREE.SpotLight( '#fff0c4', this.power, reach, angle, 0.8, 0.85 );
+			l.userData.side = side;
+			scene.add( l, l.target );
+			return l;
+
+		} );
+		// One light at the rear for nitro and brakes; always present, because switching lights on and off recompiles all materials
+		this.rear = new THREE.PointLight( '#ff3fd0', 0, 26, 1.2 );
+		scene.add( this.rear );
+		this.nitro = new THREE.Color( '#ff6fe0' ); this.stop = new THREE.Color( '#ff1a2e' );
+		this.update( { skid: 0 }, 0 );
+
+	}
+
+	update( car, dt ) {
+
+		const { root, flare = 0 } = this.model, m = root.matrixWorld, lean = Math.max( - 1, Math.min( 1, car.skid ) ) * NIGHT.lean;
+		root.updateMatrixWorld();
+		for ( const l of this.beams ) {
+
+			const { side } = l.userData, a = side * 0.1 - lean;
+			l.position.set( side * 0.45, 2.5, 0.3 ).applyMatrix4( m );
+			l.target.position.set( side * 0.45 + Math.sin( a ) * 20, 0.6, 0.3 + Math.cos( a ) * 20 ).applyMatrix4( m );
+			l.intensity = this.power * ( 1 + flare * 0.4 );   // nitro is the high beam
+			l.distance = this.reach * ( 1 + flare * 0.5 );
+
+		}
+
+		this.rear.position.set( 0, 1.3, - 2.4 ).applyMatrix4( m );
+		this.rear.color.copy( flare > 0.05 ? this.nitro : this.stop );
+		this.rear.intensity = flare > 0.05 ? flare * ( 20 + Math.random() * 8 ) : car.braking ? 7 : 0;
+
+		this.white = Math.max( 0, this.white - dt * NIGHT.flash * Math.max( 0.15, this.white ) );
+		this.world.hemi.intensity = NIGHT.sky + this.white * 3;
+
+	}
+
+	// The flash of a speed camera briefly turns night into day
+	flash() { this.white = 1; this.world.hemi.intensity = NIGHT.sky + 3; }
+
+}

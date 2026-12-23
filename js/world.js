@@ -37,7 +37,7 @@ function rng( seed ) {
 
 }
 
-function pixels( w, h, paint ) {
+export function pixels( w, h, paint ) {
 
 	const c = document.createElement( 'canvas' );
 	c.width = w; c.height = h;
@@ -53,6 +53,8 @@ function pixels( w, h, paint ) {
 }
 
 const mat = ( o ) => new THREE.MeshLambertMaterial( { flatShading: true, ...o } );
+// Glows by itself at night (night.js), k = brightness; no effect during the day
+const glow = ( k, o ) => { const m = mat( o ); m.userData.glow = k; return m; };
 
 // Ribbon across the full road width, inset = distance from the edge
 function ribbon( track, from, to, inset, lift, vLen ) {
@@ -397,7 +399,8 @@ export function buildWorld( scene, track ) {
 	sun.shadow.mapSize.setScalar( 1024 );
 	Object.assign( sun.shadow.camera, { left: - 38, right: 38, top: 38, bottom: - 38, near: 1, far: 130 } );
 	sun.shadow.bias = - 0.002;
-	scene.add( sun, sun.target, new THREE.HemisphereLight( '#ffffff', C.bounce, 2 ) );
+	const hemi = new THREE.HemisphereLight( '#ffffff', C.bounce, 2 );
+	scene.add( sun, sun.target, hemi );
 
 	// Ground with sprinkles
 	const rnd = rng( 7 );
@@ -483,14 +486,14 @@ export function buildWorld( scene, track ) {
 
 			const post = new THREE.Mesh( new THREE.CylinderGeometry( 0.45, 0.45, 8, 8 ), mat( { map: nature ? bark : stripes } ) );
 			post.position.set( x, 2.7, 0 );
-			const knob = new THREE.Mesh( new THREE.IcosahedronGeometry( 0.95, 1 ), mat( { color: knobColor } ) );
+			const knob = new THREE.Mesh( new THREE.IcosahedronGeometry( 0.95, 1 ), glow( 0.8, { color: knobColor } ) );
 			knob.position.set( x, 7.2, 0 );
 			g.add( post );
 			if ( ! nature ) g.add( knob );
 
 		}
 
-		const banner = new THREE.Mesh( new THREE.BoxGeometry( h * 2 + 2.4, 1.6, 0.4 ), mat( { map: pixels( 48, 8, ( px ) => {
+		const banner = new THREE.Mesh( new THREE.BoxGeometry( h * 2 + 2.4, 1.6, 0.4 ), glow( 0.6, { map: pixels( 48, 8, ( px ) => {
 
 			px( color, 0, 0, 48, 8 );
 			for ( let x = 0; x < 48; x ++ ) for ( const y of [ 0, 1, 6, 7 ] ) px( ( x + y ) % 2 ? C.white : C.night, x, y );
@@ -523,7 +526,7 @@ export function buildWorld( scene, track ) {
 
 	// Arrow boards on the outside of tight corners
 	const boardGeo = new THREE.BoxGeometry( 2.2, 1.6, 0.2 );
-	const board = ( dir ) => mat( { map: pixels( 11, 8, ( px ) => {
+	const board = ( dir ) => glow( 0.7, { map: pixels( 11, 8, ( px ) => {
 
 		px( C.yellow, 0, 0, 11, 8 );
 		for ( let y = 0; y < 8; y ++ ) { const x = 3 + ( y < 4 ? y : 7 - y ); px( C.red, dir > 0 ? x : 8 - x, y, 3, 1 ); }
@@ -553,7 +556,7 @@ export function buildWorld( scene, track ) {
 
 		} );
 		tex.repeat.set( Math.round( b.w / 2 ), 1 );
-		const core = new THREE.Mesh( new THREE.BoxGeometry( b.w, 2, 1.2 ), mat( { map: tex } ) );
+		const core = new THREE.Mesh( new THREE.BoxGeometry( b.w, 2, 1.2 ), glow( 0.5, { map: tex } ) );
 		core.position.y = 0.45;
 		const icing = new THREE.Mesh( new THREE.BoxGeometry( b.w + 0.2, 0.3, 1.45 ), mat( { color: nature ? '#7a5638' : C.pink } ) );
 		icing.position.y = 1.55;
@@ -640,7 +643,7 @@ export function buildWorld( scene, track ) {
 		const b = track.at( p.s + 7.5 ), g = new THREE.Group(), [ x, z ] = offset( b, track.halfAt( b.s ) + 1.5 );
 		const put = ( geo, m, px, py, pz ) => { const o = new THREE.Mesh( geo, m ); o.position.set( px, py, pz ); o.castShadow = true; g.add( o ); return o; };
 		put( new THREE.CylinderGeometry( 0.16, 0.2, 2, 7 ), mat( { color: C.white } ), 0, 0.8, 0 );
-		put( new THREE.BoxGeometry( 1, 1.3, 0.8 ), mat( { color: C.yellow } ), 0, 2.3, 0 );
+		put( new THREE.BoxGeometry( 1, 1.3, 0.8 ), glow( 0.3, { color: C.yellow } ), 0, 2.3, 0 );
 		put( new THREE.BoxGeometry( 1.12, 0.2, 0.92 ), mat( { color: C.pink } ), 0, 3, 0 );
 		put( new THREE.CylinderGeometry( 0.27, 0.27, 0.2, 9 ).rotateX( Math.PI / 2 ), mat( { color: C.night } ), 0, 2.45, - 0.44 );
 		put( new THREE.BoxGeometry( 0.6, 0.26, 0.1 ), new THREE.MeshBasicMaterial( { color: '#dffaff' } ), 0, 1.95, - 0.42 );
@@ -786,7 +789,7 @@ export function buildWorld( scene, track ) {
 	puffs.frustumCulled = false;
 	scene.add( puffs );
 
-	return { eyes, flash( i, on ) { if ( flashes[ i ] ) flashes[ i ].visible = on; }, follow( x, y, z ) {
+	return { sun, hemi, dome, eyes, flash( i, on ) { if ( flashes[ i ] ) flashes[ i ].visible = on; }, follow( x, y, z ) {
 
 		dome.position.set( x, hill ? y * 0.8 : 0, z );
 		ridge?.position.set( x, y * 0.86, z );

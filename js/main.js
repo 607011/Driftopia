@@ -11,6 +11,7 @@ import { Sound, SOUND } from './sound.js';
 import { Chase, pose, trails } from './view.js';
 import { Versus } from './versus.js';
 import { padButton, showKeys } from './pads.js';
+import { Night, NIGHT } from './night.js';
 
 const PIXEL_ROWS = 270;   // picture height in coarse pixels; smaller = coarser
 const $ = ( id ) => document.getElementById( id );
@@ -22,7 +23,7 @@ const camera = new THREE.PerspectiveCamera( 60, 1, 0.1, 900 );
 const springs = new Suspension();
 const garage = buildGarage();
 let vehicleId, model, ghostCar;
-let trackId, track, car, scene, world, fx;
+let trackId, track, car, scene, world, fx, night;
 
 let rows = PIXEL_ROWS;
 function resize() {
@@ -167,8 +168,11 @@ function toggleGhost() { ghostOn = ! ghostOn; store.set( 'ghost', ghostOn ? '1' 
 // ---------- Garage ----------
 // Every preset has its own best times and its own ghost, and so does 'eigen' (custom).
 let setup = 'original';
-// Key for best time, splits and ghost: track, vehicle, setup
-const recordKey = ( kind, id = trackId, tune = setup ) => `${ kind }.${ id }.${ TRACKS[ id ].rev || 1 }${ vehicleId === 'buggy' ? '' : '.' + vehicleId }${ tune === 'original' ? '' : '.' + tune }`;
+// Night drives also have their own. A prototype: only on tracks with night: true
+let dark = store.get( 'night' ) === '1';
+const isNight = ( id ) => dark && !! TRACKS[ id ].night;
+// Key for best time, splits and ghost: track, vehicle, setup, night
+const recordKey = ( kind, id = trackId, tune = setup ) => `${ kind }.${ id }.${ TRACKS[ id ].rev || 1 }${ vehicleId === 'buggy' ? '' : '.' + vehicleId }${ tune === 'original' ? '' : '.' + tune }${ isNight( id ) ? '.night' : '' }`;
 const setupKey = () => vehicleId === 'buggy' ? 'setup' : 'setup.' + vehicleId;
 
 const MEDALS = [ 'Gold', 'Silver', 'Bronze' ];
@@ -326,6 +330,7 @@ function takePhoto() {
 	photo.cam.updateProjectionMatrix();
 	ghostCar.root.visible = false;
 	world.flash( i, false );
+	night?.flash();
 	renderer.setScissorTest( true );
 	renderer.setViewport( 0, 0, w, h ); renderer.setScissor( 0, 0, w, h );
 	renderer.render( scene, photo.cam );
@@ -409,11 +414,13 @@ function load( id ) {
 	scene = new THREE.Scene();
 	world = buildWorld( scene, track );
 	scene.add( model.root, ghostCar.root );
+	night = isNight( id ) ? new Night( scene, world, model, vehicleId ) : null;
 	fx = new Effects( scene, track );
+	if ( night ) fx.marks.material.color.multiplyScalar( 0.12 );   // marks are unlit and would glow
 	loadRecords();
 	store.set( 'track', id );
 	resetTimer();
-	toast( track.name );
+	toast( track.name + ( night ? '\nby night' : '' ) );
 	chase.snap = true;
 	fitMap();
 	Object.assign( game, { car, track, id } );
@@ -443,13 +450,14 @@ function showCar( turn ) {
 
 function showTracks() {
 
+	showNight();
 	for ( const b of document.querySelectorAll( '[data-track]' ) ) {
 
 		const id = b.dataset.track, tr = built[ id ], ys = tr.samples.map( ( p ) => p.y ), cv = b.querySelector( 'canvas' ), g = cv.getContext( '2d' );
 		const q = ( c ) => b.querySelector( c ), time = parseFloat( store.get( recordKey( 'best', id ) ) ), goals = medalTimes( id );
 		b.setAttribute( 'aria-pressed', String( id === menu.pick ) );
 		q( '.facts' ).textContent = `${ Math.round( tr.open ? tr.finishS - tr.startS : tr.length ).toLocaleString( 'en-GB' ) } m, ${ Math.round( Math.max( ...ys ) - Math.min( ...ys ) ) } m elevation gain`;
-		q( '.rec' ).textContent = time ? `Best time ${ fmt( time ) }${ setup === 'original' && medalFor( time, id ) ? ', ' + medalFor( time, id ) : '' }` : 'No best time yet';
+		q( '.rec' ).textContent = time ? `Best time ${ fmt( time ) }${ setup === 'original' && medalFor( time, id ) ? ', ' + medalFor( time, id ) : '' }` : isNight( id ) ? 'No best time by night yet' : 'No best time yet';
 		q( '.rec' ).dataset.medal = time && setup === 'original' ? medalFor( time, id ) || '' : '';
 		const pts = parseInt( store.get( recordKey( 'points', id ) ) );
 		q( '.pts' ).textContent = pts ? `Points record ${ thousands( pts ) }` : '';
@@ -461,6 +469,23 @@ function showTracks() {
 		if ( id === menu.pick ) b.scrollIntoView( { block: 'nearest' } );
 
 	}
+
+}
+
+function showNight() {
+
+	$( 'nightbtn' ).hidden = menu.page !== 'track' || ! TRACKS[ menu.pick ].night;
+	$( 'nightbtn' ).textContent = dark ? 'Night: on' : 'Night: off';
+	$( 'nightbtn' ).setAttribute( 'aria-pressed', String( dark ) );
+
+}
+
+function toggleNight() {
+
+	if ( menu.page !== 'track' || ! TRACKS[ menu.pick ].night ) return;
+	dark = ! dark;
+	store.set( 'night', dark ? '1' : '0' );
+	showTracks();
 
 }
 
@@ -480,6 +505,7 @@ function openMenu( page = 'car' ) {
 	$( 'back' ).dataset.key = page === 'car' ? 2 : 1;
 	showKeys();
 	showCar( 0 );
+	showNight();
 	if ( page === 'track' ) showTracks();
 
 }
@@ -523,7 +549,8 @@ function nav( dir ) {
 	if ( dir === 'versus' ) openVersus();
 	else if ( dir === 'ok' ) goOn();
 	else if ( dir === 'back' ) goBack();
-	else if ( dir === 'help' ) { if ( menu.page === 'car' ) toggleHelp(); }
+	else if ( dir === 'night' ) toggleNight();
+	else if ( dir === 'help' ) { if ( menu.page === 'car' ) toggleHelp(); else toggleNight(); }
 	else if ( menu.page === 'car' ) { if ( dir === 'left' ) showCar( - 1 ); if ( dir === 'right' ) showCar( 1 ); }
 	else {
 
@@ -541,6 +568,7 @@ press( 'next', () => showCar( 1 ) );
 press( 'go', goOn );
 press( 'back', () => menu.page === 'car' ? toggleHelp() : goBack() );
 press( 'versusbtn', openVersus );
+press( 'nightbtn', toggleNight );
 press( 'menubtn', () => openMenu() );
 for ( const b of document.querySelectorAll( '[data-car]' ) ) b.addEventListener( 'click', () => { showCar( cars.indexOf( b.dataset.car ) - cars.indexOf( vehicleId ) ); b.blur(); } );
 for ( const b of document.querySelectorAll( '[data-track]' ) ) b.addEventListener( 'click', () => { menu.pick = b.dataset.track; goOn(); } );
@@ -604,6 +632,7 @@ function draw( dt, t ) {
 	showGhost( dt );
 	world.follow( at.x, at.y, at.z );
 	fx.update( dt );
+	night?.update( car, dt );
 	if ( photo.due ) takePhoto();
 	renderer.render( scene, camera );
 
@@ -767,7 +796,7 @@ function frame( now ) {
 }
 
 // For the console: game.TUNING.steer = 3 takes effect immediately
-const game = window.game = { style, TUNING, SOUND, lap, tick, draw, hud, load, chooseVehicle, openMenu, menu, versus, paused: false };
+const game = window.game = { style, TUNING, SOUND, NIGHT, lap, tick, draw, hud, load, chooseVehicle, openMenu, menu, versus, paused: false };
 menu.pick = TRACKS[ store.get( 'track' ) ] ? store.get( 'track' ) : 'eisgipfel';
 chooseVehicle( store.get( 'vehicle' ) );
 openMenu();

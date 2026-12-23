@@ -14,6 +14,7 @@ A riotously colourful 3D arcade racer with a pixel look, right in your browser. 
 - **Donut areas** with a rock in the middle, from small to huge: the more donuts in a row, the more absurd the points. Tight donuts count up to triple, and so do donuts on nitro.
 - **Speed cameras** with photographic evidence and fines payable in lollipops.
 - **Medals, split times and a ghost** of your best time.
+- **Night drive** on Ice Peak: faint moonlight, headlights, and nitro as high beam. With its own best times.
 - **Multiplayer** for up to four on a split screen: press Start on a gamepad to join, even in the middle of a race. The computer drives the free seats.
 - **Garage** for grip, downforce, suspension and more, with immediate effect.
 

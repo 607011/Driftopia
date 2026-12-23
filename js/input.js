@@ -33,7 +33,7 @@ export class Input {
 			if ( e.ctrlKey || e.metaKey || e.altKey ) return;
 			if ( this.menu ) {
 
-				const go = { ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', Enter: 'ok', Space: 'ok', Escape: 'back', Backspace: 'back' }[ e.code ];
+				const go = { ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', KeyN: 'night', Enter: 'ok', Space: 'ok', Escape: 'back', Backspace: 'back' }[ e.code ];
 				if ( ! go || ( go === 'ok' && e.target.tagName === 'BUTTON' ) ) return;   // button selected with Tab
 				e.preventDefault();
 				on.nav( go );
@@ -58,7 +58,7 @@ export class Input {
 
 	}
 
-	// Menu control with the gamepad: d-pad or stick, A = continue, B = back, X = controls, Y = multiplayer
+	// Menu control with the gamepad: d-pad or stick, A = continue, B = back, X = controls or day/night, Y = multiplayer
 	pollMenu() {
 
 		let pads = [];

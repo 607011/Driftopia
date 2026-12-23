@@ -18,6 +18,7 @@
 | `js/cars.js` | Vehicles: driving values, sound, medal factor, bodywork, brake lights |
 | `js/style.js` | Sugar points: drifts, jumps, speed rush, speed cameras, combo, penalties |
 | `js/world.js` | Visible world: track, terrain, landscape, speed cameras, particles |
+| `js/night.js` | Night drive (prototype, single player, tracks with `night: true`): moonlight, headlights, glowing parts; values in `NIGHT`, also via `game.NIGHT` in the console |
 | `js/garage.js` | Turntable on the start screen |
 | `js/sound.js` | All sounds, fully synthetic |
 | `js/view.js` | The car on screen: pose, marks, chase camera; for single player and multiplayer |
@@ -43,7 +44,7 @@ If the course of a track changes, increase `rev`: best times and ghosts are then
 - **`maxAngularVelocity`** must stay high, otherwise the car tops out at just over 200 km/h.
 - **Multiplayer:** Every car has its own physics world and its own driving values (`car.tuning`). Cars only push each other via `Race.bump` and `car.nudge`. `TUNING` applies to single player only.
 - **`track.locate`** with a `hint` only searches nearby, so that hairpins do not make you jump to the neighbouring lane, nor bridges to the other level. When moving the car, use `track.indexAt( s )` as the `hint`.
-- **Storage keys** (`recordKey` in `main.js`): track, `rev`, vehicle, setup. The buggy and the "Stock" setup deliberately have no suffix. Do not rename them, or players will lose their best times.
+- **Storage keys** (`recordKey` in `main.js`): track, `rev`, vehicle, setup, `.night` for night drives. The buggy and the "Stock" setup deliberately have no suffix. Do not rename them, or players will lose their best times.
 - **German IDs:** Track, vehicle and preset IDs (`zuckerschleife`, `eiswagen`, `eigen` and so on) are part of the storage keys and therefore stay as they are. Only their display names are in English.
 - **`zuckerpiste.`** in front of all storage keys is the game's old working title. Leave it, or best times will be gone.
 - **Sound** only starts after a click or key press; a gamepad does not count for browsers.

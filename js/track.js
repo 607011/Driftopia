@@ -19,6 +19,7 @@
 //          of the elevated road stands on an embankment. Only without mountain.
 // pretzel: [ x, z ] of a giant pretzel as a landmark.
 // nature:  true = firs, rock and snow instead of the candy world.
+// night:   true = can be driven at night (prototype, see night.js).
 // practice: practice track. The donut clock restarts with every series, but only the
 //          best series per area and lap counts.
 // widths:  sections with a different width, length = length including soft transitions.
@@ -53,6 +54,7 @@ export const TRACKS = {
 	eisgipfel: {
 		name: 'Ice Peak',
 		text: 'Hill climb with sheer drops, dips and chicanes',
+		night: true,
 		medals: [ 148, 165, 195 ],
 		rev: 5,   // increase when the track changes: old best times are then void
 		open: true,
