@@ -227,8 +227,11 @@ $( 'shopclose' ).addEventListener( 'click', toggleShop );
 let bestPoints = 0, trapBest = [], feedTimer = 0, flashTimer = 0, flashAt = 0;
 const thousands = ( n ) => Math.round( n ).toLocaleString( 'de-DE' );
 
-function feed( text, sub = '', time = 1.5, size = 1 ) {
+function feed( text, sub = '', time = 1.5, size = 1, hot = false ) {
 
+	const own = VEHICLES[ vehicleId ].boost;   // Elektroauto: Boost statt Nitro
+	if ( own ) { text = text.replace( 'Nitro', own ); sub = sub.replace( 'Nitro', own ); }
+	$( 'feedmain' ).classList.toggle( 'hot', hot );
 	$( 'feedmain' ).style.setProperty( '--grow', size );
 	$( 'feedmain' ).textContent = text; $( 'feedsub' ).textContent = sub;
 	$( 'feed' ).classList.add( 'on' );
@@ -240,10 +243,10 @@ const style = new Style( ( kind, d ) => {
 
 	if ( kind === 'award' ) {
 
-		feed( `${ d.name } +${ thousands( d.gain ) }`, [ d.detail, d.combo > 1 && `Combo ×${ d.combo }`, `+${ Math.round( d.nitro * 100 ) } % ${ VEHICLES[ vehicleId ].boost || 'Nitro' }` ].filter( Boolean ).join( '   ' ), 1.7 );
+		feed( `${ d.name } +${ thousands( d.gain ) }`, [ d.detail, d.combo > 1 && `Combo ×${ d.combo }`, `+${ Math.round( d.nitro * 100 ) } % ${ VEHICLES[ vehicleId ].boost || 'Nitro' }` ].filter( Boolean ).join( '   ' ), 1.7, 1, d.name.startsWith( 'Nitro-' ) );
 		sound?.chime( d.combo );
 
-	} else if ( kind === 'drift' ) { if ( feedTimer < 0.9 ) feed( `Drift +${ thousands( d.gain ) }`, `${ d.time.toFixed( 1 ).replace( '.', ',' ) } s`, 0.45, Math.min( 1.6, 1 + d.time * 0.1 ) ); }
+	} else if ( kind === 'drift' ) { if ( feedTimer < 0.9 ) feed( `${ d.boost ? 'Nitro-Drift' : 'Drift' } +${ thousands( d.gain ) }`, `${ d.time.toFixed( 1 ).replace( '.', ',' ) } s`, 0.45, Math.min( 1.6, 1 + d.time * 0.1 ), d.boost ); }
 	else if ( kind === 'driftSecond' ) sound?.tick( d.second );
 	else if ( kind === 'rush' ) { if ( feedTimer < 0.9 ) feed( `Temporausch +${ thousands( d.gain ) }`, `${ d.kmh } km/h`, 0.25 ); }
 	else if ( kind === 'trap' ) {

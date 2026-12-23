@@ -10,6 +10,7 @@ export const STYLE = {
 	driftMin: 1.5,      // Sekunden, ab denen er zählt; kürzer rutscht man in jeder Kurve
 	driftCombo: 2.5,    // Sekunden, ab denen er auch die Combo erhöht
 	driftPoints: 50,    // Punkte = driftPoints * Sekunden²
+	driftNitro: 2,      // Faktor, wenn der ganze Drift auf Nitro läuft; sonst anteilig
 	rushFrom: 1.1,      // Temporausch ab diesem Vielfachen des Höchsttempos
 	comboTime: 10,      // Sekunden, in denen die nächste Belohnung kommen muss
 	comboMax: 6,
@@ -26,7 +27,7 @@ export class Style {
 	// on( art, daten ): 'award' | 'drift' | 'driftSecond' | 'rush' | 'rushEnd' | 'trap' | 'lost'
 	constructor( on ) { this.on = on; this.reset(); }
 
-	reset() { Object.assign( this, { points: 0, combo: 1, timer: 0, rush: 0, rushPoints: 0, rushTop: 0, best: - Infinity, speed: 0, traps: new Set(), takeoff: null, drift: 0, gap: 0 } ); }
+	reset() { Object.assign( this, { points: 0, combo: 1, timer: 0, rush: 0, rushPoints: 0, rushTop: 0, best: - Infinity, speed: 0, traps: new Set(), takeoff: null, drift: 0, driftBoost: 0, gap: 0 } ); }
 
 	award( name, base, nitro, car, detail, chain = true ) {
 
@@ -43,9 +44,12 @@ export class Style {
 	lose() {
 
 		if ( this.combo > 1 || this.rush || this.drift > STYLE.driftMin ) this.on( 'lost' );
-		this.combo = 1; this.timer = 0; this.rush = this.rushPoints = 0; this.takeoff = null; this.drift = this.gap = 0;
+		this.combo = 1; this.timer = 0; this.rush = this.rushPoints = 0; this.takeoff = null; this.drift = this.driftBoost = this.gap = 0;
 
 	}
+
+	// Quadratisch mit der Dauer, dazu der Nitroanteil
+	driftValue() { return STYLE.driftPoints * this.drift ** 2 * ( 1 + ( STYLE.driftNitro - 1 ) * this.driftBoost / this.drift ); }
 
 	// progress: gefahrene Strecke; Belohnungen gibt es nur auf neuem Weg, nicht fürs Zurücksetzen
 	step( car, progress, dt ) {
@@ -76,15 +80,16 @@ export class Style {
 
 			const before = Math.floor( this.drift );
 			this.drift += dt; this.gap = 0;
+			if ( car.boost ) this.driftBoost += dt;
 			if ( this.drift > STYLE.driftMin && this.combo > 1 ) this.timer = Math.max( this.timer, 2 );
-			if ( this.drift > STYLE.driftMin ) this.on( 'drift', { time: this.drift, gain: round( STYLE.driftPoints * this.drift ** 2 ) * this.combo } );
+			if ( this.drift > STYLE.driftMin ) this.on( 'drift', { time: this.drift, gain: round( this.driftValue() ) * this.combo, boost: car.boost } );
 			if ( Math.floor( this.drift ) > before && this.drift > STYLE.driftMin ) this.on( 'driftSecond', { second: Math.floor( this.drift ) } );
 
 		} else if ( this.drift && ( this.gap += dt ) > STYLE.driftGrace ) {
 
-			const time = this.drift;
-			this.drift = this.gap = 0;
-			if ( time > STYLE.driftMin ) this.award( DRIFTS.find( ( d ) => time >= d[ 0 ] )[ 1 ], STYLE.driftPoints * time ** 2, Math.min( 0.35, 0.02 * time ** 2 ), car, `${ time.toFixed( 1 ).replace( '.', ',' ) } s quer`, time >= STYLE.driftCombo );
+			const time = this.drift, value = this.driftValue(), hot = this.driftBoost, sec = ( v ) => v.toFixed( 1 ).replace( '.', ',' );
+			this.drift = this.driftBoost = this.gap = 0;
+			if ( time > STYLE.driftMin ) this.award( ( hot >= 0.5 ? 'Nitro-' : '' ) + DRIFTS.find( ( d ) => time >= d[ 0 ] )[ 1 ], value, Math.min( 0.35, 0.02 * time ** 2 ), car, `${ sec( time ) } s quer${ hot >= 0.1 ? `, ${ sec( hot ) } s auf Nitro` : '' }`, time >= STYLE.driftCombo );
 
 		}
 
