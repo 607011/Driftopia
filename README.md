@@ -1,8 +1,8 @@
-# Zuckerpiste
+# Driftopia
 
 Ein kunterbuntes 3D-Arcade-Rennspiel im Pixel-Look, direkt im Browser. Drifte, springe und zünde Nitro auf einem Rundkurs durchs Bonbonland oder beim Bergrennen auf den Eisgipfel.
 
-**[Jetzt spielen](https://607011.github.io/zuckerpiste/)**
+**[Jetzt spielen](https://607011.github.io/Driftopia/)**
 
 ![Der Eiswagen am Eisgipfel](docs/rennen.png)
 
@@ -36,8 +36,8 @@ Bestzeiten, Geister und Einstellungen speichert nur dein Browser.
 ## Lokal starten
 
 ```sh
-git clone https://github.com/607011/zuckerpiste.git
-cd zuckerpiste
+git clone https://github.com/607011/Driftopia.git
+cd Driftopia
 npm start        # http://localhost:8000
 ```
 

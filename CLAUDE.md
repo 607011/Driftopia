@@ -1,4 +1,4 @@
-# Zuckerpiste
+# Driftopia
 
 3D-Arcade-Rennspiel für den Browser: Three.js für die Grafik, crashcat für die Physik, sonst reines JavaScript. Kein Build-Schritt: Was im Repository liegt, wird ausgeliefert (GitHub Pages aus `main`, Wurzelverzeichnis).
 
@@ -37,6 +37,7 @@
 - **`maxAngularVelocity`** muss hoch gesetzt bleiben, sonst ist bei gut 200 km/h Schluss.
 - **`track.locate`** sucht mit `hint` nur in der Nähe, damit man an Haarnadeln nicht auf die Nachbarspur springt.
 - **Speicherschlüssel** (`recordKey` in `main.js`): Strecke, `rev`, Fahrzeug, Setup. Buggy und Setup „Serie“ haben absichtlich keinen Zusatz. Nicht umbenennen, sonst verlieren Spieler ihre Bestzeiten.
+- **`zuckerpiste.`** vor allen Speicherschlüsseln ist der alte Arbeitstitel des Spiels. So lassen, sonst sind Bestzeiten weg.
 - **Ton** startet erst nach Klick oder Tastendruck, ein Gamepad zählt für Browser nicht.
 - Anzeige: 1 m/s entspricht 9 „km/h“.
 
