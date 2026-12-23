@@ -239,6 +239,34 @@ export class Sound {
 
 	}
 
+	// Schrammen an der Leitplanke: raues, metallisches Kratzen
+	scratch( level ) {
+
+		if ( ! this.scratchGain ) {
+
+			const c = this.ctx, s = this.loop( this.noise ), a = c.createBiquadFilter(), b = c.createBiquadFilter(), g = c.createGain(), rough = c.createGain(), lfo = c.createOscillator();
+			a.type = b.type = 'bandpass'; a.frequency.value = 1900; a.Q.value = 3; b.frequency.value = 3700; b.Q.value = 6;
+			g.gain.value = 0; rough.gain.value = 0.6; lfo.type = 'sawtooth'; lfo.frequency.value = 43;
+			const depth = c.createGain(); depth.gain.value = 0.4;
+			lfo.connect( depth ).connect( rough.gain ); lfo.start();
+			s.connect( a ).connect( rough ); s.connect( b ).connect( rough );
+			rough.connect( g ).connect( this.master );
+			this.scratchGain = g;
+
+		}
+
+		this.set( this.scratchGain.gain, level, level ? 0.02 : 0.06 );
+
+	}
+
+	crash( power, block ) {
+
+		this.burst( this.master, 0.4 + power * 0.7, 0.16 + power * 0.15, block ? 1400 : 2600 );
+		this.burst( this.master, 0.25 * power, 0.35, 6000, 0.03 );
+		this.thump( 0.4 + power * 0.6 );
+
+	}
+
 	// Tick je voller Driftsekunde, wandert die Tonleiter hoch
 	tick( n ) {
 

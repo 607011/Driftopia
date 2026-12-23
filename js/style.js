@@ -14,7 +14,10 @@ export const STYLE = {
 	rushFrom: 1.1,      // Temporausch ab diesem Vielfachen des Höchsttempos
 	comboTime: 10,      // Sekunden, in denen die nächste Belohnung kommen muss
 	comboMax: 6,
-	crash: 4.5,         // Tempoverlust in m/s in einem Schritt, der die Combo beendet
+	crash: 6.5,         // Wucht in m/s, ab der eine Berührung ein Unfall ist
+	fallCost: 0.1,      // Anteil der Punkte, den ein Absturz kostet
+	scrapeCost: 200,    // Punkte je Sekunde Schrammen bei 180 km/h
+	scrapeStep: 0.5,    // nach so vielen Sekunden Schrammen sinkt die Combo um eine Stufe
 };
 
 const KMH = 9;
@@ -24,10 +27,10 @@ const round = ( v ) => Math.round( v / 10 ) * 10;
 
 export class Style {
 
-	// on( art, daten ): 'award' | 'drift' | 'driftSecond' | 'rush' | 'rushEnd' | 'trap' | 'lost'
+	// on( art, daten ): 'award' | 'drift' | 'driftSecond' | 'rush' | 'rushEnd' | 'trap' | 'lost' | 'cost' | 'scrape'
 	constructor( on ) { this.on = on; this.reset(); }
 
-	reset() { Object.assign( this, { points: 0, combo: 1, timer: 0, rush: 0, rushPoints: 0, rushTop: 0, best: - Infinity, speed: 0, traps: new Set(), takeoff: null, drift: 0, driftBoost: 0, gap: 0 } ); }
+	reset() { Object.assign( this, { points: 0, combo: 1, timer: 0, rush: 0, rushPoints: 0, rushTop: 0, best: - Infinity, traps: new Set(), takeoff: null, drift: 0, driftBoost: 0, gap: 0, scrape: 0, scraped: 0, clean: 0, shock: 0, impact: null } ); }
 
 	award( name, base, nitro, car, detail, chain = true ) {
 
@@ -48,15 +51,66 @@ export class Style {
 
 	}
 
+	// Strafe: Punkte abziehen, nie unter null
+	pay( name, cost, detail = '' ) {
+
+		cost = Math.min( this.points, round( cost ) );
+		this.points -= cost;
+		this.on( 'cost', { name, cost, detail } );
+
+	}
+
+	// Leitplanken und Schikanen. Rückgabe: schrammt das Auto gerade?
+	contact( car, dt ) {
+
+		const { rail, block } = car.touching;
+		this.shock = Math.max( 0, this.shock - dt );
+
+		// Aufprall: nach der ersten Berührung noch kurz messen, dann nach der größten Wucht strafen
+		if ( ( rail || block ) && ! this.shock && ! this.impact && car.hit > ( block ? 3 : STYLE.crash ) ) this.impact = { left: 4, hit: 0, block: false };
+		if ( this.impact ) {
+
+			const m = this.impact;
+			m.hit = Math.max( m.hit, car.hit ); m.block ||= block;
+			if ( -- m.left > 0 ) return true;
+			this.impact = null;
+			this.shock = 0.8;
+			this.lose();
+			if ( m.block ) this.pay( 'Schikane gerammt!', 100 + 25 * m.hit, 'Combo weg' );
+			else this.pay( 'Crash!', 50 + 15 * m.hit, 'Combo weg' );
+			this.on( 'crash', { power: Math.min( 1, m.hit / 14 ), block: m.block } );
+			return true;
+
+		}
+
+		if ( ( rail || block ) && car.speed > 2.5 ) {
+
+			const steps = Math.floor( this.scrape / STYLE.scrapeStep );
+			this.scrape += dt; this.clean = 0;
+			const cost = Math.min( this.points, STYLE.scrapeCost * car.speed / 20 * dt );
+			this.points -= cost; this.scraped += cost;
+			if ( Math.floor( this.scrape / STYLE.scrapeStep ) > steps ) this.combo = Math.max( 1, this.combo - 1 );
+			if ( this.scrape > 0.12 ) this.on( 'scrape', { cost: Math.round( this.scraped ), speed: car.speed } );
+			return this.scrape > 0.12;
+
+		}
+
+		// Kurze Lücken gehören noch zur selben Schramme
+		if ( this.scrape && ( this.clean += dt ) > 0.35 ) { this.scrape = this.scraped = this.clean = 0; this.points = Math.round( this.points ); }
+		return false;
+
+	}
+
 	// Quadratisch mit der Dauer, dazu der Nitroanteil
 	driftValue() { return STYLE.driftPoints * this.drift ** 2 * ( 1 + ( STYLE.driftNitro - 1 ) * this.driftBoost / this.drift ); }
 
 	// progress: gefahrene Strecke; Belohnungen gibt es nur auf neuem Weg, nicht fürs Zurücksetzen
 	step( car, progress, dt ) {
 
-		const drop = this.speed - car.speed, ratio = car.speed * KMH / TUNING.topSpeed, fresh = progress > this.best;
-		this.speed = car.speed;
-		if ( car.event === 'fall' || car.event === 'respawn' || drop > STYLE.crash ) { this.lose(); return; }
+		const ratio = car.speed * KMH / TUNING.topSpeed, fresh = progress > this.best;
+		if ( car.event === 'fall' ) { this.lose(); this.pay( 'Abgestürzt!', this.points * STYLE.fallCost, 'Bergungskosten' ); return; }
+		if ( car.event === 'respawn' ) { this.lose(); return; }
+		const scraping = this.contact( car, dt );
 
 		// Sprung: zählt erst nach sauberer Landung auf der Straße
 		if ( ! car.grounded && ! this.takeoff ) this.takeoff = { x: car.x, z: car.z, fresh };
@@ -75,7 +129,7 @@ export class Style {
 
 		// Drift: Punkte wachsen mit dem Quadrat der Dauer, ein langer schlägt also viele kurze.
 		// Erst beim Beenden gutgeschrieben: Wer vorher einschlägt, bekommt nichts.
-		const sliding = car.grounded && car.where.road && fresh && car.speed > STYLE.driftSpeed && Math.abs( car.slip ) > STYLE.driftSlip;
+		const sliding = ! scraping && car.grounded && car.where.road && fresh && car.speed > STYLE.driftSpeed && Math.abs( car.slip ) > STYLE.driftSlip;
 		if ( sliding ) {
 
 			const before = Math.floor( this.drift );

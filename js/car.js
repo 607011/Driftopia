@@ -51,33 +51,38 @@ export function createPhysics( track ) {
 	}
 
 	// Banden: reibungsfrei und unsichtbar höher als gezeichnet
+	const rails = new Set(), blocks = new Set();   // zum Erkennen von Berührungen
 	const barrier = ( ax, az, bx, bz, y ) => {
 
 		const yaw = Math.atan2( bx - ax, bz - az );
-		rigidBody.create( world, {
+		rails.add( rigidBody.create( world, {
 			...fixed,
 			shape: box.create( { halfExtents: [ 0.3, 4, Math.hypot( bx - ax, bz - az ) / 2 + 0.05 ] } ),
 			position: [ ( ax + bx ) / 2, y + 3, ( az + bz ) / 2 ],
 			quaternion: [ 0, Math.sin( yaw / 2 ), 0, Math.cos( yaw / 2 ) ],
 			friction: 0, restitution: 0.1,
-		} );
+		} ) );
 
 	};
 
 	const edge = ( p, side ) => offset( p, side * ( p.h + 0.3 ) );
-	for ( const side of [ - 1, 1 ] ) for ( let i = 0; i < S.length - ( track.open ? 2 : 0 ); i += 2 ) {
+	// Seitliche Planken: je Seite eine glatte Platte, die neben dem Auto mitwandert. Aus
+	// Einzelstücken gebaut, gäbe es an jeder Naht einen Schlag zur Seite.
+	const planks = [ - 1, 1 ].map( ( side ) => {
 
-		if ( track.hasWall( S[ i ], side ) ) barrier( ...edge( S[ i ], side ), ...edge( S[ ( i + 2 ) % S.length ], side ), S[ i ].y );
+		const body = rigidBody.create( world, { ...fixed, shape: box.create( { halfExtents: [ 0.3, 4, 4 ] } ), position: [ 0, - 500, 0 ], friction: 0, restitution: 0.05 } );
+		rails.add( body );
+		return { side, body };
 
-	}
+	} );
 
 	if ( track.open ) for ( const p of [ S[ 0 ], S[ S.length - 1 ] ] ) barrier( ...edge( p, - 1 ), ...edge( p, 1 ), p.y );
 
-	for ( const b of track.blocks ) rigidBody.create( world, {
+	for ( const b of track.blocks ) blocks.add( rigidBody.create( world, {
 		...fixed, shape: box.create( { halfExtents: [ b.w / 2, 1.3, 0.6 ] } ),
 		position: [ b.x, b.y + 0.4, b.z ], quaternion: [ 0, Math.sin( b.yaw / 2 ), 0, Math.cos( b.yaw / 2 ) ],
 		friction: 0, restitution: 0.2,
-	} );
+	} ) );
 
 	const ball = rigidBody.create( world, {
 		shape: sphere.create( { radius: R } ), motionType: MotionType.DYNAMIC, objectLayer: MOVE,
@@ -88,7 +93,16 @@ export function createPhysics( track ) {
 
 	ball.motionProperties.maxAngularVelocity = 200;   // sonst ist bei gut 200 km/h Schluss
 
-	return { world, ball, floor };
+	const touching = { rail: false, block: false };
+	const note = ( a, b ) => {
+
+		const o = a === ball ? b : a;
+		if ( rails.has( o ) ) touching.rail = true;
+		else if ( blocks.has( o ) ) touching.block = true;
+
+	};
+
+	return { world, ball, floor, planks, touching, listener: { onContactAdded: note, onContactPersisted: note } };
 
 }
 
@@ -113,7 +127,7 @@ export class Car {
 		Object.assign( this, {
 			x: p.x, y: pos[ 1 ], z: p.z, vx: 0, vy: 0, vz: 0, yaw: p.yaw, yawRate: 0,
 			throttle: 0, lag: 0, slip: 0, speed: 0, airTime: 0, grounded: true, landed: 0, steer: 0,
-			safeS: p.s, falling: 0, offroad: 0, event: '', boost: false,
+			safeS: p.s, falling: 0, offroad: 0, event: '', boost: false, trail: [], hit: 0,
 		} );
 		this.where = this.track.ground( p.x, p.z );
 		this.prev = { x: this.x, y: this.y, z: this.z, yaw: this.yaw };
@@ -128,6 +142,16 @@ export class Car {
 		rigidBody.setTransform( this.world, this.floor, [
 			x + Math.sin( g.yaw ) * g.slope / l, g.y - 1 / l, z + Math.cos( g.yaw ) * g.slope / l,
 		], [ cb * sa, sb * ca, - sb * sa, cb * ca ], false );
+
+		// Planken nur, wo die Strecke welche hat und das Auto noch dahinter ist
+		const slim = ( this.track.halfAt( g.s + 1 ) - this.track.halfAt( g.s - 1 ) ) / 2;   // Fahrbahn wird breiter/schmaler
+		for ( const { side, body } of this.planks ) {
+
+			const on = Math.abs( g.side ) < g.half + 0.2 && this.track.hasWall( g, side ), d = side * ( g.half + 0.3 ) - g.side;
+			const q = ( g.roadYaw - side * Math.atan( slim ) ) / 2;
+			rigidBody.setTransform( this.world, body, on ? [ x - Math.cos( g.roadYaw ) * d, g.roadY + 3, z + Math.sin( g.roadYaw ) * d ] : [ 0, - 500, 0 ], [ 0, Math.sin( q ), 0, Math.cos( q ) ], false );
+
+		}
 
 	}
 
@@ -205,11 +229,17 @@ export class Car {
 		}
 
 		this.moveFloor( this.x + this.vx * dt, this.z + this.vz * dt );
-		updateWorld( this.world, undefined, dt );
+		// Tempo vor vier Schritten: Ein Aufprall verteilt sich auf mehrere Rechenschritte
+		this.trail.push( [ this.vx, this.vz ] );
+		if ( this.trail.length > 4 ) this.trail.shift();
+		const [ ox, oz ] = this.trail[ 0 ];
+		this.touching.rail = this.touching.block = false;
+		updateWorld( this.world, this.listener, dt );
 
 		[ this.x, this.y, this.z ] = this.ball.position;
 		[ this.vx, this.vy, this.vz ] = this.ball.motionProperties.linearVelocity;
 		this.speed = Math.hypot( this.vx, this.vz );
+		this.hit = this.touching.rail || this.touching.block ? Math.hypot( this.vx - ox, this.vz - oz ) : 0;   // Wucht in m/s
 		this.where = this.track.ground( this.x, this.z, this.where.index );
 
 		const wasAir = this.airTime;

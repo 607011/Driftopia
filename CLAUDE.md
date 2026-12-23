@@ -15,7 +15,7 @@
 | `js/car.js` | Fahrphysik: eine rollende Kugel, fester Schritt von 1/60 s |
 | `js/setup.js` | Grundwerte (`TUNING`), Voreinstellungen, Werkstattregler, sichtbare Federung |
 | `js/cars.js` | Fahrzeuge: Fahrwerte, Klang, Medaillenfaktor, Karosserie, Bremsleuchten |
-| `js/style.js` | Zuckerpunkte: Drifts, Sprünge, Temporausch, Blitzer, Combo |
+| `js/style.js` | Zuckerpunkte: Drifts, Sprünge, Temporausch, Blitzer, Combo, Strafen |
 | `js/world.js` | Sichtbare Welt: Strecke, Gelände, Landschaft, Blitzer, Partikel |
 | `js/garage.js` | Drehteller auf dem Startbildschirm |
 | `js/sound.js` | Alle Klänge, komplett synthetisch |
@@ -32,6 +32,7 @@
 ## Fallstricke
 
 - **Boden:** Eine einzige glatte Platte wird jeden Schritt unter die Kugel geschoben. Kein Dreiecksnetz verwenden, die Kugel hüpft dort an jeder Naht.
+- **Leitplanken:** Gleiches Prinzip, je Seite eine glatte Platte neben dem Auto. Nicht aus Einzelstücken bauen, sonst gibt es an jeder Naht einen Schlag zur Seite.
 - **Grip und Tempo:** `grip` ist die Drehdämpfung der Kugel. Der Antrieb wird mitskaliert, damit das Höchsttempo gleich bleibt. `friction` wirkt erst ab etwa 1 abwärts.
 - **`maxAngularVelocity`** muss hoch gesetzt bleiben, sonst ist bei gut 200 km/h Schluss.
 - **`track.locate`** sucht mit `hint` nur in der Nähe, damit man an Haarnadeln nicht auf die Nachbarspur springt.

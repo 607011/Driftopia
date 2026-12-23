@@ -48,7 +48,7 @@ const diff = ( d ) => `${ d < 0 ? '–' : '+' }${ Math.abs( d ).toFixed( 2 ).rep
 let toastTimer = 0;
 function toast( text, time = 1.6 ) { $( 'toast' ).textContent = text; $( 'toast' ).classList.add( 'on' ); toastTimer = time; }
 
-function resetTimer() { Object.assign( lap, { progress: - 6, n: 0, t: 0, last: null, splits: [], done: false, mixed: false } ); tape = []; style.reset(); hidePhoto(); }
+function resetTimer() { Object.assign( lap, { progress: - 6, n: 0, t: 0, last: null, splits: [], done: false, mixed: false } ); tape = []; style.reset(); hidePhoto(); feedTimer = 0.01; }
 
 function restart() {
 
@@ -224,14 +224,23 @@ function toggleShop() { $( 'shop' ).hidden = ! $( 'shop' ).hidden; $( 'help' ).h
 $( 'shopbtn' ).addEventListener( 'click', () => { toggleShop(); $( 'shopbtn' ).blur(); } );
 $( 'shopclose' ).addEventListener( 'click', toggleShop );
 // ---------- Zuckerpunkte ----------
+let scrapeTimer = 0;
+function sparks( n ) {   // an der Seite, mit der das Auto anliegt
+
+	const side = Math.sign( car.where.side ) || 1, yaw = car.where.yaw;
+	for ( let i = 0; i < n; i ++ ) fx.puff( car.x - Math.cos( yaw ) * side * 0.55, car.y - 0.15, car.z + Math.sin( yaw ) * side * 0.55, 0.7 );
+
+}
+
 let bestPoints = 0, trapBest = [], feedTimer = 0, flashTimer = 0, flashAt = 0;
 const thousands = ( n ) => Math.round( n ).toLocaleString( 'de-DE' );
 
-function feed( text, sub = '', time = 1.5, size = 1, hot = false ) {
+function feed( text, sub = '', time = 1.5, size = 1, hot = false, bad = false ) {
 
 	const own = VEHICLES[ vehicleId ].boost;   // Elektroauto: Boost statt Nitro
 	if ( own ) { text = text.replace( 'Nitro', own ); sub = sub.replace( 'Nitro', own ); }
 	$( 'feedmain' ).classList.toggle( 'hot', hot );
+	$( 'feedmain' ).classList.toggle( 'bad', bad );
 	$( 'feedmain' ).style.setProperty( '--grow', size );
 	$( 'feedmain' ).textContent = text; $( 'feedsub' ).textContent = sub;
 	$( 'feed' ).classList.add( 'on' );
@@ -262,12 +271,22 @@ const style = new Style( ( kind, d ) => {
 
 		}
 
-	} else if ( kind === 'lost' ) feed( 'Combo weg!', '', 0.9 );
+	} else if ( kind === 'lost' ) feed( 'Combo weg!', '', 0.9, 1, false, true );
+	else if ( kind === 'cost' ) feed( `${ d.name }${ d.cost ? ` –${ thousands( d.cost ) }` : '' }`, d.detail, 1.7, 1, false, true );
+	else if ( kind === 'crash' ) { sound?.crash( d.power, d.block ); sparks( 14 ); }
+	else if ( kind === 'scrape' ) {
+
+		scrapeTimer = 0.1;
+		if ( feedTimer < 0.9 || $( 'feedmain' ).classList.contains( 'bad' ) ) feed( `Schrammen${ d.cost ? ` –${ thousands( d.cost ) }` : '' }`, 'Weg von der Planke!', 0.5, 1, false, true );
+		if ( Math.random() < 0.6 ) sparks( 1 );
+
+	}
 
 } );
 
 function savePoints() {   // Rückgabe: Zeile für die Zielanzeige
 
+	style.points = Math.round( style.points );
 	const record = ! lap.mixed && style.points > bestPoints;
 	if ( record ) { bestPoints = style.points; store.set( recordKey( 'points' ), bestPoints ); }
 	return style.points ? `${ thousands( style.points ) } Punkte${ record ? ', Rekord!' : '' }` : '';
@@ -426,6 +445,7 @@ function showTracks() {
 
 function openMenu( page = 'car' ) {
 
+	sound?.scratch( 0 );
 	menu.open = input.menu = true;
 	menu.page = page;
 	document.body.classList.add( 'inmenu' );
@@ -609,7 +629,7 @@ function draw( dt, t ) {
 
 function trails() {
 
-	if ( car.event === 'fall' ) toast( 'Abgestürzt!' );
+	if ( car.event === 'fall' && ! ( lap.n && ! lap.done ) ) toast( 'Abgestürzt!' );
 	if ( car.event === 'respawn' ) { snapCamera = true; springs.reset(); }
 	const sliding = car.grounded && car.where.road && Math.abs( car.slip ) > 0.38 && car.speed > 5;
 	const g = car.where, travel = Math.atan2( car.vx, car.vz ), sin = Math.sin( car.yaw ), cos = Math.cos( car.yaw );
@@ -674,7 +694,7 @@ function hud( dt, controls = { z: 0 } ) {
 	$( 'last' ).textContent = fmt( lap.last );
 	$( 'best' ).textContent = fmt( best );
 	$( 'speed' ).textContent = Math.round( car.speed * 9 );
-	$( 'points' ).textContent = thousands( style.points );
+	$( 'points' ).textContent = thousands( Math.floor( style.points ) );
 	$( 'combo' ).textContent = style.combo > 1 ? `×${ style.combo }` : '';
 	$( 'comboleft' ).style.width = `${ style.combo > 1 ? Math.min( 1, style.timer / STYLE.comboTime ) * 100 : 0 }%`;
 	if ( feedTimer > 0 && ( feedTimer -= dt ) <= 0 ) $( 'feed' ).classList.remove( 'on' );
@@ -735,6 +755,8 @@ function frame( now ) {
 	draw( dt, acc / STEP );
 	hud( dt, controls );
 	sound?.update( dt, car, controls );
+	scrapeTimer -= dt;
+	sound?.scratch( scrapeTimer > 0 ? 0.1 + Math.min( 1, car.speed / 20 ) * 0.4 : 0 );
 
 }
 
