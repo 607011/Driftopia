@@ -8,6 +8,7 @@ import { VEHICLES, buildCar, disposeCar } from './cars.js';
 import { buildWorld, Effects, C } from './world.js';
 import { Race, LAPS } from './race.js';
 import { Chase, pose, trails } from './view.js';
+import { Photo } from './photo.js';
 import { padControls } from './input.js';
 import { Sound, SOUND } from './sound.js';
 
@@ -26,7 +27,7 @@ const LAYOUTS = {
 
 export class Versus {
 
-	// host: what main.js provides (renderer, input, built, fmt, drawTrack, fitted, setRows, dispose, backdrop, sound, muted, leave)
+	// host: what main.js provides (renderer, input, built, fmt, drawTrack, fitted, setRows, dispose, backdrop, sound, muted, leave, keep)
 	constructor( host ) {
 
 		Object.assign( this, { host, mode: '', held: {}, seats: [], sounds: [], race: null } );
@@ -263,11 +264,12 @@ export class Versus {
 			const [ x, y, w, h ] = boxes[ k ], el = document.createElement( 'div' );
 			el.className = `pane p${ k }`;
 			el.style.cssText = `left:${ x * 100 }%;top:${ y * 100 }%;width:${ w * 100 }%;height:${ h * 100 }%;--c:${ COLORS[ r.i ] }`;
-			el.innerHTML = '<div class="pos"></div><div class="name"></div><div class="info"></div><div class="big"></div><div class="small"></div><div class="tank"><i></i></div><div class="kmh"></div>';
+			el.innerHTML = '<div class="pos"></div><div class="name"></div><div class="info"></div><div class="big"></div><div class="small"></div><div class="tank"><i></i></div><div class="kmh"></div><figure class="photo"></figure>';
 			el.querySelector( '.name' ).textContent = `${ r.human ? 'Player ' + ( r.i + 1 ) : 'Computer' }, ${ VEHICLES[ r.vehicle ].name }`;
+			el.querySelector( '.tank' ).hidden = ! r.car.tuning.nitroTime;
 			$( 'panes' ).append( el );
 			r.chase.snap = true;
-			return { r, box: boxes[ k ], el: Object.fromEntries( [ ...el.children ].map( ( c ) => [ c.className, c ] ) ), fill: el.querySelector( 'i' ) };
+			return { r, box: boxes[ k ], photo: new Photo( el.querySelector( '.photo' ) ), el: Object.fromEntries( [ ...el.children ].map( ( c ) => [ c.className, c ] ) ), fill: el.querySelector( 'i' ) };
 
 		} );
 		this.tune();
@@ -316,7 +318,14 @@ export class Versus {
 		else if ( kind === 'donut' ) { note( `${ d.hot >= 0.5 ? 'Nitro ' : '' }Donut ×${ d.n } +${ n( d.gain ) }` ); r.sound?.fanfare( d.n ); }
 		else if ( kind === 'cost' ) note( `${ d.name }${ d.cost ? ` –${ n( d.cost ) }` : '' }`, true );
 		else if ( kind === 'crash' ) r.sound?.crash( d.power, d.block );
-		else if ( kind === 'trap' && r.human ) { this.world.flash( d.i, true ); this.flash = 0.14; this.flashAt = d.i; r.sound?.shutter(); }
+		else if ( kind === 'trap' && r.human ) {
+
+			if ( this.flash > 0 ) this.world.flash( this.flashAt, false );   // two cameras at once
+			this.world.flash( d.i, true ); this.flash = 0.14; this.flashAt = d.i;
+			r.shot = d;
+			r.sound?.shutter();
+
+		}
 
 	}
 
@@ -396,6 +405,19 @@ export class Versus {
 		}
 
 		fx.update( dt );
+
+		// Photos first, the panes then draw over the corner used for them
+		for ( const { r, photo } of this.views ) {
+
+			photo.update( dt );
+			if ( ! r.shot ) continue;
+			world.follow( r.at.x, r.at.y, r.at.z );
+			const shot = photo.take( renderer, scene, world, r.shot, r.model.root.position, VEHICLES[ r.vehicle ].name, r.car.tuning.topSpeed, race.racers.map( ( q ) => q.tag ) );
+			this.host.keep( r.vehicle, { ...shot, track: this.track.name } );
+			r.shot = null;
+
+		}
+
 		renderer.setScissorTest( true );
 		for ( const { r, box: [ bx, by, bw, bh ], el, fill } of this.views ) {
 

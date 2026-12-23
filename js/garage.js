@@ -64,7 +64,7 @@ export function buildGarage() {
 			camera.aspect = w / h;
 			camera.fov = wide ? 34 : 46;
 			// Move the car into the free half of the picture: left of or above the text
-			if ( wide ) camera.setViewOffset( w, h, w * 0.17, h * 0.02, w, h ); else camera.setViewOffset( w, h, 0, h * 0.2, w, h );
+			if ( wide ) camera.setViewOffset( w, h, w * 0.17, h * 0.02, w, h ); else camera.setViewOffset( w, h, 0, h * 0.25, w, h );
 			camera.position.set( 0, 2.9, 10.4 );
 			camera.lookAt( 0, 0.75, 0 );
 			camera.updateProjectionMatrix();

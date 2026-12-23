@@ -3,8 +3,10 @@
 // Only certain tracks: npm test -- eisgipfel pikespeak
 import { TRACKS, buildTrack } from '../js/track.js';
 import { Car, STEP } from '../js/car.js';
-import { TUNING, setupValues } from '../js/setup.js';
-import { VEHICLES } from '../js/cars.js';
+import { Vector3 } from 'three';
+import { TUNING, setupValues, Suspension } from '../js/setup.js';
+import { VEHICLES, buildCar } from '../js/cars.js';
+import { pose } from '../js/view.js';
 import { Style, STYLE } from '../js/style.js';
 import { drive } from '../js/driver.js';
 import { Race } from '../js/race.js';
@@ -16,14 +18,29 @@ const only = process.argv.slice( 2 ), tracks = Object.entries( TRACKS ).filter( 
 if ( only.some( ( id ) => ! TRACKS[ id ] ) ) throw new Error( `Unknown track, available: ${ Object.keys( TRACKS ).join( ', ' ) }` );
 const check = ( ok, text ) => { if ( ! ok ) { failed ++; console.log( '  ERROR:', text ); } };
 
-function lapTime( track, courage, nitro ) {
+function lapTime( track, courage, nitro, vid ) {
 
 	const car = new Car( track ), goal = track.open ? track.finishS - track.startS : track.length;
-	const out = { time: 0, top: 0, stuck: 0, falls: 0 }, style = new Style( () => {} );
+	const out = { time: 0, top: 0, stuck: 0, falls: 0, sunk: 0 }, style = new Style( () => {} );
+	const model = buildCar( vid ), springs = new Suspension(), v = new Vector3();
 	let progress = - 6, last = car.where.s;
 	while ( progress < goal && out.time < 300 ) {
 
 		car.step( drive( car, { courage, nitro } ) );
+		springs.step( car, STEP );
+		pose( car, model, springs, STEP, 1, false );
+		if ( car.grounded && car.where.road ) {
+
+			// Does the visible car dip into the road?
+			model.root.updateMatrixWorld( true );
+			for ( const [ points, part ] of [ [ model.feet, model.root ], [ model.soles, model.body ] ] ) for ( const p of points ) {
+
+				const g = track.ground( v.copy( p ).applyMatrix4( part.matrixWorld ).x, v.z, car.where.index );
+				if ( g.road ) out.sunk = Math.max( out.sunk, g.y - v.y );
+
+			}
+
+		}
 
 		let d = car.where.s - last;
 		if ( ! track.open && Math.abs( d ) > track.length / 2 ) d -= Math.sign( d ) * track.length;
@@ -116,9 +133,10 @@ for ( const [ id, def ] of tracks ) {
 
 		Object.assign( TUNING, setupValues( v.set, 'original' ) );
 		const r = track.arenas.map( ( a ) => donuts( track, a ) );
-		console.log( `  ${ v.name.padEnd( 16 ) }Donuts: ${ r.map( ( n ) => `${ n.rock } rock, ${ n.spin } spin` ).join( ' | ' ) }` );
+		console.log( `  ${ v.name.padEnd( 17 ) }Donuts: ${ r.map( ( n ) => `${ n.rock } rock, ${ n.spin } spin` ).join( ' | ' ) }` );
 		const hot = donuts( track, track.arenas.at( - 1 ), undefined, true ), cold = r.at( - 1 ).boost;
-		check( hot.spin && hot.boost > 1.5 && hot.boost <= STYLE.donutNitro, `${ vid }: nitro donut earns no extra on ${ id }` );
+		if ( TUNING.nitroTime ) check( hot.spin && hot.boost > 1.5 && hot.boost <= STYLE.donutNitro, `${ vid }: nitro donut earns no extra on ${ id }` );
+		else check( hot.boost === 1, `${ vid }: nitro bonus without nitro on board on ${ id }` );
 		check( cold === 1, `${ vid }: donut without nitro gets a nitro bonus on ${ id }` );
 		console.log( `                 Nitro: ${ hot.spin } spins, up to ×${ hot.boost.toFixed( 1 ) }` );
 		const narrow = track.arenas.map( ( a ) => donuts( track, a, a.rock + ( a.outer - a.rock ) * 0.2 ) );
@@ -130,10 +148,11 @@ for ( const [ id, def ] of tracks ) {
 	for ( const [ vid, v ] of Object.entries( VEHICLES ) ) for ( const nitro of [ false, true ] ) {
 
 		Object.assign( TUNING, setupValues( v.set, 'original' ) );
-		const r = lapTime( track, 10, nitro );
-		console.log( `  ${ v.name.padEnd( 16 ) }${ nitro ? 'Nitro' : '     ' }  ${ r.time.toFixed( 1 ).padStart( 6 ) } s  max ${ Math.round( r.top ) } km/h  ${ r.points } points` );
+		const r = lapTime( track, 10, nitro, vid );
+		console.log( `  ${ v.name.padEnd( 17 ) }${ nitro ? 'Nitro' : '     ' }  ${ r.time.toFixed( 1 ).padStart( 6 ) } s  max ${ Math.round( r.top ) } km/h  ${ r.points } points` );
 		check( r.arrived, `${ vid } does not arrive on ${ id }` );
 		check( r.stuck < 120, `${ vid } gets stuck on ${ id }` );
+		check( r.sunk < 0.05, `${ vid } sinks ${ Math.round( r.sunk * 100 ) } cm into the road on ${ id }` );
 		check( r.falls === 0, `${ vid } falls off on ${ id }` );
 
 	}
@@ -142,7 +161,7 @@ for ( const [ id, def ] of tracks ) {
 
 // Race: four computer drivers, every vehicle takes part
 console.log( '\nRaces' );
-for ( const [ id, def ] of tracks ) for ( const field of [ [ 'buggy', 'muscle', 'kart', 'eiswagen' ], [ 'zitrusbus', 'formel', 'kart', 'zitrusbus' ] ] ) {
+for ( const [ id, def ] of tracks ) for ( const field of [ [ 'buggy', 'muscle', 'kart', 'eiswagen' ], [ 'zitrusbus', 'formel', 'kart', 'grandprix' ], [ 'raid', 'gruppeb', 'buggy', 'muscle' ] ] ) {
 
 	const track = buildTrack( def );
 	let bumps = 0, falls = 0, resets = 0, outside = 0, seen = [];
@@ -168,7 +187,7 @@ for ( const [ id, def ] of tracks ) for ( const field of [ [ 'buggy', 'muscle', 
 	}
 
 	const order = race.order();
-	console.log( `  ${ def.name.padEnd( 16 ) }${ order.map( ( r ) => `${ r.place }. ${ r.vehicle } ${ r.time.toFixed( 1 ) }` ).join( ', ' ) } | ${ Math.round( bumps ) } bumps, ${ falls } falls, ${ resets } resets` );
+	console.log( `  ${ def.name.padEnd( 17 ) }${ order.map( ( r ) => `${ r.place }. ${ r.vehicle } ${ r.time.toFixed( 1 ) }` ).join( ', ' ) } | ${ Math.round( bumps ) } bumps, ${ falls } falls, ${ resets } resets` );
 	check( race.finished === 4, `Race on ${ id }: only ${ race.finished } of 4 finished` );
 	check( order.every( ( r, i ) => r.place === i + 1 && ( ! i || r.time >= order[ i - 1 ].time ) ), `Race on ${ id }: placing is wrong` );
 	check( seen.join() === '3,2,1,0', `Wrong countdown: ${ seen }` );

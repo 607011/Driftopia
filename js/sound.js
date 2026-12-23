@@ -15,6 +15,8 @@ const clamp = ( v, a = 0, b = 1 ) => Math.min( b, Math.max( a, v ) );
 const FIRING = {
 	// V8, firing order 1-8-4-3-6-5-7-2: the banks fire unevenly and one is louder -> burble
 	v8: { fires: [ 0, 1, 1, 0, 1, 0, 0, 1 ].map( ( bank, i ) => [ i / 8 + bank * 0.055, bank ? 0.34 : 1 ] ), decay: 34, jitter: 0.012, wild: 0.5 },
+	five: { fires: [ 0, 1, 2, 3, 4 ].map( ( i ) => [ i / 5 + [ 0, 0.012, - 0.01, 0.016, 0 ][ i ], [ 1, 0.6, 0.85, 0.5, 0.75 ][ i ] ] ), decay: 26, jitter: 0.007, wild: 0.3 },
+	v10: { fires: [ 0, 1, 2, 3, 4, 5, 6, 7, 8, 9 ].map( ( i ) => [ i / 10, i % 2 ? 0.72 : 1 ] ), decay: 46, jitter: 0.003, wild: 0.14 },
 	kart: { fires: [ [ 0, 1 ], [ 0.5, 0.9 ] ], decay: 9, jitter: 0.004, wild: 0.16 },
 	putt: { fires: [ [ 0, 1 ], [ 0.25, 0.55 ], [ 0.5, 0.85 ], [ 0.75, 0.6 ] ], decay: 24, jitter: 0.01, wild: 0.35 },
 	diesel: { fires: [ 0, 1, 2, 3, 4, 5 ].map( ( i ) => [ i / 6, i % 2 ? 0.8 : 1 ] ), decay: 30, jitter: 0.008, wild: 0.3 },
@@ -372,6 +374,7 @@ export class Sound {
 		this.set( this.engineGain.gain, S.engine * S.level * ( 0.3 + l * 0.3 + r * 0.1 ) );
 
 		// Overrun burble: irregular backfires after lifting off the throttle
+		if ( S.turbo && gas < 0.1 && before > 0.6 && r > 0.3 && this.overrun <= 0 ) { this.burst( this.master, 0.3, 0.22, 5200 ); this.burst( this.master, 0.16, 0.12, 3000, 0.1 ); }   // wastegate
 		if ( gas < 0.1 && before > 0.6 && r > 0.3 ) this.overrun = 0.8 + r * 1;
 		if ( gas > 0.1 ) this.overrun = 0;
 		if ( this.overrun > 0 && S.pops ) {

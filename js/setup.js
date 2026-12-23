@@ -14,13 +14,15 @@ export const TUNING = {
 	airSteer: 0.45,     // steering effect in the air
 	nitroSpeed: 1.32,   // factor applied to top speed
 	nitroPush: 9,       // thrust in m/s²
-	nitroTime: 2.4,     // seconds with a full tank
+	nitroTime: 2.4,     // seconds with a full tank; 0 = no nitro on board
 	nitroRefill: 16,    // seconds until full, just like that
 	nitroDrift: 5,      // seconds until full while sliding
 	hillDrag: 1.3,      // extra braking effect of slopes
+	offroad: 1.8,       // how much the terrain beside the road slows the car down
 	fallTime: 1.6,      // seconds from falling off to being reset
 	springRate: 2.6,    // spring stiffness as natural frequency in Hz
 	springDamping: 0.35, // 0 = bounces forever, 1 = not at all
+	travel: 1,          // factor applied to the suspension travel
 };
 
 const BASE = { ...TUNING };
@@ -44,7 +46,7 @@ export function setupValues( vehicleSet, preset ) {
 
 // Garage sliders: [ key, name, min, max, step, unit ]
 export const SLIDERS = [
-	[ 'topSpeed', 'Top speed', 100, 300, 5, ' km/h' ],
+	[ 'topSpeed', 'Top speed', 100, 400, 5, ' km/h' ],
 	[ 'accel', 'Acceleration', 0.6, 3, 0.1, '' ],
 	[ 'brakeForce', 'Brake force', 0, 15, 0.5, '' ],
 	[ 'steer', 'Steering', 1.5, 4.5, 0.1, '' ],
@@ -90,9 +92,9 @@ export class Suspension {
 
 		};
 
-		[ this.y, this.vy ] = spring( this.y, this.vy, - this.up * 0.9, 0.17 );
-		[ this.pitch, this.vp ] = spring( this.pitch, this.vp, - this.along * 1.7, 0.16 );
-		[ this.roll, this.vr ] = spring( this.roll, this.vr, - this.side * 1.9, 0.2 );
+		[ this.y, this.vy ] = spring( this.y, this.vy, - this.up * 0.9, 0.17 * T.travel );
+		[ this.pitch, this.vp ] = spring( this.pitch, this.vp, - this.along * 1.7, 0.16 * Math.sqrt( T.travel ) );
+		[ this.roll, this.vr ] = spring( this.roll, this.vr, - this.side * 1.9, 0.2 * Math.sqrt( T.travel ) );
 
 	}
 

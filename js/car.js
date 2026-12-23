@@ -194,8 +194,9 @@ export class Car {
 
 		// Steering only turns the drive direction, the ball slides after it
 		// Nitro: needs some pressure to ignite, then burns to the last drop
-		this.boost = !! input.nitro && input.z >= 0 && ! this.falling && this.nitro > ( this.boost ? 0 : 0.1 );
+		this.boost = T.nitroTime > 0 && !! input.nitro && input.z >= 0 && ! this.falling && this.nitro > ( this.boost ? 0 : 0.1 );
 		if ( this.boost ) { this.nitro = Math.max( 0, this.nitro - dt / T.nitroTime ); input = { ...input, z: 1 }; }
+		else if ( ! T.nitroTime ) this.nitro = 0;
 		else this.nitro = Math.min( 1, this.nitro + dt / ( this.grounded && Math.abs( this.skid ) > 0.38 && this.speed > 5 ? T.nitroDrift : T.nitroRefill ) );
 
 		const dir = Math.abs( this.throttle ) > 0.01 ? Math.sign( this.throttle ) : ( input.z < 0 ? - 1 : 1 );
@@ -206,7 +207,7 @@ export class Car {
 		if ( input.z < 0 && this.throttle > 0.01 ) this.throttle = lerp( this.throttle, 0, dt * ( T.accel + ( T.brake - T.accel ) * - input.z ) );
 		else if ( input.z < 0 ) this.throttle = lerp( this.throttle, input.z / 2, dt * 2 );
 		else this.throttle = lerp( this.throttle, input.z * top * ( this.boost ? T.nitroSpeed : 1 ), dt * T.accel * ( this.boost ? 3 : 1 ) );
-		this.throttle *= 1 - ( this.where.road ? 0.1 : 1.8 ) * dt;   // sluggish off the road
+		this.throttle *= 1 - ( this.where.road ? 0.1 : T.offroad ) * dt;   // sluggish off the road
 		this.lag = lerp( this.lag, this.throttle * ( 1 + 0.25 * Math.abs( this.throttle ) ), dt );
 
 		// Drive: angular momentum around the ball's lateral axis

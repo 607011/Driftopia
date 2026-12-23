@@ -8,11 +8,11 @@ A riotously colourful 3D arcade racer with a pixel look, right in your browser. 
 
 ## What's inside
 
-- **Six vehicles**, each with its own handling and sound, from the Licorice Muscle with its V8 to the fully electric Formula Fizz. The Ice Cream Truck plays music on nitro, the Citrus Bus honks its horn.
+- **Nine vehicles**, each with its own handling and sound, from the Licorice Muscle with its V8 to the fully electric Formula Fizz. The Ice Cream Truck plays music on nitro, the Citrus Bus honks its horn, and the Formula Fireball does without: its V10 is faster than all of them anyway. The Dune Praline shrugs off terrain and landings, the Group Bonbon is an eighties rally car with a turbo.
 - **Five tracks:** Sugar Loop, Sugar Pretzel (a figure eight with a bridge), Ice Peak (a hill climb with switchbacks, dips, chicanes and sheer drops), Pikes Peak (the real "Race to the Clouds" based on a GPX track, scaled down to just over 3 km, with firs, rock and snow instead of sugar) and Donut School for practising donuts.
 - **Sugar points** for long drifts (the more sideways, the better), jumps and top speed, with combos. Every reward tops up the nitro.
 - **Donut areas** with a rock in the middle, from small to huge: the more donuts in a row, the more absurd the points. Tight donuts count up to triple, and so do donuts on nitro.
-- **Speed cameras** with photographic evidence and fines payable in lollipops.
+- **Speed cameras** with photographic evidence and fines payable in lollipops. The latest photos of every vehicle hang in its gallery on the start screen.
 - **Medals, split times and a ghost** of your best time.
 - **Night drive** on Ice Peak: faint moonlight, headlights, and nitro as high beam. With its own best times.
 - **Multiplayer** for up to four on a split screen: press Start on a gamepad to join, even in the middle of a race. The computer drives the free seats.

@@ -1,5 +1,6 @@
 // The vehicles: driving values, sound, medal factor and bodywork.
 // set overrides the base values from setup.js. par: factor applied to medal times.
+// nitroTime: 0 in set means no nitro on board.
 // hull: outline for bumping, two discs (reach in front of and behind the centre) and weight.
 import * as THREE from 'three';
 import { C } from './world.js';
@@ -42,9 +43,30 @@ export const VEHICLES = {
 	formel: {
 		name: 'Formula Fizz', text: 'Fully electric. Downforce glues it to the road at speed, but it gets moody when slow.', par: 0.88, boost: 'Boost',
 		hull: { reach: 0.85, radius: 0.66, mass: 0.85 },
-		stats: [ 1, 0.95, 0.8, 0.4 ],
+		stats: [ 0.82, 0.75, 0.8, 0.4 ],
 		set: { topSpeed: 245, accel: 2.6, grip: 7, friction: 1.5, downforce: 22, steer: 2.6, steerResponse: 7, brakeForce: 13, nitroTime: 1.7, nitroPush: 7, springRate: 6.5, springDamping: 0.9 },
 		sound: { type: 'electric', level: 1 },
+	},
+	grandprix: {
+		name: 'Formula Fireball', text: 'Ten screaming cylinders, hot as cinnamon. No nitro on board, and none needed.', par: 0.86,
+		hull: { reach: 0.95, radius: 0.66, mass: 0.8 },
+		stats: [ 1, 1, 0.95, 0 ],
+		set: { topSpeed: 390, accel: 3, grip: 8, friction: 2, downforce: 25, steer: 2.7, steerResponse: 8, brakeForce: 15, nitroTime: 0, springRate: 7, springDamping: 1 },
+		sound: { type: 'v10', idle: 3800, redline: 15500, gears: [ 0.5, 0.82, 1.14, 1.46, 1.8, 2.2 ], tone: 3.4, pops: 1, level: 0.62 },
+	},
+	raid: {
+		name: 'Dune Praline', text: 'Built for the desert rally: soft as nougat, flies far, and hardly notices when the road ends.', par: 0.97,
+		hull: { reach: 0.65, radius: 0.72, mass: 1.7 },
+		stats: [ 0.6, 0.6, 0.55, 0.6 ],
+		set: { topSpeed: 192, accel: 1.8, grip: 4.8, steer: 2.7, brakeForce: 7.5, gravity: 1.35, airSteer: 0.8, offroad: 0.3, hillDrag: 1, nitroTime: 3, nitroPush: 9, springRate: 1.25, springDamping: 0.24, travel: 1.7 },
+		sound: { type: 'v8', idle: 650, redline: 4300, gears: [ 0.24, 0.44, 0.68, 0.94, 1.3 ], tone: 0.9, pops: 1, level: 1 },
+	},
+	gruppeb: {
+		name: 'Group Bonbon', text: 'Eighties rally legend: five cylinders, four driven wheels, one enormous turbo. Slides on command.', par: 0.93, boost: 'Turbo',
+		hull: { reach: 0.55, radius: 0.64, mass: 1.05 },
+		stats: [ 0.7, 0.8, 0.6, 0.55 ],
+		set: { topSpeed: 208, accel: 2.4, grip: 5, steer: 3.1, steerResponse: 6.5, brakeForce: 8.5, offroad: 0.8, hillDrag: 0.8, nitroTime: 2, nitroPush: 12, nitroDrift: 3.5, springRate: 2.8, springDamping: 0.4 },
+		sound: { type: 'five', idle: 900, redline: 7600, gears: [ 0.26, 0.46, 0.7, 0.96, 1.3 ], tone: 1.7, pops: 2.2, level: 0.8, turbo: true },
 	},
 };
 
@@ -279,6 +301,132 @@ const BODIES = {
 
 	},
 
+	grandprix( { box, ball, add, axle, lamp } ) {
+
+		const red = '#e8112d', hot = '#ff7a1a', dark = '#1c1430', w = C.white;
+		box( 1.1, 0.05, 2.1, 0, 0.14, - 0.15, dark );             // floor
+		box( 0.56, 0.24, 1.5, 0, 0.36, - 0.2, red );
+		for ( const [ width, h, l, y, z ] of [ [ 0.44, 0.2, 0.5, 0.36, 0.78 ], [ 0.34, 0.16, 0.5, 0.33, 1.24 ], [ 0.24, 0.12, 0.42, 0.29, 1.66 ] ] ) box( width, h, l, 0, y, z, red );
+		box( 0.12, 0.02, 1.35, 0, 0.47, 1.05, w ).rotation.x = 0.09;
+		// Front wing in three storeys
+		box( 1.44, 0.04, 0.26, 0, 0.14, 1.84, w );
+		for ( const x of [ - 0.46, 0.46 ] ) { box( 0.5, 0.04, 0.16, x, 0.2, 1.72, red ); box( 0.46, 0.04, 0.12, x, 0.26, 1.62, hot ); }
+		for ( const x of [ - 0.72, 0.72 ] ) box( 0.04, 0.2, 0.42, x, 0.2, 1.76, red );
+		// Side pods, tapering towards the rear
+		for ( const s of [ - 1, 1 ] ) {
+
+			box( 0.32, 0.28, 0.62, s * 0.42, 0.34, 0.02, red );
+			box( 0.24, 0.22, 0.5, s * 0.37, 0.31, - 0.52, red );
+			box( 0.24, 0.18, 0.03, s * 0.43, 0.36, 0.34, dark );     // air intakes
+			box( 0.02, 0.1, 0.56, s * 0.59, 0.38, 0.02, w );
+			box( 0.12, 0.05, 0.05, s * 0.42, 0.66, 0.36, red );      // mirrors
+			box( 0.05, 0.05, 0.5, s * 0.2, 0.74, 0.02, dark );       // halo
+			box( 0.04, 0.5, 0.42, s * 0.54, 0.78, - 1.42, red );     // end plates of the rear wing
+			add( new THREE.CylinderGeometry( 0.055, 0.07, 0.34, 8 ).rotateX( Math.PI / 2 ), '#c9c4d8', s * 0.13, 0.5, - 1.12 );
+
+		}
+
+		box( 0.44, 0.05, 0.05, 0, 0.74, 0.27, dark );
+		box( 0.05, 0.28, 0.05, 0, 0.61, 0.29, dark );
+		box( 0.34, 0.04, 0.5, 0, 0.485, 0.02, dark );             // cockpit
+		ball( 0.17, 0, 0.6, 0, hot );                             // driver: a cinnamon ball
+		box( 0.27, 0.07, 0.06, 0, 0.62, 0.15, dark );
+		box( 0.26, 0.4, 0.34, 0, 0.66, - 0.38, red );             // airbox and engine cover
+		box( 0.18, 0.14, 0.03, 0, 0.77, - 0.2, dark );
+		box( 0.2, 0.26, 0.6, 0, 0.58, - 0.82, red );
+		box( 0.04, 0.3, 0.75, 0, 0.8, - 0.78, w );                // shark fin
+		box( 1.06, 0.05, 0.26, 0, 1, - 1.44, w );
+		box( 1.06, 0.05, 0.16, 0, 0.88, - 1.34, red );
+		box( 0.1, 0.5, 0.1, 0, 0.64, - 1.34, dark );
+		lamp( 0.18, 0.16, 0, 0.36, - 1.3 );
+		for ( const x of [ - 0.54, 0.54 ] ) lamp( 0.05, 0.36, x, 0.78, - 1.65 );
+		axle( 1.12, 0.64, 0.32, 0.32, dark, C.yellow, true );
+		axle( - 0.98, 0.64, 0.35, 0.44, dark, C.yellow );
+
+	},
+
+	raid( { box, ball, add, axle, jets, lamp } ) {
+
+		const choc = '#5b2a16', dark = '#2a1420', cream = '#ffedd0', gold = '#ffab2e', glass = '#7fe3ff';
+		box( 0.86, 0.14, 2, 0, 0.52, 0, dark );
+		box( 1.02, 0.32, 1.1, 0, 0.74, - 0.02, choc );
+		box( 0.94, 0.2, 0.86, 0, 0.84, 0.76, choc ).rotation.x = 0.1;
+		for ( const x of [ - 0.2, 0.2 ] ) box( 0.12, 0.03, 0.84, x, 0.95, 0.77, cream ).rotation.x = 0.1;
+		box( 0.96, 0.24, 0.12, 0, 0.74, 1.18, dark );             // grille
+		for ( const y of [ 0.7, 0.78 ] ) box( 0.5, 0.03, 0.03, 0, y, 1.25, gold );
+		box( 0.8, 0.04, 0.44, 0, 0.55, 1.08, '#c9c4d8' ).rotation.x = - 0.45;   // skid plate
+		box( 0.9, 0.36, 0.78, 0, 1.07, - 0.02, glass );
+		box( 0.94, 0.08, 0.66, 0, 1.28, - 0.08, choc );
+		box( 0.94, 0.36, 0.08, 0, 1.07, - 0.4, choc );
+		box( 0.3, 0.1, 0.34, 0, 1.36, - 0.12, dark );             // roof scoop
+		for ( let i = 0; i < 4; i ++ ) box( 0.14, 0.1, 0.05, - 0.3 + i * 0.2, 1.36, 0.22, '#fffbd0', undefined, true );
+		box( 0.72, 0.26, 0.66, 0, 1.08, - 0.72, choc ).rotation.x = - 0.2;
+		for ( let i = 0; i < 3; i ++ ) box( 0.74, 0.03, 0.07, 0, 1.24 - i * 0.045, - 0.56 - i * 0.19, cream ).rotation.x = - 0.2;   // icing
+		box( 0.96, 0.24, 0.5, 0, 0.8, - 0.98, choc );
+		for ( const s of [ - 1, 1 ] ) {
+
+			box( 0.32, 0.08, 0.9, s * 0.64, 1.02, 0.88, gold ).rotation.x = 0.08;      // wings high above the wheels
+			box( 0.32, 0.08, 1, s * 0.64, 1.06, - 0.94, gold ).rotation.x = - 0.1;
+			box( 0.04, 0.2, 0.6, s * 0.53, 0.8, 0.22, cream );
+			box( 0.05, 0.1, 0.36, s * 0.54, 0.8, 0.22, C.pink );
+			box( 0.2, 0.12, 0.05, s * 0.36, 0.86, 1.23, '#fffbd0' );
+			add( new THREE.CylinderGeometry( 0.29, 0.29, 0.18, 10 ).rotateZ( Math.PI / 2 ), dark, s * 0.52, 0.92, - 0.42 );   // spare wheels
+			box( 0.2, 0.2, 0.2, s * 0.52, 0.92, - 0.42, gold );
+			lamp( 0.2, 0.14, s * 0.36, 0.84, - 1.25 );
+
+		}
+
+		box( 0.02, 0.4, 0.02, 0.3, 1.5, - 0.36, dark );
+		ball( 0.12, 0, 1.36, - 0.72, cream );                     // the hazelnut on top
+		axle( 0.9, 0.68, 0.42, 0.34, dark, gold, true );
+		axle( - 0.88, 0.68, 0.42, 0.34, dark, gold );
+		jets( 0.2, 0.58, - 1.24, 1.05, gold, '#fff27a' );
+
+	},
+
+	gruppeb( { box, add, axle, jets, lamp } ) {
+
+		const w = C.white, dark = '#1f1633', y = C.yellow, o = '#ff7a1a', p = C.pink;
+		box( 1.08, 0.3, 2.2, 0, 0.44, 0, w );
+		box( 1.02, 0.1, 0.72, 0, 0.62, 0.72, w );
+		box( 1.02, 0.12, 0.42, 0, 0.63, - 0.88, w );
+		box( 0.92, 0.28, 0.98, 0, 0.8, - 0.2, '#7fe3ff' );
+		box( 0.86, 0.08, 0.8, 0, 0.97, - 0.24, w );
+		box( 0.95, 0.28, 0.2, 0, 0.8, - 0.6, w );
+		// Stripes over bonnet and roof, on the left in three candy colours
+		for ( const [ i, c ] of [ y, o, p ].entries() ) {
+
+			box( 0.13, 0.02, 0.73, 0.14 + i * 0.13, 0.68, 0.72, c );
+			box( 0.13, 0.02, 0.81, 0.14 + i * 0.13, 1.02, - 0.24, c );
+			for ( const x of [ - 0.55, 0.55 ] ) box( 0.02, 0.06, 0.8, x, 0.56 - i * 0.07, 0, c );
+
+		}
+
+		for ( let i = 0; i < 3; i ++ ) box( 0.34, 0.02, 0.05, - 0.24, 0.68, 0.58 + i * 0.12, dark );   // cooling slots
+		box( 0.94, 0.16, 0.04, 0, 0.52, 1.11, dark );
+		for ( const x of [ - 0.36, 0.36 ] ) box( 0.2, 0.13, 0.04, x, 0.52, 1.13, '#fffbd0' );
+		for ( const x of [ - 0.33, - 0.11, 0.11, 0.33 ] ) add( new THREE.CylinderGeometry( 0.1, 0.1, 0.1, 10 ).rotateX( Math.PI / 2 ), y, x, 0.68, 1.12 );   // battery of spotlights
+		box( 1.3, 0.2, 0.2, 0, 0.29, 1.16, w );                  // front apron
+		box( 1.34, 0.05, 0.34, 0, 0.18, 1.2, dark );
+		for ( const s of [ - 1, 1 ] ) {
+
+			for ( const z of [ 0.72, - 0.72 ] ) box( 0.24, 0.12, 0.72, s * 0.61, 0.68, z, w );   // box flares
+			box( 0.12, 0.1, 0.72, s * 0.58, 0.25, 0, dark );
+			box( 0.06, 0.46, 0.44, s * 0.55, 0.88, - 1.18, w );
+			box( 0.02, 0.2, 0.3, s * 0.59, 0.94, - 1.18, p );
+			lamp( 0.28, 0.13, s * 0.34, 0.52, - 1.12 );
+
+		}
+
+		box( 1.16, 0.06, 0.42, 0, 1.12, - 1.2, y );              // the big rear wing
+		box( 1.06, 0.05, 0.2, 0, 0.8, - 1.18, dark );
+		box( 1.12, 0.14, 0.12, 0, 0.32, - 1.12, dark );
+		axle( 0.72, 0.6, 0.31, 0.28, dark, w, true );
+		axle( - 0.72, 0.6, 0.31, 0.28, dark, w );
+		jets( 0.3, 0.32, - 1.2, 1.1, '#ff7a1a', '#fff27a' );
+
+	},
+
 };
 
 export function buildCar( id ) {
@@ -286,7 +434,25 @@ export function buildCar( id ) {
 	const k = kit();
 	BODIES[ id ]( k );
 	const rear = k.wheels[ 2 ].hub.position;
-	return { root: k.root, body: k.body, wheels: k.wheels, flames: k.flames, brake: k.brake, id, tx: rear.x < 0 ? - rear.x : rear.x, tz: - rear.z };
+	// Lowest points, so that view.js can keep the car above the road: where the wheels touch
+	// down, and per half metre of the body the lowest spot, on both sides
+	const feet = k.wheels.map( ( w ) => new THREE.Vector3( w.hub.position.x, 0, w.hub.position.z ) ), low = {}, v = new THREE.Vector3();
+	for ( const o of k.body.children ) if ( o.isMesh && o.castShadow ) {
+
+		const p = o.geometry.attributes.position;
+		o.updateMatrix();
+		for ( let i = 0; i < p.count; i ++ ) {
+
+			v.fromBufferAttribute( p, i ).applyMatrix4( o.matrix );
+			const q = low[ Math.round( v.z * 2 ) ] ??= { x: 0, y: 9, z: v.z };
+			if ( v.y < q.y - 0.01 || ( v.y < q.y + 0.01 && Math.abs( v.z ) > Math.abs( q.z ) ) ) Object.assign( q, { x: Math.abs( v.x ), y: v.y, z: v.z } );
+
+		}
+
+	}
+
+	const soles = Object.values( low ).flatMap( ( q ) => [ - 1, 1 ].map( ( s ) => new THREE.Vector3( q.x * s, q.y, q.z ) ) );
+	return { root: k.root, body: k.body, feet, soles, wheels: k.wheels, flames: k.flames, brake: k.brake, id, tx: rear.x < 0 ? - rear.x : rear.x, tz: - rear.z };
 
 }
 

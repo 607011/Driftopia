@@ -22,6 +22,8 @@
 | `js/garage.js` | Turntable on the start screen |
 | `js/sound.js` | All sounds, fully synthetic |
 | `js/view.js` | The car on screen: pose, marks, chase camera; for single player and multiplayer |
+| `js/photo.js` | Speed camera photo: taking and showing it; for single player and, one per pane, multiplayer |
+| `js/album.js` | Photo gallery on the start screen: the latest 12 per vehicle, in `photos.<vehicle>` in the browser's storage |
 | `js/driver.js` | Computer driver, also used as the test driver |
 | `js/race.js` | Multiplayer race without graphics: grid, bumping, placing |
 | `js/versus.js` | Multiplayer: joining, split screen, display |
@@ -58,4 +60,4 @@ If the course of a track changes, increase `rev`: best times and ghosts are then
 
 ## Ideas for later
 
-Random track generator, track editor, photo album of the speed camera photos with a lollipop debt account.
+Random track generator, track editor, lollipop debt account for the photo album.

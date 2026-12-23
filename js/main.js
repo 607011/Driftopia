@@ -9,6 +9,8 @@ import { buildGarage } from './garage.js';
 import { Input } from './input.js';
 import { Sound, SOUND } from './sound.js';
 import { Chase, pose, trails } from './view.js';
+import { Album } from './album.js';
+import { Photo } from './photo.js';
 import { Versus } from './versus.js';
 import { padButton, showKeys } from './pads.js';
 import { Night, NIGHT } from './night.js';
@@ -43,8 +45,9 @@ resize();
 // Circuit: count laps. Hill climb: one run with split times.
 const store = {
 	get( k ) { try { return localStorage.getItem( 'zuckerpiste.' + k ); } catch { return null; } },
-	set( k, v ) { try { localStorage.setItem( 'zuckerpiste.' + k, v ); } catch { /* playable without storage */ } },
+	set( k, v ) { try { localStorage.setItem( 'zuckerpiste.' + k, v ); return true; } catch { return false; /* playable without storage */ } },
 };
+const album = new Album( store );
 const lap = {};
 let best = Infinity, bestSplits = [];
 const fmt = ( t ) => t === null || ! isFinite( t ) ? '–:––.––' : `${ Math.floor( t / 60 ) }:${ ( t % 60 ).toFixed( 2 ).padStart( 5, '0' ) }`;
@@ -261,7 +264,7 @@ const style = new Style( ( kind, d ) => {
 
 	if ( kind === 'award' ) {
 
-		feed( `${ d.name } +${ thousands( d.gain ) }`, [ d.detail, d.combo > 1 && `Combo ×${ d.combo }`, `+${ Math.round( d.nitro * 100 ) }% ${ VEHICLES[ vehicleId ].boost || 'Nitro' }` ].filter( Boolean ).join( '   ' ), 1.7, 1, d.name.startsWith( 'Nitro ' ) );
+		feed( `${ d.name } +${ thousands( d.gain ) }`, [ d.detail, d.combo > 1 && `Combo ×${ d.combo }`, TUNING.nitroTime && `+${ Math.round( d.nitro * 100 ) }% ${ VEHICLES[ vehicleId ].boost || 'Nitro' }` ].filter( Boolean ).join( '   ' ), 1.7, 1, d.name.startsWith( 'Nitro ' ) );
 		sound?.chime( d.combo );
 
 	} else if ( kind === 'drift' ) { if ( feedTimer < 0.9 ) feed( `${ d.boost ? 'Nitro Drift' : 'Drift' } +${ thousands( d.gain ) }`, `${ decimal( d.time ) } s, ${ Math.round( d.deg ) }°${ d.factor >= 1.05 ? `, angle ×${ decimal( d.factor ) }` : '' }`, 0.45, Math.min( 1.6, 1 + d.time * 0.1 ), d.boost ); }
@@ -271,7 +274,7 @@ const style = new Style( ( kind, d ) => {
 
 		world.flash( d.i, true ); flashAt = d.i; flashTimer = 0.14;
 		sound?.shutter();
-		photo.due = d;
+		photoDue = d;
 		if ( ! lap.mixed && d.kmh > ( trapBest[ d.i ] || 0 ) ) {
 
 			if ( trapBest[ d.i ] ) toast( `Speed camera record: ${ d.kmh } km/h` );
@@ -312,57 +315,20 @@ function savePoints() {   // returns the line for the finish message
 }
 
 // ---------- Speed camera photo ----------
-// Taken in the next frame from the camera's point of view: first render the photo into
-// a corner of the canvas, copy it, then carry on drawing as usual.
-const photo = { due: null, timer: 0, cam: new THREE.PerspectiveCamera( 30, 1.6, 0.1, 400 ) };
-const pg = $( 'photopic' ).getContext( '2d', { willReadFrequently: true } );
+// Due after a flash, taken in the next frame
+const photo = new Photo( $( 'photo' ) );
+let photoDue = null;
 
 function takePhoto() {
 
-	const { i, kmh } = photo.due, eye = world.eyes[ i ], size = renderer.getSize( new THREE.Vector2() );
-	photo.due = null;
-	const w = Math.min( 208, size.x ), h = Math.min( Math.round( w / 1.6 ), size.y ), at = model.root.position, seen = ghostCar.root.visible;
-	photo.cam.aspect = w / h;
-	photo.cam.position.set( ...eye );
-	photo.cam.lookAt( at.x, at.y + 0.75, at.z );
-	// Fit the framing to the distance so that the car is always clearly visible
-	photo.cam.fov = Math.min( 60, Math.max( 18, 2 * Math.atan( 1.75 / photo.cam.position.distanceTo( at ) ) * 180 / Math.PI ) );
-	photo.cam.updateProjectionMatrix();
-	ghostCar.root.visible = false;
-	world.flash( i, false );
 	night?.flash();
-	renderer.setScissorTest( true );
-	renderer.setViewport( 0, 0, w, h ); renderer.setScissor( 0, 0, w, h );
-	renderer.render( scene, photo.cam );
-	const cv = pg.canvas;
-	pg.imageSmoothingEnabled = false;
-	pg.drawImage( renderer.domElement, 0, size.y - h, w, h, 0, 0, cv.width, cv.height );
-	renderer.setScissorTest( false );
-	renderer.setViewport( 0, 0, size.x, size.y );
-	ghostCar.root.visible = seen;
-	world.flash( i, true );
-
-	// Black and white, harsh flash contrast, grain
-	const d = pg.getImageData( 0, 0, cv.width, cv.height ), p = d.data;
-	for ( let k = 0; k < p.length; k += 4 ) {
-
-		const g = ( p[ k ] * 0.35 + p[ k + 1 ] * 0.5 + p[ k + 2 ] * 0.15 - 118 ) * 1.35 + 128 + ( Math.random() - 0.5 ) * 26;
-		p[ k ] = p[ k + 1 ] = p[ k + 2 ] = g;
-
-	}
-
-	pg.putImageData( d, 0, 0 );
-
-	const now = new Date(), fine = Math.max( 0, Math.round( ( kmh / TUNING.topSpeed - 0.7 ) * 14 ) );
-	$( 'photospeed' ).textContent = `${ kmh } km/h`;
-	$( 'photoinfo' ).textContent = `${ VEHICLES[ vehicleId ].name }, ${ now.toLocaleDateString( 'en-GB' ) } ${ now.toLocaleTimeString( 'en-GB', { hour: '2-digit', minute: '2-digit' } ) }`;
-	$( 'photofine' ).textContent = fine ? `Fine: ${ fine } lollipop${ fine === 1 ? '' : 's' }` : 'Exemplary. No fine.';
-	$( 'photo' ).classList.add( 'on' );
-	photo.timer = 4.5;
+	const shot = photo.take( renderer, scene, world, photoDue, model.root.position, VEHICLES[ vehicleId ].name, TUNING.topSpeed, [ ghostCar.root ] );
+	album.add( vehicleId, { ...shot, track: track.name + ( night ? ' by night' : '' ) } );
+	photoDue = null;
 
 }
 
-function hidePhoto() { photo.due = null; photo.timer = 0; $( 'photo' ).classList.remove( 'on' ); }
+function hidePhoto() { photoDue = null; photo.hide(); }
 
 // ---------- Choosing a vehicle ----------
 function chooseVehicle( id ) {
@@ -380,6 +346,7 @@ function chooseVehicle( id ) {
 	setup = tune;
 	Object.assign( TUNING, fresh, tune === 'eigen' ? Object.fromEntries( Object.entries( saved.values || {} ).filter( ( [ k, v ] ) => k in TUNING && isFinite( v ) ) ) : {} );
 	showSetup();
+	$( 'nitro' ).hidden = ! TUNING.nitroTime;
 	$( 'nitroname' ).textContent = VEHICLES[ id ].boost || 'Nitro';
 	sound?.voice( VEHICLES[ id ].sound );
 
@@ -441,6 +408,7 @@ function showCar( turn ) {
 	if ( turn ) { chooseVehicle( cars[ i ] ); menu.rev = 0.9; }
 	garage.show( model );
 	const v = VEHICLES[ vehicleId ];
+	album.fill( vehicleId );
 	$( 'carname' ).textContent = v.name;
 	$( 'cartext' ).textContent = v.text;
 	document.querySelectorAll( '#stats i' ).forEach( ( bar, k ) => bar.style.width = `${ v.stats[ k ] * 100 }%` );
@@ -499,6 +467,7 @@ function openMenu( page = 'car' ) {
 	$( 'menu' ).hidden = false;
 	$( 'carpage' ).hidden = page !== 'car';
 	$( 'trackpage' ).hidden = page !== 'track';
+	album.show( - 1 );
 	$( 'step' ).textContent = page === 'car' ? 'Choose your vehicle' : `Choose your track for: ${ VEHICLES[ vehicleId ].name }`;
 	$( 'go' ).textContent = page === 'car' ? 'Continue' : 'Go!';
 	$( 'back' ).textContent = page === 'car' ? 'Controls' : 'Back';
@@ -537,6 +506,7 @@ function goOn() {
 function goBack() {
 
 	if ( ! $( 'help' ).hidden ) $( 'help' ).hidden = true;
+	else if ( album.open >= 0 ) album.show( - 1 );
 	else if ( menu.page === 'track' ) openMenu( 'car' );
 
 }
@@ -551,7 +521,7 @@ function nav( dir ) {
 	else if ( dir === 'back' ) goBack();
 	else if ( dir === 'night' ) toggleNight();
 	else if ( dir === 'help' ) { if ( menu.page === 'car' ) toggleHelp(); else toggleNight(); }
-	else if ( menu.page === 'car' ) { if ( dir === 'left' ) showCar( - 1 ); if ( dir === 'right' ) showCar( 1 ); }
+	else if ( menu.page === 'car' ) { if ( dir === 'left' ) showCar( - 1 ); if ( dir === 'right' ) showCar( 1 ); if ( dir === 'down' ) album.step( 1 ); if ( dir === 'up' ) album.step( - 1 ); }
 	else {
 
 		const d = dir === 'left' || dir === 'up' ? - 1 : 1;
@@ -633,7 +603,7 @@ function draw( dt, t ) {
 	world.follow( at.x, at.y, at.z );
 	fx.update( dt );
 	night?.update( car, dt );
-	if ( photo.due ) takePhoto();
+	if ( photoDue ) takePhoto();
 	renderer.render( scene, camera );
 
 }
@@ -710,7 +680,7 @@ function hud( dt, controls = { z: 0 } ) {
 	$( 'combo' ).textContent = style.combo > 1 ? `×${ style.combo }` : '';
 	$( 'comboleft' ).style.width = `${ style.combo > 1 ? Math.min( 1, style.timer / STYLE.comboTime ) * 100 : 0 }%`;
 	if ( feedTimer > 0 && ( feedTimer -= dt ) <= 0 ) $( 'feed' ).classList.remove( 'on' );
-	if ( photo.timer > 0 && ( photo.timer -= dt ) <= 0 ) hidePhoto();
+	photo.update( dt );
 	if ( flashTimer > 0 && ( flashTimer -= dt ) <= 0 ) world.flash( flashAt, false );
 	$( 'pedals' ).hidden = ! input.padName;
 	$( 'gas' ).style.height = `${ Math.max( 0, controls.z ) * 100 }%`;
@@ -734,6 +704,7 @@ const versus = new Versus( {
 	sound: () => sound, muted: () => muted,
 	setRows( n = PIXEL_ROWS ) { rows = n; resize(); },
 	leave() { openMenu(); },
+	keep: ( vehicle, shot ) => album.add( vehicle, shot ),
 } );
 
 function openVersus() {

@@ -16,6 +16,7 @@ export const NIGHT = {
 const LAMPS = {
 	buggy: [ 1, 0.5, 75 ], muscle: [ 1.1, 0.46, 85 ], kart: [ 0.7, 0.54, 55 ],
 	eiswagen: [ 1, 0.56, 70 ], zitrusbus: [ 1.25, 0.66, 75 ], formel: [ 1.35, 0.34, 120 ],
+	grandprix: [ 1.5, 0.34, 135 ], raid: [ 1.35, 0.6, 90 ], gruppeb: [ 1.5, 0.5, 110 ],
 };
 
 const SKY = '#060923', HAZE = '#070a26';

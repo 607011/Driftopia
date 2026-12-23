@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Driftopia</title>
-<meta name="description" content="Driftopia: a riotously colourful 3D arcade racer with a pixel look, right in your browser. Six vehicles, five tracks, drifts, nitro, jumps and speed cameras.">
+<meta name="description" content="Driftopia: a riotously colourful 3D arcade racer with a pixel look, right in your browser. Nine vehicles, five tracks, drifts, nitro, jumps and speed cameras.">
 <meta property="og:title" content="Driftopia">
 <meta property="og:description" content="Riotously colourful 3D arcade racer with a pixel look, right in your browser.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' shape-rendering='crispEdges'%3E%3Cpath fill='%23ff3fa4' d='M4 1h8v2h2v6h-2v2H4V9H2V3h2z'/%3E%3Cpath fill='%23fff6fb' d='M5 3h6v1H6v4h3V6H8V5h2v4H5z'/%3E%3Cpath fill='%2335137a' d='M7 11h2v5H7z'/%3E%3C/svg%3E">
@@ -22,10 +22,10 @@ body{margin:0;overflow:hidden;background:#5fd6ff;color:var(--white);font:500 18p
 #score{margin-top:10px}#score b{font-size:24px;color:var(--yellow)}#combo{color:#ff8fd0!important;font-size:28px!important}#score div{height:6px;width:150px;margin-top:2px}#comboleft{display:block;height:100%;width:0;background:var(--pink)}
 #feed{left:0;right:0;top:35%;text-align:center;opacity:0;transform:scale(.9);transition:opacity .12s,transform .12s}#feed.on{opacity:1;transform:none}
 #feedmain{font-size:calc(clamp(24px,4vw,36px)*var(--grow,1));font-weight:700;color:var(--yellow);line-height:1.1}#feedmain.hot{color:#ff8fd8}#feedmain.bad{color:#ff5a6e}#feedsub{font-size:18px;white-space:pre-wrap}
-#photo{position:fixed;left:20px;bottom:20px;width:236px;margin:0;padding:10px 10px 8px;background:var(--white);color:var(--night);border:3px solid var(--night);pointer-events:none;transform:translateY(130%) rotate(5deg);visibility:hidden;transition:transform .28s ease-out,visibility 0s .28s}
-#photo.on{transform:rotate(-3deg);visibility:visible;transition:transform .28s ease-out}
-#photopic{display:block;width:100%;image-rendering:pixelated;background:#888}
-#photo figcaption{display:grid;font-size:14px;line-height:1.3;margin-top:6px}#photospeed{font-size:26px;line-height:1.05}#photofine{color:#c4125f;font-weight:700}
+.photo{position:absolute;left:20px;bottom:20px;width:236px;margin:0;padding:10px 10px 8px;background:var(--white);color:var(--night);border:3px solid var(--night);pointer-events:none;transform:translateY(130%) rotate(5deg);visibility:hidden;transition:transform .28s ease-out,visibility 0s .28s;text-shadow:none}#photo{position:fixed}
+.photo.on{transform:rotate(-3deg);visibility:visible;transition:transform .28s ease-out}
+.photo canvas{display:block;width:100%;image-rendering:pixelated;background:#888}
+.photo figcaption{display:grid;font-size:14px;line-height:1.3;margin-top:6px}.photo b{font-size:26px;line-height:1.05}.photo .fine{color:#c4125f;font-weight:700}
 #kmh{right:16px;bottom:12px;text-align:right}
 #speed{font-size:60px;font-weight:700;line-height:.9;color:var(--yellow)}
 #pedals{position:fixed;right:200px;bottom:16px;display:flex;gap:5px;pointer-events:none}#pedals[hidden]{display:none}
@@ -49,13 +49,22 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--yellow)}
 #menu{position:fixed;inset:0;display:flex;flex-direction:column;padding:16px clamp(16px,4vw,48px);z-index:1}#menu[hidden]{display:none}
 #menu h1{margin:0;font-size:clamp(36px,6vw,64px);line-height:1;color:var(--white);text-shadow:3px 0 var(--night),-3px 0 var(--night),0 3px var(--night),0 -3px var(--night),3px 5px var(--pink)}
 #step{margin:6px 0 0;color:var(--night);font-size:20px;font-weight:700}
-#carpage{flex:1;display:grid;grid-template-columns:52px minmax(0,1fr) 52px minmax(0,380px);align-items:center;gap:12px}#carpage[hidden],#trackpage[hidden]{display:none}
+#carpage{flex:1;min-height:0;display:grid;grid-template-rows:minmax(0,1fr);grid-template-columns:52px minmax(0,1fr) 52px minmax(0,380px);align-items:center;gap:12px}#carpage[hidden],#trackpage[hidden]{display:none}
 #prev,#next{font-size:34px;height:76px;padding:0;width:52px}#next{grid-column:3}
-#carbox{grid-column:4;padding:18px 20px;background:var(--night);border:4px solid var(--pink);box-shadow:0 0 0 4px var(--white)}
+#carside{grid-column:4;display:flex;flex-direction:column;gap:16px;max-height:100%;min-height:0;padding:4px;margin:-4px}
+#carbox{padding:18px 20px;background:var(--night);border:4px solid var(--pink);box-shadow:0 0 0 4px var(--white)}
 #carbox h2{font-size:32px}#carbox p{margin:8px 0 14px;min-height:4.2em;font-size:17px;line-height:1.4}
+#album{display:flex;flex-direction:column;min-height:0;padding:10px 14px 12px;background:var(--night);border:4px solid var(--pink);box-shadow:0 0 0 4px var(--white)}
+#album h3{margin:0 0 8px;font-size:18px;line-height:1.2;color:var(--yellow)}#album.empty h3{margin-bottom:2px}#albumcount{color:#ffb8e4}#albumempty{margin:0;font-size:16px}#albumempty[hidden]{display:none}
+#shots{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;min-height:0;overflow-y:auto;padding:3px;margin:-3px}#shots:empty{display:none}
+#shots button{position:relative;display:block;min-height:0;padding:3px;background:var(--white);border:0;outline-offset:0}#shots button[aria-pressed=true]{box-shadow:0 0 0 3px var(--yellow)}
+#shots img{display:block;width:100%;aspect-ratio:1.6;image-rendering:pixelated}#shots span{display:block;font-size:12px;line-height:1.2;color:var(--night);text-align:center;font-weight:700;white-space:nowrap}
+#bigshot{position:fixed;left:calc((100vw - 380px)/2);top:52%;width:clamp(240px,calc(100vw - 640px),480px);margin:0;padding:16px 16px 12px;background:var(--white);color:var(--night);border:4px solid var(--night);box-shadow:8px 8px 0 #2a1a6e55;transform:translate(-50%,-50%) rotate(-2deg);cursor:pointer;z-index:2}#bigshot[hidden]{display:none}
+#bigshot img{display:block;width:100%;aspect-ratio:1.6;image-rendering:pixelated;background:#888}#bigshot figcaption{display:grid;font-size:18px;line-height:1.3;margin-top:8px}#bigshot b{font-size:36px;line-height:1.05}#bigshot .fine{color:#c4125f;font-weight:700}
+@media(max-height:820px){#carbox{padding:12px 18px}#carbox p{min-height:2.8em;margin:4px 0 8px}#stats{gap:4px 12px}#dots{margin-top:4px}#carside{gap:12px}#album{flex:none}#shots{display:flex;overflow:auto hidden}#shots button{flex:0 0 100px}}
 #stats{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 12px;align-items:center;font-size:16px}
 #stats div{height:16px;background:#1f0a4d;border:2px solid var(--white)}#stats i{display:block;height:100%;background:var(--yellow);transition:width .25s}
-#dots{display:flex;gap:4px;justify-content:center;margin-top:14px}#dots button{width:44px;height:44px;padding:0;border:0;background:none}#dots button::after{content:"";display:block;width:16px;height:16px;margin:auto;background:#8a6bd0}#dots button[aria-pressed=true]::after{background:var(--yellow);transform:scale(1.35)}
+#dots{display:flex;gap:4px;justify-content:center;margin-top:14px}#dots button{flex:0 1 44px;min-width:0;height:44px;padding:0;border:0;background:none}#dots button::after{content:"";display:block;width:16px;height:16px;margin:auto;background:#8a6bd0}#dots button[aria-pressed=true]::after{background:var(--yellow);transform:scale(1.35)}
 #trackpage{flex:1;display:grid;align-items:center;overflow-y:auto;min-height:0}
 #cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(205px,100%),1fr));gap:22px;max-width:1160px;width:100%;margin:auto;padding:8px 6px}
 #cards button{display:grid;gap:4px;padding:14px 16px;text-align:left;border-width:4px;font-size:16px;line-height:1.35}
@@ -64,7 +73,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--yellow)}
 #cards strong{font-size:clamp(20px,2vw,26px);color:var(--yellow)}#cards [aria-pressed=true]{background:var(--night);color:var(--white);border-color:var(--yellow);box-shadow:0 0 0 4px var(--white)}
 .rec{font-size:18px;font-weight:700}.rec[data-medal=Gold]{color:var(--yellow)}.rec[data-medal=Silver]{color:#dfe9ff}.rec[data-medal=Bronze]{color:#ffab66}.aim{color:#ffb8e4}.pts:empty{display:none}
 #menu footer{display:flex;justify-content:flex-end;gap:12px;padding-top:12px}#menu footer button{font-size:22px;min-height:54px;padding:0 24px}#go{background:var(--yellow);color:var(--night);border-color:var(--white)}
-@media(max-width:760px){#carpage{grid-template-columns:52px minmax(0,1fr) 52px;grid-template-rows:minmax(0,1fr) auto}#carbox{grid-column:1/-1;grid-row:2;padding:12px 16px}#carbox p{min-height:0;margin:4px 0 8px}#carbox h2{font-size:26px}#dots{margin-top:4px}}
+@media(max-width:760px){#carpage{grid-template-columns:52px minmax(0,1fr) 52px;grid-template-rows:minmax(0,1fr) auto}#carside{grid-column:1/-1;grid-row:2}#carbox{padding:10px 16px}#album{flex:none;padding:6px 12px 8px}#album h3{margin-bottom:4px;font-size:16px}#shots{display:flex;overflow:auto hidden}#shots button{flex:0 0 84px}#bigshot{left:50%;top:34%;width:min(340px,calc(100vw - 60px))}#carbox p{min-height:0;margin:4px 0 8px}#carbox h2{font-size:26px}#dots{margin-top:4px}}
 #shop{position:fixed;left:16px;top:190px;bottom:16px;width:min(320px,calc(100% - 32px));padding:12px 16px;overflow-y:auto;background:var(--night);border:4px solid var(--pink);box-shadow:0 0 0 4px var(--white);z-index:2}
 #shop[hidden]{display:none}
 #shop header{display:flex;justify-content:space-between;align-items:center}
@@ -83,7 +92,7 @@ dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:3px 14px;margin:0 0
 dt{color:#ffb8e4}dd{margin:0}
 #help p{margin:0;font-size:16px}
 #load{position:fixed;inset:0;display:grid;place-items:center;text-align:center;padding:16px;background:#5fd6ff;color:var(--night);font-size:26px;font-weight:700}
-@media(max-width:480px){#map{width:110px;height:80px}#kmh{bottom:auto;top:96px}#nitro{bottom:16px;width:120px}#photo{width:176px;left:16px}#side{top:170px}#speed{font-size:36px}}
+@media(max-width:480px){#menu footer{gap:8px}#menu footer button{font-size:17px;padding:0 10px}#map{width:110px;height:80px}#kmh{bottom:auto;top:96px}#nitro{bottom:16px;width:120px}.photo{width:176px;left:16px}#side{top:170px}#speed{font-size:36px}}
 #lobby{position:fixed;inset:0;display:flex;flex-direction:column;padding:16px clamp(16px,4vw,48px);z-index:1;overflow-y:auto}#lobby[hidden]{display:none}
 #lobby h1{margin:0;font-size:clamp(36px,6vw,64px);line-height:1;color:var(--white);text-shadow:3px 0 var(--night),-3px 0 var(--night),0 3px var(--night),0 -3px var(--night),3px 5px var(--pink)}
 #vshint{margin:6px 0 0;color:var(--night);font-size:20px;font-weight:700}
@@ -97,17 +106,17 @@ dt{color:#ffb8e4}dd{margin:0}
 .pane>div{position:absolute}.pane .pos{left:14px;top:6px;font-size:52px;font-weight:700;line-height:1;color:var(--c)}.pane .name{left:14px;top:60px;font-size:16px}.pane .info{left:14px;top:80px;font-size:18px;white-space:pre-wrap;color:var(--yellow);font-variant-numeric:tabular-nums}
 .pane .big{left:0;right:0;top:26%;text-align:center;font-size:clamp(34px,5vw,60px);font-weight:700;line-height:1.05}.pane .small{left:8px;right:8px;top:42%;text-align:center;font-size:22px;font-weight:700;color:var(--yellow)}.pane .small.bad{color:#ff5a6e}
 .pane .kmh{right:14px;bottom:30px;font-size:40px;font-weight:700;line-height:1;color:var(--yellow)}.pane .tank{right:14px;bottom:12px;width:120px;height:16px;background:var(--night);border:3px solid var(--white)}.pane .tank i{display:block;height:100%;background:#3ad8ff}
-.split4 .pos{font-size:40px}.split4 .name{top:46px}.split4 .info{top:64px;font-size:16px}
-/* room for the minimap in the middle */.split2 .p1 :is(.pos,.name,.info),.split4 .p3 :is(.pos,.name,.info){left:90px}.split4 .p0 :is(.kmh,.tank){right:90px}
+.split4 .photo{width:168px;left:14px;bottom:14px;padding:7px 7px 5px}.split4 .photo figcaption{font-size:12px;margin-top:4px}.split4 .photo b{font-size:20px}.split4 .pos{font-size:40px}.split4 .name{top:46px}.split4 .info{top:64px;font-size:16px}
+/* room for the minimap in the middle */.split2 .p1 :is(.pos,.name,.info),.split4 .p3 :is(.pos,.name,.info){left:90px}.split4 .p0 :is(.kmh,.tank){right:90px}.split4 .p1 .photo{bottom:70px}
 #vsmap{position:fixed;right:12px;top:12px;width:150px;height:110px;image-rendering:pixelated;pointer-events:none}#vsmap.split2{right:auto;left:50%;transform:translateX(-50%)}#vsmap.split4{right:auto;left:50%;top:50%;transform:translate(-50%,-50%)}
 #result{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(560px,calc(100% - 32px));padding:16px 22px;background:var(--night);border:4px solid var(--pink);box-shadow:0 0 0 4px var(--white);z-index:2}#result[hidden]{display:none}#ranks{list-style:none;margin:10px 0;padding:0;display:grid;gap:6px}#ranks li{padding-left:10px;border-left:8px solid var(--c)}#result p{margin:0;font-size:16px;color:#ffb8e4}
-@media(prefers-reduced-motion:reduce){#photo,#photo.on{transition:none}#toast{transition:none}}
+@media(prefers-reduced-motion:reduce){.photo,.photo.on{transition:none}#toast{transition:none}}
 </style>
 </head>
 <body>
 <canvas id="view" aria-label="Racing game"></canvas>
 <div class="hud" id="times"><div id="lap">Lap 1</div><div id="time">0:00.00</div><div>Last <span id="last"></span></div><div>Best <span id="best"></span></div><div id="score"><b id="points">0</b> points <b id="combo"></b><div><i id="comboleft"></i></div></div></div>
-<figure id="photo"><canvas id="photopic" width="208" height="130" role="img" aria-label="Speed camera photo"></canvas><figcaption><b id="photospeed"></b><span id="photoinfo"></span><span id="photofine"></span></figcaption></figure>
+<figure id="photo" class="photo"></figure>
 <div class="hud" id="feed" role="status"><div id="feedmain"></div><div id="feedsub"></div></div>
 <canvas id="map" width="150" height="110" aria-hidden="true"></canvas>
 <div id="side"><button id="mute" type="button">Sound on</button><button id="menubtn" type="button" data-key="8">Vehicle and track</button><button id="shopbtn" type="button">Garage</button></div>
@@ -127,7 +136,11 @@ dt{color:#ffb8e4}dd{margin:0}
 <div id="carpage">
 <button id="prev" type="button" aria-label="Previous vehicle">‹</button>
 <button id="next" type="button" aria-label="Next vehicle">›</button>
+<div id="carside">
 <div id="carbox" aria-live="polite"><h2 id="carname"></h2><p id="cartext"></p><div id="stats"></div><div id="dots"></div></div>
+<section id="album" aria-label="Speed camera photos"><h3 data-key="12">Speed camera photos <span id="albumcount"></span></h3><p id="albumempty">None yet. Go and get flashed!</p><div id="shots"></div></section>
+</div>
+<figure id="bigshot" hidden><img alt="Speed camera photo"><figcaption><b></b><span></span><span></span><span class="fine"></span></figcaption></figure>
 </div>
 <div id="trackpage" hidden><div id="cards"></div></div>
 <footer><button id="back" type="button" data-key="2">Controls</button><button id="nightbtn" type="button" data-key="2" hidden>Night: off</button><button id="versusbtn" type="button" data-key="3">Multiplayer</button><button id="go" type="button" data-key="0">Continue</button></footer>
@@ -151,6 +164,7 @@ dt{color:#ffb8e4}dd{margin:0}
 <dt>Restart</dt><dd>Enter, <span data-name="9">Start</span> on the pad</dd>
 <dt>Start screen</dt><dd>Esc, <span data-name="8">Back</span> on the pad</dd>
 <dt>Multiplayer</dt><dd>on the start screen, <span data-name="3">Y</span> on the pad</dd>
+<dt>Photo album</dt><dd>↑ ↓ on the start screen, <span data-name="12">▲▼</span> on the pad</dd>
 <dt>Ghost on/off</dt><dd>G, <span data-name="4">LB</span> on the pad</dd>
 <dt>Garage</dt><dd>E</dd>
 <dt>Sound on/off</dt><dd>M</dd>

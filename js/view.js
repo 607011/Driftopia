@@ -7,6 +7,27 @@ const up = new THREE.Vector3(), fwd = new THREE.Vector3(), right = new THREE.Vec
 const wrap = ( a ) => Math.atan2( Math.sin( a ), Math.cos( a ) );
 const ease = ( k, dt ) => 1 - Math.exp( - k * dt );
 
+const spot = new THREE.Vector3();
+
+// How far the lowest of these points on the car is below the ground. Capped, because the
+// back wall of a ramp is no ground to climb onto.
+function depth( points, { root, body }, car, onBody ) {
+
+	let d = 0;
+	if ( car.falling ) return d;
+	for ( const p of points ) {
+
+		spot.copy( p );
+		if ( onBody ) spot.applyEuler( body.rotation ).add( body.position );
+		spot.applyQuaternion( root.quaternion ).add( root.position );
+		d = Math.max( d, car.track.ground( spot.x, spot.z, car.where.index ).y - spot.y );
+
+	}
+
+	return Math.min( 0.4, d );
+
+}
+
 // Fit the model between two physics steps (t = 0..1). Returns position and heading
 export function pose( car, model, springs, dt, t, snap ) {
 
@@ -28,6 +49,13 @@ export function pose( car, model, springs, dt, t, snap ) {
 	const b = model.body;
 	b.rotation.set( springs.pitch, 0, springs.roll );
 	b.position.y = springs.y;
+
+	// Nothing may dip into the road: the ball sinks in a little in hollows, the tilt lags behind
+	// at kinks, and the springs let nose and tail dive. Up at once, back down gently. Display
+	// only, the physics knows nothing of it.
+	const sink = snap ? 0 : Math.exp( - 12 * dt );
+	model.root.position.y += model.lift = Math.max( depth( model.feet, model, car ), ( model.lift || 0 ) * sink );
+	b.position.y += model.raise = Math.max( depth( model.soles, model, car, true ), ( model.raise || 0 ) * sink );
 	for ( const wh of model.wheels ) {
 
 		wh.w.rotation.x += ( car.throttle * 12 ) * dt * 2;
