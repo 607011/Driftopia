@@ -1,0 +1,138 @@
+// Rennen mit vier Autos: Startaufstellung, Rempeln, Computerfahrer, Platzierung.
+// Ohne Grafik und ohne Eingabe, damit der Testfahrer es prüfen kann.
+import { Car, STEP } from './car.js';
+import { setupValues, Suspension } from './setup.js';
+import { VEHICLES } from './cars.js';
+import { Style } from './style.js';
+import { drive } from './driver.js';
+
+export const LAPS = 3;         // Runden auf Rundkursen
+const COUNTDOWN = 3;           // Sekunden
+const GRID = [ [ - 5, - 2.2 ], [ - 5, 2.2 ], [ - 9.5, - 2.2 ], [ - 9.5, 2.2 ] ];   // [ vor/hinter der Linie, seitlich ]
+const clamp = ( v, a, b ) => Math.min( b, Math.max( a, v ) );
+
+export class Race {
+
+	// entries: [ { vehicle, human } ]. on( art, fahrer, daten ): 'count' | 'go' | 'lap' | 'finish' | 'bump' | 'style'
+	constructor( track, entries, on = () => {} ) {
+
+		this.track = track; this.on = on;
+		this.goal = track.open ? track.finishS - track.startS : track.length * LAPS;
+		this.wait = COUNTDOWN; this.time = 0; this.finished = 0;
+		this.racers = entries.map( ( { vehicle, human }, i ) => {
+
+			const v = VEHICLES[ vehicle ], car = new Car( track, setupValues( v.set, 'original' ) );
+			car.placeAt( track.startS + GRID[ i ][ 0 ], GRID[ i ][ 1 ] );
+			const r = {
+				i, vehicle, human, car, springs: new Suspension(), input: { x: 0, z: 0, nitro: false },
+				progress: GRID[ i ][ 0 ], lap: 1, time: 0, done: false, place: 0, stuck: 0,
+				courage: 8.5 + Math.random() * 2, own: GRID[ i ][ 1 ] * 0.8, shift: 0,
+			};
+			r.style = new Style( ( kind, d ) => this.on( 'style', r, { kind, d } ) );
+			return r;
+
+		} );
+
+	}
+
+	// Wer liegt vorn? Im Ziel zählt die Ankunft, sonst der gefahrene Weg
+	order() { return [ ...this.racers ].sort( ( a, b ) => ( a.place || 9 ) - ( b.place || 9 ) || b.progress - a.progress ); }
+
+	step() {
+
+		if ( this.wait > 0 ) {
+
+			const before = Math.ceil( this.wait );
+			if ( this.wait === COUNTDOWN ) this.on( 'count', null, COUNTDOWN );
+			this.wait = Math.max( 0, this.wait - STEP );
+			for ( const r of this.racers ) r.car.prev = { x: r.car.x, y: r.car.y, z: r.car.z, yaw: r.car.yaw };
+			if ( ! this.wait ) this.on( 'go' ); else if ( Math.ceil( this.wait ) < before ) this.on( 'count', null, before - 1 );
+			return;
+
+		}
+
+		this.time += STEP;
+		for ( const r of this.racers ) this.move( r );
+		for ( let a = 0; a < 4; a ++ ) for ( let b = a + 1; b < this.racers.length; b ++ ) this.bump( this.racers[ a ], this.racers[ b ] );
+
+	}
+
+	move( r ) {
+
+		const { car, track } = { car: r.car, track: this.track }, from = car.where.s;
+		let input = r.input;
+		if ( ! r.human || r.done ) input = this.steer( r );
+		if ( r.done && track.open ) input = { x: input.x, z: car.speed > 2 ? - 1 : 0 };   // am Gipfel ausrollen
+		car.step( input );
+		r.springs.step( car, STEP );
+		if ( car.event === 'respawn' ) r.springs.reset();
+
+		let d = car.where.s - from;
+		if ( ! track.open && Math.abs( d ) > track.length / 2 ) d -= Math.sign( d ) * track.length;
+		r.progress += d;
+		if ( r.done ) return;
+		if ( r.progress > 0 ) r.style.step( car, r.progress, STEP );
+		if ( r.progress >= this.goal ) {
+
+			r.done = true; r.time = this.time; r.place = ++ this.finished;
+			this.on( 'finish', r );
+
+		} else if ( ! track.open && r.progress >= r.lap * track.length ) {
+
+			r.lap ++;
+			r.style.traps.clear(); r.style.placeBest.clear();
+			this.on( 'lap', r );
+
+		}
+
+	}
+
+	// Computerfahrer: hält das Feld zusammen, weicht aus und befreit sich, wenn er festhängt
+	steer( r ) {
+
+		const { car } = r, humans = this.racers.filter( ( q ) => q.human && ! q.done );
+		const lead = humans.length ? r.progress - Math.max( ...humans.map( ( q ) => q.progress ) ) : 0;
+		const courage = r.courage * ( 1 - clamp( lead / 200, - 0.25, 0.35 ) );
+
+		let aim = 0;
+		for ( const q of this.racers ) {
+
+			const gap = q.progress - r.progress, aside = q.car.where.side - car.where.side;
+			if ( q !== r && gap > 0 && gap < 12 && Math.abs( aside ) < 2 && q.car.speed < car.speed + 1 ) aim = q.car.where.side + ( aside > 0 || ( aside === 0 && r.i % 2 ) ? - 2.6 : 2.6 ) - r.own;
+
+		}
+
+		r.shift += ( aim - r.shift ) * 0.05;
+		if ( car.speed < 1.5 && ! car.falling ) r.stuck += STEP; else r.stuck = 0;
+		if ( r.stuck > 2.5 && ! r.done ) { r.stuck = 0; r.style.lose(); car.placeAt( car.safeS ); car.event = 'respawn'; }
+		return drive( car, { courage, nitro: ! r.done && lead < 60, own: r.own + r.shift } );
+
+	}
+
+	// Rempeln: Jedes Auto besteht aus zwei Scheiben, vorn und hinten. Schwere Autos schieben leichte.
+	bump( a, b ) {
+
+		const p = a.car, q = b.car;
+		if ( p.falling || q.falling || Math.abs( p.y - q.y ) > 1.6 || Math.hypot( p.x - q.x, p.z - q.z ) > 5 ) return;
+		const A = VEHICLES[ a.vehicle ].hull, B = VEHICLES[ b.vehicle ].hull;
+		let deep = 0, nx = 0, nz = 0;
+		for ( const i of [ - 1, 1 ] ) for ( const j of [ - 1, 1 ] ) {
+
+			let dx = q.x + Math.sin( q.yaw ) * B.reach * j - p.x - Math.sin( p.yaw ) * A.reach * i;
+			let dz = q.z + Math.cos( q.yaw ) * B.reach * j - p.z - Math.cos( p.yaw ) * A.reach * i;
+			let d = Math.hypot( dx, dz );
+			if ( d < 0.01 ) { dx = Math.cos( p.yaw ); dz = - Math.sin( p.yaw ); d = 1e-9; } else { dx /= d; dz /= d; }
+			if ( A.radius + B.radius - d > deep ) { deep = A.radius + B.radius - d; nx = dx; nz = dz; }
+
+		}
+
+		if ( ! deep ) return;
+		const wa = B.mass / ( A.mass + B.mass ), wb = 1 - wa, apart = Math.min( 0.1, deep );
+		const closing = ( p.vx - q.vx ) * nx + ( p.vz - q.vz ) * nz, kick = Math.max( 0, closing ) * 1.3;
+		p.nudge( - nx * apart * wa, - nz * apart * wa, - nx * kick * wa, - nz * kick * wa );
+		q.nudge( nx * apart * wb, nz * apart * wb, nx * kick * wb, nz * kick * wb );
+		if ( closing > 1.5 ) { this.on( 'bump', a, closing ); this.on( 'bump', b, closing ); }
+
+	}
+
+}

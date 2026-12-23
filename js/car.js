@@ -16,7 +16,7 @@ const lerp = ( a, b, t ) => a + ( b - a ) * Math.min( 1, t );
 const clamp = ( v, a, b ) => Math.min( b, Math.max( a, v ) );
 let registered = false;
 
-export function createPhysics( track ) {
+export function createPhysics( track, tuning ) {
 
 	if ( ! registered ) { registerAll(); registered = true; }
 
@@ -35,7 +35,7 @@ export function createPhysics( track ) {
 	const S = track.samples;
 	const floor = rigidBody.create( world, {
 		...fixed, shape: box.create( { halfExtents: [ 8, 1, 8 ] } ),
-		position: [ 0, - 1, 0 ], friction: TUNING.friction, restitution: 0,
+		position: [ 0, - 1, 0 ], friction: tuning.friction, restitution: 0,
 	} );
 
 	// Rückwand jeder Schanze, falls jemand von hinten dagegenfährt
@@ -86,8 +86,8 @@ export function createPhysics( track ) {
 
 	const ball = rigidBody.create( world, {
 		shape: sphere.create( { radius: R } ), motionType: MotionType.DYNAMIC, objectLayer: MOVE,
-		position: [ 0, R, 0 ], mass: 1000, friction: TUNING.friction, restitution: 0.1,
-		linearDamping: 0.1, angularDamping: TUNING.grip, gravityFactor: TUNING.gravity,
+		position: [ 0, R, 0 ], mass: 1000, friction: tuning.friction, restitution: 0.1,
+		linearDamping: 0.1, angularDamping: tuning.grip, gravityFactor: tuning.gravity,
 		motionQuality: MotionQuality.LINEAR_CAST, allowSleeping: false,
 	} );
 
@@ -113,20 +113,24 @@ export function createPhysics( track ) {
 
 export class Car {
 
-	constructor( track ) {
+	// tuning: Fahrwerte; ohne Angabe die gemeinsamen, an denen die Werkstatt dreht
+	constructor( track, tuning = TUNING ) {
 
-		this.track = track;
+		this.track = track; this.tuning = tuning;
 		this.nitro = 1;   // Tankfüllung 0..1
-		Object.assign( this, createPhysics( track ) );
+		Object.assign( this, createPhysics( track, tuning ) );
 		this.placeAt( track.startS - 6 );
 
 	}
 
-	placeAt( s ) {
+	// side: Versatz zur Mittellinie, rechts positiv
+	placeAt( s, side = 0 ) {
 
 		for ( const b of this.track.blocks ) if ( Math.abs( s - b.s ) < 5 ) s = b.s - 7;   // nicht in einem Block landen
 		for ( const A of this.track.arenas ) if ( A.rock && Math.abs( s - A.s ) < A.rock + 3 ) s = A.s - A.rock - 7;
-		const p = this.track.at( s ), pos = [ p.x, p.y + R + 0.05, p.z ];
+		const p = this.track.at( s );
+		[ p.x, p.z ] = offset( p, side );
+		const pos = [ p.x, p.y + R + 0.05, p.z ];
 		rigidBody.setPosition( this.world, this.ball, pos, true );
 		rigidBody.setLinearVelocity( this.world, this.ball, [ 0, 0, 0 ] );
 		rigidBody.setAngularVelocity( this.world, this.ball, [ 0, 0, 0 ] );
@@ -135,8 +139,21 @@ export class Car {
 			throttle: 0, lag: 0, slip: 0, skid: 0, sideways: 0, speed: 0, airTime: 0, grounded: true, landed: 0, steer: 0,
 			safeS: p.s, falling: 0, offroad: 0, event: '', boost: false, trail: [], hit: 0,
 		} );
-		this.where = this.track.ground( p.x, p.z );
+		this.where = this.track.ground( p.x, p.z, this.track.indexAt( p.s ) );
 		this.prev = { x: this.x, y: this.y, z: this.z, yaw: this.yaw };
+
+	}
+
+	// Schubs von einem anderen Auto: Versatz und Tempoänderung. Die Kugel rollt passend mit.
+	nudge( dx, dz, dvx, dvz ) {
+
+		this.x += dx; this.z += dz; this.vx += dvx; this.vz += dvz;
+		const w = this.ball.motionProperties.angularVelocity;
+		rigidBody.setPosition( this.world, this.ball, [ this.x, this.y, this.z ], true );
+		rigidBody.setLinearVelocity( this.world, this.ball, [ this.vx, this.vy, this.vz ] );
+		rigidBody.setAngularVelocity( this.world, this.ball, [ w[ 0 ] + dvz / R, w[ 1 ], w[ 2 ] - dvx / R ] );
+		for ( const v of this.trail ) { v[ 0 ] += dvx; v[ 1 ] += dvz; }   // zählt nicht als Aufprall an der Planke
+		this.speed = Math.hypot( this.vx, this.vz );
 
 	}
 
@@ -164,7 +181,7 @@ export class Car {
 	// input: { x: -1..1 (rechts positiv), z: -1..1 (Gas positiv), nitro: bool }
 	step( input ) {
 
-		const T = TUNING, dt = STEP, m = this.ball.motionProperties;
+		const T = this.tuning, dt = STEP, m = this.ball.motionProperties;
 
 		// Abstimmung wirkt sofort. Der Antrieb wächst mit dem Grip, damit das Höchsttempo gleich bleibt.
 		m.angularDamping = T.grip;

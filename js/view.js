@@ -1,0 +1,99 @@
+// Darstellung eines fahrenden Autos: Lage, Räder, Flammen, Reifenspuren und die
+// Verfolgerkamera. Für Einzel- und Mehrspieler.
+import * as THREE from 'three';
+import { STEP } from './car.js';
+
+const up = new THREE.Vector3(), fwd = new THREE.Vector3(), right = new THREE.Vector3(), m4 = new THREE.Matrix4(), quat = new THREE.Quaternion();
+const wrap = ( a ) => Math.atan2( Math.sin( a ), Math.cos( a ) );
+const ease = ( k, dt ) => 1 - Math.exp( - k * dt );
+
+// Modell zwischen zwei Rechenschritten einpassen (t = 0..1). Rückgabe: Ort und Blickrichtung
+export function pose( car, model, springs, dt, t, snap ) {
+
+	const p = car.prev, x = p.x + ( car.x - p.x ) * t, y = p.y + ( car.y - p.y ) * t - 0.5, z = p.z + ( car.z - p.z ) * t;
+	const yaw = p.yaw + ( car.yaw - p.yaw ) * t, w = car.where;
+
+	// Neigung: am Boden wie die Fahrbahn, in der Luft entlang der Flugbahn
+	const slope = car.grounded ? Math.min( 1.5, w.slope ) : 0.5 * car.vy / Math.max( 6, car.speed );
+	const dir = car.grounded ? w.yaw : yaw;
+	up.set( - Math.sin( dir ) * slope, 1, - Math.cos( dir ) * slope ).normalize();
+	fwd.set( Math.sin( yaw ), 0, Math.cos( yaw ) );
+	right.crossVectors( up, fwd ).normalize();
+	fwd.crossVectors( right, up );
+	quat.setFromRotationMatrix( m4.makeBasis( right, up, fwd ) );
+	if ( snap ) model.root.quaternion.copy( quat ); else model.root.quaternion.slerp( quat, ease( 14, dt ) );
+	model.root.position.set( x, y, z );
+
+	// Karosserie hängt an den Federn, Räder bleiben am Boden
+	const b = model.body;
+	b.rotation.set( springs.pitch, 0, springs.roll );
+	b.position.y = springs.y;
+	for ( const wh of model.wheels ) {
+
+		wh.w.rotation.x += ( car.throttle * 12 ) * dt * 2;
+		if ( wh.front ) wh.hub.rotation.y += ( - car.steer * 0.5 - wh.hub.rotation.y ) * ease( 10, dt );
+
+	}
+
+	const flare = model.flare = ( model.flare || 0 ) + ( car.boost - ( model.flare || 0 ) ) * ease( car.boost ? 18 : 10, dt );
+	for ( const f of model.flames ) { f.visible = flare > 0.05; f.scale.set( 0.8 + flare * 0.4, 0.8 + flare * 0.4, flare * ( 0.75 + Math.random() * 0.6 ) + 0.01 ); }
+	model.brake( !! car.braking );
+	return { x, y, z, yaw };
+
+}
+
+// Verfolgerkamera: schaut zwischen Fahrzeugnase und Fahrtrichtung. snap = beim nächsten Bild springen
+export class Chase {
+
+	constructor( camera ) { Object.assign( this, { camera, snap: true, yaw: 0, y: 0, fov: 60, tilt: 0, calm: 0 } ); }
+
+	follow( car, { x, y, z, yaw }, style, flare, dt ) {
+
+		const camera = this.camera, w = car.where, target = yaw - car.skid * 0.45;
+		if ( this.snap ) { this.yaw = target; this.y = y; }
+		// Beim Donutfahren hält die Kamera still und rückt ab, sonst wird einem schwindelig
+		this.calm += ( ( style.spin > 2.2 && style.orbit < style.spin * 0.6 ? 1 : 0 ) - this.calm ) * ease( 3, dt );
+		this.yaw += wrap( target - this.yaw ) * ease( 5 * ( 1 - this.calm ) ** 2, dt );
+		this.y += ( y - this.y ) * ease( car.grounded ? 9 : 4, dt );
+		const pace = Math.min( 1, car.speed / 20 ), dist = 6.2 + pace * 0.8 + this.calm * 5;
+		if ( car.falling ) camera.lookAt( x, y, z );   // beim Absturz oben stehen bleiben und hinterherschauen
+		else {
+
+			const cx = x - Math.sin( this.yaw ) * dist, cz = z - Math.cos( this.yaw ) * dist;
+			const climb = car.grounded && w.road ? w.slope * Math.cos( this.yaw - w.yaw ) : 0;
+			this.tilt += ( climb - this.tilt ) * ease( 4, dt );
+			camera.position.set( cx, Math.max( this.y + 3.9 + this.calm * 4 - this.tilt * dist * 0.8, car.track.terrain( cx, cz )[ 0 ] + 1.6 ), cz );
+			camera.lookAt( x + Math.sin( this.yaw ) * 4.5, this.y + 0.7 + this.tilt * 4.5, z + Math.cos( this.yaw ) * 4.5 );
+
+		}
+
+		const wide = camera.aspect < 1 ? 14 : 0;
+		this.fov += ( 56 + wide + pace * 14 + flare * 13 - this.fov ) * ease( 4, dt );
+		camera.fov = this.fov; camera.updateProjectionMatrix();
+		this.snap = false;
+
+	}
+
+}
+
+// Reifenspuren und Zuckerstaub, einmal je Rechenschritt
+export function trails( car, model, fx ) {
+
+	const sliding = car.grounded && car.where.road && Math.abs( car.skid ) > 0.38 && car.speed > 5;
+	const g = car.where, travel = Math.atan2( car.vx, car.vz ), sin = Math.sin( car.yaw ), cos = Math.cos( car.yaw );
+	for ( const side of [ - 1, 1 ] ) {
+
+		const x = car.x - sin * model.tz + cos * model.tx * side, z = car.z - cos * model.tz - sin * model.tx * side;
+		if ( sliding ) {
+
+			fx.mark( x, g.y, z, travel, car.speed * STEP, - Math.atan( g.slope * Math.cos( travel - g.yaw ) ) );
+			if ( Math.random() < 0.45 ) fx.puff( x, g.y, z, Math.min( 1, Math.abs( car.skid ) ) );
+
+		}
+
+		if ( car.boost && Math.random() < 0.5 ) fx.puff( x - sin * 1.2, car.y - 0.35, z - cos * 1.2, 0.5 );
+		if ( car.landed ) for ( let i = 0; i < 10; i ++ ) fx.puff( x, g.y, z, 1 );
+
+	}
+
+}

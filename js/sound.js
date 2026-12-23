@@ -17,6 +17,7 @@ const FIRING = {
 	v8: { fires: [ 0, 1, 1, 0, 1, 0, 0, 1 ].map( ( bank, i ) => [ i / 8 + bank * 0.055, bank ? 0.34 : 1 ] ), decay: 34, jitter: 0.012, wild: 0.5 },
 	kart: { fires: [ [ 0, 1 ], [ 0.5, 0.9 ] ], decay: 9, jitter: 0.004, wild: 0.16 },
 	putt: { fires: [ [ 0, 1 ], [ 0.25, 0.55 ], [ 0.5, 0.85 ], [ 0.75, 0.6 ] ], decay: 24, jitter: 0.01, wild: 0.35 },
+	diesel: { fires: [ 0, 1, 2, 3, 4, 5 ].map( ( i ) => [ i / 6, i % 2 ? 0.8 : 1 ] ), decay: 30, jitter: 0.008, wild: 0.3 },
 };
 
 function firingLoop( ctx, { fires, decay, jitter, wild } ) {
@@ -187,6 +188,21 @@ export class Sound {
 
 	}
 
+	// Dreiklanghorn des Zitrusbusses beim Zünden des Nitros
+	horn() {
+
+		const c = this.ctx;
+		for ( const [ f, at, length ] of [ [ 277.2, 0, 0.17 ], [ 329.6, 0.19, 0.17 ], [ 440, 0.38, 0.42 ] ] ) for ( const [ k, v ] of [ [ 1, 0.24 ], [ 1.005, 0.18 ], [ 2, 0.09 ] ] ) {
+
+			const o = c.createOscillator(), g = c.createGain(), lp = c.createBiquadFilter(), t = c.currentTime + at;
+			o.type = 'sawtooth'; o.frequency.value = f * k; lp.type = 'lowpass'; lp.frequency.value = 1900;
+			g.gain.setValueAtTime( 0.0001, t ); g.gain.linearRampToValueAtTime( v, t + 0.025 ); g.gain.setValueAtTime( v, t + length - 0.05 ); g.gain.linearRampToValueAtTime( 0.0001, t + length );
+			o.connect( lp ).connect( g ).connect( this.master ); o.start( t ); o.stop( t + length + 0.02 );
+
+		}
+
+	}
+
 	// Nitro: fauchendes Rauschen, beim Zünden und Loslassen ein Zischen
 	jet( on, dt ) {
 
@@ -203,7 +219,7 @@ export class Sound {
 
 		}
 
-		if ( on && ! this.jetOn ) { this.burst( this.master, 0.5, 0.25, 5000 ); this.jetHeat = 0; }
+		if ( on && ! this.jetOn ) { this.burst( this.master, 0.5, 0.25, 5000 ); this.jetHeat = 0; if ( this.spec.horn ) this.horn(); }
 		if ( ! on && this.jetOn ) this.burst( this.master, 0.28, 0.4, 7000 );
 		this.jetOn = on;
 		this.jetHeat = on ? Math.min( 1, ( this.jetHeat || 0 ) + dt * 1.2 ) : 0;
@@ -306,7 +322,7 @@ export class Sound {
 
 	}
 
-	setMuted( m ) { this.muted = m; this.set( this.master.gain, m ? 0 : SOUND.volume ); }
+	setMuted( m ) { this.muted = m; this.set( this.master.gain, m ? 0 : this.volume ?? SOUND.volume ); }
 
 	update( dt, car, input ) {
 

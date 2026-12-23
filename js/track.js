@@ -6,13 +6,19 @@
 // open:    true = Bergrennen von A nach B statt Rundkurs. Erste und letzte Ecke
 //          sind dann die Enden; dazu finish und splits (Zwischenzeiten).
 // rails:   nur bei offenen Strecken: Ecken mit Leitplanke außen. Sonst Abgrund!
-// mountain: Form des Bergs, an den sich die Straße schmiegt.
+// mountain: Form des Bergs, an den sich die Straße schmiegt. Mit follow folgt der Berg der
+//          Strecke und fällt im Abstand von follow[ 0 ] bis follow[ 1 ] Metern ins Tal ab.
+// altitude: echte Höhe über dem Meer unten und oben, nur für die Anzeige.
 // features: Höhenprofil auf den Geraden. leg i ist die Gerade VOR Ecke i,
 //          at (0..1) die Position der Mitte bzw. bei Schanzen der Kante.
 //          dip = Senke; sie gräbt sich samt Gelände in den Berg.
 // arenas:  Donut-Plätze, sehr breite Abschnitte mit Leitplanken (siehe style.js),
 //          rock = Radius des Felsens in der Mitte, outer = Außenradius des Donuts,
 //          ease = Länge der Übergänge, icing = Farbe des Zuckergusses.
+// bridge:  Abschnitt, unter dem man durchfahren kann; die Höhe kommt von den Ecken. Der
+//          Rest der Hochstraße steht auf einem Damm. Nur ohne mountain.
+// pretzel: [ x, z ] einer Riesenbrezel als Wahrzeichen.
+// nature:  true = Tannen, Fels und Schnee statt Bonbonwelt.
 // practice: Übungsstrecke. Die Donut-Uhr startet mit jeder Serie neu, dafür zählt
 //          je Platz und Runde nur die beste Serie.
 // widths:  Abschnitte mit anderer Breite, length = Länge samt weicher Übergänge.
@@ -129,6 +135,97 @@ export const TRACKS = {
 		arenas: [ { leg: 38, at: 0.5, width: 35, length: 56, rock: 3, outer: 15 } ],
 		mountain: { height: 244, z0: - 40, z1: 290, side: [ 92, 150 ], back: [ 308, 380 ] },
 	},
+	pikespeak: {
+		name: 'Pikes Peak',
+		text: 'Das Rennen zu den Wolken: echter Kurs, echte Tannen, kaum Leitplanken',
+		nature: true,
+		medals: [ 212, 238, 280 ],
+		open: true,
+		width: 9.5,
+		altitude: [ 2857, 4301 ],
+		start: { leg: 1, at: 0.4 },
+		splits: [ { leg: 55, at: 0.5 }, { leg: 105, at: 0.5 }, { leg: 141, at: 0.1 }, { leg: 174, at: 0.5 } ],   // 2 und 3: Glen Cove, Devil's Playground
+		finish: { leg: 208, at: 0.3 },
+		traps: [ { leg: 60, at: 0.05 }, { leg: 94, at: 0.6 }, { leg: 126, at: 0.5 }, { leg: 158, at: 0.5 } ],   // Blitzer
+		// Aus dem GPX-Track des echten Bergrennens, siehe tools/gpx2track.mjs. Start und Ziel von Hand verlängert.
+		corners: [
+			[ 38, 8, 0, 0 ], [ - 28.3, 2.9, 26.6, 0.8 ], [ - 37.2, 2.7, 24.7, 1 ], [ - 59.6, - 5.9, 50, 1.9 ], [ - 77.6, - 16.6, 13.1, 2.6 ], [ - 81, - 21.5, 18.3, 2.7 ],
+			[ - 82.7, - 27.3, 23.3, 2.8 ], [ - 83.6, - 45.2, 28.7, 3 ], [ - 81.4, - 53.9, 48.4, 3.1 ], [ - 71.4, - 75.7, 45.2, 3 ], [ - 69.4, - 87.5, 20.2, 3 ], [ - 71.5, - 96.2, 30.6, 3.1 ],
+			[ - 79, - 109.2, 46.2, 3.3 ], [ - 87.3, - 117.7, 33.4, 3.5 ], [ - 98, - 123, 21.2, 3.8 ], [ - 106.9, - 123.6, 40.2, 4 ], [ - 133.6, - 119.5, 17, 4.7 ], [ - 139.5, - 120.5, 12.1, 4.9 ],
+			[ - 144.2, - 124.1, 12.6, 5 ], [ - 147, - 129.4, 16, 5.2 ], [ - 148.1, - 138.3, 23.8, 5.4 ], [ - 142, - 164.5, 29.8, 6.3 ], [ - 143.8, - 176.3, 50, 6.6 ], [ - 151.2, - 195.9, 50, 7.2 ],
+			[ - 162.9, - 209.6, 50, 7.5 ], [ - 171, - 225.6, 39.5, 7.6 ], [ - 176.6, - 232.5, 19.7, 7.6 ], [ - 184.6, - 236.5, 43.5, 7.5 ], [ - 204.9, - 242, 50, 7.5 ], [ - 225.9, - 253.4, 42, 7.8 ],
+			[ - 243.8, - 255, 25.9, 8.1 ], [ - 249.5, - 256.9, 11.9, 8.3 ], [ - 255.8, - 263.1, 16.2, 8.6 ], [ - 260.6, - 280.4, 36.3, 9.3 ], [ - 264.9, - 288.2, 14.4, 9.7 ], [ - 272.7, - 292.3, 18.5, 10.2 ],
+			[ - 290.7, - 293, 15.4, 11.1 ], [ - 298.1, - 297.8, 11.3, 11.5 ], [ - 300.9, - 303, 24, 11.9 ], [ - 305.6, - 320.4, 22.6, 13 ], [ - 310.9, - 327.5, 14.3, 13.7 ], [ - 319.2, - 330.6, 22.9, 14.4 ],
+			[ - 343.1, - 330.3, 21, 16.3 ], [ - 351.4, - 333.7, 28.9, 17 ], [ - 358.3, - 339.4, 34.9, 17.7 ], [ - 365.5, - 349, 50, 18.6 ], [ - 373.1, - 365.3, 50, 19.9 ], [ - 376.2, - 376.9, 50, 20.8 ],
+			[ - 377.9, - 394.8, 26, 22.3 ], [ - 381.5, - 402.9, 13.6, 23.1 ], [ - 389.1, - 407.5, 24.9, 24 ], [ - 409.5, - 411.8, 12.7, 26.3 ], [ - 414.2, - 415.4, 18.3, 27 ], [ - 417.7, - 420.3, 15.2, 27.6 ],
+			[ - 420.4, - 431.9, 39, 29 ], [ - 419.1, - 455.9, 50, 31.5 ], [ - 419.9, - 464.8, 25.4, 32.4 ], [ - 424.9, - 475.7, 29.5, 33.6 ], [ - 433.6, - 483.9, 43.5, 34.8 ], [ - 446.8, - 491, 50, 36.1 ],
+			[ - 483, - 505.3, 50, 39.4 ], [ - 491.8, - 507.5, 31.7, 40.2 ], [ - 500.7, - 507.3, 22.1, 40.9 ], [ - 508.9, - 503.8, 28, 41.7 ], [ - 529.4, - 486.3, 50, 44.2 ], [ - 550.3, - 474.4, 50, 46.9 ],
+			[ - 570, - 456.1, 17.2, 50.5 ], [ - 575.4, - 453.7, 13.5, 51.4 ], [ - 581.4, - 453.7, 13.3, 52.2 ], [ - 586.8, - 456.1, 17.7, 53.1 ], [ - 602.3, - 470.2, 50, 56 ], [ - 624.8, - 485.2, 49.3, 59.4 ],
+			[ - 634.3, - 496.6, 17.7, 61.1 ], [ - 636.3, - 505.3, 14.2, 62.1 ], [ - 635.2, - 511.2, 16.4, 62.7 ], [ - 630.7, - 518.9, 46.4, 63.7 ], [ - 621, - 530.3, 27.8, 65.4 ], [ - 617.5, - 538.5, 13.8, 66.4 ],
+			[ - 619.1, - 547.1, 8.4, 67.5 ], [ - 623.5, - 551.1, 10.5, 68.3 ], [ - 629.3, - 552.3, 12.8, 69.1 ], [ - 635.1, - 550.9, 18.5, 69.9 ], [ - 653, - 540.2, 12.4, 73 ], [ - 659, - 539.7, 13.8, 73.9 ],
+			[ - 664.6, - 541.6, 15.2, 74.8 ], [ - 683.1, - 556.8, 50, 78.2 ], [ - 711.3, - 573.8, 50, 82.5 ], [ - 721.7, - 584.6, 50, 84.3 ], [ - 735.9, - 603.9, 29.9, 87.6 ], [ - 743, - 609.3, 15, 89 ],
+			[ - 748.8, - 611, 17.7, 89.9 ], [ - 754.7, - 610.7, 21, 90.9 ], [ - 777.5, - 603.2, 50, 94.8 ], [ - 824.4, - 593.3, 50, 101.1 ], [ - 866.4, - 590.7, 49, 106 ], [ - 875.3, - 591.7, 18.3, 107.3 ],
+			[ - 880.7, - 594.1, 18.1, 108.1 ], [ - 885.1, - 598.2, 19.3, 109.1 ], [ - 892.8, - 611, 36.2, 111.6 ], [ - 899, - 617.4, 23.4, 113.3 ], [ - 918, - 626.2, 50, 117.4 ], [ - 933, - 636.2, 28.1, 120.8 ],
+			[ - 941.6, - 638.6, 22.7, 122.5 ], [ - 953.5, - 637.5, 50, 124.4 ], [ - 987.8, - 626.6, 50, 129 ], [ - 1008.6, - 623.4, 50, 131.2 ], [ - 1032.4, - 625, 50, 133.9 ], [ - 1060.2, - 636, 13.4, 138.1 ],
+			[ - 1068.8, - 633.9, 13.1, 139.4 ], [ - 1074.6, - 627.2, 36.4, 140.8 ], [ - 1091.2, - 595.3, 32.3, 145.8 ], [ - 1093.1, - 586.6, 11.6, 146.8 ], [ - 1091.5, - 580.9, 12.5, 147.5 ], [ - 1087.6, - 576.4, 15.2, 148.2 ],
+			[ - 1082.3, - 573.6, 15.9, 148.8 ], [ - 1052.6, - 569.8, 50, 152.2 ], [ - 1035.9, - 563.4, 32.4, 154.6 ], [ - 1028.6, - 558.2, 36.9, 156 ], [ - 1022.7, - 551.4, 14.4, 157.6 ], [ - 1020.9, - 545.8, 10.6, 158.7 ],
+			[ - 1022, - 540, 9.9, 159.8 ], [ - 1026.1, - 535.7, 10.4, 161 ], [ - 1031.8, - 534, 15, 162.2 ], [ - 1052.7, - 535.9, 50, 166.1 ], [ - 1064.6, - 535.4, 50, 168.1 ], [ - 1103.2, - 529.5, 50, 174.1 ],
+			[ - 1117.5, - 525.2, 34.1, 176.6 ], [ - 1125.2, - 520.5, 50, 178.2 ], [ - 1152.9, - 497.5, 40.7, 184.8 ], [ - 1158.4, - 490.4, 36.7, 186.4 ], [ - 1167.2, - 471.4, 19.4, 190.5 ], [ - 1171.1, - 466.9, 13.4, 191.8 ],
+			[ - 1176.5, - 464.5, 11.2, 193.1 ], [ - 1182.4, - 464.9, 13.6, 194.5 ], [ - 1187.7, - 467.6, 19.2, 195.9 ], [ - 1209.1, - 488.6, 45.5, 203.4 ], [ - 1215.3, - 498.9, 50, 206.4 ], [ - 1226, - 526.8, 18.8, 213.3 ],
+			[ - 1229.7, - 531.5, 18.2, 214.6 ], [ - 1234.6, - 534.9, 11.7, 215.8 ], [ - 1246.4, - 536.2, 35.3, 218.2 ], [ - 1296.3, - 525.8, 50, 225.3 ], [ - 1311.2, - 524.2, 50, 226.3 ], [ - 1329, - 526.5, 50, 227.1 ],
+			[ - 1360.6, - 536, 50, 227.7 ], [ - 1372.6, - 537, 34, 227.8 ], [ - 1381.4, - 535.5, 33.2, 227.8 ], [ - 1392.3, - 530.5, 47, 227.8 ], [ - 1401.7, - 523.1, 44.5, 227.7 ], [ - 1407.5, - 516.2, 50, 227.6 ],
+			[ - 1412.1, - 508.5, 48.3, 227.4 ], [ - 1416.3, - 497.3, 50, 227.2 ], [ - 1423.2, - 455.9, 21.4, 226.8 ], [ - 1428, - 448.4, 18.4, 226.9 ], [ - 1435.6, - 443.7, 21.3, 227.1 ], [ - 1444.4, - 442.3, 36.5, 227.5 ],
+			[ - 1453.4, - 443, 49.8, 228 ], [ - 1497, - 454.2, 50, 231.4 ], [ - 1511.9, - 454.8, 25.9, 232.6 ], [ - 1520.5, - 452.2, 29.5, 233.3 ], [ - 1528, - 447.3, 29.5, 233.9 ], [ - 1543.5, - 429, 50, 235.2 ],
+			[ - 1550.2, - 423.1, 20.2, 235.6 ], [ - 1561.5, - 419.6, 20.8, 236 ], [ - 1573.1, - 422.3, 39.4, 236.4 ], [ - 1601.6, - 438.7, 20.9, 237.1 ], [ - 1610.5, - 439.7, 19.5, 237.3 ], [ - 1619, - 436.9, 19.1, 237.5 ],
+			[ - 1627.7, - 428.7, 39.7, 237.7 ], [ - 1635.2, - 415.8, 50, 237.9 ], [ - 1639.2, - 404.5, 43.6, 238 ], [ - 1640.2, - 392.6, 28.6, 238.1 ], [ - 1638.3, - 383.8, 31.2, 238.2 ], [ - 1632.6, - 373.2, 44, 238.2 ],
+			[ - 1606.1, - 344.7, 50, 238.3 ], [ - 1598.1, - 332.1, 26.3, 238.6 ], [ - 1596.1, - 323.3, 33.9, 238.9 ], [ - 1596.2, - 314.4, 32.1, 239.4 ], [ - 1602.1, - 294.3, 21, 240.7 ], [ - 1607.8, - 287.4, 13.3, 241.5 ],
+			[ - 1616.3, - 285.1, 12.1, 242.3 ], [ - 1624.5, - 288.6, 29, 243.2 ], [ - 1642.8, - 303.9, 16.9, 245.8 ], [ - 1651.6, - 305.7, 14.4, 246.8 ], [ - 1659.8, - 302.4, 16.6, 247.7 ], [ - 1669.3, - 290.9, 46.3, 249.3 ],
+			[ - 1674.9, - 277.1, 17.8, 250.9 ], [ - 1674.1, - 268.2, 31.4, 251.8 ], [ - 1667.8, - 251.4, 18.6, 253.6 ], [ - 1668.6, - 242.6, 14.4, 254.4 ], [ - 1674.1, - 235.6, 18.8, 255.3 ], [ - 1682.2, - 231.6, 32.8, 256.2 ],
+			[ - 1708.7, - 226.4, 50, 258.9 ], [ - 1739.6, - 215.1, 50, 262.4 ], [ - 1823.6, - 216.5, 50, 272.2 ], [ - 1835.3, - 214.4, 22.6, 273.7 ], [ - 1843, - 209.7, 21.5, 274.8 ], [ - 1848.2, - 202.5, 26.1, 275.9 ],
+			[ - 1851.7, - 191, 50, 277.4 ], [ - 1858.8, - 146.6, 31.1, 284.1 ], [ - 1857.8, - 137.7, 10.6, 285.6 ], [ - 1851.1, - 132.1, 9.6, 287.2 ], [ - 1842.4, - 133.2, 10.2, 288.9 ], [ - 1823.9, - 156.6, 13, 293.9 ],
+			[ - 1815.5, - 159, 8, 295.3 ], [ - 1810, - 156.6, 10.1, 296.2 ], [ - 1806.6, - 151.8, 8.8, 297 ], [ - 1806.8, - 136.9, 48, 298.9 ], [ - 1802, - 78, 0, 300 ],
+		],
+		rails: [ 16, 17, 18, 39, 51, 52, 53, 66, 67, 68, 71, 72, 76, 77, 78, 79, 80, 81, 107, 116, 117, 118, 119, 120, 121, 165, 166, 177, 178, 179, 182, 183, 184, 203, 204, 205 ],
+		features: [
+			{ type: 'ramp', leg: 60, at: 0.5, height: 1.5, length: 10 },
+			{ type: 'hill', leg: 93, at: 0.5, height: 1.4, length: 18 },
+			{ type: 'ramp', leg: 125, at: 0.45, height: 1.5, length: 10 },
+			{ type: 'dip', leg: 141, at: 0.5, height: 5, length: 46 },
+			{ type: 'ramp', leg: 152, at: 0.4, height: 1.6, length: 10 },
+			{ type: 'hill', leg: 199, at: 0.5, height: 1.3, length: 18 },
+		],
+		chicanes: [ { leg: 194, at: 0.55, count: 3, spacing: 20, gap: 6.2 } ],
+		widths: [
+			{ leg: 141, at: 0.5, width: 6.8, length: 50 },   // Nadelöhr in der Senke
+			{ leg: 194, at: 0.55, width: 13.5, length: 84 },
+			{ leg: 208, at: 0.6, width: 14, length: 60 },    // Gipfelplateau
+		],
+		mountain: { height: 300, follow: [ 70, 190 ] },
+	},
+	zuckerbrezel: {
+		name: 'Zuckerbrezel',
+		text: 'Eine Acht mit Brücke: erst unten durch, dann oben drüber',
+		medals: [ 39.5, 43, 49 ],
+		width: 11,
+		start: { leg: 0, at: 0.17 },
+		traps: [ { leg: 0, at: 0.88 } ],
+		corners: [
+			[ 66, 44, 20, 0 ],       // unten durch, dann rechte Schleife hinauf
+			[ 116, 40, 16, 1.6 ],
+			[ 122, - 40, 18, 5.4 ],
+			[ 66, - 44, 18, 7 ],     // oben: Brücke
+			[ - 66, 44, 20, 7 ],
+			[ - 122, 40, 16, 5.4 ],  // linke Schleife hinunter
+			[ - 116, - 40, 16, 1.4 ],
+			[ - 66, - 44, 18, 0 ],
+		],
+		features: [
+			{ type: 'ramp', leg: 6, at: 0.5, height: 1.7, length: 10 },
+			{ type: 'hill', leg: 2, at: 0.5, height: 1.2, length: 18 },
+		],
+		bridge: { leg: 4, at: 0.5, length: 46 },
+		pretzel: [ 88, 0 ],
+	},
 	kringelschule: {
 		name: 'Kringelschule',
 		text: 'Kurze Übungsrunde mit drei Donut-Plätzen: klein, mittel, riesig',
@@ -244,7 +341,7 @@ export function buildTrack( def ) {
 
 		if ( ! rise ) return [ 0, 0 ];
 		let i = 0;
-		while ( i < knots.length - 2 && knots[ i + 1 ][ 0 ] < s ) i ++;
+		for ( let hi = knots.length - 2; i < hi; ) { const m = ( i + hi ) >> 1; if ( knots[ m + 1 ][ 0 ] < s ) i = m + 1; else hi = m; }
 		const [ s0, h0 ] = knots[ i ], [ s1, h1 ] = knots[ i + 1 ], l = s1 - s0, u = Math.min( 1, Math.max( 0, ( s - s0 ) / l ) );
 		const a = tan[ i ] * l, b = tan[ i + 1 ] * l, d = h0 - h1;
 		return [
@@ -287,8 +384,9 @@ export function buildTrack( def ) {
 	function at( s ) {
 
 		s = open ? Math.min( length, Math.max( 0, s ) ) : ( ( s % length ) + length ) % length;
-		let p = pieces[ 0 ];
-		for ( const q of pieces ) if ( q.s <= s ) p = q;
+		let i = 0;
+		for ( let hi = pieces.length - 1; i < hi; ) { const m = ( i + hi + 1 ) >> 1; if ( pieces[ m ].s <= s ) i = m; else hi = m - 1; }
+		const p = pieces[ i ];
 		const d = s - p.s, y = heightAt( s ), b = base( s )[ 0 ];
 		if ( p.k === 0 ) return { s, b, x: p.x + Math.sin( p.yaw ) * d, y, z: p.z + Math.cos( p.yaw ) * d, yaw: p.yaw, k: 0 };
 		const yaw = p.yaw + p.k * d;
@@ -345,16 +443,61 @@ export function buildTrack( def ) {
 
 	}
 
+	// Abtastpunkt zu einer Stelle s, als hint für locate: An Brücken liegen zwei übereinander
+	const indexAt = ( s ) => { const i = samples.findIndex( ( p ) => p.s >= s ); return i < 0 ? samples.length - 1 : i; };
+
 	// 4. Gelände: an der Straße auf Straßenhöhe, weiter weg die Bergform. Zwischen
 	// zwei Serpentinen entsteht so von selbst eine Wand bzw. ein Abhang.
 	const smooth = ( a, b, v ) => { const u = Math.min( 1, Math.max( 0, ( v - a ) / ( b - a ) ) ); return u * u * ( 3 - 2 * u ); };
 	const GROUND = - 0.3, SHOULDER = 2.8, GROUP = 24;
+
+	// Berg entlang der Strecke: grober Verlauf alle 20 m, dazu je Abschnitt ein Kasten
+	const follow = def.mountain?.follow, spine = [], boxes = [];
+	if ( follow ) {
+
+		for ( let i = 0; i < samples.length; i += 20 ) {
+
+			const l = samples.slice( Math.max( 0, i - 60 ), i + 61 ), avg = ( k ) => l.reduce( ( a, p ) => a + p[ k ], 0 ) / l.length;
+			const a = l[ 0 ], b = l.at( - 1 ), yaw = Math.atan2( b.x - a.x, b.z - a.z );
+			// tilt: mal liegt der Hang links, mal rechts
+			spine.push( { x: avg( 'x' ), z: avg( 'z' ), b: avg( 'b' ), sin: Math.sin( yaw ), cos: Math.cos( yaw ), tilt: Math.sin( i / 170 ) } );
+
+		}
+
+		for ( let g = 0; g < samples.length; g += GROUP ) {
+
+			const l = samples.slice( g, g + GROUP ), xs = l.map( ( p ) => p.x ), zs = l.map( ( p ) => p.z );
+			boxes.push( [ Math.min( ...xs ), Math.max( ...xs ), Math.min( ...zs ), Math.max( ...zs ) ] );
+
+		}
+
+	}
+
+	const apart = ( [ x0, x1, z0, z1 ], x, z ) => Math.hypot( Math.max( x0 - x, 0, x - x1 ), Math.max( z0 - z, 0, z - z1 ) );
+
+	function ridge( x, z, bump ) {
+
+		let w = 0, h = 0, t = 0, near = Infinity;
+		for ( const p of spine ) {
+
+			const dx = x - p.x, dz = z - p.z, d = dx * dx + dz * dz, k = 1 / ( d + 500 ) ** 2;
+			w += k; h += p.b * k; near = Math.min( near, d );
+			t += ( dz * p.sin - dx * p.cos ) * p.tilt * k;
+
+		}
+
+		h /= w;
+		const slant = Math.max( - 40, Math.min( 40, t / w * 1.1 ) );
+		return GROUND + Math.max( 0, h + ( slant + bump ) * Math.min( 1, h / 30 ) ) * ( 1 - smooth( ...follow, Math.sqrt( near ) + bump * 3 ) );
+
+	}
 
 	function mountain( x, z ) {
 
 		const m = def.mountain;
 		if ( ! m ) return GROUND;
 		const bump = Math.sin( x * 0.09 + z * 0.05 ) * 2.2 + Math.sin( z * 0.13 - x * 0.04 ) * 1.8;
+		if ( follow ) return ridge( x, z, bump );
 		const f = Math.min( 1, Math.max( 0, ( z - m.z0 ) / ( m.z1 - m.z0 ) ) );
 		const k = ( 1 - smooth( ...m.side, Math.abs( x ) + bump * 2 ) ) * ( 1 - smooth( ...m.back, z + bump * 2 ) );
 		return GROUND + ( m.height * f + bump * Math.min( 1, f * 6 ) ) * k;
@@ -367,6 +510,7 @@ export function buildTrack( def ) {
 		let w = 1 / 216, h = mountain( x, z ) * w, near = Infinity;
 		for ( let g = 0; g < samples.length; g += GROUP ) {
 
+			if ( follow && apart( boxes[ g / GROUP ], x, z ) > 70 ) continue;   // zählt so weit weg nicht mehr
 			let bd = Infinity, best = null, at = 0;
 			for ( let i = g, e = Math.min( g + GROUP, samples.length ); i < e; i ++ ) {
 
@@ -412,6 +556,8 @@ export function buildTrack( def ) {
 
 	} );
 
+	const bridge = def.bridge ? { s0: onLeg( def.bridge ) - def.bridge.length / 2, s1: onLeg( def.bridge ) + def.bridge.length / 2 } : null;
+
 	// Schikanenblöcke
 	const blocks = [], zones = [];
 	for ( const c of def.chicanes || [] ) {
@@ -441,7 +587,7 @@ export function buildTrack( def ) {
 	}
 
 	return {
-		def, open, name: def.name, half, length, samples, features, at, heightAt, locate, ground, terrain, hasWall, halfAt, blocks, traps, arenas,
+		def, open, name: def.name, half, length, samples, features, at, heightAt, locate, indexAt, ground, terrain, hasWall, halfAt, blocks, traps, arenas, bridge,
 		startS: onLeg( def.start ), finishS, splits: ( def.splits || [] ).map( onLeg ),
 	};
 

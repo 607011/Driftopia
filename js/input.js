@@ -3,6 +3,21 @@ const LEFT = [ 'ArrowLeft', 'KeyA' ], RIGHT = [ 'ArrowRight', 'KeyD' ];
 const GAS = [ 'ArrowUp', 'KeyW' ], BRAKE = [ 'ArrowDown', 'KeyS' ], NITRO = [ 'Space', 'KeyN' ];
 const USED = new Set( [ ...LEFT, ...RIGHT, ...GAS, ...BRAKE, ...NITRO ] );
 
+// Fahrbefehle eines Gamepads; x und z sind null, solange nichts gedrückt ist
+export function padControls( pad ) {
+
+	const b = ( i ) => pad.buttons[ i ]?.value || 0;
+	const a = pad.axes[ 0 ] || 0, m = Math.abs( a );
+	let x = m > 0.12 ? Math.sign( a ) * Math.min( 1, ( m - 0.12 ) / 0.8 ) ** 1.4 : null;
+	if ( b( 14 ) ) x = - 1;
+	if ( b( 15 ) ) x = 1;
+	// Trigger stufenlos: kleiner toter Bereich, danach linear von 0 bis 1
+	const pedal = ( i ) => Math.min( 1, Math.max( 0, ( b( i ) - 0.05 ) / 0.92 ) );
+	const gas = Math.max( pedal( 7 ), b( 0 ) ), brake = Math.max( pedal( 6 ), b( 2 ) );
+	return { x, z: brake ? - brake : gas || null, nitro: !! ( b( 1 ) || b( 5 ) ) };
+
+}
+
 export class Input {
 
 	constructor( on ) {
@@ -41,7 +56,7 @@ export class Input {
 
 	}
 
-	// Menüsteuerung mit dem Gamepad: Steuerkreuz oder Stick, A = weiter, B = zurück
+	// Menüsteuerung mit dem Gamepad: Steuerkreuz oder Stick, A = weiter, B = zurück, Y = Mehrspieler
 	pollMenu() {
 
 		let pads = [];
@@ -50,7 +65,7 @@ export class Input {
 		this.padName = pad ? pad.id : '';
 		if ( ! pad ) return;
 		const b = ( i ) => ( pad.buttons[ i ]?.value || 0 ) > 0.5, [ ax = 0, ay = 0 ] = pad.axes;
-		const now = { left: b( 14 ) || ax < - 0.6, right: b( 15 ) || ax > 0.6, up: b( 12 ) || ay < - 0.6, down: b( 13 ) || ay > 0.6, ok: b( 0 ) || b( 9 ), back: b( 1 ) || b( 8 ) };
+		const now = { left: b( 14 ) || ax < - 0.6, right: b( 15 ) || ax > 0.6, up: b( 12 ) || ay < - 0.6, down: b( 13 ) || ay > 0.6, ok: b( 0 ) || b( 9 ), back: b( 1 ) || b( 8 ), versus: b( 3 ) };
 		for ( const [ k, v ] of Object.entries( now ) ) {
 
 			if ( v && ! this.navHeld?.[ k ] ) this.on.nav( k );
@@ -63,11 +78,16 @@ export class Input {
 
 	}
 
-	poll() {
+	keys() {
 
 		const held = ( keys ) => keys.some( ( k ) => this.down.has( k ) );
-		let x = held( RIGHT ) - held( LEFT ), z = held( BRAKE ) ? - 1 : + held( GAS ), nitro = held( NITRO );
+		return { x: held( RIGHT ) - held( LEFT ), z: held( BRAKE ) ? - 1 : + held( GAS ), nitro: held( NITRO ) };
 
+	}
+
+	poll() {
+
+		let { x, z, nitro } = this.keys();
 		let pads = [];
 		try { pads = navigator.getGamepads(); } catch { /* im Rahmen gesperrt */ }
 		const pad = [ ...pads ].find( ( p ) => p && p.connected );
@@ -75,16 +95,10 @@ export class Input {
 
 		if ( pad ) {
 
-			const b = ( i ) => pad.buttons[ i ]?.value || 0;
-			const a = pad.axes[ 0 ] || 0, m = Math.abs( a );
-			if ( m > 0.12 ) x = Math.sign( a ) * Math.min( 1, ( m - 0.12 ) / 0.8 ) ** 1.4;
-			if ( b( 14 ) ) x = - 1;
-			if ( b( 15 ) ) x = 1;
-			// Trigger stufenlos: kleiner toter Bereich, danach linear von 0 bis 1
-			const pedal = ( i ) => Math.min( 1, Math.max( 0, ( b( i ) - 0.05 ) / 0.92 ) );
-			const gas = Math.max( pedal( 7 ), b( 0 ) ), brake = Math.max( pedal( 6 ), b( 2 ) );
-			if ( gas || brake ) { z = brake ? - brake : gas; this.on.start(); }
-			if ( b( 1 ) || b( 5 ) ) { nitro = true; this.on.start(); }
+			const b = ( i ) => pad.buttons[ i ]?.value || 0, c = padControls( pad );
+			if ( c.x !== null ) x = c.x;
+			if ( c.z !== null ) { z = c.z; this.on.start(); }
+			if ( c.nitro ) { nitro = true; this.on.start(); }
 			for ( const [ i, act ] of [ [ 3, 'reset' ], [ 9, 'restart' ], [ 8, 'openMenu' ], [ 4, 'toggleGhost' ] ] ) {
 
 				if ( b( i ) && ! this.padHeld[ i ] ) this.on[ act ]();

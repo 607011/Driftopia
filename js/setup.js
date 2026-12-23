@@ -80,7 +80,7 @@ export class Suspension {
 		this.up += ( ( car.grounded ? clamp( ay, 25 ) : - 12 ) - this.up ) * k;
 		if ( car.landed ) this.vy -= Math.min( 2.4, 1 + car.landed * 1.6 );
 
-		const w = Math.PI * 2 * TUNING.springRate, d = 2 * TUNING.springDamping * w;
+		const T = car.tuning, w = Math.PI * 2 * T.springRate, d = 2 * T.springDamping * w;
 		const spring = ( x, v, force, limit ) => {
 
 			v += ( - w * w * x - d * v + force ) * dt;

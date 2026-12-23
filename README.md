@@ -8,12 +8,13 @@ Ein kunterbuntes 3D-Arcade-Rennspiel im Pixel-Look, direkt im Browser. Drifte, s
 
 ## Was drin ist
 
-- **Fünf Fahrzeuge** mit eigenem Fahrverhalten und Klang, vom Lakritz-Muscle mit V8 bis zur vollelektrischen Formel Brause. Der Eiswagen spielt beim Nitro Musik.
-- **Drei Strecken:** die Zuckerschleife, der Eisgipfel (ein Bergrennen mit Serpentinen, Senken, Schikanen und Abgründen) und die Kringelschule zum Donutüben.
+- **Sechs Fahrzeuge** mit eigenem Fahrverhalten und Klang, vom Lakritz-Muscle mit V8 bis zur vollelektrischen Formel Brause. Der Eiswagen spielt beim Nitro Musik, der Zitrusbus hupt.
+- **Fünf Strecken:** die Zuckerschleife, die Zuckerbrezel (eine Acht mit Brücke), der Eisgipfel (ein Bergrennen mit Serpentinen, Senken, Schikanen und Abgründen), Pikes Peak (das echte „Race to the Clouds“ nach GPX-Track, auf gut 3 km verkleinert, mit Tannen, Fels und Schnee statt Zucker) und die Kringelschule zum Donutüben.
 - **Zuckerpunkte** für lange Drifts (je querer, desto mehr), Sprünge und Höchsttempo, mit Combo. Jede Belohnung füllt das Nitro auf.
 - **Donut-Plätze** mit Felsen in der Mitte, von klein bis riesig: Je mehr Donuts am Stück, desto absurder die Punkte. Enge Donuts zählen bis zu dreifach, Donuts auf Nitro ebenso.
 - **Blitzer** mit Beweisfoto und Bußgeld in Lutschern.
 - **Medaillen, Zwischenzeiten und ein Geist** deiner Bestzeit.
+- **Mehrspieler** für bis zu vier am geteilten Bildschirm: Start am Gamepad drücken und mitmachen, auch mitten im Rennen. Freie Plätze fährt der Computer.
 - **Werkstatt** für Grip, Abtrieb, Federung und mehr, wirkt sofort.
 
 ![Fahrzeugwahl](docs/garage.png)

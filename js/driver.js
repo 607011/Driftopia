@@ -1,0 +1,41 @@
+// Computerfahrer: hält die Spur, bremst vor Kurven, zündet auf freier Strecke Nitro.
+// Fährt als Gegner im Mehrspielermodus und als Testfahrer in tests/.
+const wrap = ( a ) => Math.atan2( Math.sin( a ), Math.cos( a ) );
+const clamp = ( v ) => Math.max( - 1, Math.min( 1, v ) );
+
+// Seitlicher Versatz, um Felsen und Schikanenblöcke zu umfahren
+export function lane( track, s ) {
+
+	// An den Felsen auf den Donut-Plätzen rechts vorbei
+	for ( const A of track.arenas ) {
+
+		const left = A.rock + 19 - Math.abs( s - A.s );
+		if ( A.rock && left > 0 ) return ( A.rock + 4.5 ) * Math.min( 1, left / 12 );
+
+	}
+
+	const B = track.blocks, k = B.findIndex( ( b ) => b.s > s );
+	if ( k < 0 ) { const l = B.at( - 1 ); return l && s - l.s < 14 ? l.pass * ( 1 - ( s - l.s ) / 14 ) : 0; }
+	const b = B[ k ], a = B[ k - 1 ], da = a ? s - a.s : 99, db = b.s - s;
+	if ( da < 30 && db < 30 ) return a.pass + ( b.pass - a.pass ) * Math.min( 1, Math.max( 0, ( da - 3 ) / ( b.s - a.s - 6 ) ) );
+	if ( db < 22 ) return b.pass * Math.min( 1, ( 22 - db ) / 16 );
+	return da < 14 ? a.pass * ( 1 - da / 14 ) : 0;
+
+}
+
+// courage: Querbeschleunigung, die er sich in Kurven zutraut. own: eigene Spur in m,
+// rechts positiv; gilt nur, wo kein Hindernis die Spur vorgibt.
+export function drive( car, { courage = 10, nitro = true, own = 0 } = {} ) {
+
+	const track = car.track, s = car.where.s, S = s + 3 + car.speed * 0.45, p = track.at( S );
+	const bend = ( a, b ) => { let k = 0; for ( let d = a; d < b; d += 2 ) k = Math.max( k, Math.abs( track.at( s + d ).k ) ); return k; };
+	const room = Math.max( 0, track.halfAt( S ) - 1.4 ), o = lane( track, S ) || Math.max( - room, Math.min( room, own ) );
+	const e = wrap( Math.atan2( p.x - Math.cos( p.yaw ) * o - car.x, p.z + Math.sin( p.yaw ) * o - car.z ) - car.yaw );
+	const near = bend( 0, 18 );
+	let v = near ? Math.sqrt( courage / near ) + 1 : 99;
+	for ( let d = 18; d < 70; d += 3 ) { const k = Math.abs( track.at( s + d ).k ); if ( k > 0.02 ) v = Math.min( v, Math.sqrt( ( Math.sqrt( courage / k ) + 1 ) ** 2 + 14 * ( d - 14 ) ) ); }
+	for ( const b of track.blocks ) { const d = b.s - s; if ( d > - 2 && d < 70 ) v = Math.min( v, Math.sqrt( ( Math.min( courage, 12 ) + 3 ) ** 2 + 14 * Math.max( 0, d - 20 ) ) ); }
+	const clear = nitro && bend( 0, 70 ) < 0.02 && ! track.blocks.some( ( b ) => b.s > s && b.s - s < 70 );
+	return { x: clamp( - e * 2.5 ), z: car.speed > v ? ( car.speed > v + 2 ? - 1 : 0 ) : 1, nitro: clear };
+
+}

@@ -8,6 +8,8 @@ import { Style, STYLE } from './style.js';
 import { buildGarage } from './garage.js';
 import { Input } from './input.js';
 import { Sound, SOUND } from './sound.js';
+import { Chase, pose, trails } from './view.js';
+import { Versus } from './versus.js';
 
 const PIXEL_ROWS = 270;   // Bildhöhe in groben Pixeln; kleiner = gröber
 const $ = ( id ) => document.getElementById( id );
@@ -21,9 +23,10 @@ const garage = buildGarage();
 let vehicleId, model, ghostCar;
 let trackId, track, car, scene, world, fx;
 
+let rows = PIXEL_ROWS;
 function resize() {
 
-	const w = innerWidth, h = innerHeight, k = Math.max( 1, Math.min( w, h ) / PIXEL_ROWS );
+	const w = innerWidth, h = innerHeight, k = Math.max( 1, Math.min( w, h ) / rows );
 	renderer.setPixelRatio( 1 );
 	renderer.setSize( Math.round( w / k ), Math.round( h / k ), false );
 	camera.aspect = w / h;
@@ -57,7 +60,7 @@ function restart() {
 	springs.reset();
 	resetTimer();
 	toastTimer = 0.01;
-	snapCamera = true;
+	chase.snap = true;
 
 }
 
@@ -379,12 +382,9 @@ function chooseVehicle( id ) {
 // ---------- Strecke laden ----------
 const ids = Object.keys( TRACKS ), built = Object.fromEntries( ids.map( ( id ) => [ id, buildTrack( TRACKS[ id ] ) ] ) );
 
-function load( id ) {
+function disposeScene( s ) {
 
-	if ( ! TRACKS[ id ] ) id = 'eisgipfel';
-	closeMenu();
-	model.root.removeFromParent(); ghostCar.root.removeFromParent();
-	if ( scene ) scene.traverse( ( o ) => {
+	s.traverse( ( o ) => {
 
 		o.geometry?.dispose();
 		if ( o.material ) { o.material.map?.dispose(); o.material.dispose(); }
@@ -392,6 +392,15 @@ function load( id ) {
 		if ( o.isLight && o.shadow ) o.shadow.dispose();
 
 	} );
+
+}
+
+function load( id ) {
+
+	if ( ! TRACKS[ id ] ) id = 'eisgipfel';
+	closeMenu();
+	model.root.removeFromParent(); ghostCar.root.removeFromParent();
+	if ( scene ) disposeScene( scene );
 	trackId = id;
 	track = built[ id ];
 	car = new Car( track );
@@ -399,12 +408,12 @@ function load( id ) {
 	scene = new THREE.Scene();
 	world = buildWorld( scene, track );
 	scene.add( model.root, ghostCar.root );
-	fx = new Effects( scene );
+	fx = new Effects( scene, track );
 	loadRecords();
 	store.set( 'track', id );
 	resetTimer();
 	toast( track.name );
-	snapCamera = true;
+	chase.snap = true;
 	fitMap();
 	Object.assign( game, { car, track, id } );
 
@@ -448,6 +457,7 @@ function showTracks() {
 		const f = fitted( tr, cv.width, cv.height, 16 );
 		g.clearRect( 0, 0, cv.width, cv.height );
 		drawTrack( g, tr, f, 5 );
+		if ( id === menu.pick ) b.scrollIntoView( { block: 'nearest' } );
 
 	}
 
@@ -504,7 +514,9 @@ function goBack() {
 
 function nav( dir ) {
 
-	if ( dir === 'ok' ) goOn();
+	if ( versus.mode ) { versus.act( 'keys', dir ); return; }
+	if ( dir === 'versus' ) openVersus();
+	else if ( dir === 'ok' ) goOn();
 	else if ( dir === 'back' ) goBack();
 	else if ( menu.page === 'car' ) { if ( dir === 'left' ) showCar( - 1 ); if ( dir === 'right' ) showCar( 1 ); }
 	else {
@@ -522,6 +534,7 @@ press( 'prev', () => showCar( - 1 ) );
 press( 'next', () => showCar( 1 ) );
 press( 'go', goOn );
 press( 'back', () => menu.page === 'car' ? $( 'help' ).hidden = ! $( 'help' ).hidden : goBack() );
+press( 'versusbtn', openVersus );
 press( 'menubtn', () => openMenu() );
 for ( const b of document.querySelectorAll( '[data-car]' ) ) b.addEventListener( 'click', () => { showCar( cars.indexOf( b.dataset.car ) - cars.indexOf( vehicleId ) ); b.blur(); } );
 for ( const b of document.querySelectorAll( '[data-track]' ) ) b.addEventListener( 'click', () => { menu.pick = b.dataset.track; goOn(); } );
@@ -529,8 +542,12 @@ for ( const b of document.querySelectorAll( '[data-track]' ) ) b.addEventListene
 // ---------- Eingabe ----------
 const input = new Input( {
 	start() { $( 'help' ).hidden = true; },
-	reset() { style.lose(); car.placeAt( car.safeS ); snapCamera = true; },
-	restart, toggleGhost, toggleShop, nav, openMenu: () => openMenu(),
+	reset() { if ( versus.mode ) { versus.act( 'keys', 'reset' ); return; } style.lose(); car.placeAt( car.safeS ); chase.snap = true; },
+	restart: () => versus.mode ? versus.act( 'keys', 'start' ) : restart(),
+	toggleGhost: () => versus.mode || toggleGhost(),
+	toggleShop: () => versus.mode || toggleShop(),
+	openMenu: () => versus.mode ? versus.act( 'keys', 'select' ) : openMenu(),
+	nav,
 } );
 
 // ---------- Sound ----------
@@ -572,94 +589,25 @@ document.addEventListener( 'visibilitychange', () => document.hidden ? sound?.ct
 showMute();
 
 // ---------- Kamera und Auto ----------
-var snapCamera = true;
-let camYaw = 0, fov = 60, camY = 0, tilt = 0, flare = 0, calm = 0;
-const up = new THREE.Vector3( 0, 1, 0 ), fwd = new THREE.Vector3(), right = new THREE.Vector3(), m4 = new THREE.Matrix4(), quat = new THREE.Quaternion();
-const wrap = ( a ) => Math.atan2( Math.sin( a ), Math.cos( a ) );
-const ease = ( k, dt ) => 1 - Math.exp( - k * dt );
+const chase = new Chase( camera );
 
 function draw( dt, t ) {
 
-	const p = car.prev, x = p.x + ( car.x - p.x ) * t, y = p.y + ( car.y - p.y ) * t - 0.5, z = p.z + ( car.z - p.z ) * t;
-	const yaw = p.yaw + ( car.yaw - p.yaw ) * t, w = car.where;
-
-	// Neigung: am Boden wie die Fahrbahn, in der Luft entlang der Flugbahn
-	const slope = car.grounded ? Math.min( 1.5, w.slope ) : 0.5 * car.vy / Math.max( 6, car.speed );
-	const dir = car.grounded ? w.yaw : yaw;
-	up.set( - Math.sin( dir ) * slope, 1, - Math.cos( dir ) * slope ).normalize();
-	fwd.set( Math.sin( yaw ), 0, Math.cos( yaw ) );
-	right.crossVectors( up, fwd ).normalize();
-	fwd.crossVectors( right, up );
-	quat.setFromRotationMatrix( m4.makeBasis( right, up, fwd ) );
-	if ( snapCamera ) model.root.quaternion.copy( quat ); else model.root.quaternion.slerp( quat, ease( 14, dt ) );
-	model.root.position.set( x, y, z );
-
-	// Karosserie hängt an den Federn, Räder bleiben am Boden
-	const b = model.body;
-	b.rotation.set( springs.pitch, 0, springs.roll );
-	b.position.y = springs.y;
-	for ( const wh of model.wheels ) {
-
-		wh.w.rotation.x += ( car.throttle * 12 ) * dt * 2;
-		if ( wh.front ) wh.hub.rotation.y += ( - car.steer * 0.5 - wh.hub.rotation.y ) * ease( 10, dt );
-
-	}
-
-	// Verfolgerkamera: schaut zwischen Fahrzeugnase und Fahrtrichtung
-	const target = yaw - car.skid * 0.45;
-	if ( snapCamera ) { camYaw = target; camY = y; }
-	// Beim Donutfahren hält die Kamera still und rückt ab, sonst wird einem schwindelig
-	calm += ( ( style.spin > 2.2 && style.orbit < style.spin * 0.6 ? 1 : 0 ) - calm ) * ease( 3, dt );
-	camYaw += wrap( target - camYaw ) * ease( 5 * ( 1 - calm ) ** 2, dt );
-	camY += ( y - camY ) * ease( car.grounded ? 9 : 4, dt );
-	const pace = Math.min( 1, car.speed / 20 ), dist = 6.2 + pace * 0.8 + calm * 5;
-	if ( car.falling ) camera.lookAt( x, y, z );   // beim Absturz oben stehen bleiben und hinterherschauen
-	else {
-
-		const cx = x - Math.sin( camYaw ) * dist, cz = z - Math.cos( camYaw ) * dist;
-		const climb = car.grounded && w.road ? w.slope * Math.cos( camYaw - w.yaw ) : 0;
-		tilt += ( climb - tilt ) * ease( 4, dt );
-		camera.position.set( cx, Math.max( camY + 3.9 + calm * 4 - tilt * dist * 0.8, track.terrain( cx, cz )[ 0 ] + 1.6 ), cz );
-		camera.lookAt( x + Math.sin( camYaw ) * 4.5, camY + 0.7 + tilt * 4.5, z + Math.cos( camYaw ) * 4.5 );
-
-	}
-
-	const wide = camera.aspect < 1 ? 14 : 0;
-	fov += ( 56 + wide + pace * 14 + flare * 13 - fov ) * ease( 4, dt );
-	camera.fov = fov; camera.updateProjectionMatrix();
-	flare += ( car.boost - flare ) * ease( car.boost ? 18 : 10, dt );
-	for ( const f of model.flames ) { f.visible = flare > 0.05; f.scale.set( 0.8 + flare * 0.4, 0.8 + flare * 0.4, flare * ( 0.75 + Math.random() * 0.6 ) + 0.01 ); }
-	model.brake( !! car.braking );
+	const at = pose( car, model, springs, dt, t, chase.snap );
+	chase.follow( car, at, style, model.flare, dt );
 	showGhost( dt );
-	world.follow( x, y, z );
+	world.follow( at.x, at.y, at.z );
 	fx.update( dt );
-	snapCamera = false;
 	if ( photo.due ) takePhoto();
 	renderer.render( scene, camera );
 
 }
 
-function trails() {
+function afterStep() {
 
 	if ( car.event === 'fall' && ! ( lap.n && ! lap.done ) ) toast( 'Abgestürzt!' );
-	if ( car.event === 'respawn' ) { snapCamera = true; springs.reset(); }
-	const sliding = car.grounded && car.where.road && Math.abs( car.skid ) > 0.38 && car.speed > 5;
-	const g = car.where, travel = Math.atan2( car.vx, car.vz ), sin = Math.sin( car.yaw ), cos = Math.cos( car.yaw );
-	for ( const side of [ - 1, 1 ] ) {
-
-		const x = car.x - sin * model.tz + cos * model.tx * side, z = car.z - cos * model.tz - sin * model.tx * side;
-		if ( sliding ) {
-
-			fx.mark( x, g.y, z, travel, car.speed * STEP, - Math.atan( g.slope * Math.cos( travel - g.yaw ) ) );
-			if ( Math.random() < 0.45 ) fx.puff( x, g.y, z, Math.min( 1, Math.abs( car.skid ) ) );
-
-		}
-
-		if ( car.boost && Math.random() < 0.5 ) fx.puff( x - sin * 1.2, car.y - 0.35, z - cos * 1.2, 0.5 );
-		if ( car.landed ) for ( let i = 0; i < 10; i ++ ) fx.puff( x, g.y, z, 1 );
-
-	}
-
+	if ( car.event === 'respawn' ) { chase.snap = true; springs.reset(); }
+	trails( car, model, fx );
 	if ( car.landed ) { sound?.thump( Math.min( 1, car.landed ) ); }
 
 }
@@ -687,6 +635,15 @@ function drawTrack( g, tr, f, width ) {
 
 	}
 
+	// Brücke noch einmal obendrauf, damit man sieht, wer drüber führt
+	if ( tr.bridge ) for ( const [ w, color ] of [ [ width + 5, C.night ], [ width, C.white ] ] ) {
+
+		g.beginPath();
+		tr.samples.filter( ( p ) => p.s > tr.bridge.s0 + 10 && p.s < tr.bridge.s1 - 10 ).forEach( ( p ) => g.lineTo( f.x( p.x ), f.y( p.z ) ) );
+		g.lineWidth = w; g.strokeStyle = color; g.stroke();
+
+	}
+
 	for ( const [ s, color ] of [ [ tr.startS, C.yellow ], ...tr.splits.map( ( s ) => [ s, C.blue ] ), ...( tr.open ? [ [ tr.finishS, C.red ] ] : [] ) ] ) {
 
 		const st = tr.at( s );
@@ -699,9 +656,17 @@ function drawTrack( g, tr, f, width ) {
 let mx, my;
 function fitMap() { const f = fitted( track, map.width, map.height, 10 ); mx = f.x; my = f.y; }
 
+// Pikes Peak zeigt die echte Höhe über dem Meer
+function altitude( tr, y ) {
+
+	const a = tr.def.altitude;
+	return Math.round( a ? a[ 0 ] + y / tr.def.mountain.height * ( a[ 1 ] - a[ 0 ] ) : y ).toLocaleString( 'de-DE' );
+
+}
+
 function hud( dt, controls = { z: 0 } ) {
 
-	$( 'lap' ).textContent = track.open ? `Höhe ${ Math.max( 0, Math.round( car.y - 0.5 ) ) } m` : `Runde ${ Math.max( 1, lap.n ) }`;
+	$( 'lap' ).textContent = track.open ? `Höhe ${ altitude( track, Math.max( 0, car.y - 0.5 ) ) } m` : `Runde ${ Math.max( 1, lap.n ) }`;
 	$( 'time' ).textContent = fmt( lap.t );
 	$( 'last' ).textContent = fmt( lap.last );
 	$( 'best' ).textContent = fmt( best );
@@ -728,6 +693,22 @@ function hud( dt, controls = { z: 0 } ) {
 
 }
 
+// ---------- Mehrspieler ----------
+const versus = new Versus( {
+	renderer, input, built, fmt, drawTrack, fitted, dispose: disposeScene, backdrop: showroom,
+	sound: () => sound, muted: () => muted,
+	setRows( n = PIXEL_ROWS ) { rows = n; resize(); },
+	leave() { openMenu(); },
+} );
+
+function openVersus() {
+
+	$( 'help' ).hidden = $( 'menu' ).hidden = true;
+	menu.open = false;
+	versus.open( vehicleId, menu.pick );
+
+}
+
 // ---------- Schleife ----------
 function tick( controls ) {
 
@@ -737,7 +718,16 @@ function tick( controls ) {
 	if ( lap.n && ! lap.done ) style.step( car, lap.progress, STEP );
 	timing( s, car.where.s );
 	record();
-	trails();
+	afterStep();
+
+}
+
+function showroom( dt ) {
+
+	garage.render( renderer, model, dt, matchMedia( '(prefers-reduced-motion: reduce)' ).matches );
+	// Kostprobe des Motors beim Durchblättern
+	menu.rev = Math.max( 0, menu.rev - dt );
+	sound?.update( dt, { speed: vehicleId === 'formel' ? Math.sin( Math.min( 1, menu.rev / 0.9 ) * Math.PI ) * 13 : 0, skid: 0, grounded: true, boost: false }, { z: menu.rev > 0.25 ? 1 : 0 } );
 
 }
 
@@ -749,14 +739,11 @@ function frame( now ) {
 	const dt = Math.min( 0.1, ( now - then ) / 1000 );
 	then = now;
 
+	if ( versus.mode ) { versus.frame( dt ); return; }
 	if ( menu.open ) {
 
 		input.pollMenu();
-		if ( ! menu.open ) return;
-		garage.render( renderer, model, dt, matchMedia( '(prefers-reduced-motion: reduce)' ).matches );
-		// Kostprobe des Motors beim Durchblättern
-		menu.rev = Math.max( 0, menu.rev - dt );
-		sound?.update( dt, { speed: vehicleId === 'formel' ? Math.sin( Math.min( 1, menu.rev / 0.9 ) * Math.PI ) * 13 : 0, skid: 0, grounded: true, boost: false }, { z: menu.rev > 0.25 ? 1 : 0 } );
+		if ( menu.open ) showroom( dt );
 		return;
 
 	}
@@ -773,7 +760,7 @@ function frame( now ) {
 }
 
 // Für die Konsole: game.TUNING.steer = 3 wirkt sofort
-const game = window.game = { style, TUNING, SOUND, lap, tick, draw, hud, load, chooseVehicle, openMenu, menu, paused: false };
+const game = window.game = { style, TUNING, SOUND, lap, tick, draw, hud, load, chooseVehicle, openMenu, menu, versus, paused: false };
 menu.pick = TRACKS[ store.get( 'track' ) ] ? store.get( 'track' ) : 'eisgipfel';
 chooseVehicle( store.get( 'vehicle' ) );
 openMenu();

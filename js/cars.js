@@ -1,34 +1,47 @@
 // Die Fahrzeuge: Fahrwerte, Klang, Medaillenfaktor und Karosserie.
 // set überschreibt die Grundwerte aus setup.js. par: Medaillenzeiten mal Faktor.
+// hull: Umriss zum Rempeln, zwei Scheiben (reach vor und hinter der Mitte) und Gewicht.
 import * as THREE from 'three';
 import { C } from './world.js';
 
 export const VEHICLES = {
 	buggy: {
 		name: 'Bonbon-Buggy', text: 'Der Allrounder. Rutscht willig, verzeiht viel.', par: 1,
+		hull: { reach: 0.5, radius: 0.62, mass: 1 },
 		stats: [ 0.6, 0.55, 0.45, 0.5 ], set: {},
 		sound: { type: 'v8', idle: 600, redline: 3900, gears: [ 0.22, 0.4, 0.61, 0.83, 1.2 ], tone: 1, pops: 1.2, level: 1 },
 	},
 	muscle: {
 		name: 'Lakritz-Muscle', text: 'Acht Zylinder, wenig Grip. Geradeaus eine Wucht, in Kurven ein Tier.', par: 1,
+		hull: { reach: 0.65, radius: 0.63, mass: 1.15 },
 		stats: [ 0.85, 0.7, 0.25, 0.55 ],
 		set: { topSpeed: 225, accel: 1.7, grip: 3.2, steer: 2.75, brakeForce: 6.5, nitroPush: 10, springRate: 1.9, springDamping: 0.22 },
 		sound: { type: 'v8', idle: 500, redline: 3300, gears: [ 0.3, 0.55, 0.85, 1.4 ], tone: 0.8, pops: 1.7, level: 0.98 },
 	},
 	kart: {
 		name: 'Gummi-Kart', text: 'Klein, leicht, klebt an der Straße. Dafür ist früher Schluss.', par: 0.94,
+		hull: { reach: 0.32, radius: 0.56, mass: 0.6 },
 		stats: [ 0.4, 0.75, 0.9, 0.35 ],
 		set: { topSpeed: 158, accel: 2.4, grip: 8.5, steer: 3.1, steerResponse: 8, brakeForce: 9, nitroTime: 1.8, springRate: 6, springDamping: 0.7 },
 		sound: { type: 'kart', idle: 1900, redline: 10500, gears: [ 1.0 ], tone: 2.6, pops: 0, level: 0.6 },
 	},
 	eiswagen: {
 		name: 'Eiswagen', text: 'Schwer, weich und träge. Aber der Nitrotank ist riesig, und er spielt Musik.', par: 1.02,
-		stats: [ 0.45, 0.3, 0.5, 1 ],
+		hull: { reach: 0.6, radius: 0.64, mass: 1.6 },
+		stats: [ 0.45, 0.3, 0.5, 0.7 ],
 		set: { topSpeed: 168, accel: 1.05, grip: 4.6, steer: 2.35, steerResponse: 4, brakeForce: 5, nitroTime: 6, nitroRefill: 24, nitroDrift: 8, nitroPush: 9, springRate: 1.35, springDamping: 0.16 },
 		sound: { type: 'putt', idle: 620, redline: 3400, gears: [ 0.25, 0.5, 0.8, 1.2 ], tone: 1.3, pops: 0, level: 0.8, jingle: true },
 	},
+	zitrusbus: {
+		name: 'Zitrusbus', text: 'Ein Omnibus. Lenkt nach Fahrplan, bremst nach Gefühl. Dafür hat er Nitro bis zur Endhaltestelle.', par: 1.12,
+		hull: { reach: 1.1, radius: 0.7, mass: 3 },
+		stats: [ 0.35, 0.15, 0.4, 1 ],
+		set: { topSpeed: 152, accel: 0.8, grip: 4.2, steer: 2.1, steerResponse: 3, brakeForce: 4, nitroTime: 11, nitroRefill: 38, nitroDrift: 13, nitroPush: 8, springRate: 1.1, springDamping: 0.14 },
+		sound: { type: 'diesel', idle: 480, redline: 2300, gears: [ 0.16, 0.32, 0.52, 0.76, 1.1 ], tone: 0.7, pops: 0, level: 0.95, horn: true },
+	},
 	formel: {
 		name: 'Formel Brause', text: 'Vollelektrisch. Der Abtrieb klebt sie bei Tempo an die Straße, langsam ist sie zickig.', par: 0.88, boost: 'Boost',
+		hull: { reach: 0.85, radius: 0.66, mass: 0.85 },
 		stats: [ 1, 0.95, 0.8, 0.4 ],
 		set: { topSpeed: 245, accel: 2.6, grip: 7, friction: 1.5, downforce: 22, steer: 2.6, steerResponse: 7, brakeForce: 13, nitroTime: 1.7, nitroPush: 7, springRate: 6.5, springDamping: 0.9 },
 		sound: { type: 'electric', level: 1 },
@@ -197,6 +210,45 @@ const BODIES = {
 		axle( 0.72, 0.6, 0.3, 0.24, '#2b1650', C.white, true );
 		axle( - 0.72, 0.6, 0.3, 0.24, '#2b1650', C.white );
 		jets( 0.34, 0.42, - 1.24, 1.2 );
+
+	},
+
+	zitrusbus( { box, ball, add, axle, jets, lamp } ) {
+
+		const lemon = '#ffe11f', peel = '#f5b800', glass = '#7fe3ff', leaf = '#54c21c';
+		box( 1.36, 0.62, 3.5, 0, 0.66, 0, lemon );
+		box( 1.32, 0.62, 3.4, 0, 1.24, 0, glass );
+		box( 1.36, 0.3, 3.5, 0, 1.66, 0, lemon );
+		box( 1.2, 0.08, 3.2, 0, 1.84, 0, C.white );
+		box( 1.39, 0.09, 3.52, 0, 0.93, 0, C.lime );
+		for ( const x of [ - 0.67, 0.67 ] ) for ( const z of [ - 1.7, - 1.08, - 0.46, 0.16, 0.78, 1.7 ] ) box( 0.05, 0.62, 0.1, x, 1.24, z, lemon );
+		box( 0.06, 1.05, 0.52, - 0.67, 0.98, 1.3, '#5a2a86' );   // Einstieg rechts
+		for ( const z of [ 1.17, 1.43 ] ) box( 0.07, 0.86, 0.2, - 0.675, 1.02, z, glass );
+		box( 0.9, 0.2, 0.05, 0, 1.68, 1.76, '#24123f' );         // Zielanzeige
+		for ( let i = 0; i < 5; i ++ ) box( 0.1, 0.09, 0.03, - 0.3 + i * 0.15, 1.68, 1.79, C.orange, undefined, true );
+		for ( const z of [ 1.77, - 1.77 ] ) box( 1.4, 0.16, 0.12, 0, 0.4, z, C.white );
+		for ( const x of [ - 0.48, 0.48 ] ) { box( 0.24, 0.18, 0.05, x, 0.64, 1.76, '#fffbd0' ); lamp( 0.2, 0.26, x, 0.68, - 1.77 ); }
+		for ( const x of [ - 0.8, 0.8 ] ) box( 0.12, 0.3, 0.06, x, 1.36, 1.72, '#24123f' );   // Spiegel
+
+		// Zitrusscheiben auf den Flanken
+		const slice = ( x, y, z, r, pulp ) => {
+
+			const side = Math.sign( x ), disc = ( rad, color, out ) => add( new THREE.CylinderGeometry( rad, rad, 0.03, 12 ).rotateZ( Math.PI / 2 ), color, x + side * out, y, z );
+			disc( r, peel, 0 ); disc( r * 0.86, C.white, 0.012 ); disc( r * 0.74, pulp, 0.024 );
+			for ( let i = 0; i < 3; i ++ ) box( 0.02, r * 1.5, 0.025, x + side * 0.034, y, z, C.white ).rotation.x = i * Math.PI / 3;
+
+		};
+
+		for ( const x of [ - 0.69, 0.69 ] ) { slice( x, 0.68, 0.36, 0.23, C.orange ); slice( x, 0.68, - 0.3, 0.23, C.lime ); }
+
+		// Zitrone mit Blatt auf dem Dach
+		add( new THREE.IcosahedronGeometry( 0.42, 1 ).scale( 0.85, 0.85, 1.25 ), lemon, 0, 2.2, - 0.5 );
+		for ( const z of [ 0.04, - 1.04 ] ) ball( 0.12, 0, 2.2, z, peel );
+		box( 0.34, 0.04, 0.2, 0.2, 2.34, - 1.1, leaf ).rotation.z = 0.5;
+
+		axle( 1.02, 0.62, 0.34, 0.26, '#2b1650', C.orange, true );
+		axle( - 1.02, 0.62, 0.34, 0.3, '#2b1650', C.orange );
+		jets( 0.4, 0.44, - 1.84, 1.5, C.orange, '#fff27a' );
 
 	},
 

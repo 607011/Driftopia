@@ -1,6 +1,5 @@
 // Zuckerpunkte: belohnt Drifts, Sprünge, hohes Tempo und Blitzerfotos.
 // Jede Belohnung erhöht den Combo-Faktor und füllt etwas Nitro nach.
-import { TUNING } from './setup.js';
 
 export const STYLE = {
 	minAir: 0.45,       // Sekunden Flugzeit, ab denen ein Sprung zählt
@@ -218,7 +217,7 @@ export class Style {
 	// progress: gefahrene Strecke; Belohnungen gibt es nur auf neuem Weg, nicht fürs Zurücksetzen
 	step( car, progress, dt ) {
 
-		const ratio = car.speed * KMH / TUNING.topSpeed, fresh = progress > this.best;
+		const ratio = car.speed * KMH / car.tuning.topSpeed, fresh = progress > this.best;
 		if ( car.event ) this.lastYaw = null;
 		if ( car.event === 'fall' ) { this.lose(); this.pay( 'Abgestürzt!', this.points * STYLE.fallCost, 'Bergungskosten' ); return; }
 		if ( car.event === 'respawn' ) { this.lose(); return; }
