@@ -1,4 +1,6 @@
 // Keyboard and gamepad. poll() returns { x, z, nitro }, on.* are one-off actions.
+import { usePad } from './pads.js';
+
 const LEFT = [ 'ArrowLeft', 'KeyA' ], RIGHT = [ 'ArrowRight', 'KeyD' ];
 const GAS = [ 'ArrowUp', 'KeyW' ], BRAKE = [ 'ArrowDown', 'KeyS' ], NITRO = [ 'Space', 'KeyN' ];
 const USED = new Set( [ ...LEFT, ...RIGHT, ...GAS, ...BRAKE, ...NITRO ] );
@@ -56,16 +58,17 @@ export class Input {
 
 	}
 
-	// Menu control with the gamepad: d-pad or stick, A = continue, B = back, Y = multiplayer
+	// Menu control with the gamepad: d-pad or stick, A = continue, B = back, X = controls, Y = multiplayer
 	pollMenu() {
 
 		let pads = [];
 		try { pads = navigator.getGamepads(); } catch { /* blocked in frames */ }
 		const pad = [ ...pads ].find( ( p ) => p && p.connected );
 		this.padName = pad ? pad.id : '';
+		usePad( this.padName );
 		if ( ! pad ) return;
 		const b = ( i ) => ( pad.buttons[ i ]?.value || 0 ) > 0.5, [ ax = 0, ay = 0 ] = pad.axes;
-		const now = { left: b( 14 ) || ax < - 0.6, right: b( 15 ) || ax > 0.6, up: b( 12 ) || ay < - 0.6, down: b( 13 ) || ay > 0.6, ok: b( 0 ) || b( 9 ), back: b( 1 ) || b( 8 ), versus: b( 3 ) };
+		const now = { left: b( 14 ) || ax < - 0.6, right: b( 15 ) || ax > 0.6, up: b( 12 ) || ay < - 0.6, down: b( 13 ) || ay > 0.6, ok: b( 0 ) || b( 9 ), back: b( 1 ) || b( 8 ), help: b( 2 ), versus: b( 3 ) };
 		for ( const [ k, v ] of Object.entries( now ) ) {
 
 			if ( v && ! this.navHeld?.[ k ] ) this.on.nav( k );
@@ -92,6 +95,7 @@ export class Input {
 		try { pads = navigator.getGamepads(); } catch { /* blocked in frames */ }
 		const pad = [ ...pads ].find( ( p ) => p && p.connected );
 		this.padName = pad ? pad.id : '';
+		usePad( this.padName );
 
 		if ( pad ) {
 

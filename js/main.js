@@ -10,6 +10,7 @@ import { Input } from './input.js';
 import { Sound, SOUND } from './sound.js';
 import { Chase, pose, trails } from './view.js';
 import { Versus } from './versus.js';
+import { padButton, showKeys } from './pads.js';
 
 const PIXEL_ROWS = 270;   // picture height in coarse pixels; smaller = coarser
 const $ = ( id ) => document.getElementById( id );
@@ -69,7 +70,7 @@ function finish() {
 	lap.last = lap.t;
 	if ( lap.mixed ) {
 
-		toast( `${ fmt( lap.t ) }\nNot counted: setup changed` + ( track.open ? '\nAgain: Enter or Start' : '' ), track.open ? 1e9 : 2.5 );
+		toast( `${ fmt( lap.t ) }\nNot counted: setup changed` + ( track.open ? `\nAgain: Enter or ${ padButton( 9 ) }` : '' ), track.open ? 1e9 : 2.5 );
 		return;
 
 	}
@@ -86,7 +87,7 @@ function finish() {
 	}
 
 	const head = track.open ? `Summit! ${ fmt( lap.t ) }` : record ? '' : fmt( lap.t );
-	toast( [ head, medal && ( record || track.open ) && `${ medal } medal!`, record && 'New best time!', points, track.open && 'Again: Enter or Start' ].filter( Boolean ).join( '\n' ), track.open ? 1e9 : 1.6 );
+	toast( [ head, medal && ( record || track.open ) && `${ medal } medal!`, record && 'New best time!', points, track.open && `Again: Enter or ${ padButton( 9 ) }` ].filter( Boolean ).join( '\n' ), track.open ? 1e9 : 1.6 );
 
 }
 
@@ -476,6 +477,8 @@ function openMenu( page = 'car' ) {
 	$( 'step' ).textContent = page === 'car' ? 'Choose your vehicle' : `Choose your track for: ${ VEHICLES[ vehicleId ].name }`;
 	$( 'go' ).textContent = page === 'car' ? 'Continue' : 'Go!';
 	$( 'back' ).textContent = page === 'car' ? 'Controls' : 'Back';
+	$( 'back' ).dataset.key = page === 'car' ? 2 : 1;
+	showKeys();
 	showCar( 0 );
 	if ( page === 'track' ) showTracks();
 
@@ -512,12 +515,15 @@ function goBack() {
 
 }
 
+function toggleHelp() { $( 'help' ).hidden = ! $( 'help' ).hidden; }
+
 function nav( dir ) {
 
 	if ( versus.mode ) { versus.act( 'keys', dir ); return; }
 	if ( dir === 'versus' ) openVersus();
 	else if ( dir === 'ok' ) goOn();
 	else if ( dir === 'back' ) goBack();
+	else if ( dir === 'help' ) { if ( menu.page === 'car' ) toggleHelp(); }
 	else if ( menu.page === 'car' ) { if ( dir === 'left' ) showCar( - 1 ); if ( dir === 'right' ) showCar( 1 ); }
 	else {
 
@@ -533,7 +539,7 @@ const press = ( id, fn ) => $( id ).addEventListener( 'click', ( e ) => { fn(); 
 press( 'prev', () => showCar( - 1 ) );
 press( 'next', () => showCar( 1 ) );
 press( 'go', goOn );
-press( 'back', () => menu.page === 'car' ? $( 'help' ).hidden = ! $( 'help' ).hidden : goBack() );
+press( 'back', () => menu.page === 'car' ? toggleHelp() : goBack() );
 press( 'versusbtn', openVersus );
 press( 'menubtn', () => openMenu() );
 for ( const b of document.querySelectorAll( '[data-car]' ) ) b.addEventListener( 'click', () => { showCar( cars.indexOf( b.dataset.car ) - cars.indexOf( vehicleId ) ); b.blur(); } );
@@ -750,6 +756,7 @@ function frame( now ) {
 
 	acc += dt;
 	const controls = input.poll();
+	if ( menu.open ) return;   // the gamepad has just opened the menu: leave the car on the cake stand
 	while ( acc >= STEP ) { tick( controls ); acc -= STEP; }
 	draw( dt, acc / STEP );
 	hud( dt, controls );

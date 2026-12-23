@@ -40,6 +40,10 @@ body{margin:0;overflow:hidden;background:#5fd6ff;color:var(--white);font:500 18p
 button{min-height:44px;padding:0 14px;font:inherit;color:var(--white);background:var(--night);border:3px solid var(--pink);cursor:pointer}
 button[aria-pressed=true][data-setup]{background:var(--yellow);color:var(--night);border-color:var(--white)}
 
+/* Gamepad button badge */
+[data-cap]::before{content:attr(data-cap);display:inline-block;min-width:1.55em;margin-right:.5em;padding:0 .4em;border-radius:1em;background:#1b0a45;box-shadow:0 0 0 2px var(--white);color:var(--tone,var(--white));font-weight:700;font-size:.85em;line-height:1.55;text-align:center}
+:is([data-pad=xbox],[data-pad=generic]){& [data-key="0"]{--tone:#8ff04a}& [data-key="1"]{--tone:#ff7d8c}& [data-key="2"]{--tone:#6cc8ff}& [data-key="3"]{--tone:#ffe135}}
+:is([data-pad=playstation],[data-pad=dualsense]){& [data-key="0"]{--tone:#8db8ff}& [data-key="1"]{--tone:#ff7d8c}& [data-key="2"]{--tone:#ff9fdc}& [data-key="3"]{--tone:#6ff0c0}}
 button:focus-visible,input:focus-visible{outline:3px solid var(--yellow)}
 .inmenu :is(.hud,#photo,#map,#side,#pedals){display:none}
 #menu{position:fixed;inset:0;display:flex;flex-direction:column;padding:16px clamp(16px,4vw,48px);z-index:1}#menu[hidden]{display:none}
@@ -106,7 +110,7 @@ dt{color:#ffb8e4}dd{margin:0}
 <figure id="photo"><canvas id="photopic" width="208" height="130" role="img" aria-label="Speed camera photo"></canvas><figcaption><b id="photospeed"></b><span id="photoinfo"></span><span id="photofine"></span></figcaption></figure>
 <div class="hud" id="feed" role="status"><div id="feedmain"></div><div id="feedsub"></div></div>
 <canvas id="map" width="150" height="110" aria-hidden="true"></canvas>
-<div id="side"><button id="mute" type="button">Sound on</button><button id="menubtn" type="button">Vehicle and track</button><button id="shopbtn" type="button">Garage</button></div>
+<div id="side"><button id="mute" type="button">Sound on</button><button id="menubtn" type="button" data-key="8">Vehicle and track</button><button id="shopbtn" type="button">Garage</button></div>
 <div class="hud" id="toast" role="status"></div>
 <div id="pedals" hidden aria-hidden="true"><div><i id="brake"></i></div><div><i id="gas"></i></div></div>
 <div class="hud" id="nitro"><span id="nitroname">Nitro</span><div><i id="tank"></i></div></div>
@@ -126,28 +130,28 @@ dt{color:#ffb8e4}dd{margin:0}
 <div id="carbox" aria-live="polite"><h2 id="carname"></h2><p id="cartext"></p><div id="stats"></div><div id="dots"></div></div>
 </div>
 <div id="trackpage" hidden><div id="cards"></div></div>
-<footer><button id="back" type="button">Controls</button><button id="versusbtn" type="button">Multiplayer</button><button id="go" type="button">Continue</button></footer>
+<footer><button id="back" type="button" data-key="2">Controls</button><button id="versusbtn" type="button" data-key="3">Multiplayer</button><button id="go" type="button" data-key="0">Continue</button></footer>
 </main>
 <section id="lobby" hidden>
 <header><h1>Multiplayer</h1><p id="vshint" role="status"></p></header>
 <div id="seats"></div>
-<footer><button id="vsback" type="button">Back</button><button id="vstrack" type="button"></button><button id="vsgo" type="button">Go!</button></footer>
+<footer><button id="vsback" type="button" data-key="8">Back</button><button id="vstrack" type="button" data-key=""></button><button id="vsgo" type="button" data-key="">Go!</button></footer>
 </section>
 <div id="panes"></div>
 <canvas id="vsmap" width="150" height="110" aria-hidden="true"></canvas>
-<section id="result" hidden><h2>Results</h2><ol id="ranks"></ol><p>Again: A, Start or Enter<br>Other vehicles: B or Esc</p></section>
+<section id="result" hidden><h2>Results</h2><ol id="ranks"></ol><p>Again: <span data-name="0">A</span>, <span data-name="9">Start</span> or Enter<br>Other vehicles: <span data-name="1">B</span> or Esc</p></section>
 <section id="help" hidden>
 <h2>Controls</h2>
 <dl>
 <dt>Steer</dt><dd>← → or A D, left stick</dd>
-<dt>Throttle</dt><dd>↑ or W, RT (analogue) or A</dd>
-<dt>Brake</dt><dd>↓ or S, LT (analogue) or X</dd>
-<dt>Nitro</dt><dd>Space or N, B or RB on the pad</dd>
-<dt>Reset</dt><dd>R, Y on the pad</dd>
-<dt>Restart</dt><dd>Enter, Start on the pad</dd>
-<dt>Start screen</dt><dd>Esc, Back on the pad</dd>
-<dt>Multiplayer</dt><dd>on the start screen, Y on the pad</dd>
-<dt>Ghost on/off</dt><dd>G, LB on the pad</dd>
+<dt>Throttle</dt><dd>↑ or W, <span data-name="7">RT</span> (analogue) or <span data-name="0">A</span></dd>
+<dt>Brake</dt><dd>↓ or S, <span data-name="6">LT</span> (analogue) or <span data-name="2">X</span></dd>
+<dt>Nitro</dt><dd>Space or N, <span data-name="1">B</span> or <span data-name="5">RB</span> on the pad</dd>
+<dt>Reset</dt><dd>R, <span data-name="3">Y</span> on the pad</dd>
+<dt>Restart</dt><dd>Enter, <span data-name="9">Start</span> on the pad</dd>
+<dt>Start screen</dt><dd>Esc, <span data-name="8">Back</span> on the pad</dd>
+<dt>Multiplayer</dt><dd>on the start screen, <span data-name="3">Y</span> on the pad</dd>
+<dt>Ghost on/off</dt><dd>G, <span data-name="4">LB</span> on the pad</dd>
 <dt>Garage</dt><dd>E</dd>
 <dt>Sound on/off</dt><dd>M</dd>
 </dl>

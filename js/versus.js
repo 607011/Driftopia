@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { STEP } from './car.js';
 import { TRACKS } from './track.js';
+import { padButton, showKeys, usePad } from './pads.js';
 import { VEHICLES, buildCar, disposeCar } from './cars.js';
 import { buildWorld, Effects, C } from './world.js';
 import { Race, LAPS } from './race.js';
@@ -81,12 +82,17 @@ export class Versus {
 			g.drawImage( this.thumb( s.vehicle ), 0, 0 );
 			q( 'strong' ).textContent = VEHICLES[ s.vehicle ].name;
 			q( '.who' ).textContent = s.who === null ? 'Computer' : `Player ${ i + 1 }: ${ label( s.who ) }`;
-			q( '.how' ).textContent = s.who === null ? 'Press Start to join' : `◄ ► vehicle, ${ s.who === 'keys' ? 'Esc' : 'B' } to leave`;
+			q( '.how' ).textContent = s.who === null ? `Press ${ padButton( 9 ) } to join` : `◄ ► vehicle, ${ s.who === 'keys' ? 'Esc' : padButton( 1, this.padId( s.who ) ) } to leave`;
 
 		} );
 		const n = this.humans().length;
 		$( 'vstrack' ).textContent = `Track: ${ TRACKS[ this.trackId ].name }`;
-		$( 'vshint' ).textContent = n ? `Press A or Enter to go. ▲ ▼ changes the track.${ n < SEATS ? ' The computer drives the free seats.' : '' }` : 'To join, press Start on the gamepad or Enter on the keyboard.';
+		$( 'vshint' ).textContent = n ? `Press ${ padButton( 0 ) } or Enter to go. ▲ ▼ changes the track.${ n < SEATS ? ' The computer drives the free seats.' : '' }` : `To join, press ${ padButton( 9 ) } on the gamepad or Enter on the keyboard.`;
+		// Go and track selection only obey gamepads that have joined
+		const joined = this.humans().some( ( s ) => s.who !== 'keys' );
+		$( 'vsgo' ).dataset.key = joined ? 0 : '';
+		$( 'vstrack' ).dataset.key = joined ? 12 : '';
+		showKeys();
 
 	}
 
@@ -170,6 +176,8 @@ export class Versus {
 	// ---------- Gamepads ----------
 	pads() { try { return [ ...navigator.getGamepads() ].filter( ( p ) => p && p.connected ); } catch { return []; } }
 
+	padId( index ) { return this.pads().find( ( p ) => p.index === index )?.id; }
+
 	buttons( p ) {
 
 		const b = ( i ) => ( p.buttons[ i ]?.value || 0 ) > 0.5, [ ax = 0, ay = 0 ] = p.axes;
@@ -180,6 +188,7 @@ export class Versus {
 	pollPads() {
 
 		const pads = this.pads();
+		if ( usePad( pads[ 0 ]?.id || '' ) && this.mode === 'lobby' ) this.showLobby();
 		for ( const s of this.humans() ) if ( s.who !== 'keys' && ! pads.some( ( p ) => p.index === s.who ) ) this.drop( s.who );   // unplugged: the computer takes over
 		for ( const p of pads ) {
 

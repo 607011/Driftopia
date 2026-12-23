@@ -25,6 +25,7 @@
 | `js/race.js` | Multiplayer race without graphics: grid, bumping, placing |
 | `js/versus.js` | Multiplayer: joining, split screen, display |
 | `js/input.js` | Keyboard and gamepad, for racing and menus |
+| `js/pads.js` | Gamepad button names by make (Xbox, PlayStation, Nintendo); `data-key` puts a badge on a button, `data-name` fills in a name in text |
 | `js/main.js` | Loop, camera, timing, ghost, garage, start screen, speed camera photo |
 | `vendor/` | Libraries and font, unmodified. Do not load anything from third-party servers. |
 

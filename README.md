@@ -32,6 +32,8 @@ A riotously colourful 3D arcade racer with a pixel look, right in your browser. 
 | Start screen | Esc | Back |
 | Ghost, garage, sound | G, E, M | LB (ghost) |
 
+The game labels its buttons to match your gamepad (Xbox, PlayStation or Nintendo) as soon as you press something on it. The table uses the Xbox names.
+
 Best times, ghosts and settings are stored only in your browser.
 
 ## Running locally
