@@ -1,6 +1,6 @@
 # Driftopia
 
-3D-Arcade-Rennspiel für den Browser: Three.js für die Grafik, crashcat für die Physik, sonst reines JavaScript. Kein Build-Schritt: Was im Repository liegt, wird ausgeliefert (GitHub Pages aus `main`, Wurzelverzeichnis).
+3D-Arcade-Rennspiel für den Browser: Three.js für die Grafik, crashcat für die Physik, sonst reines JavaScript. Kein Build-Schritt: Jeder Push auf `main` liefert nach bestandener Testfahrt `index.html`, `js/` und `vendor/` auf GitHub Pages aus (`.github/workflows/pages.yml`). Neue Dateien außerhalb davon dort ergänzen.
 
 ## Befehle
 
