@@ -132,7 +132,7 @@ export class Car {
 		rigidBody.setAngularVelocity( this.world, this.ball, [ 0, 0, 0 ] );
 		Object.assign( this, {
 			x: p.x, y: pos[ 1 ], z: p.z, vx: 0, vy: 0, vz: 0, yaw: p.yaw, yawRate: 0,
-			throttle: 0, lag: 0, slip: 0, speed: 0, airTime: 0, grounded: true, landed: 0, steer: 0,
+			throttle: 0, lag: 0, slip: 0, skid: 0, sideways: 0, speed: 0, airTime: 0, grounded: true, landed: 0, steer: 0,
 			safeS: p.s, falling: 0, offroad: 0, event: '', boost: false, trail: [], hit: 0,
 		} );
 		this.where = this.track.ground( p.x, p.z );
@@ -179,7 +179,7 @@ export class Car {
 		// Nitro: braucht zum Zünden etwas Druck, brennt dann bis zum letzten Tropfen
 		this.boost = !! input.nitro && input.z >= 0 && ! this.falling && this.nitro > ( this.boost ? 0 : 0.1 );
 		if ( this.boost ) { this.nitro = Math.max( 0, this.nitro - dt / T.nitroTime ); input = { ...input, z: 1 }; }
-		else this.nitro = Math.min( 1, this.nitro + dt / ( this.grounded && Math.abs( this.slip ) > 0.38 && this.speed > 5 ? T.nitroDrift : T.nitroRefill ) );
+		else this.nitro = Math.min( 1, this.nitro + dt / ( this.grounded && Math.abs( this.skid ) > 0.38 && this.speed > 5 ? T.nitroDrift : T.nitroRefill ) );
 
 		const dir = Math.abs( this.throttle ) > 0.01 ? Math.sign( this.throttle ) : ( input.z < 0 ? - 1 : 1 );
 		const bite = clamp( Math.abs( this.throttle ), 0.2, 1 ) * ( this.grounded ? 1 : T.airSteer );
@@ -256,6 +256,8 @@ export class Car {
 		// Winkel zwischen Blick- und Fahrtrichtung
 		const f = this.vx * fx + this.vz * fz, r = - this.vx * fz + this.vz * fx;
 		this.slip = this.speed > 3 && f > 0 ? Math.atan2( r, f ) : 0;
+		this.sideways = this.speed > 3 ? Math.abs( Math.atan2( r, f ) ) : 0;   // 0 bis π, auch wenn das Heck vorausfährt
+		this.skid = this.speed > 3 ? Math.atan2( r, Math.abs( f ) ) : 0;   // wie slip, aber ohne Sprung bei 90 Grad
 
 		// Abgestürzt oder im Gelände verirrt: an der letzten sicheren Stelle weiter
 		const g = this.where;

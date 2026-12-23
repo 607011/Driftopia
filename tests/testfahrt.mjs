@@ -64,10 +64,10 @@ function drive( track, courage, nitro ) {
 }
 
 // Einmal rutschend um den Felsen und einmal auf der Stelle kreiseln
-function donuts( track, arena, mid = ( arena.rock + arena.outer ) / 2 ) {
+function donuts( track, arena, mid = ( arena.rock + arena.outer ) / 2, nitro = false ) {
 
-	const car = new Car( track ), n = { rock: 0, spin: 0, over: 0, tight: 0 };
-	const style = new Style( ( kind, d ) => { if ( kind === 'donut' ) { n[ d.rock ? 'rock' : 'spin' ] ++; if ( d.rock ) n.tight = Math.max( n.tight, d.tight ); } if ( kind === 'donutEnd' && d.over ) n.over ++; } );
+	const car = new Car( track ), n = { rock: 0, spin: 0, over: 0, tight: 0, boost: 0 };
+	const style = new Style( ( kind, d ) => { if ( kind === 'donut' ) { n[ d.rock ? 'rock' : 'spin' ] ++; n.boost = Math.max( n.boost, d.boost ); if ( d.rock ) n.tight = Math.max( n.tight, d.tight ); } if ( kind === 'donutEnd' && d.over ) n.over ++; } );
 	const run = ( time, control ) => { for ( let t = 0; t < time; t += STEP ) { car.step( control( t ) ); style.step( car, 0, STEP ); } };
 
 	car.placeAt( arena.s - mid );
@@ -82,10 +82,26 @@ function donuts( track, arena, mid = ( arena.rock + arena.outer ) / 2 ) {
 
 	style.reset();
 	car.placeAt( arena.s - mid );
-	run( 12, () => ( { x: 1, z: 1 } ) );
+	car.nitro = 1;
+	run( 12, () => ( { x: 1, z: 1, nitro } ) );
 	return n;
 
 }
+
+// Driftwinkel: bis 80 Grad einfach, danach alle 10 Grad doppelt; rückwärts zählt nicht
+function driftPoints( deg, throttle = 1 ) {
+
+	const a = deg * Math.PI / 180, skid = Math.min( a, Math.PI - a ), style = new Style( () => {} );
+	const car = { track: { arenas: [], traps: [] }, where: { road: true, s: 0 }, touching: {}, grounded: true, speed: 15, nitro: 0, throttle, slip: a < Math.PI / 2 ? a : 0, sideways: a, skid };
+	for ( let i = 0; i < 180; i ++ ) { if ( i === 120 ) car.skid = car.sideways = car.slip = 0; style.step( car, i, STEP ); }
+	return style.points;
+
+}
+
+const plain = driftPoints( 60 );
+check( plain > 0, 'Drift bringt keine Punkte' );
+for ( const [ deg, factor ] of [ [ 80, 1 ], [ 90, 2 ], [ 100, 4 ], [ 110, 8 ], [ 120, 16 ] ] ) check( Math.abs( driftPoints( deg ) / plain - factor ) < 0.1, `Drift mit ${ deg } Grad zählt nicht ×${ factor }` );
+check( driftPoints( 175 ) === 0 && driftPoints( 120, - 0.3 ) === 0, 'Rückwärtsfahren zählt als Drift' );
 
 for ( const [ id, def ] of Object.entries( TRACKS ) ) {
 
@@ -108,6 +124,10 @@ for ( const [ id, def ] of Object.entries( TRACKS ) ) {
 		Object.assign( TUNING, setupValues( v.set, 'original' ) );
 		const r = track.arenas.map( ( a ) => donuts( track, a ) );
 		console.log( `  ${ v.name.padEnd( 15 ) }Donuts: ${ r.map( ( n ) => `${ n.rock } Felsen, ${ n.spin } Kringel` ).join( ' | ' ) }` );
+		const hot = donuts( track, track.arenas.at( - 1 ), undefined, true ), cold = r.at( - 1 ).boost;
+		check( hot.spin && hot.boost > 1.5 && hot.boost <= STYLE.donutNitro, `${ vid }: Nitro-Donut bringt auf ${ id } nicht mehr` );
+		check( cold === 1, `${ vid }: Donut ohne Nitro bekommt auf ${ id } Nitro-Bonus` );
+		console.log( `                 Nitro: ${ hot.spin } Kringel, bis ×${ hot.boost.toFixed( 1 ) }` );
 		const narrow = track.arenas.map( ( a ) => donuts( track, a, a.rock + ( a.outer - a.rock ) * 0.2 ) );
 		narrow.forEach( ( n, i ) => check( n.tight > r[ i ].tight && n.tight <= STYLE.donutTight, `${ vid }: enger Donut bringt auf ${ id } an Platz ${ i + 1 } nicht mehr` ) );
 		r.forEach( ( n, i ) => check( n.rock + n.spin > 0, `${ vid } schafft auf ${ id } an Platz ${ i + 1 } keinen Donut` ) );

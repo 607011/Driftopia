@@ -343,7 +343,7 @@ export class Sound {
 		let target = S.idle + ( S.redline - S.idle ) * clamp( v / S.gears[ this.gear ], 0, 1.05 );
 		target = Math.max( target, S.idle + gas * ( S.redline - S.idle ) * 0.33 );
 		if ( ! car.grounded && gas ) target = S.redline * 1.1;      // Räder drehen in der Luft frei
-		target += Math.min( 1, Math.abs( car.slip ) ) * gas * 500;   // und beim Rutschen etwas
+		target += Math.min( 1, Math.abs( car.skid ) ) * gas * 500;   // und beim Rutschen etwas
 		this.rpm += ( target - this.rpm ) * ( 1 - Math.exp( - 9 * dt ) );
 
 		const before = this.load;
@@ -369,7 +369,7 @@ export class Sound {
 
 	tyres( car, v, S ) {
 
-		const slide = car.grounded && car.speed > 4 ? clamp( ( Math.abs( car.slip ) - S.squealFrom ) / ( S.squealFull - S.squealFrom ) ) : 0;
+		const slide = car.grounded && car.speed > 4 ? clamp( ( Math.abs( car.skid ) - S.squealFrom ) / ( S.squealFull - S.squealFrom ) ) : 0;
 		this.set( this.squeal.gain, S.squeal * slide ** 0.8 * clamp( car.speed / 10, 0.3 ), slide ? 0.05 : 0.08 );
 		const pitch = 930 + slide * 330 + Math.min( 1, v ) * 200;
 		for ( const t of this.tones ) { this.set( t.osc.frequency, pitch * t.ratio, 0.06 ); this.set( t.band.frequency, pitch * t.ratio, 0.06 ); }

@@ -11,10 +11,13 @@ export const STYLE = {
 	driftCombo: 2.5,    // Sekunden, ab denen er auch die Combo erhöht
 	driftPoints: 50,    // Punkte = driftPoints * Sekunden²
 	driftNitro: 2,      // Faktor, wenn der ganze Drift auf Nitro läuft; sonst anteilig
+	driftAngle: 80,     // Grad (90 = ganz quer), ab denen der Winkel extra zählt:
+	driftDouble: 10,    // je so viele Grad mehr verdoppeln sich die Punkte
 	donutPoints: 250,   // n Donuts am Stück bringen insgesamt donutPoints * n²
 	donutRock: 5,       // Faktor für einen Donut rund um den Felsen
 	donutTight: 3,      // Faktor für den engsten Donut, der weiteste zählt einfach
 	donutSpin: [ 1.5, 8 ],   // Kringel: gefahrener Radius in m für vollen und für keinen Bonus
+	donutNitro: 3,      // Faktor, wenn der ganze Donut auf Nitro läuft; sonst anteilig
 	donutTime: 20,      // Sekunden auf der Donut-Uhr, ab dem ersten Kringel
 	donutRate: 1.1,     // Mindestdrehrate in rad/s
 	orbitRate: 0.3,     // rund um den Felsen: Mindesttempo der Umrundung in rad/s
@@ -39,7 +42,7 @@ export class Style {
 	// on( art, daten ): 'award' | 'drift' | 'driftSecond' | 'rush' | 'rushEnd' | 'trap' | 'lost' | 'cost' | 'scrape' | 'donut' | 'donutEnd'
 	constructor( on ) { this.on = on; this.reset(); }
 
-	reset() { Object.assign( this, { points: 0, combo: 1, timer: 0, rush: 0, rushPoints: 0, rushTop: 0, best: - Infinity, traps: new Set(), takeoff: null, drift: 0, driftBoost: 0, gap: 0, scrape: 0, scraped: 0, clean: 0, shock: 0, impact: null, spin: 0, donuts: 0, donutSum: 0, orbit: 0, orbitSlide: 0, orbitWide: 0, spinPath: 0, whirl: 0, angle: 0, spinGap: 0, place: null, placeBest: new Map(), donutClock: STYLE.donutTime, lastYaw: null } ); }
+	reset() { Object.assign( this, { points: 0, combo: 1, timer: 0, rush: 0, rushPoints: 0, rushTop: 0, best: - Infinity, traps: new Set(), takeoff: null, drift: 0, driftBoost: 0, driftWide: 0, driftTop: 0, gap: 0, scrape: 0, scraped: 0, clean: 0, shock: 0, impact: null, spin: 0, donuts: 0, donutSum: 0, orbit: 0, orbitSlide: 0, orbitWide: 0, orbitHot: 0, spinPath: 0, spinHot: 0, whirl: 0, angle: 0, spinGap: 0, place: null, placeBest: new Map(), donutClock: STYLE.donutTime, lastYaw: null } ); }
 
 	award( name, base, nitro, car, detail, chain = true ) {
 
@@ -56,7 +59,7 @@ export class Style {
 	lose() {
 
 		if ( this.combo > 1 || this.rush || this.drift > STYLE.driftMin ) this.on( 'lost' );
-		this.combo = 1; this.timer = 0; this.rush = this.rushPoints = 0; this.takeoff = null; this.clearDonuts(); this.drift = this.driftBoost = this.gap = 0;
+		this.combo = 1; this.timer = 0; this.rush = this.rushPoints = 0; this.takeoff = null; this.clearDonuts(); this.drift = this.driftBoost = this.driftWide = this.driftTop = this.gap = 0;
 
 	}
 
@@ -132,11 +135,12 @@ export class Style {
 		const spinOn = spinning && turn * dir > 0, orbitOn = orbiting && along * dir > 0;
 		if ( ! dir ) return;
 		this.whirl = dir;
-		if ( spinOn ) { this.spin += Math.abs( turn ); this.spinPath += car.speed * dt; }
+		if ( spinOn ) { this.spin += Math.abs( turn ); this.spinPath += car.speed * dt; if ( car.boost ) this.spinHot += Math.abs( turn ); }
 		if ( orbitOn ) {
 
 			this.orbit += Math.abs( along );
 			this.orbitWide += Math.hypot( dx, dz ) * Math.abs( along );
+			if ( car.boost ) this.orbitHot += Math.abs( along );
 			const ahead = car.vx * Math.sin( car.yaw ) + car.vz * Math.cos( car.yaw );
 			if ( ahead < 0 || Math.abs( car.slip ) > 0.3 ) this.orbitSlide += Math.abs( along );
 
@@ -152,28 +156,29 @@ export class Style {
 		if ( this.orbit >= full ) {
 
 			// Eng heißt hier: im Mittel dicht am Felsen, gemessen an der Breite des Donuts
-			const slid = this.orbitSlide / this.orbit >= STYLE.orbitSlide, radius = this.orbitWide / this.orbit;
-			this.spin = this.spinPath = this.orbit = this.orbitSlide = this.orbitWide = 0;
-			if ( slid ) this.countDonut( car, true, radius, a.rock + 1, a.outer - 1 );
+			const slid = this.orbitSlide / this.orbit >= STYLE.orbitSlide, radius = this.orbitWide / this.orbit, hot = this.orbitHot / this.orbit;
+			this.spin = this.spinPath = this.spinHot = this.orbit = this.orbitSlide = this.orbitWide = this.orbitHot = 0;
+			if ( slid ) this.countDonut( car, true, hot, radius, a.rock + 1, a.outer - 1 );
 
 		} else if ( this.spin >= full && ( this.orbit < full * 0.55 || this.spin > full * 1.5 ) ) {   // sonst läuft gerade eine Felsenrunde
 
-			const radius = this.spinPath / this.spin;
-			this.spin -= full; this.spinPath = radius * this.spin;
-			this.countDonut( car, false, radius, ...STYLE.donutSpin );
+			const radius = this.spinPath / this.spin, hot = this.spinHot / this.spin;
+			this.spin -= full; this.spinPath = radius * this.spin; this.spinHot = hot * this.spin;
+			this.countDonut( car, false, hot, radius, ...STYLE.donutSpin );
 
 		}
 
 	}
 
-	// near, far: Radius für vollen und für keinen Bonus
-	countDonut( car, rock, radius, near, far ) {
+	// hot: Anteil auf Nitro (0 bis 1); near, far: Radius für vollen und für keinen Bonus
+	countDonut( car, rock, hot, radius, near, far ) {
 
 		const tight = 1 + ( STYLE.donutTight - 1 ) * Math.min( 1, Math.max( 0, ( far - radius ) / ( far - near ) ) );
-		const n = ++ this.donuts, gain = round( STYLE.donutPoints * ( 2 * n - 1 ) * ( rock ? STYLE.donutRock : 1 ) * tight ) * this.combo;
+		const boost = 1 + ( STYLE.donutNitro - 1 ) * hot;
+		const n = ++ this.donuts, gain = round( STYLE.donutPoints * ( 2 * n - 1 ) * ( rock ? STYLE.donutRock : 1 ) * tight * boost ) * this.combo;
 		this.points += gain; this.donutSum += gain;
 		car.nitro = Math.min( 1, car.nitro + 0.05 );
-		this.on( 'donut', { n, gain, rock, radius, tight, clock: this.donutClock } );
+		this.on( 'donut', { n, gain, rock, radius, tight, hot, boost, clock: this.donutClock } );
 
 	}
 
@@ -189,7 +194,7 @@ export class Style {
 
 		}
 
-		this.spin = this.spinPath = this.orbit = this.orbitSlide = this.orbitWide = this.donuts = this.donutSum = this.spinGap = this.whirl = 0;
+		this.spin = this.spinPath = this.spinHot = this.orbit = this.orbitSlide = this.orbitWide = this.orbitHot = this.donuts = this.donutSum = this.spinGap = this.whirl = 0;
 
 	}
 
@@ -207,8 +212,8 @@ export class Style {
 
 	}
 
-	// Quadratisch mit der Dauer, dazu der Nitroanteil
-	driftValue() { return STYLE.driftPoints * this.drift ** 2 * ( 1 + ( STYLE.driftNitro - 1 ) * this.driftBoost / this.drift ); }
+	// Quadratisch mit der Dauer, dazu Nitroanteil und Winkel, beide über den Drift gemittelt
+	driftValue() { return STYLE.driftPoints * this.drift ** 2 * this.driftWide / this.drift * ( 1 + ( STYLE.driftNitro - 1 ) * this.driftBoost / this.drift ); }
 
 	// progress: gefahrene Strecke; Belohnungen gibt es nur auf neuem Weg, nicht fürs Zurücksetzen
 	step( car, progress, dt ) {
@@ -237,21 +242,26 @@ export class Style {
 
 		// Drift: Punkte wachsen mit dem Quadrat der Dauer, ein langer schlägt also viele kurze.
 		// Erst beim Beenden gutgeschrieben: Wer vorher einschlägt, bekommt nichts.
-		const sliding = ! scraping && ! this.donuts && car.grounded && car.where.road && fresh && car.speed > STYLE.driftSpeed && Math.abs( car.slip ) > STYLE.driftSlip;
+		// Rückwärts rollen oder im Rückwärtsgang fahren ist kein Drift.
+		const wide = car.sideways, across = Math.abs( car.skid ) > STYLE.driftSlip && ( wide < Math.PI / 2 || car.throttle >= 0 );
+		const sliding = ! scraping && ! this.donuts && car.grounded && car.where.road && fresh && car.speed > STYLE.driftSpeed && across;
 		if ( sliding ) {
 
 			const before = Math.floor( this.drift );
+			const deg = wide * 180 / Math.PI;
 			this.drift += dt; this.gap = 0;
+			this.driftWide += dt * 2 ** Math.max( 0, ( deg - STYLE.driftAngle ) / STYLE.driftDouble );
+			this.driftTop = Math.max( this.driftTop, deg );
 			if ( car.boost ) this.driftBoost += dt;
 			if ( this.drift > STYLE.driftMin && this.combo > 1 ) this.timer = Math.max( this.timer, 2 );
-			if ( this.drift > STYLE.driftMin ) this.on( 'drift', { time: this.drift, gain: round( this.driftValue() ) * this.combo, boost: car.boost } );
+			if ( this.drift > STYLE.driftMin ) this.on( 'drift', { time: this.drift, gain: round( this.driftValue() ) * this.combo, boost: car.boost, deg, factor: this.driftWide / this.drift } );
 			if ( Math.floor( this.drift ) > before && this.drift > STYLE.driftMin ) this.on( 'driftSecond', { second: Math.floor( this.drift ) } );
 
 		} else if ( this.drift && ( this.gap += dt ) > STYLE.driftGrace ) {
 
-			const time = this.drift, value = this.driftValue(), hot = this.driftBoost, sec = ( v ) => v.toFixed( 1 ).replace( '.', ',' );
-			this.drift = this.driftBoost = this.gap = 0;
-			if ( time > STYLE.driftMin ) this.award( ( hot >= 0.5 ? 'Nitro-' : '' ) + DRIFTS.find( ( d ) => time >= d[ 0 ] )[ 1 ], value, Math.min( 0.35, 0.02 * time ** 2 ), car, `${ sec( time ) } s quer${ hot >= 0.1 ? `, ${ sec( hot ) } s auf Nitro` : '' }`, time >= STYLE.driftCombo );
+			const time = this.drift, value = this.driftValue(), hot = this.driftBoost, top = this.driftTop, factor = this.driftWide / time, sec = ( v ) => v.toFixed( 1 ).replace( '.', ',' );
+			this.drift = this.driftBoost = this.driftWide = this.driftTop = this.gap = 0;
+			if ( time > STYLE.driftMin ) this.award( ( hot >= 0.5 ? 'Nitro-' : '' ) + DRIFTS.find( ( d ) => time >= d[ 0 ] )[ 1 ], value, Math.min( 0.35, 0.02 * time ** 2 ), car, `${ sec( time ) } s quer${ hot >= 0.1 ? `, ${ sec( hot ) } s auf Nitro` : '' }, bis ${ Math.round( top ) }°${ factor >= 1.05 ? `, Winkel ×${ sec( factor ) }` : '' }`, time >= STYLE.driftCombo );
 
 		}
 

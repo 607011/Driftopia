@@ -256,7 +256,7 @@ const style = new Style( ( kind, d ) => {
 		feed( `${ d.name } +${ thousands( d.gain ) }`, [ d.detail, d.combo > 1 && `Combo ×${ d.combo }`, `+${ Math.round( d.nitro * 100 ) } % ${ VEHICLES[ vehicleId ].boost || 'Nitro' }` ].filter( Boolean ).join( '   ' ), 1.7, 1, d.name.startsWith( 'Nitro-' ) );
 		sound?.chime( d.combo );
 
-	} else if ( kind === 'drift' ) { if ( feedTimer < 0.9 ) feed( `${ d.boost ? 'Nitro-Drift' : 'Drift' } +${ thousands( d.gain ) }`, `${ d.time.toFixed( 1 ).replace( '.', ',' ) } s`, 0.45, Math.min( 1.6, 1 + d.time * 0.1 ), d.boost ); }
+	} else if ( kind === 'drift' ) { if ( feedTimer < 0.9 ) feed( `${ d.boost ? 'Nitro-Drift' : 'Drift' } +${ thousands( d.gain ) }`, `${ comma( d.time ) } s, ${ Math.round( d.deg ) }°${ d.factor >= 1.05 ? `, Winkel ×${ comma( d.factor ) }` : '' }`, 0.45, Math.min( 1.6, 1 + d.time * 0.1 ), d.boost ); }
 	else if ( kind === 'driftSecond' ) sound?.tick( d.second );
 	else if ( kind === 'rush' ) { if ( feedTimer < 0.9 ) feed( `Temporausch +${ thousands( d.gain ) }`, `${ d.kmh } km/h`, 0.25 ); }
 	else if ( kind === 'trap' ) {
@@ -274,7 +274,7 @@ const style = new Style( ( kind, d ) => {
 
 	} else if ( kind === 'donut' ) {
 
-		feed( `${ d.rock ? 'Felsen-Donut' : 'Donut' }${ d.n > 1 ? ' ×' + d.n : '!' } +${ thousands( d.gain ) }`, `${ d.tight >= 2.5 ? 'Haarscharf! ' : d.tight >= 2 ? 'Schön eng! ' : '' }Radius ${ comma( d.radius ) } m, Eng-Bonus ×${ comma( d.tight ) }\nDonut-Uhr: noch ${ Math.ceil( d.clock ) } s`, 2.2, Math.min( 1.7, 1 + d.n * 0.08 ), true );
+		feed( `${ d.hot >= 0.5 ? 'Nitro-' : '' }${ d.rock ? 'Felsen-Donut' : 'Donut' }${ d.n > 1 ? ' ×' + d.n : '!' } +${ thousands( d.gain ) }`, `${ d.tight >= 2.5 ? 'Haarscharf! ' : d.tight >= 2 ? 'Schön eng! ' : '' }Radius ${ comma( d.radius ) } m, Eng-Bonus ×${ comma( d.tight ) }${ d.hot >= 0.1 ? `, Nitro ×${ comma( d.boost ) }` : '' }\nDonut-Uhr: noch ${ Math.ceil( d.clock ) } s`, 2.2, Math.min( 1.7, 1 + d.n * 0.08 ), true );
 		sound?.fanfare( d.n );
 
 	} else if ( kind === 'donutEnd' ) {
@@ -606,7 +606,7 @@ function draw( dt, t ) {
 	}
 
 	// Verfolgerkamera: schaut zwischen Fahrzeugnase und Fahrtrichtung
-	const target = yaw - car.slip * 0.45;
+	const target = yaw - car.skid * 0.45;
 	if ( snapCamera ) { camYaw = target; camY = y; }
 	// Beim Donutfahren hält die Kamera still und rückt ab, sonst wird einem schwindelig
 	calm += ( ( style.spin > 2.2 && style.orbit < style.spin * 0.6 ? 1 : 0 ) - calm ) * ease( 3, dt );
@@ -643,7 +643,7 @@ function trails() {
 
 	if ( car.event === 'fall' && ! ( lap.n && ! lap.done ) ) toast( 'Abgestürzt!' );
 	if ( car.event === 'respawn' ) { snapCamera = true; springs.reset(); }
-	const sliding = car.grounded && car.where.road && Math.abs( car.slip ) > 0.38 && car.speed > 5;
+	const sliding = car.grounded && car.where.road && Math.abs( car.skid ) > 0.38 && car.speed > 5;
 	const g = car.where, travel = Math.atan2( car.vx, car.vz ), sin = Math.sin( car.yaw ), cos = Math.cos( car.yaw );
 	for ( const side of [ - 1, 1 ] ) {
 
@@ -651,7 +651,7 @@ function trails() {
 		if ( sliding ) {
 
 			fx.mark( x, g.y, z, travel, car.speed * STEP, - Math.atan( g.slope * Math.cos( travel - g.yaw ) ) );
-			if ( Math.random() < 0.45 ) fx.puff( x, g.y, z, Math.min( 1, Math.abs( car.slip ) ) );
+			if ( Math.random() < 0.45 ) fx.puff( x, g.y, z, Math.min( 1, Math.abs( car.skid ) ) );
 
 		}
 
@@ -756,7 +756,7 @@ function frame( now ) {
 		garage.render( renderer, model, dt, matchMedia( '(prefers-reduced-motion: reduce)' ).matches );
 		// Kostprobe des Motors beim Durchblättern
 		menu.rev = Math.max( 0, menu.rev - dt );
-		sound?.update( dt, { speed: vehicleId === 'formel' ? Math.sin( Math.min( 1, menu.rev / 0.9 ) * Math.PI ) * 13 : 0, slip: 0, grounded: true, boost: false }, { z: menu.rev > 0.25 ? 1 : 0 } );
+		sound?.update( dt, { speed: vehicleId === 'formel' ? Math.sin( Math.min( 1, menu.rev / 0.9 ) * Math.PI ) * 13 : 0, skid: 0, grounded: true, boost: false }, { z: menu.rev > 0.25 ? 1 : 0 } );
 		return;
 
 	}
