@@ -1,9 +1,15 @@
-// Zuckerpunkte: belohnt Sprünge, hohes Tempo und Blitzerfotos.
+// Zuckerpunkte: belohnt Drifts, Sprünge, hohes Tempo und Blitzerfotos.
 // Jede Belohnung erhöht den Combo-Faktor und füllt etwas Nitro nach.
 import { TUNING } from './setup.js';
 
 export const STYLE = {
 	minAir: 0.45,       // Sekunden Flugzeit, ab denen ein Sprung zählt
+	driftSlip: 0.38,    // Rutschwinkel in Radiant, ab dem es ein Drift ist
+	driftSpeed: 6,      // und Mindesttempo in m/s
+	driftGrace: 0.4,    // so lange darf der Drift abreißen, etwa beim Umsetzen in S-Kurven
+	driftMin: 1.5,      // Sekunden, ab denen er zählt; kürzer rutscht man in jeder Kurve
+	driftCombo: 2.5,    // Sekunden, ab denen er auch die Combo erhöht
+	driftPoints: 50,    // Punkte = driftPoints * Sekunden²
 	rushFrom: 1.1,      // Temporausch ab diesem Vielfachen des Höchsttempos
 	comboTime: 10,      // Sekunden, in denen die nächste Belohnung kommen muss
 	comboMax: 6,
@@ -12,21 +18,23 @@ export const STYLE = {
 
 const KMH = 9;
 const JUMPS = [ [ 1.5, 'Mondflug' ], [ 1.15, 'Riesensatz' ], [ 0.8, 'Satter Sprung' ], [ 0, 'Hüpfer' ] ];
+const DRIFTS = [ [ 6, 'Endlosdrift' ], [ 4.5, 'Zuckerschleuder' ], [ 3.5, 'Powerslide' ], [ 2.5, 'Satter Drift' ], [ 0, 'Drift' ] ];
 const round = ( v ) => Math.round( v / 10 ) * 10;
 
 export class Style {
 
-	// on( art, daten ): 'award' | 'rush' | 'rushEnd' | 'trap' | 'lost'
+	// on( art, daten ): 'award' | 'drift' | 'driftSecond' | 'rush' | 'rushEnd' | 'trap' | 'lost'
 	constructor( on ) { this.on = on; this.reset(); }
 
-	reset() { Object.assign( this, { points: 0, combo: 1, timer: 0, rush: 0, rushPoints: 0, rushTop: 0, best: - Infinity, speed: 0, traps: new Set(), takeoff: null } ); }
+	reset() { Object.assign( this, { points: 0, combo: 1, timer: 0, rush: 0, rushPoints: 0, rushTop: 0, best: - Infinity, speed: 0, traps: new Set(), takeoff: null, drift: 0, gap: 0 } ); }
 
-	award( name, base, nitro, car, detail ) {
+	award( name, base, nitro, car, detail, chain = true ) {
 
 		const gain = round( base ) * this.combo;
 		this.points += gain;
 		car.nitro = Math.min( 1, car.nitro + nitro );
 		this.on( 'award', { name, gain, combo: this.combo, nitro, detail } );
+		if ( ! chain ) return;
 		this.combo = Math.min( STYLE.comboMax, this.combo + 1 );
 		this.timer = STYLE.comboTime;
 
@@ -34,8 +42,8 @@ export class Style {
 
 	lose() {
 
-		if ( this.combo > 1 || this.rush ) this.on( 'lost' );
-		this.combo = 1; this.timer = 0; this.rush = this.rushPoints = 0; this.takeoff = null;
+		if ( this.combo > 1 || this.rush || this.drift > STYLE.driftMin ) this.on( 'lost' );
+		this.combo = 1; this.timer = 0; this.rush = this.rushPoints = 0; this.takeoff = null; this.drift = this.gap = 0;
 
 	}
 
@@ -61,6 +69,25 @@ export class Style {
 
 		}
 
+		// Drift: Punkte wachsen mit dem Quadrat der Dauer, ein langer schlägt also viele kurze.
+		// Erst beim Beenden gutgeschrieben: Wer vorher einschlägt, bekommt nichts.
+		const sliding = car.grounded && car.where.road && fresh && car.speed > STYLE.driftSpeed && Math.abs( car.slip ) > STYLE.driftSlip;
+		if ( sliding ) {
+
+			const before = Math.floor( this.drift );
+			this.drift += dt; this.gap = 0;
+			if ( this.drift > STYLE.driftMin && this.combo > 1 ) this.timer = Math.max( this.timer, 2 );
+			if ( this.drift > STYLE.driftMin ) this.on( 'drift', { time: this.drift, gain: round( STYLE.driftPoints * this.drift ** 2 ) * this.combo } );
+			if ( Math.floor( this.drift ) > before && this.drift > STYLE.driftMin ) this.on( 'driftSecond', { second: Math.floor( this.drift ) } );
+
+		} else if ( this.drift && ( this.gap += dt ) > STYLE.driftGrace ) {
+
+			const time = this.drift;
+			this.drift = this.gap = 0;
+			if ( time > STYLE.driftMin ) this.award( DRIFTS.find( ( d ) => time >= d[ 0 ] )[ 1 ], STYLE.driftPoints * time ** 2, Math.min( 0.35, 0.02 * time ** 2 ), car, `${ time.toFixed( 1 ).replace( '.', ',' ) } s quer`, time >= STYLE.driftCombo );
+
+		}
+
 		// Temporausch: läuft, solange das Auto schneller ist als sein Höchsttempo
 		if ( ratio > STYLE.rushFrom && fresh && car.where.road ) {
 
@@ -68,7 +95,7 @@ export class Style {
 			this.rushTop = Math.max( this.rushTop, car.speed * KMH );
 			this.rushPoints += ( 100 + ( ratio - STYLE.rushFrom ) * 1000 ) * dt;
 			this.timer = Math.max( this.timer, STYLE.comboTime * 0.5 );
-			if ( this.rush > 0.4 ) this.on( 'rush', { gain: round( this.rushPoints ) * this.combo, kmh: Math.round( car.speed * KMH ) } );
+			if ( this.rush > 0.4 && this.drift < STYLE.driftMin ) this.on( 'rush', { gain: round( this.rushPoints ) * this.combo, kmh: Math.round( car.speed * KMH ) } );
 
 		} else if ( this.rush ) {
 

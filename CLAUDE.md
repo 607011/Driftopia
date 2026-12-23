@@ -15,7 +15,7 @@
 | `js/car.js` | Fahrphysik: eine rollende Kugel, fester Schritt von 1/60 s |
 | `js/setup.js` | Grundwerte (`TUNING`), Voreinstellungen, Werkstattregler, sichtbare Federung |
 | `js/cars.js` | Fahrzeuge: Fahrwerte, Klang, Medaillenfaktor, Karosserie, Bremsleuchten |
-| `js/style.js` | Zuckerpunkte: Sprünge, Temporausch, Blitzer, Combo |
+| `js/style.js` | Zuckerpunkte: Drifts, Sprünge, Temporausch, Blitzer, Combo |
 | `js/world.js` | Sichtbare Welt: Strecke, Gelände, Landschaft, Blitzer, Partikel |
 | `js/garage.js` | Drehteller auf dem Startbildschirm |
 | `js/sound.js` | Alle Klänge, komplett synthetisch |

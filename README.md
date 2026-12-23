@@ -10,7 +10,7 @@ Ein kunterbuntes 3D-Arcade-Rennspiel im Pixel-Look, direkt im Browser. Drifte, s
 
 - **Fünf Fahrzeuge** mit eigenem Fahrverhalten und Klang, vom Lakritz-Muscle mit V8 bis zur vollelektrischen Formel Brause. Der Eiswagen spielt beim Nitro Musik.
 - **Zwei Strecken:** die Zuckerschleife und der Eisgipfel, ein Bergrennen mit Serpentinen, Senken, Schikanen und Abgründen.
-- **Zuckerpunkte** für Sprünge und Höchsttempo, mit Combo. Jede Belohnung füllt das Nitro auf.
+- **Zuckerpunkte** für lange Drifts, Sprünge und Höchsttempo, mit Combo. Jede Belohnung füllt das Nitro auf.
 - **Blitzer** mit Beweisfoto und Bußgeld in Lutschern.
 - **Medaillen, Zwischenzeiten und ein Geist** deiner Bestzeit.
 - **Werkstatt** für Grip, Abtrieb, Federung und mehr, wirkt sofort.

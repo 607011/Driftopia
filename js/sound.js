@@ -239,6 +239,16 @@ export class Sound {
 
 	}
 
+	// Tick je voller Driftsekunde, wandert die Tonleiter hoch
+	tick( n ) {
+
+		const c = this.ctx, o = c.createOscillator(), g = c.createGain(), t = c.currentTime;
+		o.type = 'square'; o.frequency.value = 523 * 2 ** ( [ 0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24 ][ Math.min( 10, n - 1 ) ] / 12 );
+		g.gain.setValueAtTime( 0.14, t ); g.gain.exponentialRampToValueAtTime( 0.001, t + 0.09 );
+		o.connect( g ).connect( this.master ); o.start( t ); o.stop( t + 0.1 );
+
+	}
+
 	shutter() { this.burst( this.master, 0.6, 0.05, 6000 ); this.burst( this.master, 0.4, 0.07, 3500, 0.09 ); }
 
 	// Dumpfer Schlag bei der Landung

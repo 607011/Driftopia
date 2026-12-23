@@ -227,8 +227,9 @@ $( 'shopclose' ).addEventListener( 'click', toggleShop );
 let bestPoints = 0, trapBest = [], feedTimer = 0, flashTimer = 0, flashAt = 0;
 const thousands = ( n ) => Math.round( n ).toLocaleString( 'de-DE' );
 
-function feed( text, sub = '', time = 1.5 ) {
+function feed( text, sub = '', time = 1.5, size = 1 ) {
 
+	$( 'feedmain' ).style.setProperty( '--grow', size );
 	$( 'feedmain' ).textContent = text; $( 'feedsub' ).textContent = sub;
 	$( 'feed' ).classList.add( 'on' );
 	feedTimer = time;
@@ -242,7 +243,9 @@ const style = new Style( ( kind, d ) => {
 		feed( `${ d.name } +${ thousands( d.gain ) }`, [ d.detail, d.combo > 1 && `Combo ×${ d.combo }`, `+${ Math.round( d.nitro * 100 ) } % ${ VEHICLES[ vehicleId ].boost || 'Nitro' }` ].filter( Boolean ).join( '   ' ), 1.7 );
 		sound?.chime( d.combo );
 
-	} else if ( kind === 'rush' ) { if ( feedTimer < 0.9 ) feed( `Temporausch +${ thousands( d.gain ) }`, `${ d.kmh } km/h`, 0.25 ); }
+	} else if ( kind === 'drift' ) { if ( feedTimer < 0.9 ) feed( `Drift +${ thousands( d.gain ) }`, `${ d.time.toFixed( 1 ).replace( '.', ',' ) } s`, 0.45, Math.min( 1.6, 1 + d.time * 0.1 ) ); }
+	else if ( kind === 'driftSecond' ) sound?.tick( d.second );
+	else if ( kind === 'rush' ) { if ( feedTimer < 0.9 ) feed( `Temporausch +${ thousands( d.gain ) }`, `${ d.kmh } km/h`, 0.25 ); }
 	else if ( kind === 'trap' ) {
 
 		world.flash( d.i, true ); flashAt = d.i; flashTimer = 0.14;
