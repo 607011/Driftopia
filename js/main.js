@@ -233,6 +233,7 @@ function sparks( n ) {   // an der Seite, mit der das Auto anliegt
 }
 
 let bestPoints = 0, trapBest = [], feedTimer = 0, flashTimer = 0, flashAt = 0;
+const comma = ( n ) => n.toFixed( 1 ).replace( '.', ',' );
 const thousands = ( n ) => Math.round( n ).toLocaleString( 'de-DE' );
 
 function feed( text, sub = '', time = 1.5, size = 1, hot = false, bad = false ) {
@@ -273,7 +274,7 @@ const style = new Style( ( kind, d ) => {
 
 	} else if ( kind === 'donut' ) {
 
-		feed( `${ d.rock ? 'Felsen-Donut' : 'Donut' }${ d.n > 1 ? ' ×' + d.n : '!' } +${ thousands( d.gain ) }`, `Donut-Uhr: noch ${ Math.ceil( d.clock ) } s`, 2.2, Math.min( 1.7, 1 + d.n * 0.08 ), true );
+		feed( `${ d.rock ? 'Felsen-Donut' : 'Donut' }${ d.n > 1 ? ' ×' + d.n : '!' } +${ thousands( d.gain ) }`, `${ d.tight >= 2.5 ? 'Haarscharf! ' : d.tight >= 2 ? 'Schön eng! ' : '' }Radius ${ comma( d.radius ) } m, Eng-Bonus ×${ comma( d.tight ) }\nDonut-Uhr: noch ${ Math.ceil( d.clock ) } s`, 2.2, Math.min( 1.7, 1 + d.n * 0.08 ), true );
 		sound?.fanfare( d.n );
 
 	} else if ( kind === 'donutEnd' ) {

@@ -4,7 +4,7 @@ import { TRACKS, buildTrack } from '../js/track.js';
 import { Car, STEP } from '../js/car.js';
 import { TUNING, setupValues } from '../js/setup.js';
 import { VEHICLES } from '../js/cars.js';
-import { Style } from '../js/style.js';
+import { Style, STYLE } from '../js/style.js';
 
 const wrap = ( a ) => Math.atan2( Math.sin( a ), Math.cos( a ) );
 const clamp = ( v ) => Math.max( - 1, Math.min( 1, v ) );
@@ -64,11 +64,10 @@ function drive( track, courage, nitro ) {
 }
 
 // Einmal rutschend um den Felsen und einmal auf der Stelle kreiseln
-function donuts( track, arena ) {
+function donuts( track, arena, mid = ( arena.rock + arena.outer ) / 2 ) {
 
-	const car = new Car( track ), n = { rock: 0, spin: 0, over: 0 };
-	const style = new Style( ( kind, d ) => { if ( kind === 'donut' ) n[ d.rock ? 'rock' : 'spin' ] ++; if ( kind === 'donutEnd' && d.over ) n.over ++; } );
-	const mid = ( arena.rock + arena.outer ) / 2;
+	const car = new Car( track ), n = { rock: 0, spin: 0, over: 0, tight: 0 };
+	const style = new Style( ( kind, d ) => { if ( kind === 'donut' ) { n[ d.rock ? 'rock' : 'spin' ] ++; if ( d.rock ) n.tight = Math.max( n.tight, d.tight ); } if ( kind === 'donutEnd' && d.over ) n.over ++; } );
 	const run = ( time, control ) => { for ( let t = 0; t < time; t += STEP ) { car.step( control( t ) ); style.step( car, 0, STEP ); } };
 
 	car.placeAt( arena.s - mid );
@@ -109,6 +108,8 @@ for ( const [ id, def ] of Object.entries( TRACKS ) ) {
 		Object.assign( TUNING, setupValues( v.set, 'original' ) );
 		const r = track.arenas.map( ( a ) => donuts( track, a ) );
 		console.log( `  ${ v.name.padEnd( 15 ) }Donuts: ${ r.map( ( n ) => `${ n.rock } Felsen, ${ n.spin } Kringel` ).join( ' | ' ) }` );
+		const narrow = track.arenas.map( ( a ) => donuts( track, a, a.rock + ( a.outer - a.rock ) * 0.2 ) );
+		narrow.forEach( ( n, i ) => check( n.tight > r[ i ].tight && n.tight <= STYLE.donutTight, `${ vid }: enger Donut bringt auf ${ id } an Platz ${ i + 1 } nicht mehr` ) );
 		r.forEach( ( n, i ) => check( n.rock + n.spin > 0, `${ vid } schafft auf ${ id } an Platz ${ i + 1 } keinen Donut` ) );
 
 	}

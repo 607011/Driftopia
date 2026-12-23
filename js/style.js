@@ -13,6 +13,8 @@ export const STYLE = {
 	driftNitro: 2,      // Faktor, wenn der ganze Drift auf Nitro läuft; sonst anteilig
 	donutPoints: 250,   // n Donuts am Stück bringen insgesamt donutPoints * n²
 	donutRock: 5,       // Faktor für einen Donut rund um den Felsen
+	donutTight: 3,      // Faktor für den engsten Donut, der weiteste zählt einfach
+	donutSpin: [ 1.5, 8 ],   // Kringel: gefahrener Radius in m für vollen und für keinen Bonus
 	donutTime: 20,      // Sekunden auf der Donut-Uhr, ab dem ersten Kringel
 	donutRate: 1.1,     // Mindestdrehrate in rad/s
 	orbitRate: 0.3,     // rund um den Felsen: Mindesttempo der Umrundung in rad/s
@@ -37,7 +39,7 @@ export class Style {
 	// on( art, daten ): 'award' | 'drift' | 'driftSecond' | 'rush' | 'rushEnd' | 'trap' | 'lost' | 'cost' | 'scrape' | 'donut' | 'donutEnd'
 	constructor( on ) { this.on = on; this.reset(); }
 
-	reset() { Object.assign( this, { points: 0, combo: 1, timer: 0, rush: 0, rushPoints: 0, rushTop: 0, best: - Infinity, traps: new Set(), takeoff: null, drift: 0, driftBoost: 0, gap: 0, scrape: 0, scraped: 0, clean: 0, shock: 0, impact: null, spin: 0, donuts: 0, donutSum: 0, orbit: 0, orbitSlide: 0, whirl: 0, angle: 0, spinGap: 0, place: null, placeBest: new Map(), donutClock: STYLE.donutTime, lastYaw: null } ); }
+	reset() { Object.assign( this, { points: 0, combo: 1, timer: 0, rush: 0, rushPoints: 0, rushTop: 0, best: - Infinity, traps: new Set(), takeoff: null, drift: 0, driftBoost: 0, gap: 0, scrape: 0, scraped: 0, clean: 0, shock: 0, impact: null, spin: 0, donuts: 0, donutSum: 0, orbit: 0, orbitSlide: 0, orbitWide: 0, spinPath: 0, whirl: 0, angle: 0, spinGap: 0, place: null, placeBest: new Map(), donutClock: STYLE.donutTime, lastYaw: null } ); }
 
 	award( name, base, nitro, car, detail, chain = true ) {
 
@@ -110,7 +112,7 @@ export class Style {
 
 	// Donuts auf dem Donut-Platz. Zwei Arten: Kringel (das Auto dreht sich einmal um sich
 	// selbst) und Felsen-Donut (einmal driftend um den Felsen herum). Der n-te am Stück
-	// bringt 2n-1 Anteile, die Summe wächst also mit n². Die Uhr läuft nur beim Kreiseln.
+	// bringt 2n-1 Anteile, die Summe wächst also mit n². Je enger, desto mehr (donutTight). Die Uhr läuft nur beim Kreiseln.
 	donut( car, dt, scraping ) {
 
 		const a = this.place = car.track.arenas.find( ( p ) => car.where.s > p.s0 && car.where.s < p.s1 ) || this.place;
@@ -130,10 +132,11 @@ export class Style {
 		const spinOn = spinning && turn * dir > 0, orbitOn = orbiting && along * dir > 0;
 		if ( ! dir ) return;
 		this.whirl = dir;
-		if ( spinOn ) this.spin += Math.abs( turn );
+		if ( spinOn ) { this.spin += Math.abs( turn ); this.spinPath += car.speed * dt; }
 		if ( orbitOn ) {
 
 			this.orbit += Math.abs( along );
+			this.orbitWide += Math.hypot( dx, dz ) * Math.abs( along );
 			const ahead = car.vx * Math.sin( car.yaw ) + car.vz * Math.cos( car.yaw );
 			if ( ahead < 0 || Math.abs( car.slip ) > 0.3 ) this.orbitSlide += Math.abs( along );
 
@@ -148,25 +151,29 @@ export class Style {
 
 		if ( this.orbit >= full ) {
 
-			const slid = this.orbitSlide / this.orbit >= STYLE.orbitSlide;
-			this.spin = this.orbit = this.orbitSlide = 0;
-			if ( slid ) this.countDonut( car, true );
+			// Eng heißt hier: im Mittel dicht am Felsen, gemessen an der Breite des Donuts
+			const slid = this.orbitSlide / this.orbit >= STYLE.orbitSlide, radius = this.orbitWide / this.orbit;
+			this.spin = this.spinPath = this.orbit = this.orbitSlide = this.orbitWide = 0;
+			if ( slid ) this.countDonut( car, true, radius, a.rock + 1, a.outer - 1 );
 
 		} else if ( this.spin >= full && ( this.orbit < full * 0.55 || this.spin > full * 1.5 ) ) {   // sonst läuft gerade eine Felsenrunde
 
-			this.spin -= full;
-			this.countDonut( car, false );
+			const radius = this.spinPath / this.spin;
+			this.spin -= full; this.spinPath = radius * this.spin;
+			this.countDonut( car, false, radius, ...STYLE.donutSpin );
 
 		}
 
 	}
 
-	countDonut( car, rock ) {
+	// near, far: Radius für vollen und für keinen Bonus
+	countDonut( car, rock, radius, near, far ) {
 
-		const n = ++ this.donuts, gain = STYLE.donutPoints * ( 2 * n - 1 ) * ( rock ? STYLE.donutRock : 1 ) * this.combo;
+		const tight = 1 + ( STYLE.donutTight - 1 ) * Math.min( 1, Math.max( 0, ( far - radius ) / ( far - near ) ) );
+		const n = ++ this.donuts, gain = round( STYLE.donutPoints * ( 2 * n - 1 ) * ( rock ? STYLE.donutRock : 1 ) * tight ) * this.combo;
 		this.points += gain; this.donutSum += gain;
 		car.nitro = Math.min( 1, car.nitro + 0.05 );
-		this.on( 'donut', { n, gain, rock, clock: this.donutClock } );
+		this.on( 'donut', { n, gain, rock, radius, tight, clock: this.donutClock } );
 
 	}
 
@@ -182,7 +189,7 @@ export class Style {
 
 		}
 
-		this.spin = this.orbit = this.orbitSlide = this.donuts = this.donutSum = this.spinGap = this.whirl = 0;
+		this.spin = this.spinPath = this.orbit = this.orbitSlide = this.orbitWide = this.donuts = this.donutSum = this.spinGap = this.whirl = 0;
 
 	}
 
