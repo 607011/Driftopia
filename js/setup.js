@@ -25,6 +25,9 @@ export const TUNING = {
 	travel: 1,          // factor applied to the suspension travel
 };
 
+// Wet road: factors applied to the driving values, see rain.js for the look
+export const WET = { grip: 0.7, brakeForce: 0.6, steerResponse: 0.85 };
+
 const BASE = { ...TUNING };
 
 export const PRESETS = {
@@ -59,6 +62,14 @@ export const SLIDERS = [
 	[ 'springDamping', 'Damping', 0.05, 1.2, 0.05, '' ],
 ];
 
+// Loose load on the roof (the ice cream truck's cone, at half the swing the citrus bus's lemon): a soft spring at the foot of the cone and
+// a second one below each scoop, which lags behind the cone. Angles in rad, frequencies in Hz.
+export const WOBBLE = {
+	cone: { rate: 1.5, damping: 0.13, lean: 0.03, limit: 0.44 },    // lean: rad per m/s² when held steadily
+	scoop: { rate: 2.3, damping: 0.12, lean: 0.006, limit: 0.26, lag: 0.5 },   // lag: how much it resists the cone's swing
+	squash: { rate: 2.6, damping: 0.16, lean: 0.006, limit: 0.24 }, // stretch and squash, as a share of the height
+};
+
 // Visible suspension: three damped springs for heave, pitch and roll,
 // driven by the car's real accelerations. Purely visual.
 const clamp = ( v, m ) => Math.min( m, Math.max( - m, v ) );
@@ -67,7 +78,7 @@ export class Suspension {
 
 	constructor() { this.reset(); }
 
-	reset() { Object.assign( this, { y: 0, vy: 0, pitch: 0, vp: 0, roll: 0, vr: 0, along: 0, side: 0, up: 0, last: null } ); }
+	reset() { Object.assign( this, { y: 0, vy: 0, pitch: 0, vp: 0, roll: 0, vr: 0, along: 0, side: 0, up: 0, last: null } ); this.load = { cone: [ 0, 0 ], vc: [ 0, 0 ], scoop: [ 0, 0 ], vs: [ 0, 0 ], squash: 0, vq: 0 }; }
 
 	step( car, dt ) {
 
@@ -95,6 +106,32 @@ export class Suspension {
 		[ this.y, this.vy ] = spring( this.y, this.vy, - this.up * 0.9, 0.17 * T.travel );
 		[ this.pitch, this.vp ] = spring( this.pitch, this.vp, - this.along * 1.7, 0.16 * Math.sqrt( T.travel ) );
 		[ this.roll, this.vr ] = spring( this.roll, this.vr, - this.side * 1.9, 0.2 * Math.sqrt( T.travel ) );
+		this.wobble( car, dt );
+
+	}
+
+	// Only the load, along [ 0 ] and across [ 1 ]. Same signs as pitch and roll: it leans away from the acceleration
+	wobble( car, dt ) {
+
+		const o = this.load, { cone, scoop, squash } = WOBBLE;
+		const swing = ( x, v, S, a, extra = 0 ) => {
+
+			const w = Math.PI * 2 * S.rate, pull = - w * w * ( x + a * S.lean ) - 2 * S.damping * w * v + extra;
+			v += pull * dt; x += v * dt;
+			if ( Math.abs( x ) > S.limit ) { x = clamp( x, S.limit ); v *= - 0.3; }
+			return [ x, v, pull ];
+
+		};
+
+		[ this.along, this.side ].forEach( ( a, i ) => {
+
+			let pull;
+			[ o.cone[ i ], o.vc[ i ], pull ] = swing( o.cone[ i ], o.vc[ i ], cone, a );
+			[ o.scoop[ i ], o.vs[ i ] ] = swing( o.scoop[ i ], o.vs[ i ], scoop, a, - pull * scoop.lag );
+
+		} );
+		if ( car.landed ) o.vq -= Math.min( 4, 1.5 + car.landed * 2 );
+		[ o.squash, o.vq ] = swing( o.squash, o.vq, squash, this.up );
 
 	}
 

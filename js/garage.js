@@ -1,4 +1,5 @@
 // Showroom for picking a vehicle: the car turns on a cake stand.
+import { wobble } from './view.js';
 import * as THREE from 'three';
 import { C } from './world.js';
 
@@ -53,7 +54,7 @@ export function buildGarage() {
 	let hop = 0;
 	return {
 		scene,
-		show( model ) { model.brake( false ); for ( const f of model.flames ) f.visible = false; model.body.position.y = 0; model.body.rotation.set( 0, 0, 0 ); model.root.position.set( 0, 0, 0 ); model.root.quaternion.identity(); table.add( model.root ); hop = 1; },
+		show( model ) { model.brake( false ); for ( const f of model.flames ) f.visible = false; model.body.position.y = 0; model.body.rotation.set( 0, 0, 0 ); wobble( model, null ); model.root.position.set( 0, 0, 0 ); model.root.quaternion.identity(); table.add( model.root ); hop = 1; },
 		render( renderer, model, dt, still ) {
 
 			const wide = innerWidth > 760, w = innerWidth, h = innerHeight;

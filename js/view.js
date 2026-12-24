@@ -28,6 +28,19 @@ function depth( points, { root, body }, car, onBody ) {
 
 }
 
+// Tilt the loose load: the first group is the foot, the others wobble on top of it. null = at rest
+export function wobble( model, o ) {
+
+	model.load.forEach( ( g, i ) => {
+
+		const k = g.userData.sway, a = o ? i ? o.scoop : o.cone : [ 0, 0 ], q = ! i && o ? o.squash * k : 0;
+		g.rotation.set( a[ 0 ] * k, 0, a[ 1 ] * k );
+		if ( ! i ) g.scale.set( 1 - q * 0.5, 1 + q, 1 - q * 0.5 );
+
+	} );
+
+}
+
 // Fit the model between two physics steps (t = 0..1). Returns position and heading
 export function pose( car, model, springs, dt, t, snap ) {
 
@@ -49,6 +62,7 @@ export function pose( car, model, springs, dt, t, snap ) {
 	const b = model.body;
 	b.rotation.set( springs.pitch, 0, springs.roll );
 	b.position.y = springs.y;
+	wobble( model, springs.load );
 
 	// Nothing may dip into the road: the ball sinks in a little in hollows, the tilt lags behind
 	// at kinks, and the springs let nose and tail dive. Up at once, back down gently. Display

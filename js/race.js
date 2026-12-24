@@ -5,6 +5,7 @@ import { setupValues, Suspension } from './setup.js';
 import { VEHICLES } from './cars.js';
 import { Style } from './style.js';
 import { drive } from './driver.js';
+import { Loot } from './loot.js';
 
 export const LAPS = 3;         // laps on circuits
 const COUNTDOWN = 3;           // seconds
@@ -17,7 +18,8 @@ export class Race {
 	constructor( track, entries, on = () => {} ) {
 
 		this.track = track; this.on = on;
-		this.goal = track.open ? track.finishS - track.startS : track.length * LAPS;
+		this.loot = new Loot( track );
+		this.goal = track.open ? track.finishS - track.startS : track.length * ( this.laps = track.def.laps || LAPS );
 		this.wait = COUNTDOWN; this.time = 0; this.finished = 0;
 		this.racers = entries.map( ( { vehicle, human }, i ) => {
 
@@ -28,12 +30,16 @@ export class Race {
 				progress: GRID[ i ][ 0 ], lap: 1, time: 0, done: false, place: 0, stuck: 0,
 				courage: 8.5 + Math.random() * 2, own: GRID[ i ][ 1 ] * 0.8, shift: 0,
 			};
+			this.choose( r );
 			r.style = new Style( ( kind, d ) => this.on( 'style', r, { kind, d } ) );
 			return r;
 
 		} );
 
 	}
+
+	// Computer drivers pick their way at random, anew every lap
+	choose( r ) { r.car.route = this.track.branches.map( () => Math.random() < 0.5 ); }
 
 	// Who is ahead? Arrival order counts at the finish, distance driven before that
 	order() { return [ ...this.racers ].sort( ( a, b ) => ( a.place || 9 ) - ( b.place || 9 ) || b.progress - a.progress ); }
@@ -52,6 +58,7 @@ export class Race {
 		}
 
 		this.time += STEP;
+		this.loot.tick( STEP );
 		for ( const r of this.racers ) this.move( r );
 		for ( let a = 0; a < 4; a ++ ) for ( let b = a + 1; b < this.racers.length; b ++ ) this.bump( this.racers[ a ], this.racers[ b ] );
 
@@ -67,10 +74,11 @@ export class Race {
 		r.springs.step( car, STEP );
 		if ( car.event === 'respawn' ) r.springs.reset();
 
-		let d = car.where.s - from;
+		let d = track.progress( car.where.s ) - track.progress( from );
 		if ( ! track.open && Math.abs( d ) > track.length / 2 ) d -= Math.sign( d ) * track.length;
 		r.progress += d;
 		if ( r.done ) return;
+		this.loot.collect( car, r.style );
 		if ( r.progress > 0 ) r.style.step( car, r.progress, STEP );
 		if ( r.progress >= this.goal ) {
 
@@ -80,6 +88,8 @@ export class Race {
 		} else if ( ! track.open && r.progress >= r.lap * track.length ) {
 
 			r.lap ++;
+			car.empty();
+			this.choose( r );
 			r.style.traps.clear(); r.style.placeBest.clear();
 			this.on( 'lap', r );
 

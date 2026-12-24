@@ -6,6 +6,8 @@
 | [Three.js](https://threejs.org) 0.185.1 | MIT | `vendor/three` |
 | [crashcat](https://github.com/isaac-mason/crashcat) 0.0.3, © 2026 Isaac Mason | MIT | `vendor/crashcat` |
 | mathcat 0.0.11, Isaac Mason | MIT | `vendor/mathcat` |
+| Course of the Nürburgring, © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) | ODbL 1.0 | Corner list `gruenehoelle` in `js/track.js`, simplified and distorted; it stays under the ODbL |
+| EU-DEM v1.1, © European Union, Copernicus Land Monitoring Service, via [Open Topo Data](https://www.opentopodata.org) | free with attribution | Heights of `gruenehoelle`, smoothed |
 | Pixelify Sans | SIL Open Font License 1.1 | `vendor/fonts` |
 
 The license texts are in the respective folders. The following applies to Starter Kit Racing:

@@ -26,6 +26,7 @@ export class Input {
 
 		this.on = on;
 		this.down = new Set();
+		this.pad = null;   // the gamepad, while it and not the keyboard is steering
 		this.padName = '';
 		this.padHeld = {};
 		addEventListener( 'keydown', ( e ) => {
@@ -33,7 +34,7 @@ export class Input {
 			if ( e.ctrlKey || e.metaKey || e.altKey ) return;
 			if ( this.menu ) {
 
-				const go = { ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', KeyN: 'night', Enter: 'ok', Space: 'ok', Escape: 'back', Backspace: 'back' }[ e.code ];
+				const go = { ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', KeyN: 'night', KeyR: 'rain', KeyB: 'badges', Enter: 'ok', Space: 'ok', Escape: 'back', Backspace: 'back' }[ e.code ];
 				if ( ! go || ( go === 'ok' && e.target.tagName === 'BUTTON' ) ) return;   // button selected with Tab
 				e.preventDefault();
 				on.nav( go );
@@ -58,7 +59,7 @@ export class Input {
 
 	}
 
-	// Menu control with the gamepad: d-pad or stick, A = continue, B = back, X = controls or day/night, Y = multiplayer
+	// Menu control with the gamepad: d-pad or stick, A = continue, B = back, X = controls or day/night, Y = multiplayer, LB = badges or rain
 	pollMenu() {
 
 		let pads = [];
@@ -68,7 +69,7 @@ export class Input {
 		usePad( this.padName );
 		if ( ! pad ) return;
 		const b = ( i ) => ( pad.buttons[ i ]?.value || 0 ) > 0.5, [ ax = 0, ay = 0 ] = pad.axes;
-		const now = { left: b( 14 ) || ax < - 0.6, right: b( 15 ) || ax > 0.6, up: b( 12 ) || ay < - 0.6, down: b( 13 ) || ay > 0.6, ok: b( 0 ) || b( 9 ), back: b( 1 ) || b( 8 ), help: b( 2 ), versus: b( 3 ) };
+		const now = { left: b( 14 ) || ax < - 0.6, right: b( 15 ) || ax > 0.6, up: b( 12 ) || ay < - 0.6, down: b( 13 ) || ay > 0.6, ok: b( 0 ) || b( 9 ), back: b( 1 ) || b( 8 ), help: b( 2 ), versus: b( 3 ), badges: b( 4 ) };
 		for ( const [ k, v ] of Object.entries( now ) ) {
 
 			if ( v && ! this.navHeld?.[ k ] ) this.on.nav( k );
@@ -91,6 +92,7 @@ export class Input {
 	poll() {
 
 		let { x, z, nitro } = this.keys();
+		if ( x || z || nitro ) this.padOn = false;
 		let pads = [];
 		try { pads = navigator.getGamepads(); } catch { /* blocked in frames */ }
 		const pad = [ ...pads ].find( ( p ) => p && p.connected );
@@ -103,6 +105,7 @@ export class Input {
 			if ( c.x !== null ) x = c.x;
 			if ( c.z !== null ) { z = c.z; this.on.start(); }
 			if ( c.nitro ) { nitro = true; this.on.start(); }
+			if ( c.x !== null || c.z !== null || c.nitro ) this.padOn = true;
 			for ( const [ i, act ] of [ [ 3, 'reset' ], [ 9, 'restart' ], [ 8, 'openMenu' ], [ 4, 'toggleGhost' ] ] ) {
 
 				if ( b( i ) && ! this.padHeld[ i ] ) this.on[ act ]();
@@ -112,6 +115,7 @@ export class Input {
 
 		}
 
+		this.pad = pad && this.padOn ? pad : null;
 		return { x, z, nitro };
 
 	}

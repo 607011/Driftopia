@@ -6,6 +6,7 @@
 
 - `npm start`: local server at http://localhost:8000 (modules do not load via `file://`)
 - `npm install && npm test`: a test driver drives every vehicle on every track, without a browser. Run after every change to tracks, physics or driving values. Individual tracks only: `npm test -- pikespeak eisgipfel`.
+- `node tools/osm2track.mjs [scale] [height in m] [curves]`: fetches the Nordschleife from OpenStreetMap with heights and turns it into the corner list of `gruenehoelle` (`6 75 2.4`; T13 smoothed by hand, heights levelled at the forks, otherwise there is a step between the two roads).
 - `node tools/gpx2track.mjs file.gpx [scale] [height in m] [curves]`: turns a GPX track into a corner list for `js/track.js` (Pikes Peak: `5 300 1.6`, with start and finish then extended by hand).
 
 ## Structure
@@ -14,20 +15,24 @@
 |---|---|
 | `js/track.js` | Track data (`TRACKS`) and geometry, without Three.js and without physics |
 | `js/car.js` | Driving physics: a rolling ball, fixed step of 1/60 s |
-| `js/setup.js` | Base values (`TUNING`), presets, garage sliders, visible suspension |
+| `js/setup.js` | Base values (`TUNING`), presets, garage sliders, visible suspension, wobbling load on the roof (`WOBBLE`, parts made with `loose` in `cars.js`) |
 | `js/cars.js` | Vehicles: driving values, sound, medal factor, bodywork, brake lights |
 | `js/style.js` | Sugar points: drifts, jumps, speed rush, speed cameras, combo, penalties |
 | `js/world.js` | Visible world: track, terrain, landscape, speed cameras, particles |
 | `js/night.js` | Night drive (prototype, single player, tracks with `night: true`): moonlight, headlights, glowing parts; values in `NIGHT`, also via `game.NIGHT` in the console |
+| `js/rain.js` | Rain (prototype, single player, tracks with `rain: true`, goes with the night): sky, drops, wet road, spray; values in `RAIN`. Its effect on the car is `WET` in `setup.js`, switched on with `car.wet`; medal times are scaled by `wetPar` in `cars.js` |
 | `js/garage.js` | Turntable on the start screen |
 | `js/sound.js` | All sounds, fully synthetic |
 | `js/view.js` | The car on screen: pose, marks, chase camera; for single player and multiplayer |
 | `js/photo.js` | Speed camera photo: taking and showing it; for single player and, one per pane, multiplayer |
 | `js/album.js` | Photo gallery on the start screen: the latest 12 per vehicle, in `photos.<vehicle>` in the browser's storage |
+| `js/loot.js` | Coins and power-ups: rules (values in `LOOT`) and models; for single player and multiplayer |
+| `js/badges.js` | Badges: rules (`Badges`, without a page), announcement and display case (`BadgeCase`); single player only |
 | `js/driver.js` | Computer driver, also used as the test driver |
 | `js/race.js` | Multiplayer race without graphics: grid, bumping, placing |
 | `js/versus.js` | Multiplayer: joining, split screen, display |
 | `js/input.js` | Keyboard and gamepad, for racing and menus |
+| `js/rumble.js` | Gamepad rumble on kerbs and edge strips (`vibrationActuator`), values in `RUMBLE`; the zones have to match the road drawn in `world.js` |
 | `js/pads.js` | Gamepad button names by make (Xbox, PlayStation, Nintendo); `data-key` puts a badge on a button, `data-name` fills in a name in text |
 | `js/main.js` | Loop, camera, timing, ghost, garage, start screen, speed camera photo |
 | `vendor/` | Libraries and font, unmodified. Do not load anything from third-party servers. |
@@ -36,7 +41,11 @@
 
 `corners: [x, z, radius, height]` are corner points that get rounded with the radius. Circuits close by themselves, `open: true` makes a hill climb. `leg i` is the straight before corner i, `at` (0 to 1) the position on it. This is how `features` (ramp, hill, dip), `widths`, `chicanes`, `splits`, `traps`, `bridge`, `arenas` (donut areas with rocks, inner and outer radius), `start` and `finish` are placed. The terrain hugs the road automatically. With `mountain.follow` the mountain follows a long track, otherwise it is a truncated cone around the centre (x = 0).
 
+For the desert rally (`karamellduenen`): a `hill` with `count` and `spacing` is a row of humps, `heights` sets extra heights in the middle of a straight, `garage` is the car park spiral with run-up (its levels need at least 5.5 m between them), `sand` is the loose surface, `desert` the look. In the spiral a drift is credited every `STYLE.driftSpiral` seconds, otherwise one endless drift would be worth more than the rest of the lap.
+
 If the course of a track changes, increase `rev`: best times and ghosts are then void.
+
+**Forks** (`gruenehoelle`): `branches` are alternative roads with their own corners. `buildTrack` appends their samples to those of the main course; their `s` starts at `FAR` (100000) times their number. All track functions understand both, but never calculate with `s` directly: `track.progress( s )` is the position on the main course (laps, placing), `track.ahead( s, d, route )` the point d metres further on along the chosen way. At the forks both roads overlap, `locate` switches to the one the car is on, `gap` on a sample opens the rail, `noses` are the crash cushions. Put forks on straight stretches, otherwise cars slide into the wrong road.
 
 ## Pitfalls
 
@@ -46,8 +55,9 @@ If the course of a track changes, increase `rev`: best times and ghosts are then
 - **`maxAngularVelocity`** must stay high, otherwise the car tops out at just over 200 km/h.
 - **Multiplayer:** Every car has its own physics world and its own driving values (`car.tuning`). Cars only push each other via `Race.bump` and `car.nudge`. `TUNING` applies to single player only.
 - **`track.locate`** with a `hint` only searches nearby, so that hairpins do not make you jump to the neighbouring lane, nor bridges to the other level. When moving the car, use `track.indexAt( s )` as the `hint`.
-- **Storage keys** (`recordKey` in `main.js`): track, `rev`, vehicle, setup, `.night` for night drives. The buggy and the "Stock" setup deliberately have no suffix. Do not rename them, or players will lose their best times.
+- **Storage keys** (`recordKey` in `main.js`): track, `rev`, vehicle, setup, `.night` for night drives, then `.rain` for rain. The buggy and the "Stock" setup deliberately have no suffix. Do not rename them, or players will lose their best times.
 - **German IDs:** Track, vehicle and preset IDs (`zuckerschleife`, `eiswagen`, `eigen` and so on) are part of the storage keys and therefore stay as they are. Only their display names are in English.
+- **Badges:** ids are part of the storage (`badges`), never rename them. The rules see every physics step via `badges.step`, reasons for a badge that `style.js` does not know are measured there. Custom setups only earn badges with `any: true`. A new badge needs proof that it can be won: extend `runs` in the test drive.
 - **`zuckerpiste.`** in front of all storage keys is the game's old working title. Leave it, or best times will be gone.
 - **Sound** only starts after a click or key press; a gamepad does not count for browsers.
 - Display: 1 m/s equals 9 "km/h".
@@ -55,7 +65,7 @@ If the course of a track changes, increase `rev`: best times and ghosts are then
 ## Style
 
 - In-game text in English, informal and playful.
-- Riotously colourful candy world, coarse pixels, flat shading. Exception: tracks with `nature: true` (Pikes Peak) have natural colours (`NATURE`) and landscape (`buildWilderness`) in `js/world.js`. Models, textures and sounds are created in code, no asset files.
+- Riotously colourful candy world, coarse pixels, flat shading. Tracks with `desert: true` get the caramel desert (`DESERT`, `buildDesert`). Exception: tracks with `nature: true` (Pikes Peak) have natural colours (`NATURE`, with `forest: true` `FOREST` and `buildForest`) and landscape (`buildWilderness`) in `js/world.js`. Models, textures and sounds are created in code, no asset files.
 - Code: tabs and spaces inside parentheses as in Three.js, comments in English and concise.
 
 ## Ideas for later

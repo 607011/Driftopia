@@ -1,6 +1,8 @@
 // Sugar points: rewards drifts, jumps, high speed and speed camera photos.
 // Every reward raises the combo factor and tops up a little nitro.
 
+import { LOOT, POWERS } from './loot.js';
+
 export const STYLE = {
 	minAir: 0.45,       // seconds of air time from which a jump counts
 	driftSlip: 0.38,    // slip angle in radians from which it is a drift
@@ -9,6 +11,7 @@ export const STYLE = {
 	driftMin: 1.5,      // seconds from which it counts; every corner has shorter slides
 	driftCombo: 2.5,    // seconds from which it also raises the combo
 	driftPoints: 50,    // points = driftPoints * seconds²
+	driftSpiral: 5,     // in the car park spiral a drift is credited after so many seconds and starts afresh
 	driftNitro: 2,      // factor if the whole drift runs on nitro; otherwise proportional
 	driftAngle: 80,     // degrees (90 = fully sideways) from which the angle earns extra:
 	driftDouble: 10,    // points double for every so many additional degrees
@@ -41,7 +44,7 @@ export class Style {
 	// on( kind, data ): 'award' | 'drift' | 'driftSecond' | 'rush' | 'rushEnd' | 'trap' | 'lost' | 'cost' | 'scrape' | 'donut' | 'donutEnd'
 	constructor( on ) { this.on = on; this.reset(); }
 
-	reset() { Object.assign( this, { points: 0, combo: 1, timer: 0, rush: 0, rushPoints: 0, rushTop: 0, best: - Infinity, traps: new Set(), takeoff: null, drift: 0, driftBoost: 0, driftWide: 0, driftTop: 0, gap: 0, scrape: 0, scraped: 0, clean: 0, shock: 0, impact: null, spin: 0, donuts: 0, donutSum: 0, orbit: 0, orbitSlide: 0, orbitWide: 0, orbitHot: 0, spinPath: 0, spinHot: 0, whirl: 0, angle: 0, spinGap: 0, place: null, placeBest: new Map(), donutClock: STYLE.donutTime, lastYaw: null } ); }
+	reset() { Object.assign( this, { points: 0, combo: 1, timer: 0, rush: 0, rushPoints: 0, rushTop: 0, best: - Infinity, traps: new Set(), takeoff: null, drift: 0, driftBoost: 0, driftWide: 0, driftTop: 0, gap: 0, scrape: 0, scraped: 0, clean: 0, shock: 0, impact: null, spin: 0, donuts: 0, donutSum: 0, orbit: 0, orbitSlide: 0, orbitWide: 0, orbitHot: 0, spinPath: 0, spinHot: 0, whirl: 0, angle: 0, spinGap: 0, place: null, placeBest: new Map(), donutClock: STYLE.donutTime, lastYaw: null, sliding: false } ); }
 
 	award( name, base, nitro, car, detail, chain = true ) {
 
@@ -52,6 +55,16 @@ export class Style {
 		if ( ! chain ) return;
 		this.combo = Math.min( STYLE.comboMax, this.combo + 1 );
 		this.timer = STYLE.comboTime;
+
+	}
+
+	// Coins and power-ups (loot.js). Coins keep a combo alive but do not raise it
+	loot( kind, car ) {
+
+		if ( kind !== 'coin' ) { this.award( POWERS[ kind ], 200, 0, car, { nitro: 'Go, go, go!', rocket: `${ LOOT.rocketTime } s of thrust`, magnet: 'Coins come flying' }[ kind ] ); this.on( 'power', { kind } ); return; }
+		this.points += LOOT.coinPoints * this.combo;
+		if ( this.combo > 1 ) this.timer = Math.max( this.timer, STYLE.comboTime * 0.5 );
+		this.on( 'coin', { coins: car.coins } );
 
 	}
 
@@ -219,6 +232,7 @@ export class Style {
 
 		const ratio = car.speed * KMH / car.tuning.topSpeed, fresh = progress > this.best;
 		if ( car.event ) this.lastYaw = null;
+		this.sliding = false;
 		if ( car.event === 'fall' ) { this.lose(); this.pay( 'You fell off!', this.points * STYLE.fallCost, 'Recovery costs' ); return; }
 		if ( car.event === 'respawn' ) { this.lose(); return; }
 		const scraping = this.contact( car, dt );
@@ -243,7 +257,9 @@ export class Style {
 		// Only credited when it ends: crash before that and you get nothing.
 		// Rolling backwards or driving in reverse is not a drift.
 		const wide = car.sideways, across = Math.abs( car.skid ) > STYLE.driftSlip && ( wide < Math.PI / 2 || car.throttle >= 0 );
-		const sliding = ! scraping && ! this.donuts && car.grounded && car.where.road && fresh && car.speed > STYLE.driftSpeed && across;
+		const G = car.track.garage, full = G && this.drift >= STYLE.driftSpiral && car.where.s > G.s0 && car.where.s < G.s1;
+		this.sliding = ! scraping && ! this.donuts && car.grounded && car.where.road && fresh && car.speed > STYLE.driftSpeed && across;   // also for badges.js
+		const sliding = this.sliding && ! full;
 		if ( sliding ) {
 
 			const before = Math.floor( this.drift );
@@ -288,7 +304,7 @@ export class Style {
 
 			this.traps.add( i );
 			const kmh = Math.round( car.speed * KMH );
-			this.on( 'trap', { i, kmh } );
+			this.on( 'trap', { i, kmh, back: car.throttle < 0 && car.sideways > 2.6 } );   // back: in reverse gear, not just spinning
 			if ( ratio > 0.7 ) this.award( 'Flashed!', 100 + Math.max( 0, ratio - 0.8 ) * 1000, 0.08, car, `${ kmh } km/h` );
 
 		}

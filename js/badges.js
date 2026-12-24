@@ -1,0 +1,213 @@
+// Badges for special feats, single player only. Each one is won once per player and is
+// kept with vehicle and date. The rules (Badges) know no page, so that the test driver
+// can check them; BadgeCase shows the announcement and the display case.
+import { STEP } from './car.js';
+import { FAR } from './track.js';
+import { STYLE } from './style.js';
+
+const TONES = { air: '#3ad8ff', drift: '#ff3fa4', reverse: '#a8f03a', donut: '#ff9a3c', speed: '#ff5a6e', clean: '#fff6fb', ring: '#5fce5a', silly: '#c79bff' };
+
+// mark: text on the medal. any: also with a custom setup. secret: hint only once won
+// The ids are stored in the browser: never rename them.
+export const BADGES = [
+	{ id: 'air1', tone: 'air', mark: '1 s', name: 'Lift-Off', hint: 'Fly for 1 second' },
+	{ id: 'air2', tone: 'air', mark: '2 s', name: 'Frequent Flyer', hint: 'Fly for 2 seconds' },
+	{ id: 'air3', tone: 'air', mark: '3 s', name: 'Cabin Crew', hint: 'Fly for 3 seconds. Save your nitro for the ski jump' },
+	{ id: 'air5', tone: 'air', mark: '5 s', name: 'Sugar Orbit', hint: 'Fly for 5 seconds. Gravity? There is a slider for that in the garage', any: true },
+	{ id: 'drift1', tone: 'drift', mark: '1 s', name: 'Little Slip', hint: 'Drift for 1 second' },
+	{ id: 'drift2', tone: 'drift', mark: '2 s', name: 'Sideways', hint: 'Drift for 2 seconds' },
+	{ id: 'drift5', tone: 'drift', mark: '5 s', name: 'Smooth Caramel', hint: 'Drift for 5 seconds' },
+	{ id: 'drift10', tone: 'drift', mark: '10 s', name: 'Eternal Slide', hint: 'Drift for 10 seconds without a break' },
+	{ id: 'revlap', tone: 'reverse', mark: 'R', name: 'Rear View', hint: 'A whole lap in reverse gear. Turn round before the line' },
+	{ id: 'revhill', tone: 'reverse', mark: 'R↑', name: 'Tail First', hint: 'A whole hill climb in reverse gear' },
+	{ id: 'donut3', tone: 'donut', mark: '×3', name: 'Baker\'s Boy', hint: '3 donuts in a row' },
+	{ id: 'donut5', tone: 'donut', mark: '×5', name: 'Baker', hint: '5 donuts in a row' },
+	{ id: 'donut10', tone: 'donut', mark: '×10', name: 'Donut Factory', hint: '10 donuts in a row' },
+	{ id: 'donutrock', tone: 'donut', mark: '◎', name: 'Rock Hugger', hint: 'A razor-sharp donut around the rock' },
+	{ id: 'donuthot', tone: 'donut', mark: 'N₂O', name: 'Deep-Fried', hint: 'A whole donut on nitro' },
+	{ id: 'speed300', tone: 'speed', mark: '300', name: 'Sugar Rush', hint: 'Reach 300 km/h' },
+	{ id: 'speed400', tone: 'speed', mark: '400', name: 'Tooth Rattler', hint: 'Reach 400 km/h' },
+	{ id: 'speed450', tone: 'speed', mark: '450', name: 'Melting Point', hint: 'Reach 450 km/h. Coins make you faster' },
+	{ id: 'nitrostart', tone: 'speed', mark: 'N₂↑', name: 'Shaken, Then Stirred', hint: 'Cross the start line on nitro' },
+	{ id: 'nitrofinish', tone: 'speed', mark: 'N₂!', name: 'Photo Finish', hint: 'Cross the finish line on nitro' },
+	{ id: 'busflash', tone: 'speed', mark: 'BUS', name: 'Express Service', hint: 'Get fined by a speed camera in the Citrus Bus' },
+	{ id: 'clean', tone: 'clean', mark: '✓', name: 'Spotless', hint: 'A lap or climb without touching a rail or block' },
+	{ id: 'nobrake', tone: 'clean', mark: 'GO', name: 'Brakes? What Brakes?', hint: 'A lap or climb without braking' },
+	{ id: 'peak', tone: 'clean', mark: '▲', name: 'Head for Heights', hint: 'Climb Pikes Peak without falling off' },
+	{ id: 'coins', tone: 'ring', mark: '¢', name: 'Piggy Bank', hint: 'Every coin of the Green Hell in one lap' },
+	{ id: 'forks', tone: 'ring', mark: 'Y', name: 'Pathfinder', hint: 'Drive all three side roads of the Green Hell' },
+	{ id: 'karussell', tone: 'ring', mark: '↻', name: 'Merry-Go-Round', hint: 'Drift all the way round the Karussell' },
+	{ id: 'revflash', tone: 'silly', mark: 'R*', name: 'Wrong Profile', hint: 'Get flashed by a speed camera in reverse gear', any: true },
+	{ id: 'fines', tone: 'silly', mark: '100', name: 'Lollipop Debt', hint: '100 lollipops in fines', any: true, secret: true },
+	{ id: 'falls', tone: 'silly', mark: '×10', name: 'Gravity Tester', hint: 'Fell off 10 times', any: true, secret: true },
+	{ id: 'nightbus', tone: 'silly', mark: 'N1', name: 'Night Bus', hint: 'Up Ice Peak by night in the Citrus Bus', any: true, secret: true },
+	{ id: 'slowphoto', tone: 'silly', mark: '<50', name: 'Say Cheese', hint: 'Speed camera photo at less than 50 km/h', any: true, secret: true },
+];
+
+const CURVE = [ 2010, 2034 ];   // the Karussell itself, m along the Green Hell
+
+export class Badges {
+
+	// store: get( key ) and set( key, value ). on( badge ) is called for every new one
+	constructor( store, on = () => {} ) {
+
+		Object.assign( this, { store, on, got: {}, count: { fines: 0, falls: 0, forks: [] } } );
+		try {
+
+			const d = JSON.parse( store.get( 'badges' ) );
+			if ( d?.got ) this.got = d.got;
+			for ( const k of [ 'fines', 'falls' ] ) if ( isFinite( d?.count?.[ k ] ) ) this.count[ k ] = d.count[ k ];
+			if ( Array.isArray( d?.count?.forks ) ) this.count.forks = d.count.forks;
+
+		} catch { /* start afresh */ }
+
+		this.reset();
+
+	}
+
+	save() { this.store.set( 'badges', JSON.stringify( { got: this.got, count: this.count } ) ); }
+
+	// ctx: { vehicle, custom, track, night }, set by main.js
+	win( id ) {
+
+		const b = BADGES.find( ( q ) => q.id === id );
+		if ( this.got[ id ] || ( this.ctx?.custom && ! b.any ) ) return;
+		this.got[ id ] = { vehicle: this.ctx?.vehicle, time: Date.now() };
+		this.save();
+		this.on( b );
+
+	}
+
+	reset() { this.drift = this.gap = 0; this.newLap(); }
+	newLap() { Object.assign( this, { touched: false, braked: false, forward: false, fell: false, round: null } ); }
+
+	// Every physics step of a timed run, after style.step
+	step( car, input, style ) {
+
+		const { track } = car, s = car.where.s, kmh = car.speed * 9;
+
+		if ( car.landed && car.where.road && ! car.falling ) for ( const t of [ 1, 2, 3, 5 ] ) if ( car.landed >= t ) this.win( 'air' + t );
+
+		// Counted here and not in style.js, which credits a drift in the spiral every few seconds
+		if ( style.sliding ) { this.drift += STEP; this.gap = 0; for ( const t of [ 1, 2, 5, 10 ] ) if ( this.drift >= t ) this.win( 'drift' + t ); }
+		else if ( this.drift && ( this.gap += STEP ) > STYLE.driftGrace ) this.drift = 0;
+
+		if ( car.where.road && ! car.falling ) for ( const v of [ 300, 400, 450 ] ) if ( kmh >= v ) this.win( 'speed' + v );
+
+		const t = car.touching;
+		if ( t.rail || t.block || t.rock ) this.touched = true;
+		if ( input.z < 0 ) this.braked = true;
+		// Reverse gear only: no throttle, no nitro, no rolling forwards
+		if ( input.z > 0 || car.boost || car.vx * Math.sin( car.yaw ) + car.vz * Math.cos( car.yaw ) > 1 ) this.forward = true;
+		if ( car.event === 'fall' ) { this.fell = true; this.count.falls ++; this.save(); if ( this.count.falls >= 10 ) this.win( 'falls' ); }
+
+		if ( ! track.branches.length ) return;
+		// Only in the middle: at the junctions the roads overlap and the car may count as being on either
+		const n = Math.round( s / FAR ) - 1, B = track.branches[ n ];
+		if ( B && Math.abs( ( s - B.base ) / B.len - 0.5 ) < 0.1 && ! this.count.forks.includes( n ) ) { this.count.forks.push( n ); this.save(); }
+		if ( this.count.forks.length >= track.branches.length ) this.win( 'forks' );
+		this.total ??= new Map();
+		if ( ! this.total.has( track ) ) this.total.set( track, ( track.def.loot || [] ).reduce( ( a, l ) => a + ( l.kind === 'coin' ? l.count || 1 : 0 ), 0 ) );
+		if ( car.coins >= this.total.get( track ) ) this.win( 'coins' );
+		if ( s < CURVE[ 0 ] || s > CURVE[ 1 ] + 20 ) this.round = null;
+		else if ( s <= CURVE[ 1 ] ) this.round = ( this.round ?? s < CURVE[ 0 ] + 3 ) && this.drift > 0;
+		else if ( this.round ) { this.round = false; this.win( 'karussell' ); }
+
+	}
+
+	// From style.js
+	event( kind, d ) {
+
+		if ( kind === 'donut' ) {
+
+			for ( const n of [ 3, 5, 10 ] ) if ( d.n >= n ) this.win( 'donut' + n );
+			if ( d.rock && d.tight >= 2.5 ) this.win( 'donutrock' );
+			if ( d.hot >= 0.95 ) this.win( 'donuthot' );
+
+		} else if ( kind === 'trap' ) {
+
+			if ( d.kmh < 50 ) this.win( 'slowphoto' );
+			if ( d.back ) this.win( 'revflash' );
+
+		}
+
+	}
+
+	fined( fine ) {
+
+		if ( ! fine ) return;
+		this.count.fines += fine; this.save();
+		if ( this.ctx?.vehicle === 'zitrusbus' ) this.win( 'busflash' );
+		if ( this.count.fines >= 100 ) this.win( 'fines' );
+
+	}
+
+	// The clock starts running: only the first line of a run, not every new lap
+	start( car ) { if ( car.boost ) this.win( 'nitrostart' ); }
+
+	// A lap or climb is complete. The tiny practice track only counts for the nitro finish
+	lap( car ) {
+
+		const { track } = car;
+		if ( car.boost ) this.win( 'nitrofinish' );
+		if ( track.def.practice ) return;
+		if ( ! this.touched ) this.win( 'clean' );
+		if ( ! this.braked ) this.win( 'nobrake' );
+		if ( ! this.forward ) this.win( track.open ? 'revhill' : 'revlap' );
+		if ( ! this.fell && this.ctx?.track === 'pikespeak' ) this.win( 'peak' );
+		if ( this.ctx?.track === 'eisgipfel' && this.ctx.night && this.ctx.vehicle === 'zitrusbus' ) this.win( 'nightbus' );
+
+	}
+
+}
+
+const medal = ( b, won ) => `<i class="medal${ won ? ' won' : '' }" style="--tone:${ TONES[ b.tone ] }"><b>${ won || ! b.secret ? b.mark.replace( '<', '&lt;' ) : '?' }</b></i>`;
+const $ = ( id ) => document.getElementById( id );
+
+export class BadgeCase {
+
+	// names: vehicle id -> display name
+	constructor( badges, names ) { Object.assign( this, { badges, names, queue: [], timer: 0 } ); }
+
+	get open() { return ! $( 'badges' ).hidden; }
+
+	// Several at once are announced one after the other
+	announce( b ) { this.queue.push( b ); }
+
+	// Returns the badge that has just appeared, for the fanfare
+	update( dt ) {
+
+		if ( this.timer > 0 ) { if ( ( this.timer -= dt ) < 0.3 ) $( 'badge' ).classList.remove( 'on' ); return null; }
+		const b = this.queue.shift();
+		if ( ! b ) return null;
+		$( 'badge' ).innerHTML = `${ medal( b, true ) }<span><small>New badge</small><strong></strong><span></span></span>`;
+		$( 'badge' ).querySelector( 'strong' ).textContent = b.name;
+		$( 'badge' ).querySelector( 'span span' ).textContent = b.hint;
+		$( 'badge' ).classList.add( 'on' );
+		this.timer = 3.6;
+		return b;
+
+	}
+
+	tally() { return `${ BADGES.filter( ( b ) => this.badges.got[ b.id ] ).length } / ${ BADGES.length }`; }
+
+	show( on ) {
+
+		$( 'badges' ).hidden = ! on;
+		if ( ! on ) return;
+		$( 'badgesum' ).textContent = this.tally();
+		$( 'badgelist' ).innerHTML = BADGES.map( ( b ) => {
+
+			const g = this.badges.got[ b.id ], c = this.badges.count;
+			const so = b.id === 'forks' && c.forks.length ? ` (${ c.forks.length } of 3)` : '';
+			const day = g && new Date( g.time ).toLocaleDateString( 'en-GB' );
+			return `<li class="${ g ? 'won' : '' }">${ medal( b, g ) }<div><strong>${ g || ! b.secret ? b.name : '???' }</strong><span>${ g || ! b.secret ? b.hint + ( g ? '' : so ) : 'A secret. Just fool around' }</span>${ g ? `<small>${ this.names[ g.vehicle ] || 'Unknown car' }, ${ day }</small>` : '' }</div></li>`;
+
+		} ).join( '' );
+		$( 'badgelist' ).scrollTo( 0, 0 );
+
+	}
+
+	scroll( d ) { $( 'badgelist' ).scrollBy( 0, d * 160 ); }
+
+}

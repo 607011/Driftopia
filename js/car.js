@@ -5,12 +5,14 @@ import {
 	registerAll, updateWorld, rigidBody, box, sphere, MotionType, MotionQuality,
 } from 'crashcat';
 import { offset } from './track.js';
-import { TUNING } from './setup.js';
+import { TUNING, WET } from './setup.js';
+import { LOOT } from './loot.js';
 
 const KMH = 92.3;   // displayed km/h per unit of engine power
 
 // All values that shape the driving feel live in setup.js
 export const STEP = 1 / 60;
+const REVERSE = 0.93;   // drive in reverse gear: about 100 km/h on the flat, less would not make it up the mountains
 const R = 0.5;
 const lerp = ( a, b, t ) => a + ( b - a ) * Math.min( 1, t );
 const clamp = ( v, a, b ) => Math.min( b, Math.max( a, v ) );
@@ -68,15 +70,24 @@ export function createPhysics( track, tuning ) {
 	const edge = ( p, side ) => offset( p, side * ( p.h + 0.3 ) );
 	// Side rails: one smooth plate per side that travels along next to the car. Built from
 	// separate pieces, every seam would knock the car sideways.
+	const tall = track.garage ? 14 : 4;   // half the height; nobody flies over them after a long jump
 	const planks = [ - 1, 1 ].map( ( side ) => {
 
-		const body = rigidBody.create( world, { ...fixed, shape: box.create( { halfExtents: [ 0.3, 4, 4 ] } ), position: [ 0, - 500, 0 ], friction: 0, restitution: 0.05 } );
+		const body = rigidBody.create( world, { ...fixed, shape: box.create( { halfExtents: [ 0.3, tall, 4 ] } ), position: [ 0, - 500, 0 ], friction: 0, restitution: 0.05 } );
 		rails.add( body );
 		return { side, body };
 
 	} );
 
 	if ( track.open ) for ( const p of [ S[ 0 ], S[ S.length - 1 ] ] ) barrier( ...edge( p, - 1 ), ...edge( p, 1 ), p.y );
+
+	// Crash cushions in the forks
+	for ( const n of track.noses ) blocks.add( rigidBody.create( world, {
+		...fixed, shape: box.create( { halfExtents: [ 0.7, 1.5, 1 ] } ),
+		position: [ n.x, n.y + 0.8, n.z ], quaternion: [ 0, Math.sin( n.yaw / 2 ), 0, Math.cos( n.yaw / 2 ) ], friction: 0, restitution: 0.2,
+	} ) );
+
+	for ( const n of track.noses ) for ( const a of n.arms ) for ( let i = 1; i < a.length; i ++ ) barrier( a[ i - 1 ][ 0 ], a[ i - 1 ][ 1 ], a[ i ][ 0 ], a[ i ][ 1 ], a[ i ][ 2 ] );
 
 	for ( const b of track.blocks ) blocks.add( rigidBody.create( world, {
 		...fixed, shape: box.create( { halfExtents: [ b.w / 2, 1.3, 0.6 ] } ),
@@ -107,7 +118,7 @@ export function createPhysics( track, tuning ) {
 
 	};
 
-	return { world, ball, floor, planks, touching, listener: { onContactAdded: note, onContactPersisted: note } };
+	return { world, ball, floor, planks, tall, touching, listener: { onContactAdded: note, onContactPersisted: note } };
 
 }
 
@@ -118,10 +129,16 @@ export class Car {
 
 		this.track = track; this.tuning = tuning;
 		this.nitro = 1;   // tank level 0..1
+		this.wet = false;
+		this.empty();
+		this.route = [];   // for computer drivers: which branches to take
 		Object.assign( this, createPhysics( track, tuning ) );
 		this.placeAt( track.startS - 6 );
 
 	}
+
+	// Coins, magnet and rocket only last for one lap, see loot.js
+	empty() { this.coins = this.magnet = this.rocket = 0; }
 
 	// side: offset from the centre line, right is positive
 	placeAt( s, side = 0 ) {
@@ -172,7 +189,7 @@ export class Car {
 
 			const on = Math.abs( g.side ) < g.half + 0.2 && this.track.hasWall( g, side ), d = side * ( g.half + 0.3 ) - g.side;
 			const q = ( g.roadYaw - side * Math.atan( slim ) ) / 2;
-			rigidBody.setTransform( this.world, body, on ? [ x - Math.cos( g.roadYaw ) * d, g.roadY + 3, z + Math.sin( g.roadYaw ) * d ] : [ 0, - 500, 0 ], [ 0, Math.sin( q ), 0, Math.cos( q ) ], false );
+			rigidBody.setTransform( this.world, body, on ? [ x - Math.cos( g.roadYaw ) * d, g.roadY + this.tall - 1, z + Math.sin( g.roadYaw ) * d ] : [ 0, - 500, 0 ], [ 0, Math.sin( q ), 0, Math.cos( q ) ], false );
 
 		}
 
@@ -181,13 +198,16 @@ export class Car {
 	// input: { x: -1..1 (right positive), z: -1..1 (throttle positive), nitro: bool }
 	step( input ) {
 
-		const T = this.tuning, dt = STEP, m = this.ball.motionProperties;
+		const dry = this.tuning, dt = STEP, m = this.ball.motionProperties;
+		const T = this.wet ? { ...dry, grip: dry.grip * WET.grip, brakeForce: dry.brakeForce * WET.brakeForce, steerResponse: dry.steerResponse * WET.steerResponse } : dry;
 
 		// Tuning takes effect immediately. Drive grows with grip so that top speed stays the same.
 		m.angularDamping = T.grip;
 		m.gravityFactor = T.gravity;
 		this.ball.friction = this.floor.friction = T.friction;
-		const top = T.topSpeed / KMH, drive = 100 * ( 0.4 * T.grip + 0.1 ) / 1.7 * ( 1 - 4 * dt ) / ( 1 - T.grip * dt );
+		this.magnet = Math.max( 0, this.magnet - dt );
+		this.rocket = Math.max( 0, this.rocket - dt );
+		const top = T.topSpeed / KMH * ( 1 + Math.min( LOOT.coinMax, this.coins ) * LOOT.coinSpeed ) * ( this.rocket ? LOOT.rocketSpeed : 1 ), drive = 100 * ( 0.4 * T.grip + 0.1 ) / 1.7 * ( 1 - 4 * dt ) / ( 1 - T.grip * dt );
 		this.event = '';
 		this.prev = { x: this.x, y: this.y, z: this.z, yaw: this.yaw };
 		this.steer = input.x;
@@ -205,9 +225,11 @@ export class Car {
 		this.yaw += this.yawRate * dt;
 
 		if ( input.z < 0 && this.throttle > 0.01 ) this.throttle = lerp( this.throttle, 0, dt * ( T.accel + ( T.brake - T.accel ) * - input.z ) );
-		else if ( input.z < 0 ) this.throttle = lerp( this.throttle, input.z / 2, dt * 2 );
-		else this.throttle = lerp( this.throttle, input.z * top * ( this.boost ? T.nitroSpeed : 1 ), dt * T.accel * ( this.boost ? 3 : 1 ) );
-		this.throttle *= 1 - ( this.where.road ? 0.1 : T.offroad ) * dt;   // sluggish off the road
+		// Reverse gear at full strength only once the car stands or rolls backwards. While it still
+		// slides forwards this is part of the brakes and stays gentle.
+		else if ( input.z < 0 ) this.throttle = lerp( this.throttle, input.z * ( this.speed < 3 || this.sideways > 2.6 ? REVERSE : 0.5 ), dt * 2 );
+		else this.throttle = lerp( this.throttle, input.z * top * ( this.boost ? T.nitroSpeed : 1 ), dt * T.accel * ( this.boost || this.rocket ? 3 : 1 ) );
+		this.throttle *= 1 - ( this.where.road ? 0.1 + T.offroad * this.track.looseAt( this.where.s ) : T.offroad ) * dt;   // sluggish off the road
 		this.lag = lerp( this.lag, this.throttle * ( 1 + 0.25 * Math.abs( this.throttle ) ), dt );
 
 		// Drive: angular momentum around the ball's lateral axis

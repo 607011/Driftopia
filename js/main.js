@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { TRACKS, buildTrack } from './track.js';
+import { TRACKS, buildTrack, FAR } from './track.js';
 import { Car, STEP } from './car.js';
 import { TUNING, PRESETS, SLIDERS, setupValues, Suspension } from './setup.js';
 import { buildWorld, Effects, C } from './world.js';
@@ -11,9 +11,13 @@ import { Sound, SOUND } from './sound.js';
 import { Chase, pose, trails } from './view.js';
 import { Album } from './album.js';
 import { Photo } from './photo.js';
+import { Loot, LootView } from './loot.js';
+import { Rumble } from './rumble.js';
+import { Badges, BadgeCase } from './badges.js';
 import { Versus } from './versus.js';
 import { padButton, showKeys } from './pads.js';
 import { Night, NIGHT } from './night.js';
+import { Rain, RAIN } from './rain.js';
 
 const PIXEL_ROWS = 270;   // picture height in coarse pixels; smaller = coarser
 const $ = ( id ) => document.getElementById( id );
@@ -22,10 +26,10 @@ const renderer = new THREE.WebGLRenderer( { antialias: false, canvas: $( 'view' 
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.BasicShadowMap;
 const camera = new THREE.PerspectiveCamera( 60, 1, 0.1, 900 );
-const springs = new Suspension();
+const springs = new Suspension(), rumble = new Rumble();
 const garage = buildGarage();
 let vehicleId, model, ghostCar;
-let trackId, track, car, scene, world, fx, night;
+let trackId, track, car, scene, world, fx, night, rain, loot, lootView, wasAt = '';
 
 let rows = PIXEL_ROWS;
 function resize() {
@@ -48,6 +52,7 @@ const store = {
 	set( k, v ) { try { localStorage.setItem( 'zuckerpiste.' + k, v ); return true; } catch { return false; /* playable without storage */ } },
 };
 const album = new Album( store );
+const badges = new Badges( store, ( b ) => badgeCase.announce( b ) ), badgeCase = new BadgeCase( badges, Object.fromEntries( Object.entries( VEHICLES ).map( ( [ id, v ] ) => [ id, v.name ] ) ) );
 const lap = {};
 let best = Infinity, bestSplits = [];
 const fmt = ( t ) => t === null || ! isFinite( t ) ? '–:––.––' : `${ Math.floor( t / 60 ) }:${ ( t % 60 ).toFixed( 2 ).padStart( 5, '0' ) }`;
@@ -56,12 +61,13 @@ const diff = ( d ) => `${ d < 0 ? '–' : '+' }${ Math.abs( d ).toFixed( 2 ) }`;
 let toastTimer = 0;
 function toast( text, time = 1.6 ) { $( 'toast' ).textContent = text; $( 'toast' ).classList.add( 'on' ); toastTimer = time; }
 
-function resetTimer() { Object.assign( lap, { progress: - 6, n: 0, t: 0, last: null, splits: [], done: false, mixed: false } ); tape = []; style.reset(); hidePhoto(); feedTimer = 0.01; }
+function resetTimer() { Object.assign( lap, { progress: - 6, n: 0, t: 0, last: null, splits: [], done: false, mixed: false } ); tape = []; style.reset(); badges.reset(); hidePhoto(); feedTimer = 0.01; }
 
 function restart() {
 
 	car.placeAt( track.startS - 6 );
 	car.nitro = 1;
+	car.empty(); loot.reset();
 	springs.reset();
 	resetTimer();
 	toastTimer = 0.01;
@@ -79,6 +85,7 @@ function finish() {
 
 	}
 
+	badges.lap( car );
 	saveGhost();
 	const points = savePoints();
 	const record = lap.t < best, medal = setup === 'original' && medalFor( lap.t );
@@ -120,9 +127,10 @@ function timing( from, to ) {
 	}
 
 	if ( lap.progress < lap.n * track.length ) return;
-	if ( lap.n ) finish(); else toast( 'Go!' );
+	if ( lap.n ) finish(); else { badges.start( car ); toast( 'Go!' ); }
 	lap.n ++; lap.t = 0; lap.mixed = false; tape = [];
-	style.newLap();
+	style.newLap(); badges.newLap();
+	car.empty();
 
 }
 
@@ -174,12 +182,15 @@ let setup = 'original';
 // Night drives also have their own. A prototype: only on tracks with night: true
 let dark = store.get( 'night' ) === '1';
 const isNight = ( id ) => dark && !! TRACKS[ id ].night;
-// Key for best time, splits and ghost: track, vehicle, setup, night
-const recordKey = ( kind, id = trackId, tune = setup ) => `${ kind }.${ id }.${ TRACKS[ id ].rev || 1 }${ vehicleId === 'buggy' ? '' : '.' + vehicleId }${ tune === 'original' ? '' : '.' + tune }${ isNight( id ) ? '.night' : '' }`;
+// And so does the rain, on tracks with rain: true. Both go together
+let pouring = store.get( 'rain' ) === '1';
+const isWet = ( id ) => pouring && !! TRACKS[ id ].rain;
+// Key for best time, splits and ghost: track, vehicle, setup, night, rain
+const recordKey = ( kind, id = trackId, tune = setup ) => `${ kind }.${ id }.${ TRACKS[ id ].rev || 1 }${ vehicleId === 'buggy' ? '' : '.' + vehicleId }${ tune === 'original' ? '' : '.' + tune }${ isNight( id ) ? '.night' : '' }${ isWet( id ) ? '.rain' : '' }`;
 const setupKey = () => vehicleId === 'buggy' ? 'setup' : 'setup.' + vehicleId;
 
 const MEDALS = [ 'Gold', 'Silver', 'Bronze' ];
-const medalTimes = ( id ) => TRACKS[ id ].medals.map( ( m ) => Math.round( m * VEHICLES[ vehicleId ].par * 2 ) / 2 );
+const medalTimes = ( id ) => TRACKS[ id ].medals.map( ( m ) => Math.round( m * VEHICLES[ vehicleId ].par * ( isWet( id ) ? VEHICLES[ vehicleId ].wetPar : 1 ) * 2 ) / 2 );
 const medalFor = ( time, id = trackId ) => MEDALS[ medalTimes( id ).findIndex( ( m ) => time <= m ) ];
 
 function loadRecords() {
@@ -262,6 +273,7 @@ function feed( text, sub = '', time = 1.5, size = 1, hot = false, bad = false ) 
 
 const style = new Style( ( kind, d ) => {
 
+	badges.event( kind, d );
 	if ( kind === 'award' ) {
 
 		feed( `${ d.name } +${ thousands( d.gain ) }`, [ d.detail, d.combo > 1 && `Combo ×${ d.combo }`, TUNING.nitroTime && `+${ Math.round( d.nitro * 100 ) }% ${ VEHICLES[ vehicleId ].boost || 'Nitro' }` ].filter( Boolean ).join( '   ' ), 1.7, 1, d.name.startsWith( 'Nitro ' ) );
@@ -283,7 +295,9 @@ const style = new Style( ( kind, d ) => {
 
 		}
 
-	} else if ( kind === 'donut' ) {
+	} else if ( kind === 'coin' ) sound?.coin( d.coins );
+	else if ( kind === 'power' ) sound?.fanfare( 4 );
+	else if ( kind === 'donut' ) {
 
 		feed( `${ d.hot >= 0.5 ? 'Nitro ' : '' }${ d.rock ? 'Rock Donut' : 'Donut' }${ d.n > 1 ? ' ×' + d.n : '!' } +${ thousands( d.gain ) }`, `${ d.tight >= 2.5 ? 'Razor-sharp! ' : d.tight >= 2 ? 'Nice and tight! ' : '' }Radius ${ decimal( d.radius ) } m, tight bonus ×${ decimal( d.tight ) }${ d.hot >= 0.1 ? `, Nitro ×${ decimal( d.boost ) }` : '' }\nDonut clock: ${ Math.ceil( d.clock ) } s left`, 2.2, Math.min( 1.7, 1 + d.n * 0.08 ), true );
 		sound?.fanfare( d.n );
@@ -323,7 +337,8 @@ function takePhoto() {
 
 	night?.flash();
 	const shot = photo.take( renderer, scene, world, photoDue, model.root.position, VEHICLES[ vehicleId ].name, TUNING.topSpeed, [ ghostCar.root ] );
-	album.add( vehicleId, { ...shot, track: track.name + ( night ? ' by night' : '' ) } );
+	album.add( vehicleId, { ...shot, track: track.name + ( night ? ' by night' : '' ) + ( rain ? ' in the rain' : '' ) } );
+	badges.fined( shot.fine );
 	photoDue = null;
 
 }
@@ -384,10 +399,13 @@ function load( id ) {
 	night = isNight( id ) ? new Night( scene, world, model, vehicleId ) : null;
 	fx = new Effects( scene, track );
 	if ( night ) fx.marks.material.color.multiplyScalar( 0.12 );   // marks are unlit and would glow
+	rain = isWet( id ) ? new Rain( scene, world, track, fx, !! night ) : null;
+	car.wet = !! rain;
 	loadRecords();
 	store.set( 'track', id );
+	loot = new Loot( track ); lootView = new LootView( scene, loot ); wasAt = '';
 	resetTimer();
-	toast( track.name + ( night ? '\nby night' : '' ) );
+	toast( track.name + ( night || rain ? '\n' + [ night && 'by night', rain && 'in the rain' ].filter( Boolean ).join( ', ' ) : '' ) );
 	chase.snap = true;
 	fitMap();
 	Object.assign( game, { car, track, id } );
@@ -425,7 +443,7 @@ function showTracks() {
 		const q = ( c ) => b.querySelector( c ), time = parseFloat( store.get( recordKey( 'best', id ) ) ), goals = medalTimes( id );
 		b.setAttribute( 'aria-pressed', String( id === menu.pick ) );
 		q( '.facts' ).textContent = `${ Math.round( tr.open ? tr.finishS - tr.startS : tr.length ).toLocaleString( 'en-GB' ) } m, ${ Math.round( Math.max( ...ys ) - Math.min( ...ys ) ) } m elevation gain`;
-		q( '.rec' ).textContent = time ? `Best time ${ fmt( time ) }${ setup === 'original' && medalFor( time, id ) ? ', ' + medalFor( time, id ) : '' }` : isNight( id ) ? 'No best time by night yet' : 'No best time yet';
+		q( '.rec' ).textContent = time ? `Best time ${ fmt( time ) }${ setup === 'original' && medalFor( time, id ) ? ', ' + medalFor( time, id ) : '' }` : isNight( id ) || isWet( id ) ? `No best time ${ [ isNight( id ) && 'by night', isWet( id ) && 'in the rain' ].filter( Boolean ).join( ', ' ) } yet` : 'No best time yet';
 		q( '.rec' ).dataset.medal = time && setup === 'original' ? medalFor( time, id ) || '' : '';
 		const pts = parseInt( store.get( recordKey( 'points', id ) ) );
 		q( '.pts' ).textContent = pts ? `Points record ${ thousands( pts ) }` : '';
@@ -445,6 +463,18 @@ function showNight() {
 	$( 'nightbtn' ).hidden = menu.page !== 'track' || ! TRACKS[ menu.pick ].night;
 	$( 'nightbtn' ).textContent = dark ? 'Night: on' : 'Night: off';
 	$( 'nightbtn' ).setAttribute( 'aria-pressed', String( dark ) );
+	$( 'rainbtn' ).hidden = menu.page !== 'track' || ! TRACKS[ menu.pick ].rain;
+	$( 'rainbtn' ).textContent = pouring ? 'Rain: on' : 'Rain: off';
+	$( 'rainbtn' ).setAttribute( 'aria-pressed', String( pouring ) );
+
+}
+
+function toggleRain() {
+
+	if ( menu.page !== 'track' || ! TRACKS[ menu.pick ].rain ) return;
+	pouring = ! pouring;
+	store.set( 'rain', pouring ? '1' : '0' );
+	showTracks();
 
 }
 
@@ -459,7 +489,7 @@ function toggleNight() {
 
 function openMenu( page = 'car' ) {
 
-	sound?.scratch( 0 );
+	sound?.scratch( 0 ); sound?.rain( 0 );
 	menu.open = input.menu = true;
 	menu.page = page;
 	document.body.classList.add( 'inmenu' );
@@ -468,6 +498,8 @@ function openMenu( page = 'car' ) {
 	$( 'carpage' ).hidden = page !== 'car';
 	$( 'trackpage' ).hidden = page !== 'track';
 	album.show( - 1 );
+	badgeCase.show( false );
+	$( 'badgecount' ).textContent = badgeCase.tally();
 	$( 'step' ).textContent = page === 'car' ? 'Choose your vehicle' : `Choose your track for: ${ VEHICLES[ vehicleId ].name }`;
 	$( 'go' ).textContent = page === 'car' ? 'Continue' : 'Go!';
 	$( 'back' ).textContent = page === 'car' ? 'Controls' : 'Back';
@@ -516,7 +548,18 @@ function toggleHelp() { $( 'help' ).hidden = ! $( 'help' ).hidden; }
 function nav( dir ) {
 
 	if ( versus.mode ) { versus.act( 'keys', dir ); return; }
+	if ( badgeCase.open ) {
+
+		if ( dir === 'up' || dir === 'left' ) badgeCase.scroll( - 1 );
+		else if ( dir === 'down' || dir === 'right' ) badgeCase.scroll( 1 );
+		else badgeCase.show( false );
+		return;
+
+	}
+
 	if ( dir === 'versus' ) openVersus();
+	else if ( dir === 'badges' ) { if ( menu.page === 'car' ) { $( 'help' ).hidden = true; badgeCase.show( true ); } else toggleRain(); }
+	else if ( dir === 'rain' ) toggleRain();
 	else if ( dir === 'ok' ) goOn();
 	else if ( dir === 'back' ) goBack();
 	else if ( dir === 'night' ) toggleNight();
@@ -537,8 +580,11 @@ press( 'prev', () => showCar( - 1 ) );
 press( 'next', () => showCar( 1 ) );
 press( 'go', goOn );
 press( 'back', () => menu.page === 'car' ? toggleHelp() : goBack() );
+press( 'badgesbtn', () => nav( 'badges' ) );
+press( 'badgesclose', () => badgeCase.show( false ) );
 press( 'versusbtn', openVersus );
 press( 'nightbtn', toggleNight );
+press( 'rainbtn', toggleRain );
 press( 'menubtn', () => openMenu() );
 for ( const b of document.querySelectorAll( '[data-car]' ) ) b.addEventListener( 'click', () => { showCar( cars.indexOf( b.dataset.car ) - cars.indexOf( vehicleId ) ); b.blur(); } );
 for ( const b of document.querySelectorAll( '[data-track]' ) ) b.addEventListener( 'click', () => { menu.pick = b.dataset.track; goOn(); } );
@@ -601,8 +647,12 @@ function draw( dt, t ) {
 	chase.follow( car, at, style, model.flare, dt );
 	showGhost( dt );
 	world.follow( at.x, at.y, at.z );
+	world.update( dt );
 	fx.update( dt );
+	lootView.update( dt );
 	night?.update( car, dt );
+	rain?.update( car, camera, dt );
+	sound?.rain( rain ? 1 : 0 );
 	if ( photoDue ) takePhoto();
 	renderer.render( scene, camera );
 
@@ -613,6 +663,7 @@ function afterStep() {
 	if ( car.event === 'fall' && ! ( lap.n && ! lap.done ) ) toast( 'You fell off!' );
 	if ( car.event === 'respawn' ) { chase.snap = true; springs.reset(); }
 	trails( car, model, fx );
+	rumble.feel( car, model );
 	if ( car.landed ) { sound?.thump( Math.min( 1, car.landed ) ); }
 
 }
@@ -634,8 +685,7 @@ function drawTrack( g, tr, f, width ) {
 	for ( const [ w, color ] of [ [ width + 3, C.night ], [ width, C.white ] ] ) {
 
 		g.beginPath();
-		tr.samples.forEach( ( p ) => g.lineTo( f.x( p.x ), f.y( p.z ) ) );
-		if ( ! tr.open ) g.closePath();
+		tr.sections.forEach( ( [ a, b ], n ) => { for ( let i = a; i < b; i ++ ) { const p = tr.samples[ i ]; g[ i === a ? 'moveTo' : 'lineTo' ]( f.x( p.x ), f.y( p.z ) ); } if ( ! n && ! tr.open ) g.closePath(); } );
 		g.lineWidth = w; g.strokeStyle = color; g.lineJoin = 'round'; g.stroke();
 
 	}
@@ -671,7 +721,11 @@ function altitude( tr, y ) {
 
 function hud( dt, controls = { z: 0 } ) {
 
-	$( 'lap' ).textContent = track.open ? `Altitude ${ altitude( track, Math.max( 0, car.y - 0.5 ) ) } m` : `Lap ${ Math.max( 1, lap.n ) }`;
+	const place = track.placeName( car.where.s );
+	$( 'lap' ).textContent = track.open ? `Altitude ${ altitude( track, Math.max( 0, car.y - 0.5 ) ) } m` : `Lap ${ Math.max( 1, lap.n ) }${ place ? ` · ${ place }` : '' }`;
+	$( 'coins' ).textContent = car.coins ? `${ car.coins } ${ car.coins === 1 ? 'coin' : 'coins' }` : '';
+	$( 'power' ).textContent = [ car.rocket && `Rocket ${ Math.ceil( car.rocket ) }`, car.magnet && `Magnet ${ Math.ceil( car.magnet ) }` ].filter( Boolean ).join( '   ' );
+	if ( place !== wasAt ) { wasAt = place; const B = track.branches[ Math.round( car.where.s / FAR ) - 1 ]; if ( B ) toast( B.name ); }
 	$( 'time' ).textContent = fmt( lap.t );
 	$( 'last' ).textContent = fmt( lap.last );
 	$( 'best' ).textContent = fmt( best );
@@ -681,6 +735,7 @@ function hud( dt, controls = { z: 0 } ) {
 	$( 'comboleft' ).style.width = `${ style.combo > 1 ? Math.min( 1, style.timer / STYLE.comboTime ) * 100 : 0 }%`;
 	if ( feedTimer > 0 && ( feedTimer -= dt ) <= 0 ) $( 'feed' ).classList.remove( 'on' );
 	photo.update( dt );
+	if ( badgeCase.update( dt ) ) sound?.fanfare( 6 );
 	if ( flashTimer > 0 && ( flashTimer -= dt ) <= 0 ) world.flash( flashAt, false );
 	$( 'pedals' ).hidden = ! input.padName;
 	$( 'gas' ).style.height = `${ Math.max( 0, controls.z ) * 100 }%`;
@@ -721,8 +776,17 @@ function tick( controls ) {
 	const s = car.where.s;
 	car.step( lap.done ? { x: controls.x, z: car.speed > 2 ? - 1 : 0 } : controls );   // coast to a stop after the finish
 	springs.step( car, STEP );
-	if ( lap.n && ! lap.done ) style.step( car, lap.progress, STEP );
-	timing( s, car.where.s );
+	loot.tick( STEP );
+	if ( ! lap.done ) loot.collect( car, style );
+	badges.ctx = { vehicle: vehicleId, custom: setup === 'eigen', track: trackId, night: !! night };
+	if ( lap.n && ! lap.done ) {
+
+		style.step( car, lap.progress, STEP );
+		badges.step( car, controls, style );
+
+	}
+
+	timing( track.progress( s ), track.progress( car.where.s ) );
 	record();
 	afterStep();
 
@@ -760,6 +824,7 @@ function frame( now ) {
 	while ( acc >= STEP ) { tick( controls ); acc -= STEP; }
 	draw( dt, acc / STEP );
 	hud( dt, controls );
+	rumble.send( input.pad );
 	sound?.update( dt, car, controls );
 	scrapeTimer -= dt;
 	sound?.scratch( scrapeTimer > 0 ? 0.1 + Math.min( 1, car.speed / 20 ) * 0.4 : 0 );
@@ -767,7 +832,7 @@ function frame( now ) {
 }
 
 // For the console: game.TUNING.steer = 3 takes effect immediately
-const game = window.game = { style, TUNING, SOUND, NIGHT, lap, tick, draw, hud, load, chooseVehicle, openMenu, menu, versus, paused: false };
+const game = window.game = { style, badges, badgeCase, TUNING, SOUND, NIGHT, RAIN, lap, tick, draw, hud, load, chooseVehicle, openMenu, menu, versus, paused: false };
 menu.pick = TRACKS[ store.get( 'track' ) ] ? store.get( 'track' ) : 'eisgipfel';
 chooseVehicle( store.get( 'vehicle' ) );
 openMenu();

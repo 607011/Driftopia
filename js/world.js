@@ -1,7 +1,7 @@
 // Everything visible: track, candy landscape, car, sugar dust.
 // All textures are painted in code as small pixel images.
 import * as THREE from 'three';
-import { offset } from './track.js';
+import { offset, FAR, EDGE } from './track.js';
 
 export const C = {
 	sky: [ '#2fc4ff', '#5fd6ff', '#93e4ff', '#c8efff', '#ffe0f4', '#ffb8e4' ], fog: '#ffb8e4',
@@ -22,7 +22,23 @@ const NATURE = { ...C,
 	mark: '#1b1b1f', dust: [ '#c9b9a0', '#a8957c', '#d8ccb8', '#8f8576' ],
 	layers: [ '#9c7f72', '#a98b7c', '#8c7468', '#b0988a', '#83706a' ], low: [ '#5f8244', '#557a3d' ], middle: [ '#8b8a5c', '#a08d74' ], high: [ '#f6f9fb', '#dfe8ee' ], zones: [ 0.58, 0.76 ],
 };
-const palette = ( track ) => track.def.nature ? NATURE : C;
+
+// Green hell: like NATURE, but lush, damp and a little gloomy
+const FOREST = { ...NATURE,
+	sky: [ '#6f93ab', '#86a6b8', '#9fb9c4', '#b7cacd', '#c6d4cc', '#bccdbb' ], fog: '#b3c7b2',
+	ground: '#3f7a35', groundDark: '#366d2e', road: '#4b4c53', roadDark: '#43444b', roadLight: '#55565d', bounce: '#86a86f',
+	layers: [ '#4d6b3a', '#5a5f45', '#466335', '#6a6650', '#3f5c33' ], low: [ '#3f7a35', '#366d2e' ], middle: [ '#4a8438', '#3d7031' ], high: [ '#568f3c', '#47803a' ], zones: [ 0.35, 0.7 ],
+	dust: [ '#8a8f7a', '#6f7a5a', '#a39a80', '#5f6b4a' ], post: [ '#c8372d', '#f1f2ee' ],
+};
+
+// Candy desert: caramel sand under a hot evening sky
+const DESERT = { ...C,
+	sky: [ '#3f6fe0', '#6f9cf0', '#a8c8f5', '#ffe2b0', '#ffc07a', '#ff9a6a' ], fog: '#ffbd85',
+	ground: '#f6c66f', road: '#b8703a', roadDark: '#a5602f', night: '#4a1f3a',
+	groundDark: '#efb85c', roadLight: '#c98148', bounce: '#ffcf90', cloud: '#ffd9b8', rail: [ '#ff5a3c', '#fff3dc' ], post: [ '#ff5a3c', '#fff3dc' ],
+	mark: '#6b3518', dust: [ '#f6c66f', '#e8a94f', '#fff0c8', '#d98f45' ],
+};
+const palette = ( track ) => track.def.forest ? FOREST : track.def.nature ? NATURE : track.def.desert ? DESERT : C;
 
 function rng( seed ) {
 
@@ -56,11 +72,14 @@ const mat = ( o ) => new THREE.MeshLambertMaterial( { flatShading: true, ...o } 
 // Glows by itself at night (night.js), k = brightness; no effect during the day
 const glow = ( k, o ) => { const m = mat( o ); m.userData.glow = k; return m; };
 
+// Running arrows, in pictures per second: on ramps, corner boards and chicane blocks
+export const RUN = { ramp: 1.4, board: 1.1 };
+
 // Ribbon across the full road width, inset = distance from the edge
-function ribbon( track, from, to, inset, lift, vLen ) {
+export function ribbon( track, from, to, inset, lift, vLen ) {
 
 	const S = track.samples.filter( ( p ) => p.s >= from && p.s <= to );
-	if ( to >= track.length && ! track.open ) S.push( { ...track.samples[ 0 ], s: track.length } );
+	if ( to >= track.length && to < FAR / 2 && ! track.open ) S.push( { ...track.samples[ 0 ], s: track.length } );
 	const pos = [], uv = [], idx = [];
 	S.forEach( ( p, i ) => {
 
@@ -84,6 +103,43 @@ function ribbon( track, from, to, inset, lift, vLen ) {
 
 }
 
+// Next sample in the same section; circuits close, branches end
+function follower( track, i ) {
+
+	const [ a, b ] = track.sections.find( ( [ , e ] ) => i < e );
+	return track.samples[ i + 1 < b ? i + 1 : a || track.open ? - 1 : 0 ];
+
+}
+
+// Edges for tracks with forks: kerbs in corners, a white line elsewhere, nothing in the mouths
+function edges( track ) {
+
+	const pos = [], col = [], tones = Object.fromEntries( Object.entries( { red: '#d23a2e', white: '#eeeeea', dirt: '#6b5234' } ).map( ( [ k, v ] ) => [ k, new THREE.Color( v ) ] ) );
+	track.samples.forEach( ( p, i ) => {
+
+		const q = follower( track, i );
+		if ( ! q ) return;
+		for ( const side of [ - 1, 1 ] ) {
+
+			if ( ! track.hasWall( p, side ) || ! track.hasWall( q, side ) ) continue;
+			const kerb = Math.abs( p.k ) > EDGE.bend, tone = track.looseAt( p.s ) ? tones.dirt : kerb && Math.floor( p.s / 2 ) % 2 ? tones.red : tones.white;
+			const [ m, n ] = kerb ? [ 0, EDGE.kerb ] : EDGE.line, put = ( r, d ) => { const [ x, z ] = offset( r, side * ( r.h - d ) ); return [ x, r.y + 0.035, z ]; };
+			const a = put( p, m ), b = put( p, n ), c = put( q, m ), d = put( q, n );
+			for ( const v of side > 0 ? [ a, c, b, b, c, d ] : [ a, b, c, b, d, c ] ) { pos.push( ...v ); col.push( tone.r, tone.g, tone.b ); }
+
+		}
+
+	} );
+	const g = new THREE.BufferGeometry();
+	g.setAttribute( 'position', new THREE.Float32BufferAttribute( pos, 3 ) );
+	g.setAttribute( 'color', new THREE.Float32BufferAttribute( col, 3 ) );
+	g.computeVertexNormals();
+	const m = new THREE.Mesh( g, mat( { vertexColors: true, side: THREE.DoubleSide } ) );
+	m.receiveShadow = true;
+	return m;
+
+}
+
 // Candy cane rail with cap, inside and outside
 function wall( track, side ) {
 
@@ -98,7 +154,9 @@ function wall( track, side ) {
 	S.forEach( ( p, i ) => {
 
 		if ( ! track.hasWall( p, side ) || ( track.open && i === S.length - 1 ) ) return;
-		const r = ring( p ), q = ring( S[ ( i + 1 ) % S.length ] );
+		const next = follower( track, i );
+		if ( ! next || ( p.gap && ! track.hasWall( next, side ) ) ) return;
+		const r = ring( p ), q = ring( next );
 		const c = Math.floor( p.s / 2 ) % 2 ? a : b;
 		for ( let k = 0; k < 3; k ++ ) {
 
@@ -124,7 +182,7 @@ function skirt( track, side ) {
 
 		const [ x, z ] = offset( p, side * p.h );
 		pos.push( x, p.y, z, x, p.b - 0.8, z );
-		if ( i ) { const a = i * 2 - 2; idx.push( a, a + 1, a + 2, a + 1, a + 3, a + 2 ); }
+		if ( i && S[ i - 1 ].sec === p.sec ) { const a = i * 2 - 2; idx.push( a, a + 1, a + 2, a + 1, a + 3, a + 2 ); }
 
 	} );
 	const g = new THREE.BufferGeometry();
@@ -210,11 +268,11 @@ function buildMountain( track, rnd, box ) {
 
 }
 
-// Elevated road: embankment of cake layers, with the bridge on candy canes in between
-function buildBridge( track, add ) {
+// Collects coloured quads and walls in horizontal cake layers, from the floor upwards
+const FLOOR = - 0.35;
+function cakeMaker( colors ) {
 
-	const { s0, s1 } = track.bridge, FLOOR = - 0.35, LAYER = 1.15, THICK = 0.75;
-	const tones = [ '#e39a4e', C.white, '#ffc36e', C.pink ].map( ( c ) => new THREE.Color( c ) ), pos = [], col = [];
+	const LAYER = 1.15, tones = colors.map( ( c ) => new THREE.Color( c ) ), pos = [], col = [];
 	const quad = ( a, b, c, d, tone ) => { for ( const v of [ a, b, c, c, b, d ] ) { pos.push( ...v ); col.push( tone.r, tone.g, tone.b ); } };
 	// Wall between two points, in horizontal layers
 	const cake = ( [ ax, az ], ay, [ bx, bz ], by ) => {
@@ -228,6 +286,25 @@ function buildBridge( track, add ) {
 
 	};
 
+	const finish = ( add ) => {
+
+		const g = new THREE.BufferGeometry();
+		g.setAttribute( 'position', new THREE.Float32BufferAttribute( pos, 3 ) );
+		g.setAttribute( 'color', new THREE.Float32BufferAttribute( col, 3 ) );
+		g.computeVertexNormals();
+		add( g, mat( { vertexColors: true, side: THREE.DoubleSide } ) );
+
+	};
+
+	return { quad, cake, tones, finish };
+
+}
+
+// Elevated road: embankment of cake layers, with the bridge on candy canes in between
+function buildBridge( track, add ) {
+
+	const { s0, s1 } = track.bridge, THICK = 0.75;
+	const { quad, cake, tones, finish } = cakeMaker( [ '#e39a4e', C.white, '#ffc36e', C.pink ] );
 	const S = track.samples, over = ( s ) => s > s0 && s < s1, rim = ( p, side ) => offset( p, side * ( p.h + 0.55 ) );
 	S.forEach( ( p, i ) => {
 
@@ -247,11 +324,7 @@ function buildBridge( track, add ) {
 
 	} );
 
-	const g = new THREE.BufferGeometry();
-	g.setAttribute( 'position', new THREE.Float32BufferAttribute( pos, 3 ) );
-	g.setAttribute( 'color', new THREE.Float32BufferAttribute( col, 3 ) );
-	g.computeVertexNormals();
-	add( g, mat( { vertexColors: true, side: THREE.DoubleSide } ) );
+	finish( add );
 
 	// Pillars wherever there is no road below
 	const cane = pixels( 8, 8, ( px ) => { px( C.white, 0, 0, 8, 8 ); for ( let i = 0; i < 8; i ++ ) for ( let k = 0; k < 4; k ++ ) px( C.red, ( i + k ) % 8, i ); } );
@@ -266,6 +339,92 @@ function buildBridge( track, add ) {
 		add( new THREE.CylinderGeometry( 0.95, 0.95, 0.4, 8 ), mat( { color: C.yellow } ) ).position.set( x, FLOOR + h - 0.2, z );
 
 	}
+
+}
+
+// Car park: slabs under the spiral and the run-up, pillars, a core with a sign on top.
+// Before it and behind the jump the road lies on an embankment.
+function buildGarage( track, add ) {
+
+	const { s0, s1, x, z, r } = track.garage, S = track.samples, THICK = 0.7;
+	const { quad, cake, tones, finish } = cakeMaker( [ '#d98f45', '#fff3dc', '#8a4b2a', '#ffc36e' ] );
+	const slab = new THREE.Color( '#cfc4dc' ), edge = new THREE.Color( DESERT.yellow );
+	const rim = ( p, side ) => offset( p, side * ( p.h + 0.55 ) ), inside = ( s ) => s >= s0 && s <= s1;
+	S.forEach( ( p, i ) => {
+
+		const q = S[ ( i + 1 ) % S.length ], [ a, b, c, d ] = [ rim( p, - 1 ), rim( q, - 1 ), rim( p, 1 ), rim( q, 1 ) ];
+		if ( inside( p.s ) && inside( q.s ) ) {
+
+			const y = p.b - THICK, v = q.b - THICK;
+			quad( [ a[ 0 ], y, a[ 1 ] ], [ b[ 0 ], v, b[ 1 ] ], [ c[ 0 ], y, c[ 1 ] ], [ d[ 0 ], v, d[ 1 ] ], slab );
+			for ( const [ m, n ] of [ [ a, b ], [ c, d ] ] ) quad( [ m[ 0 ], y, m[ 1 ] ], [ n[ 0 ], v, n[ 1 ] ], [ m[ 0 ], p.b, m[ 1 ] ], [ n[ 0 ], q.b, n[ 1 ] ], edge );
+			return;
+
+		}
+
+		if ( inside( p.s ) !== inside( q.s ) ) {   // end faces; at the jump also the back of the ramp
+
+			const e = inside( p.s ) ? q : p, l = rim( e, - 1 ), m = rim( e, 1 );
+			cake( l, e.b - 0.05, m, e.b - 0.05 );
+			if ( p.y - q.y > 0.5 ) quad( [ a[ 0 ], q.y - 0.8, a[ 1 ] ], [ c[ 0 ], q.y - 0.8, c[ 1 ] ], [ a[ 0 ], p.y, a[ 1 ] ], [ c[ 0 ], p.y, c[ 1 ] ], tones[ 2 ] );
+			return;
+
+		}
+
+		if ( p.b > 0.05 || q.b > 0.05 ) { cake( a, p.b - 0.05, b, q.b - 0.05 ); cake( c, p.b - 0.05, d, q.b - 0.05 ); }
+
+	} );
+	finish( add );
+
+	// Pillars around the spiral and under the run-up, never on a road below
+	const pillar = ( px, pz, top ) => {
+
+		if ( S.some( ( q ) => q.y < top - 3 && Math.hypot( q.x - px, q.z - pz ) < q.h + 1.05 ) ) return;
+		add( new THREE.CylinderGeometry( 0.42, 0.42, top - FLOOR, 8 ), mat( { color: '#fff3dc' } ) ).position.set( px, ( top + FLOOR ) / 2, pz );
+		add( new THREE.CylinderGeometry( 0.7, 0.7, 0.5, 8 ), mat( { color: DESERT.pink } ) ).position.set( px, top, pz );
+
+	};
+
+	const roof = Math.max( ...S.map( ( p ) => p.b ) ), R = r + track.half + 1.25;
+	for ( let i = 0; i < 16; i ++ ) { const a = ( i + 0.5 ) / 16 * Math.PI * 2; pillar( x + Math.cos( a ) * R, z + Math.sin( a ) * R, roof + 1 ); }
+	for ( let s = s1 - 2; s > s0; s -= 13 ) {
+
+		const p = track.at( s );
+		if ( Math.hypot( p.x - x, p.z - z ) < R + 2 ) break;
+		for ( const side of [ - 1, 1 ] ) pillar( ...offset( p, side * ( track.halfAt( s ) - 0.6 ) ), p.b - THICK );
+
+	}
+
+	// Core: chocolate tower, a parking sign on all four sides
+	const core = r - track.half - 1.3, tall = roof + 9;
+	const brick = pixels( 16, 16, ( px ) => { px( '#8a4b2a', 0, 0, 16, 16 ); for ( let y = 0; y < 16; y += 4 ) { px( '#6e391f', 0, y, 16, 1 ); px( '#6e391f', y % 8 ? 4 : 12, y, 1, 4 ); } } );
+	brick.repeat.set( 8, 6 );
+	add( new THREE.CylinderGeometry( core, core, tall, 16 ), mat( { map: brick } ) ).position.set( x, tall / 2 + FLOOR, z );
+	add( new THREE.CylinderGeometry( core + 0.6, core + 0.6, 1.2, 16 ), mat( { color: '#fff3dc' } ) ).position.set( x, tall, z );
+	const sign = pixels( 16, 16, ( px ) => {
+
+		px( DESERT.white, 0, 0, 16, 16 ); px( DESERT.blue, 1, 1, 14, 14 );
+		px( DESERT.white, 5, 3, 2, 10 ); px( DESERT.white, 7, 3, 3, 2 ); px( DESERT.white, 7, 7, 3, 2 ); px( DESERT.white, 10, 4, 2, 4 );
+
+	} );
+	add( new THREE.BoxGeometry( 7, 7, 7 ), mat( { map: sign } ) ).position.set( x, tall + 4.1, z );
+
+}
+
+// Candy desert: dunes, chocolate pyramids, cacti with sugar blossoms, rock candy
+function buildDesert( scatter ) {
+
+	const sand = [ '#f2bb5e', '#e9ab4c', '#f8d083', '#e39a4e' ], bloom = [ C.pink, C.yellow, C.white, C.red ];
+	const tinted = ( geo ) => ( { geo, material: mat( {} ), tint: true } ), plain = ( geo, color ) => ( { geo, material: mat( { color } ) } );
+	const step = ( w, h, y ) => new THREE.BoxGeometry( w, h, w ).translate( 0, y, 0 );
+	scatter( 9, 12, 90, [ plain( step( 20, 4, 2 ), '#6e391f' ), plain( step( 15, 4, 6 ), '#8a4b2a' ), plain( step( 10, 4, 10 ), '#a8623a' ), plain( step( 5, 4, 14 ), '#fff3dc' ) ], sand, [ 0.7, 1.6 ] );
+	scatter( 26, 11, 120, [ tinted( new THREE.IcosahedronGeometry( 11, 2 ).scale( 1.2, 0.42, 0.8 ) ) ], sand, [ 0.7, 2.2 ] );
+	scatter( 60, 4, 40, [ tinted( new THREE.IcosahedronGeometry( 4, 1 ).scale( 1.1, 0.3, 0.8 ) ) ], sand, [ 0.5, 1.3 ] );
+	const bar = ( r, h, px, y ) => new THREE.CylinderGeometry( r, r, h, 7 ).translate( px, y, 0 ), elbow = ( px, y ) => new THREE.CylinderGeometry( 0.36, 0.36, 1.5, 7 ).rotateZ( Math.PI / 2 ).translate( px, y, 0 );
+	const green = [ '#2fbf71', '#38d17e', '#23a862', '#7fdc4a' ], ball = ( r, px, y ) => new THREE.IcosahedronGeometry( r, 1 ).translate( px, y, 0 );
+	scatter( 75, 1.8, 30, [ tinted( bar( 0.6, 5.4, 0, 2.5 ) ), tinted( elbow( - 0.9, 2.2 ) ), tinted( bar( 0.36, 1.9, - 1.6, 3 ) ), tinted( elbow( 0.9, 3 ) ), tinted( bar( 0.36, 1.5, 1.6, 3.6 ) ), plain( ball( 0.62, 0, 5.3 ), C.pink ), plain( ball( 0.42, - 1.6, 4.1 ), C.yellow ), plain( ball( 0.42, 1.6, 4.5 ), C.white ) ], green, [ 0.7, 1.4 ], 0.06 );
+	scatter( 80, 1, 25, [ tinted( new THREE.IcosahedronGeometry( 0.9, 1 ).translate( 0, 0.6, 0 ) ), plain( ball( 0.35, 0, 1.55 ), C.pink ) ], green, [ 0.5, 1.2 ] );
+	scatter( 90, 1.2, 25, [ tinted( new THREE.IcosahedronGeometry( 1.1, 0 ).translate( 0, 0.4, 0 ) ) ], [ '#c26a3a', '#a8562f', '#e08a52', ...bloom ], [ 0.4, 1.4 ], 0.5 );
 
 }
 
@@ -369,9 +528,141 @@ function buildWilderness( track, scene, add, scatter, rnd, bark ) {
 
 }
 
+// Green hell: mixed forest right up to the rails, castle ruin on its hill, wooded ridges in the haze
+function buildForest( track, scene, add, scatter, rnd, bark ) {
+
+	const leaf = [ '#4f9a34', '#3f8a30', '#66ad3c', '#2f7a30', '#7db544', '#58a03a' ], fir = [ '#24502f', '#2d5d36', '#1f4629', '#35683a' ], fresh = [ '#8cc84a', '#79bb43', '#a2d158' ];
+	const tinted = ( geo ) => ( { geo, material: mat( {} ), tint: true } ), wood = ( geo, map ) => ( { geo, material: mat( { map } ) } );
+	const merge = ( list ) => {   // several blobs as one geometry, for fewer draw calls
+
+		const g = new THREE.BufferGeometry(), all = list.map( ( q ) => ( q.index ? q.toNonIndexed() : q ).attributes.position.array );
+		const pos = new Float32Array( all.reduce( ( a, b ) => a + b.length, 0 ) );
+		all.reduce( ( o, a ) => { pos.set( a, o ); return o + a.length; }, 0 );
+		g.setAttribute( 'position', new THREE.BufferAttribute( pos, 3 ) );
+		g.computeVertexNormals();
+		return g;
+
+	};
+
+	const blob = ( r, x, y, z, squash = 0.85 ) => new THREE.IcosahedronGeometry( r, 0 ).rotateY( x * 3 + z ).scale( 1, squash, 1 ).translate( x, y, z );
+	const birch = pixels( 8, 8, ( px ) => { px( '#e9e7df', 0, 0, 8, 8 ); for ( const [ x, y ] of [ [ 1, 1 ], [ 5, 3 ], [ 2, 6 ] ] ) px( '#3b3b38', x, y, 2, 1 ); } );
+	const stem = ( a, b, h ) => new THREE.CylinderGeometry( a, b, h, 5 ).translate( 0, h / 2 - 0.4, 0 );
+	const beech = merge( [ blob( 2.3, 0, 6.6, 0 ), blob( 1.7, 1.5, 5.4, 0.5 ), blob( 1.7, - 1.3, 5.6, - 0.8 ), blob( 1.5, 0.2, 5.2, - 1.6 ) ] );
+	const oak = merge( [ blob( 2.6, 0.3, 5, 0, 0.75 ), blob( 2, - 1.8, 4.3, 0.6, 0.75 ), blob( 1.9, 1.6, 4.2, - 1, 0.75 ) ] );
+	const slim = merge( [ blob( 1.3, 0, 6.6, 0, 1.3 ), blob( 1.1, 0.5, 5, 0.4, 1.2 ), blob( 0.9, - 0.5, 4.4, - 0.3, 1.1 ) ] );
+	const spruce = merge( [ [ 2.1, 3, 2.7 ], [ 1.65, 2.7, 4.3 ], [ 1.1, 2.6, 6 ] ].map( ( [ r, h, y ], i ) => new THREE.ConeGeometry( r, h, 7 ).rotateY( i ).translate( 0, y, 0 ) ) );
+	scatter( 900, 1.1, 0, [ wood( stem( 0.26, 0.4, 5.4 ), bark ), tinted( beech ) ], leaf, [ 0.8, 1.6 ], 0.05 );
+	scatter( 620, 1.3, 20, [ wood( stem( 0.35, 0.5, 4.4 ), bark ), tinted( oak ) ], leaf, [ 0.8, 1.7 ], 0.05 );
+	scatter( 330, 0.8, 0, [ wood( stem( 0.15, 0.22, 6 ), birch ), tinted( slim ) ], fresh, [ 0.8, 1.4 ], 0.08 );
+	scatter( 560, 1.1, 40, [ wood( stem( 0.22, 0.32, 2.2 ), bark ), tinted( spruce ) ], fir, [ 0.9, 2 ], 0.05 );
+	scatter( 700, 0.7, - 8, [ tinted( merge( [ blob( 0.9, 0, 0.3, 0, 0.7 ), blob( 0.7, 0.8, 0.2, 0.4, 0.7 ) ] ) ) ], [ ...leaf, ...fir ], [ 0.6, 1.4 ] );
+	scatter( 420, 0.4, - 10, [ tinted( merge( [ 0, 1, 2, 3, 4 ].map( ( i ) => new THREE.ConeGeometry( 0.16, 1.3, 3 ).translate( 0, 0.55, 0 ).rotateX( 0.75 ).rotateY( i * 1.257 ) ) ) ) ], fresh, [ 0.6, 1.2 ] );
+
+	// Castle ruin: round keep, square tower, broken walls on a mound
+	if ( track.def.castle ) {
+
+		const [ x, z ] = track.def.castle, y = track.terrain( x, z )[ 0 ], g = new THREE.Group(), stone = pixels( 16, 16, ( px ) => { px( '#8d8a82', 0, 0, 16, 16 ); for ( let i = 0; i < 26; i ++ ) px( [ '#7b7870', '#9c998f', '#6f6c66' ][ i % 3 ], rnd() * 14 | 0, rnd() * 15 | 0, 3, 1 ); } );
+		stone.repeat.set( 5, 5 );
+		const put = ( geo, px, py, pz, m = mat( { map: stone } ) ) => { const o = add( geo, m ); o.position.set( px, py, pz ); g.add( o ); return o; };
+		put( new THREE.CylinderGeometry( 20, 42, 26, 14 ), 0, 6, 0, mat( { color: '#3f7a35' } ) );
+		put( new THREE.CylinderGeometry( 5, 5.6, 24, 12 ), 0, 30, 0 ); put( new THREE.CylinderGeometry( 5.7, 5.2, 2, 12 ), 0, 42, 0 );
+		for ( let i = 0; i < 9; i ++ ) put( new THREE.BoxGeometry( 1.6, 1.8, 1.2 ), Math.cos( i / 9 * 6.283 ) * 5, 43.8, Math.sin( i / 9 * 6.283 ) * 5 ).rotation.y = - i / 9 * 6.283 + 1.57;
+		put( new THREE.BoxGeometry( 6, 15, 6 ), 12, 25, - 6 ); put( new THREE.BoxGeometry( 3, 3, 6 ), 10.5, 33, - 6 );
+		for ( const [ w, h, px, pz, a ] of [ [ 18, 7, 4, 13, 0.1 ], [ 14, 5, - 11, 6, 1.2 ], [ 12, 8, - 8, - 10, 2.4 ], [ 10, 4, 14, 5, 1.7 ] ] ) put( new THREE.BoxGeometry( w, h, 1.4 ), px, 18.5 + h / 2, pz ).rotation.y = a;
+		g.position.set( x, y, z );
+		scene.add( g );
+
+	}
+
+	// Wooded ridges in the haze
+	const pos = [], col = [], far = new THREE.Color( FOREST.fog );
+	for ( const [ n, base, tall, tone, r ] of [ [ 70, 26, 22, '#93ad98', 385 ], [ 110, 12, 14, '#7a9c7c', 372 ] ] ) {
+
+		const c = new THREE.Color( tone ), tops = Array.from( { length: n }, ( _, i ) => base + Math.sin( i * 0.5 ) * tall * 0.4 + rnd() * tall * 0.4 );
+		for ( let i = 0; i < n; i ++ ) {
+
+			const p = ( k, y ) => [ Math.cos( k / n * Math.PI * 2 ) * r, y, Math.sin( k / n * Math.PI * 2 ) * r ], a = tops[ i ], b = tops[ ( i + 1 ) % n ];
+			for ( const [ v, t ] of [ [ p( i, - 120 ), far ], [ p( i, a ), c ], [ p( i + 1, b ), c ], [ p( i, - 120 ), far ], [ p( i + 1, b ), c ], [ p( i + 1, - 120 ), far ] ] ) { pos.push( ...v ); col.push( t.r, t.g, t.b ); }
+
+		}
+
+	}
+
+	const g = new THREE.BufferGeometry();
+	g.setAttribute( 'position', new THREE.Float32BufferAttribute( pos, 3 ) );
+	g.setAttribute( 'color', new THREE.Float32BufferAttribute( col, 3 ) );
+	const ridge = new THREE.Mesh( g, new THREE.MeshBasicMaterial( { vertexColors: true, side: THREE.DoubleSide, fog: false } ) );
+	ridge.frustumCulled = false;
+	scene.add( ridge );
+	return ridge;
+
+}
+
+// Text as a coarse texture, w and h in pixels
+function lettering( w, h, paint ) {
+
+	return pixels( w, h, ( px, g ) => { g.textAlign = 'center'; g.textBaseline = 'middle'; paint( px, g ); } );
+
+}
+
+// Forks: gantry with both names in front, crash cushion with arrows in the middle.
+// A coin marks the way on which there is something to collect.
+function buildForks( track, scene, add ) {
+
+	const FONT = '"Pixelify Sans", monospace', coin = ( g, x, y ) => { g.fillStyle = '#ffc21f'; g.beginPath(); g.arc( x, y, 9, 0, 7 ); g.fill(); g.fillStyle = '#fff08a'; g.fillRect( x - 2, y - 5, 4, 10 ); };
+	const steel = '#8f979c';
+	for ( const n of track.noses ) {
+
+		const cushion = pixels( 16, 12, ( px ) => { px( '#ffe135', 0, 0, 16, 12 ); for ( let y = 0; y < 12; y ++ ) { const x = Math.abs( y - 5.5 ) | 0; px( '#c8372d', x, y, 3, 1 ); px( '#c8372d', 13 - x, y, 3, 1 ); } } );
+		const box = add( new THREE.BoxGeometry( 1.6, 1.7, 2 ), glow( 0.5, { map: cushion } ) );
+		box.position.set( n.x, n.y + 0.6, n.z ); box.rotation.y = n.yaw;
+		if ( n.end ) continue;
+		const B = track.branches[ n.branch ], s = B.a - 14, p = track.at( s ), h = track.halfAt( s ), g = new THREE.Group();
+		const sign = lettering( 256, 48, ( px, c ) => {
+
+			px( '#1c5f38', 0, 0, 256, 48 ); px( '#f1f2ee', 2, 2, 252, 2 ); px( '#f1f2ee', 2, 44, 252, 2 ); px( '#f1f2ee', 127, 4, 2, 40 );
+			for ( const [ side, name, rich ] of [ [ n.side, B.name, ! B.def.short ], [ - n.side, B.def.other, !! B.def.short ] ] ) {
+
+				const x = side < 0 ? 64 : 192, tip = side < 0 ? 10 : 246;
+				c.fillStyle = '#f1f2ee'; c.beginPath(); c.moveTo( tip, 32 ); c.lineTo( tip - side * 12, 22 ); c.lineTo( tip - side * 12, 42 ); c.fill();
+				c.font = `600 ${ name.length > 12 ? 14 : 18 }px ${ FONT }`; c.fillText( name, x, 15, 118 );
+				if ( rich ) for ( const d of [ - 22, 0, 22 ] ) coin( c, x + d, 33 );
+
+			}
+
+		} );
+		const face = add( new THREE.BoxGeometry( h * 2 + 2, 2.4, 0.25 ), glow( 0.5, { color: '#1c5f38' } ) );
+		face.position.y = 6.6;
+		const front = new THREE.Mesh( new THREE.PlaneGeometry( h * 2 + 1.8, 2.25 ).rotateY( Math.PI ), glow( 0.6, { map: sign, flatShading: false } ) );
+		front.position.set( 0, 6.6, - 0.14 );
+		g.add( face, front );
+		for ( const x of [ - h - 1.1, h + 1.1 ] ) { const post = add( new THREE.BoxGeometry( 0.35, 9.4, 0.35 ), mat( { color: steel } ) ); post.position.set( x, 3.2, 0 ); g.add( post ); }
+		g.position.set( p.x, p.y, p.z ); g.rotation.y = p.yaw;
+		scene.add( g );
+
+	}
+
+}
+
+// Fans have painted the road, as is the custom there
+function buildPaint( track, add ) {
+
+	const words = [ 'DRIFT!', 'GO GO GO', 'HELLO MUM', 'SLOW? NO', '\u2665 \u2665 \u2665', 'CAKE AHEAD', 'WHEEE', 'MIND THE FOX', 'GREEN HELL' ];
+	let k = 0;
+	for ( let s = 60; s < track.length - 40; s += 105 ) {
+
+		if ( Math.abs( track.at( s + 6 ).k ) > 1 / 60 || track.noses.some( ( n ) => Math.abs( n.s - s ) < 60 ) || Math.abs( s - track.startS ) < 25 ) continue;
+		const text = words[ k % words.length ], tex = lettering( 128, 40, ( px, g ) => { g.fillStyle = [ '#f1f2ee', '#ffd9e8', '#fff3b0' ][ k % 3 ]; g.font = '700 27px "Pixelify Sans", monospace'; g.fillText( text, 64, 21, 122 ); } );
+		add( ribbon( track, s, s + 7, 1.2, 0.03, 7 ), new THREE.MeshLambertMaterial( { map: tex, transparent: true, opacity: 0.75, depthWrite: false } ), false );
+		k ++;
+
+	}
+
+}
+
 export function buildWorld( scene, track ) {
 
-	const C = palette( track ), nature = !! track.def.nature;
+	const C = palette( track ), nature = !! track.def.nature, desert = !! track.def.desert;
 	const hill = !! track.def.mountain, follow = track.def.mountain?.follow;   // follow: long mountain along the track
 
 	const add = ( geo, material, shadow = true ) => {
@@ -420,7 +711,7 @@ export function buildWorld( scene, track ) {
 		for ( let i = 0; i < 26; i ++ ) {
 
 			const flat = rnd() < 0.5;
-			px( nature ? [ '#6c9150', '#4d6f38' ][ i % 2 ] : [ C.pink, C.yellow, C.white, C.blue, C.orange ][ i % 5 ], rnd() * 60 | 0, rnd() * 60 | 0, flat ? 3 : 1, flat ? 1 : 3 );
+			px( nature ? [ '#6c9150', '#4d6f38' ][ i % 2 ] : desert ? [ '#fbd78f', '#e3a549', '#fff0c8' ][ i % 3 ] : [ C.pink, C.yellow, C.white, C.blue, C.orange ][ i % 5 ], rnd() * 60 | 0, rnd() * 60 | 0, flat ? 3 : 1, flat ? 1 : 3 );
 
 		}
 
@@ -456,9 +747,40 @@ export function buildWorld( scene, track ) {
 		px( C.yellow, 39, 8, 2, 28 );
 
 	} );
-	add( ribbon( track, 0, L, 0, 0, L / Math.round( L / 8 ) ), mat( { map: roadTex, flatShading: false } ), false );
+	const roads = [];   // their materials, for the rain
+	const lay = ( from, to, map ) => { const m = mat( { map, flatShading: false } ); roads.push( m ); add( ribbon( track, from, to, 0, 0, ( to - from ) / Math.round( ( to - from ) / 8 ) ), m, false ); };
+	if ( track.branches.length ) {   // plain tarmac and gravel, the edges come separately
+
+		const plain = ( a, b, c ) => pixels( 64, 64, ( px ) => { px( a, 0, 0, 64, 64 ); for ( let i = 0; i < 90; i ++ ) px( i % 2 ? b : c, rnd() * 62 | 0, rnd() * 62 | 0, 2, 2 ); } );
+		lay( 0, L, plain( C.road, C.roadDark, C.roadLight ) );
+		for ( const B of track.branches ) add( ribbon( track, B.base, B.base + B.len, 0, - 0.03, B.len / Math.round( B.len / 8 ) ), mat( { map: B.sand ? plain( '#8a6b45', '#7a5c3a', '#9b7c54' ) : plain( C.road, C.roadDark, C.roadLight ), flatShading: false } ), false );
+		scene.add( edges( track ) );
+		buildForks( track, scene, add );
+		buildPaint( track, add );
+
+	} else if ( track.garage ) {   // concrete in the car park, sand everywhere else
+
+		const { paved, s1 } = track.garage;
+		lay( 0, paved, roadTex );
+		lay( paved, s1, pixels( 80, 64, ( px ) => {
+
+			px( '#8f86a8', 0, 0, 80, 64 );
+			for ( let i = 0; i < 60; i ++ ) px( i % 2 ? '#857c9e' : '#9a91b3', rnd() * 76 | 0, rnd() * 62 | 0, 3, 2 );
+			for ( const x of [ 2, 76 ] ) px( C.white, x, 0, 2, 64 );
+			px( C.yellow, 39, 8, 2, 28 );
+
+		} ) );
+		lay( s1, L, roadTex );
+		buildGarage( track, add );
+
+	} else lay( 0, L, roadTex );
 
 	if ( track.bridge ) buildBridge( track, add );
+
+	// Arrows that run the way they point. They move by whole pixels of their picture, to match the coarse look
+	const running = [], still = matchMedia( '(prefers-reduced-motion: reduce)' ).matches;
+	const run = ( tex, axis, speed ) => { running.push( { tex, axis, speed, size: axis === 'x' ? tex.image.width : tex.image.height } ); return tex; };
+	let clock = 0;
 
 	// Finish line and ramp arrows lie just above the road
 	const check = pixels( 20, 4, ( px ) => { for ( let y = 0; y < 4; y ++ ) for ( let x = 0; x < 20; x ++ ) px( ( x + y ) % 2 ? C.white : C.night, x, y ); } );
@@ -471,6 +793,7 @@ export function buildWorld( scene, track ) {
 		for ( let x = 0; x < 32; x ++ ) px( C.yellow, x, ( Math.abs( x % 16 - 7.5 ) | 0 ) + 1, 1, 6 );
 
 	} );
+	run( arrows, 'y', - RUN.ramp );
 	for ( const f of track.features ) if ( f.type === 'ramp' ) add( ribbon( track, f.s0, f.s1, 0.6, 0.04, 2.6 ), mat( { map: arrows, flatShading: false } ), false );
 
 	for ( const side of [ - 1, 1 ] ) { const w = wall( track, side ); w.castShadow = w.receiveShadow = true; scene.add( w ); }
@@ -514,7 +837,7 @@ export function buildWorld( scene, track ) {
 
 	// Marshmallow posts mark edges without a guard rail
 	const edge = [];
-	track.samples.forEach( ( p, i ) => { if ( i % 5 === 0 ) for ( const side of [ - 1, 1 ] ) if ( ! track.hasWall( p, side ) ) edge.push( [ ...offset( p, side * ( p.h + 0.35 ) ), p.y ] ); } );
+	track.samples.forEach( ( p, i ) => { if ( i % 5 === 0 ) for ( const side of [ - 1, 1 ] ) if ( ! track.hasWall( p, side ) && ! p.gap ) edge.push( [ ...offset( p, side * ( p.h + 0.35 ) ), p.y ] ); } );
 	if ( edge.length ) {
 
 		const m = new THREE.InstancedMesh( nature ? new THREE.CylinderGeometry( 0.09, 0.09, 1.1, 5 ) : new THREE.CylinderGeometry( 0.24, 0.24, 0.6, 7 ), mat( {} ), edge.length ), o = new THREE.Object3D();
@@ -526,19 +849,20 @@ export function buildWorld( scene, track ) {
 
 	// Arrow boards on the outside of tight corners
 	const boardGeo = new THREE.BoxGeometry( 2.2, 1.6, 0.2 );
-	const board = ( dir ) => glow( 0.7, { map: pixels( 11, 8, ( px ) => {
+	const board = ( dir ) => glow( 0.7, { map: run( pixels( 11, 8, ( px ) => {
 
 		px( C.yellow, 0, 0, 11, 8 );
 		for ( let y = 0; y < 8; y ++ ) { const x = 3 + ( y < 4 ? y : 7 - y ); px( C.red, dir > 0 ? x : 8 - x, y, 3, 1 ); }
 
-	} ) } );
+	} ), 'x', - dir * RUN.board ) } );
 	const boards = { 1: board( 1 ), [ - 1 ]: board( - 1 ) };
 	let last = - 99;
 	for ( const p of track.samples ) {
 
 		if ( Math.abs( p.k ) < 1 / 13 || p.s - last < 4 ) continue;
-		last = p.s;
 		const right = p.k < 0 ? 1 : - 1;   // the yaw angle decreases in right-hand corners
+		if ( p.gap?.[ - right ] || track.noses.some( ( n ) => Math.hypot( n.x - p.x, n.z - p.z ) < 14 ) ) continue;
+		last = p.s;
 		const [ x, z ] = offset( p, - right * ( p.h + 1.8 ) );
 		const m = add( boardGeo, boards[ right ] );
 		m.position.set( x, p.y + 1.3, z );
@@ -556,6 +880,7 @@ export function buildWorld( scene, track ) {
 
 		} );
 		tex.repeat.set( Math.round( b.w / 2 ), 1 );
+		run( tex, 'x', b.side * RUN.board );
 		const core = new THREE.Mesh( new THREE.BoxGeometry( b.w, 2, 1.2 ), glow( 0.5, { map: tex } ) );
 		core.position.y = 0.45;
 		const icing = new THREE.Mesh( new THREE.BoxGeometry( b.w + 0.2, 0.3, 1.45 ), mat( { color: nature ? '#7a5638' : C.pink } ) );
@@ -660,8 +985,9 @@ export function buildWorld( scene, track ) {
 
 	// Landscape
 	const spots = [], top = ( track.def.mountain?.height || 118 ) / 118;   // height zones grow with the mountain
-	const roomy = hill ? 3 : 0;
+	const roomy = track.def.forest ? 0.6 : hill ? 3 : 0;
 	if ( track.def.pretzel ) { const [ x, z ] = track.def.pretzel; scene.add( buildPretzel( add, rnd, x, z ) ); spots.push( [ x, z, 14 ] ); }
+	if ( track.def.castle ) spots.push( [ ...track.def.castle, 34 ] );
 	const free = ( x, z, r ) => track.samples.every( ( p, i ) => i % 3 || ( p.x - x ) ** 2 + ( p.z - z ) ** 2 > ( p.h + r + roomy ) ** 2 ) && spots.every( ( q ) => ( q[ 0 ] - x ) ** 2 + ( q[ 1 ] - z ) ** 2 > ( q[ 2 ] + r ) ** 2 );
 	const scatter = ( n, r, margin, parts, colors, scale, tilt = 0, zone = [ - 9, 999 ] ) => {
 
@@ -696,7 +1022,10 @@ export function buildWorld( scene, track ) {
 		}
 
 		const o = new THREE.Object3D();
-		for ( const { geo, material, tint } of parts ) {
+		// Dense forest: split into tiles, only those in view are drawn
+		const tiles = new Map(), TILE = 90;
+		for ( const q of at ) { const key = track.def.forest ? Math.floor( q[ 0 ] / TILE ) + ',' + Math.floor( q[ 1 ] / TILE ) : ''; if ( ! tiles.has( key ) ) tiles.set( key, [] ); tiles.get( key ).push( q ); }
+		for ( const at of tiles.values() ) for ( const { geo, material, tint } of parts ) {
 
 			const m = new THREE.InstancedMesh( geo, material, at.length );
 			at.forEach( ( [ x, z, s, ry, col, t, y ], i ) => {
@@ -707,7 +1036,7 @@ export function buildWorld( scene, track ) {
 
 			} );
 			m.castShadow = m.receiveShadow = true;
-			m.frustumCulled = false;
+			m.frustumCulled = !! track.def.forest;
 			scene.add( m );
 
 		}
@@ -715,7 +1044,9 @@ export function buildWorld( scene, track ) {
 	};
 
 	let ridge = null;
-	if ( nature ) ridge = buildWilderness( track, scene, add, scatter, rnd, bark );
+	if ( track.def.forest ) ridge = buildForest( track, scene, add, scatter, rnd, bark );
+	else if ( nature ) ridge = buildWilderness( track, scene, add, scatter, rnd, bark );
+	else if ( desert ) buildDesert( scatter );
 	else {
 
 		const swirl = pixels( 32, 32, ( px ) => {
@@ -789,7 +1120,13 @@ export function buildWorld( scene, track ) {
 	puffs.frustumCulled = false;
 	scene.add( puffs );
 
-	return { sun, hemi, dome, eyes, flash( i, on ) { if ( flashes[ i ] ) flashes[ i ].visible = on; }, follow( x, y, z ) {
+	return { sun, hemi, dome, eyes, roads, flash( i, on ) { if ( flashes[ i ] ) flashes[ i ].visible = on; }, update( dt ) {
+
+		if ( still ) return;
+		clock += dt;
+		for ( const { tex, axis, speed, size } of running ) tex.offset[ axis ] = Math.floor( clock * speed * size ) / size % 1;
+
+	}, follow( x, y, z ) {
 
 		dome.position.set( x, hill ? y * 0.8 : 0, z );
 		ridge?.position.set( x, y * 0.86, z );

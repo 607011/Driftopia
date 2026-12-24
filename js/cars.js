@@ -7,62 +7,62 @@ import { C } from './world.js';
 
 export const VEHICLES = {
 	buggy: {
-		name: 'Candy Buggy', text: 'The all-rounder. Slides willingly, forgives a lot.', par: 1,
+		name: 'Candy Buggy', text: 'The all-rounder. Slides willingly, forgives a lot.', par: 1, wetPar: 1.16,
 		hull: { reach: 0.5, radius: 0.62, mass: 1 },
 		stats: [ 0.6, 0.55, 0.45, 0.5 ], set: {},
 		sound: { type: 'v8', idle: 600, redline: 3900, gears: [ 0.22, 0.4, 0.61, 0.83, 1.2 ], tone: 1, pops: 1.2, level: 1 },
 	},
 	muscle: {
-		name: 'Licorice Muscle', text: 'Eight cylinders, little grip. A blast on the straights, a beast in the corners.', par: 1,
+		name: 'Licorice Muscle', text: 'Eight cylinders, little grip. A blast on the straights, a beast in the corners.', par: 1, wetPar: 1.16,
 		hull: { reach: 0.65, radius: 0.63, mass: 1.15 },
 		stats: [ 0.85, 0.7, 0.25, 0.55 ],
 		set: { topSpeed: 225, accel: 1.7, grip: 3.2, steer: 2.75, brakeForce: 6.5, nitroPush: 10, springRate: 1.9, springDamping: 0.22 },
 		sound: { type: 'v8', idle: 500, redline: 3300, gears: [ 0.3, 0.55, 0.85, 1.4 ], tone: 0.8, pops: 1.7, level: 0.98 },
 	},
 	kart: {
-		name: 'Gummy Kart', text: 'Small, light, sticks to the road. The price: it tops out early.', par: 0.94,
+		name: 'Gummy Kart', text: 'Small, light, sticks to the road. The price: it tops out early.', par: 0.94, wetPar: 1.06,
 		hull: { reach: 0.32, radius: 0.56, mass: 0.6 },
 		stats: [ 0.4, 0.75, 0.9, 0.35 ],
 		set: { topSpeed: 158, accel: 2.4, grip: 8.5, steer: 3.1, steerResponse: 8, brakeForce: 9, nitroTime: 1.8, springRate: 6, springDamping: 0.7 },
 		sound: { type: 'kart', idle: 1900, redline: 10500, gears: [ 1.0 ], tone: 2.6, pops: 0, level: 0.6 },
 	},
 	eiswagen: {
-		name: 'Ice Cream Truck', text: 'Heavy, soft and sluggish. But the nitro tank is huge, and it plays music.', par: 1.02,
+		name: 'Ice Cream Truck', text: 'Heavy, soft and sluggish. But the nitro tank is huge, and it plays music.', par: 1.02, wetPar: 1.16,
 		hull: { reach: 0.6, radius: 0.64, mass: 1.6 },
 		stats: [ 0.45, 0.3, 0.5, 0.7 ],
 		set: { topSpeed: 168, accel: 1.05, grip: 4.6, steer: 2.35, steerResponse: 4, brakeForce: 5, nitroTime: 6, nitroRefill: 24, nitroDrift: 8, nitroPush: 9, springRate: 1.35, springDamping: 0.16 },
 		sound: { type: 'putt', idle: 620, redline: 3400, gears: [ 0.25, 0.5, 0.8, 1.2 ], tone: 1.3, pops: 0, level: 0.8, jingle: true },
 	},
 	zitrusbus: {
-		name: 'Citrus Bus', text: 'A city bus. Steers on schedule, brakes on a hunch. But it has nitro all the way to the terminus.', par: 1.12,
+		name: 'Citrus Bus', text: 'A city bus. Steers on schedule, brakes on a hunch. But it has nitro all the way to the terminus.', par: 1.12, wetPar: 1.22,
 		hull: { reach: 1.1, radius: 0.7, mass: 3 },
 		stats: [ 0.35, 0.15, 0.4, 1 ],
 		set: { topSpeed: 152, accel: 0.8, grip: 4.2, steer: 2.1, steerResponse: 3, brakeForce: 4, nitroTime: 11, nitroRefill: 38, nitroDrift: 13, nitroPush: 8, springRate: 1.1, springDamping: 0.14 },
 		sound: { type: 'diesel', idle: 480, redline: 2300, gears: [ 0.16, 0.32, 0.52, 0.76, 1.1 ], tone: 0.7, pops: 0, level: 0.95, horn: true },
 	},
 	formel: {
-		name: 'Formula Fizz', text: 'Fully electric. Downforce glues it to the road at speed, but it gets moody when slow.', par: 0.88, boost: 'Boost',
+		name: 'Formula Fizz', text: 'Fully electric. Downforce glues it to the road at speed, but it gets moody when slow.', par: 0.88, wetPar: 1.05, boost: 'Boost',
 		hull: { reach: 0.85, radius: 0.66, mass: 0.85 },
 		stats: [ 0.82, 0.75, 0.8, 0.4 ],
 		set: { topSpeed: 245, accel: 2.6, grip: 7, friction: 1.5, downforce: 22, steer: 2.6, steerResponse: 7, brakeForce: 13, nitroTime: 1.7, nitroPush: 7, springRate: 6.5, springDamping: 0.9 },
 		sound: { type: 'electric', level: 1 },
 	},
 	grandprix: {
-		name: 'Formula Fireball', text: 'Ten screaming cylinders, hot as cinnamon. No nitro on board, and none needed.', par: 0.86,
+		name: 'Formula Fireball', text: 'Ten screaming cylinders, hot as cinnamon. No nitro on board, and none needed.', par: 0.86, wetPar: 1.04,
 		hull: { reach: 0.95, radius: 0.66, mass: 0.8 },
 		stats: [ 1, 1, 0.95, 0 ],
 		set: { topSpeed: 390, accel: 3, grip: 8, friction: 2, downforce: 25, steer: 2.7, steerResponse: 8, brakeForce: 15, nitroTime: 0, springRate: 7, springDamping: 1 },
 		sound: { type: 'v10', idle: 3800, redline: 15500, gears: [ 0.5, 0.82, 1.14, 1.46, 1.8, 2.2 ], tone: 3.4, pops: 1, level: 0.62 },
 	},
 	raid: {
-		name: 'Dune Praline', text: 'Built for the desert rally: soft as nougat, flies far, and hardly notices when the road ends.', par: 0.97,
+		name: 'Dune Praline', text: 'Built for the desert rally: soft as nougat, flies far, and hardly notices when the road ends.', par: 0.97, wetPar: 1.08,
 		hull: { reach: 0.65, radius: 0.72, mass: 1.7 },
 		stats: [ 0.6, 0.6, 0.55, 0.6 ],
 		set: { topSpeed: 192, accel: 1.8, grip: 4.8, steer: 2.7, brakeForce: 7.5, gravity: 1.35, airSteer: 0.8, offroad: 0.3, hillDrag: 1, nitroTime: 3, nitroPush: 9, springRate: 1.25, springDamping: 0.24, travel: 1.7 },
 		sound: { type: 'v8', idle: 650, redline: 4300, gears: [ 0.24, 0.44, 0.68, 0.94, 1.3 ], tone: 0.9, pops: 1, level: 1 },
 	},
 	gruppeb: {
-		name: 'Group Bonbon', text: 'Eighties rally legend: five cylinders, four driven wheels, one enormous turbo. Slides on command.', par: 0.93, boost: 'Turbo',
+		name: 'Group Bonbon', text: 'Eighties rally legend: five cylinders, four driven wheels, one enormous turbo. Slides on command.', par: 0.93, wetPar: 1.06, boost: 'Turbo',
 		hull: { reach: 0.55, radius: 0.64, mass: 1.05 },
 		stats: [ 0.7, 0.8, 0.6, 0.55 ],
 		set: { topSpeed: 208, accel: 2.4, grip: 5, steer: 3.1, steerResponse: 6.5, brakeForce: 8.5, offroad: 0.8, hillDrag: 0.8, nitroTime: 2, nitroPush: 12, nitroDrift: 3.5, springRate: 2.8, springDamping: 0.4 },
@@ -85,6 +85,9 @@ function kit() {
 
 	};
 
+	// Load on springs: a group that view.js tilts around its foot. Parts are placed relative to the foot. sway: share of the full swing
+	const load = [], loose = ( x, y, z, parent = body, sway = 1 ) => { const g = new THREE.Group(); g.position.set( x, y, z ); g.userData.sway = sway; parent.add( g ); load.push( g ); return g; };
+
 	const box = ( w, h, l, x, y, z, color, parent, basic ) => add( new THREE.BoxGeometry( w, h, l ), color, x, y, z, parent, basic );
 	// Brake light: dark red, bright when braking with a glow to the rear
 	const lamps = [];
@@ -103,7 +106,7 @@ function kit() {
 
 	const brake = ( on ) => { for ( const l of lamps ) { l.m.material.color.set( on ? '#ff1a2e' : '#7a0f30' ); l.glow.visible = l.core.visible = on; } };
 
-	const ball = ( r, x, y, z, color, sy = 1 ) => { const m = add( new THREE.IcosahedronGeometry( r, 1 ), color, x, y, z ); m.scale.y = sy; return m; };
+	const ball = ( r, x, y, z, color, sy = 1, parent ) => { const m = add( new THREE.IcosahedronGeometry( r, 1 ), color, x, y, z, parent ); m.scale.y = sy; return m; };
 
 	// Wheels: front/rear axle distance, half track width, radius, width
 	const axle = ( z, x, r, w, color, hub, front ) => {
@@ -135,7 +138,7 @@ function kit() {
 
 	};
 
-	return { root, body, wheels, flames, box, ball, add, axle, jets, lamp, brake };
+	return { root, body, wheels, flames, load, loose, box, ball, add, axle, jets, lamp, brake };
 
 }
 
@@ -214,7 +217,7 @@ const BODIES = {
 
 	},
 
-	eiswagen( { box, ball, add, axle, jets, lamp } ) {
+	eiswagen( { box, ball, add, axle, jets, lamp, loose } ) {
 
 		box( 1.2, 0.5, 2.3, 0, 0.56, 0, '#8ff0cc' );
 		box( 1.16, 0.72, 1.5, 0, 1.16, - 0.36, C.white );
@@ -225,17 +228,18 @@ const BODIES = {
 		for ( const x of [ - 0.59, 0.59 ] ) box( 0.03, 0.36, 1.1, x, 1.12, - 0.36, '#5a2a86' );
 		for ( const z of [ 1.18, - 1.18 ] ) box( 1.24, 0.14, 0.12, 0, 0.38, z, C.yellow );
 		for ( const x of [ - 0.4, 0.4 ] ) { box( 0.2, 0.16, 0.04, x, 0.62, 1.16, '#fffbd0' ); lamp( 0.22, 0.17, x, 0.62, - 1.18 ); }
-		add( new THREE.CylinderGeometry( 0.3, 0.12, 0.6, 9 ), '#ffb35c', 0, 1.8, - 0.4 );
-		ball( 0.36, 0, 2.2, - 0.4, C.pink );
-		ball( 0.26, 0, 2.56, - 0.4, C.white );
-		ball( 0.1, 0, 2.84, - 0.4, C.red );
+		const cone = loose( 0, 1.5, - 0.4 ), first = loose( 0, 0.5, 0, cone ), second = loose( 0, 0.42, 0, first );   // each stands on the one below
+		add( new THREE.CylinderGeometry( 0.3, 0.12, 0.6, 9 ), '#ffb35c', 0, 0.3, 0, cone );
+		ball( 0.36, 0, 0.2, 0, C.pink, 1, first );
+		ball( 0.26, 0, 0.14, 0, C.white, 1, second );
+		ball( 0.1, 0, 0.42, 0, C.red, 1, second );
 		axle( 0.72, 0.6, 0.3, 0.24, '#2b1650', C.white, true );
 		axle( - 0.72, 0.6, 0.3, 0.24, '#2b1650', C.white );
 		jets( 0.34, 0.42, - 1.24, 1.2 );
 
 	},
 
-	zitrusbus( { box, ball, add, axle, jets, lamp } ) {
+	zitrusbus( { box, ball, add, axle, jets, lamp, loose } ) {
 
 		const lemon = '#ffe11f', peel = '#f5b800', glass = '#7fe3ff', leaf = '#54c21c';
 		box( 1.36, 0.62, 3.5, 0, 0.66, 0, lemon );
@@ -263,10 +267,11 @@ const BODIES = {
 
 		for ( const x of [ - 0.69, 0.69 ] ) { slice( x, 0.68, 0.36, 0.23, C.orange ); slice( x, 0.68, - 0.3, 0.23, C.lime ); }
 
-		// Lemon with a leaf on the roof
-		add( new THREE.IcosahedronGeometry( 0.42, 1 ).scale( 0.85, 0.85, 1.25 ), lemon, 0, 2.2, - 0.5 );
-		for ( const z of [ 0.04, - 1.04 ] ) ball( 0.12, 0, 2.2, z, peel );
-		box( 0.34, 0.04, 0.2, 0.2, 2.34, - 1.1, leaf ).rotation.z = 0.5;
+		// Lemon with a leaf on the roof, rocks a little
+		const fruit = loose( 0, 1.85, - 0.5, undefined, 0.5 );
+		add( new THREE.IcosahedronGeometry( 0.42, 1 ).scale( 0.85, 0.85, 1.25 ), lemon, 0, 0.35, 0, fruit );
+		for ( const z of [ 0.54, - 0.54 ] ) ball( 0.12, 0, 0.35, z, peel, 1, fruit );
+		box( 0.34, 0.04, 0.2, 0.2, 0.49, - 0.6, leaf, fruit ).rotation.z = 0.5;
 
 		axle( 1.02, 0.62, 0.34, 0.26, '#2b1650', C.orange, true );
 		axle( - 1.02, 0.62, 0.34, 0.3, '#2b1650', C.orange );
@@ -452,7 +457,7 @@ export function buildCar( id ) {
 	}
 
 	const soles = Object.values( low ).flatMap( ( q ) => [ - 1, 1 ].map( ( s ) => new THREE.Vector3( q.x * s, q.y, q.z ) ) );
-	return { root: k.root, body: k.body, feet, soles, wheels: k.wheels, flames: k.flames, brake: k.brake, id, tx: rear.x < 0 ? - rear.x : rear.x, tz: - rear.z };
+	return { root: k.root, body: k.body, feet, soles, wheels: k.wheels, flames: k.flames, load: k.load, brake: k.brake, id, tx: rear.x < 0 ? - rear.x : rear.x, tz: - rear.z };
 
 }
 

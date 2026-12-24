@@ -4,7 +4,7 @@
 // engine speed. The fixed filters behind it are the exhaust, which is why its
 // character stays the same while the engine revs up.
 export const SOUND = {
-	volume: 0.75, engine: 0.42, squeal: 1.5, pops: 1.2, nitro: 0.75,
+	volume: 0.75, engine: 0.42, squeal: 1.5, pops: 1.2, nitro: 0.75, rain: 0.16,
 		squealFrom: 0.34, squealFull: 0.95,       // slip angle in radians
 };
 
@@ -257,6 +257,21 @@ export class Sound {
 
 	}
 
+	// Coin: short double blip, climbing within a row
+	coin( n ) {
+
+		const c = this.ctx, root = 988 * 2 ** ( [ 0, 2, 4, 5, 7, 9, 11 ][ n % 7 ] / 12 );
+		for ( const [ k, d, l ] of [ [ 1, 0, 0.06 ], [ 1.335, 0.055, 0.2 ] ] ) {
+
+			const o = c.createOscillator(), g = c.createGain(), t = c.currentTime + d;
+			o.type = 'square'; o.frequency.value = root * k;
+			g.gain.setValueAtTime( 0.09, t ); g.gain.exponentialRampToValueAtTime( 0.001, t + l );
+			o.connect( g ).connect( this.master ); o.start( t ); o.stop( t + l + 0.02 );
+
+		}
+
+	}
+
 	// Donut: small fanfare, higher with every level
 	fanfare( n ) {
 
@@ -289,6 +304,24 @@ export class Sound {
 		}
 
 		this.set( this.scratchGain.gain, level, level ? 0.02 : 0.06 );
+
+	}
+
+	// Pattering rain: a bright hiss and a dull drumming on the roof
+	rain( level ) {
+
+		if ( ! level && ! this.rainGain ) return;
+		if ( ! this.rainGain ) {
+
+			const c = this.ctx, s = this.loop( this.noise ), hiss = c.createBiquadFilter(), roof = c.createBiquadFilter(), soft = c.createGain(), g = this.rainGain = c.createGain();
+			hiss.type = 'highpass'; hiss.frequency.value = 3200; roof.type = 'bandpass'; roof.frequency.value = 420; roof.Q.value = 0.6;
+			soft.gain.value = 0.35; g.gain.value = 0;
+			s.connect( hiss ).connect( soft ).connect( g ); s.connect( roof ).connect( g );
+			g.connect( this.master );
+
+		}
+
+		this.set( this.rainGain.gain, level * SOUND.rain, 0.3 );
 
 	}
 
@@ -388,7 +421,7 @@ export class Sound {
 
 	tyres( car, v, S ) {
 
-		const slide = car.grounded && car.speed > 4 ? clamp( ( Math.abs( car.skid ) - S.squealFrom ) / ( S.squealFull - S.squealFrom ) ) : 0;
+		const slide = car.grounded && car.speed > 4 ? clamp( ( Math.abs( car.skid ) - S.squealFrom ) / ( S.squealFull - S.squealFrom ) ) * ( car.wet ? 0.45 : 1 ) : 0;   // wet tyres hardly squeal
 		this.set( this.squeal.gain, S.squeal * slide ** 0.8 * clamp( car.speed / 10, 0.3 ), slide ? 0.05 : 0.08 );
 		const pitch = 930 + slide * 330 + Math.min( 1, v ) * 200;
 		for ( const t of this.tones ) { this.set( t.osc.frequency, pitch * t.ratio, 0.06 ); this.set( t.band.frequency, pitch * t.ratio, 0.06 ); }

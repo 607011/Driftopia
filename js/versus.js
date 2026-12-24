@@ -6,7 +6,9 @@ import { TRACKS } from './track.js';
 import { padButton, showKeys, usePad } from './pads.js';
 import { VEHICLES, buildCar, disposeCar } from './cars.js';
 import { buildWorld, Effects, C } from './world.js';
-import { Race, LAPS } from './race.js';
+import { Race } from './race.js';
+import { LootView } from './loot.js';
+import { Rumble } from './rumble.js';
 import { Chase, pose, trails } from './view.js';
 import { Photo } from './photo.js';
 import { padControls } from './input.js';
@@ -218,10 +220,12 @@ export class Versus {
 		this.world = buildWorld( this.scene, this.track );
 		this.fx = new Effects( this.scene, this.track, 3 );
 		this.race = new Race( this.track, this.seats.map( ( s ) => ( { vehicle: s.vehicle, human: s.who !== null } ) ), ( kind, r, d ) => this.event( kind, r, d ) );
+		this.lootView = new LootView( this.scene, this.race.loot );
 		for ( const r of this.race.racers ) {
 
 			r.model = buildCar( r.vehicle );
 			r.chase = new Chase( new THREE.PerspectiveCamera( 60, 1, 0.1, 900 ) );
+			r.rumble = new Rumble();
 			r.snap = true; r.big = r.small = null;
 			// Colourful arrow above the roof, visible to everyone else
 			r.tag = new THREE.Mesh( new THREE.ConeGeometry( 0.32, 0.6, 4 ).rotateX( Math.PI ), new THREE.MeshBasicMaterial( { color: COLORS[ r.i ] } ) );
@@ -304,7 +308,7 @@ export class Versus {
 		const all = ( text, time ) => { for ( const q of this.race.racers ) this.say( q, text, time ); };
 		if ( kind === 'count' ) { all( String( d ), 0.95 ); this.race.racers.forEach( ( q ) => q.sound?.tick( d ) ); }
 		else if ( kind === 'go' ) { all( 'Go!', 1 ); this.race.racers.forEach( ( q ) => q.sound?.chime( 3 ) ); }
-		else if ( kind === 'lap' ) this.say( r, r.lap === LAPS ? 'Final lap!' : `Lap ${ r.lap }` );
+		else if ( kind === 'lap' ) this.say( r, r.lap === this.race.laps ? 'Final lap!' : `Lap ${ r.lap }` );
 		else if ( kind === 'finish' ) { this.say( r, r.place === 1 ? 'You won!' : `${ [ '1st', '2nd', '3rd', '4th' ][ r.place - 1 ] } place`, 4 ); r.sound?.fanfare( 5 - r.place ); }
 		else if ( kind === 'bump' ) r.sound?.crash( Math.min( 0.7, d / 14 ), false );
 		else if ( kind === 'style' ) this.styled( r, d );
@@ -315,6 +319,8 @@ export class Versus {
 
 		const n = ( v ) => Math.round( v ).toLocaleString( 'en-GB' ), note = ( text, bad ) => { r.small = { text, bad, time: 1.6 }; };
 		if ( kind === 'award' ) { note( `${ d.name } +${ n( d.gain ) }` ); r.sound?.chime( d.combo ); }
+		else if ( kind === 'coin' ) r.sound?.coin( d.coins );
+		else if ( kind === 'power' ) r.sound?.fanfare( 4 );
 		else if ( kind === 'donut' ) { note( `${ d.hot >= 0.5 ? 'Nitro ' : '' }Donut ×${ d.n } +${ n( d.gain ) }` ); r.sound?.fanfare( d.n ); }
 		else if ( kind === 'cost' ) note( `${ d.name }${ d.cost ? ` –${ n( d.cost ) }` : '' }`, true );
 		else if ( kind === 'crash' ) r.sound?.crash( d.power, d.block );
@@ -368,11 +374,14 @@ export class Versus {
 
 				if ( r.car.event === 'respawn' ) this.jump( r );
 				trails( r.car, r.model, fx );
+				if ( r.human ) r.rumble.feel( r.car, r.model );
 				if ( r.car.landed ) r.sound?.thump( Math.min( 1, r.car.landed ) );
 
 			}
 
 		}
+
+		for ( const s of this.humans() ) if ( s.who !== 'keys' ) race.racers[ this.seats.indexOf( s ) ].rumble.send( pads.find( ( p ) => p.index === s.who ) );
 
 		// Over once all humans have finished; wait briefly so that nobody skips on by accident
 		const people = race.racers.filter( ( r ) => r.human );
@@ -405,6 +414,8 @@ export class Versus {
 		}
 
 		fx.update( dt );
+		this.lootView.update( dt );
+		world.update( dt );
 
 		// Photos first, the panes then draw over the corner used for them
 		for ( const { r, photo } of this.views ) {
@@ -432,7 +443,7 @@ export class Versus {
 			r.tag.visible = true;
 
 			el.pos.textContent = `${ order.indexOf( r ) + 1 }.`;
-			el.info.textContent = `${ this.track.open ? `${ Math.max( 0, Math.round( race.goal - r.progress ) ).toLocaleString( 'en-GB' ) } m to go` : `Lap ${ r.lap }/${ LAPS }` }   ${ this.host.fmt( r.done ? r.time : race.time ) }${ r.style.combo > 1 ? `   Combo ×${ r.style.combo }` : '' }`;
+			el.info.textContent = `${ this.track.open ? `${ Math.max( 0, Math.round( race.goal - r.progress ) ).toLocaleString( 'en-GB' ) } m to go` : `Lap ${ r.lap }/${ race.laps }` }   ${ this.host.fmt( r.done ? r.time : race.time ) }${ r.style.combo > 1 ? `   Combo ×${ r.style.combo }` : '' }${ r.car.coins ? `   ${ r.car.coins } ${ r.car.coins === 1 ? 'coin' : 'coins' }` : '' }${ r.car.rocket ? '   Rocket!' : r.car.magnet ? '   Magnet' : '' }`;
 			el.kmh.textContent = `${ Math.round( r.car.speed * 9 ) }`;
 			el.big.textContent = r.big?.text || '';
 			el.small.textContent = r.small?.text || '';

@@ -7,19 +7,35 @@
 //          are then the ends; add finish and splits (split times).
 // rails:   open tracks only: corners with a guard rail on the outside. Otherwise a drop!
 // mountain: shape of the mountain the road hugs. With follow, the mountain follows the
-//          track and falls away into the valley between follow[ 0 ] and follow[ 1 ] metres from it.
+//          track (tilt: how steep the slopes beside the road are) and falls away into the valley between follow[ 0 ] and follow[ 1 ] metres from it.
 // altitude: real altitude above sea level at the bottom and top, for display only.
 // features: height profile on the straights. leg i is the straight BEFORE corner i,
-//          at (0..1) the position of the middle, or of the edge for ramps.
+//          at (0..1) the position of the middle, or of the edge for ramps. On tracks with
+//          very many corners, { s } in metres instead of leg and at.
+//          A hill with count and spacing becomes a row of humps, centred on at.
 //          dip = hollow; it digs into the mountain together with the terrain.
 // arenas:  donut areas, very wide sections with guard rails (see style.js),
 //          rock = radius of the rock in the middle, outer = outer radius of the donut,
 //          ease = length of the transitions, icing = colour of the icing.
 // bridge:  section you can drive under; its height comes from the corners. The rest
 //          of the elevated road stands on an embankment. Only without mountain.
+// heights: extra heights in the middle of a straight: { leg, at, y }.
+// garage:  car park spiral with a run-up: elevated from one place to another ({ from, to }),
+//          x, z, r = axis and radius of the spiral. Rails reach high up, for long jumps.
+// sand:    loose surface, share of the vehicle's offroad drag (setup.js). The garage is paved.
+// desert:  true = dunes, cacti and chocolate pyramids.
+// branches: alternative routes from one place to another ({ from, to }), with their own corners,
+//          width, sand and features, other = name of the main course on the sign, short = the shortcut (leg 0 and the last one are the shared stretches at the forks).
+//          Their s starts at FAR * number, see buildTrack.
+// loot:    coins and power-ups (loot.js): { branch or leg, at, kind, count, spacing, side, swing }.
+// laps:    laps in multiplayer, if not the usual number.
+// places:  names for the display: [ leg, name ], valid from there to the next one.
+// castle:  [ x, z ] of a castle ruin.
+// forest:  true = broadleaf trees and lush green, together with nature.
 // pretzel: [ x, z ] of a giant pretzel as a landmark.
 // nature:  true = firs, rock and snow instead of the candy world.
 // night:   true = can be driven at night (prototype, see night.js).
+// rain:    true = can be driven in the rain (prototype, see rain.js).
 // practice: practice track. The donut clock restarts with every series, but only the
 //          best series per area and lap counts.
 // widths:  sections with a different width, length = length including soft transitions.
@@ -54,7 +70,7 @@ export const TRACKS = {
 	eisgipfel: {
 		name: 'Ice Peak',
 		text: 'Hill climb with sheer drops, dips and chicanes',
-		night: true,
+		night: true, rain: true,
 		medals: [ 148, 165, 195 ],
 		rev: 5,   // increase when the track changes: old best times are then void
 		open: true,
@@ -228,6 +244,363 @@ export const TRACKS = {
 		bridge: { leg: 4, at: 0.5, length: 46 },
 		pretzel: [ 88, 0 ],
 	},
+	karamellduenen: {
+		name: 'Caramel Dunes',
+		text: 'Desert rally: hump after hump, up the car park spiral and off the ski jump',
+		medals: [ 77, 84, 96 ],
+		desert: true,
+		sand: 0.12,
+		width: 11,
+		start: { leg: 0, at: 0.2 },
+		traps: [ { leg: 13, at: 0.9 } ],
+		corners: [
+			[ 115, 0, 15, 2 ],    // spiral, 8 m per level
+			[ 115, 30, 15, 4 ],
+			[ 85, 30, 15, 6 ],
+			[ 85, 0, 15, 8 ],
+			[ 115, 0, 15, 10 ],
+			[ 115, 30, 15, 12 ],
+			[ 85, 30, 15, 14 ],
+			[ 85, 0, 15, 16 ],
+			[ 115, 0, 15, 18 ],
+			[ 115, 30, 15, 20.5 ],   // top deck, run-up and ski jump
+			[ - 165, 30, 17 ],
+			[ - 165, - 92, 17 ],
+			[ - 36, - 110, 30 ],
+			[ 72, - 92, 15 ],
+			[ 72, - 45, 15 ],
+			[ - 84, - 45, 15 ],
+			[ - 84, 0, 15 ],
+		],
+		heights: [ { leg: 0, at: 0.93, y: 0 }, { leg: 10, at: 0.06, y: 20.7 }, { leg: 10, at: 0.27, y: 17.6 }, { leg: 10, at: 0.335, y: 17.5 }, { leg: 10, at: 0.55, y: 4 }, { leg: 10, at: 0.77, y: 0 } ],
+		features: [
+			{ type: 'ramp', leg: 10, at: 0.33, height: 4, length: 13 },   // the ski jump; just enough for the 3 s badge
+			{ type: 'hill', leg: 0, at: 0.52, height: 1.4, length: 14, count: 4, spacing: 15 },
+			{ type: 'hill', leg: 10, at: 0.885, height: 1.3, length: 14, count: 3, spacing: 15 },
+			{ type: 'hill', leg: 11, at: 0.5, height: 0.8, length: 10, count: 7, spacing: 10 },      // washboard
+			{ type: 'hill', leg: 12, at: 0.45, height: 1.5, length: 16, count: 3, spacing: 17 },
+			{ type: 'hill', leg: 13, at: 0.42, height: 1.9, length: 19, count: 3, spacing: 21 },     // big ones, for nitro
+			{ type: 'hill', leg: 15, at: 0.36, height: 1.3, length: 13, count: 5, spacing: 14 },
+			{ type: 'hill', leg: 15, at: 0.93, height: 1.1, length: 12 },                            // right before the corner
+		],
+		widths: [ { leg: 10, at: 0.55, width: 17, length: 134, ease: 25 } ],
+		garage: { from: { leg: 2, at: 0 }, to: { leg: 10, at: 0.33 }, x: 100, z: 15, r: 15 },
+	},
+	gruenehoelle: {
+		name: 'Green Hell',
+		text: 'The Nordschleife with forks: the long way round has coins and power-ups',
+		nature: true,
+		forest: true,
+		laps: 1,
+		medals: [ 220, 236, 262 ],
+		width: 10,
+		altitude: [ 340, 629 ],
+		start: { leg: 227, at: 0.35 },
+		traps: [ { leg: 228, at: 0.2 } ],
+		corners: [
+			[ 190.3, - 296.8, 8.7, 74.9 ],
+			[ 195.8, - 294.3, 8.4, 75 ],   // Sabine-Schmitz-Kurve
+			[ 204.3, - 296.4, 8.4, 75 ],   // Hatzenbogen
+			[ 208.1, - 301, 13.2, 74.8 ],
+			[ 211.8, - 315.5, 27.6, 73.5 ],
+			[ 216.6, - 323, 27.5, 72.4 ],
+			[ 225.8, - 330.7, 35.7, 70.5 ],
+			[ 236.9, - 335.1, 13.1, 68.6 ],
+			[ 242.9, - 334.8, 16, 67.7 ],
+			[ 248.4, - 332.4, 18.8, 67.1 ],
+			[ 266.5, - 316.8, 34.1, 65.2 ],   // Hatzenbach
+			[ 277.6, - 312.4, 29.2, 64.7 ],
+			[ 289.5, - 312.5, 36.9, 64.3 ],
+			[ 309.4, - 319, 11.9, 64.3 ],
+			[ 315.3, - 318.1, 9, 64.3 ],
+			[ 321.7, - 311.9, 22.3, 64.3 ],
+			[ 329, - 295.5, 60, 64.2 ],
+			[ 339.6, - 281, 18.4, 64.2 ],
+			[ 347.4, - 276.8, 21.6, 64 ],   // Hocheichen
+			[ 362.3, - 275.3, 15, 63.5 ],
+			[ 367.6, - 272.6, 12.9, 63 ],
+			[ 371.3, - 267.9, 21.5, 62.6 ],
+			[ 377, - 254, 18.6, 61.1 ],
+			[ 380.9, - 249.5, 22.8, 60.5 ],
+			[ 388.2, - 244.2, 60, 59.6 ],
+			[ 417.1, - 228.3, 60, 57.8 ],   // Quiddelbacher Höhe
+			[ 428.8, - 219, 60, 57.9 ],
+			[ 446.3, - 198.4, 60, 59.9 ],
+			[ 463.2, - 181.4, 37.9, 62.7 ],   // Flugplatz
+			[ 468.7, - 170.9, 21.2, 63.6 ],
+			[ 469.5, - 162, 27, 63.9 ],
+			[ 467.4, - 153.2, 28.8, 64.1 ],
+			[ 455.3, - 132.6, 60, 65.2 ],
+			[ 450.3, - 118.5, 60, 66.2 ],
+			[ 448, - 103.6, 60, 66.5 ],
+			[ 448.1, - 88.6, 60, 65.5 ],
+			[ 450.2, - 70.8, 60, 63.1 ],   // Schwedenkreuz
+			[ 453.6, - 56.2, 60, 61 ],
+			[ 471.2, - 18.1, 60, 58 ],
+			[ 481.1, 13.4, 59.3, 56.5 ],
+			[ 488.9, 26.1, 28.9, 55.3 ],
+			[ 498.5, 33.1, 37.4, 54.3 ],
+			[ 509.9, 37, 60, 53.2 ],   // Aremberg
+			[ 530.5, 40.8, 35.7, 50.8 ],
+			[ 538.7, 44.5, 13.8, 49.6 ],
+			[ 543.3, 51.9, 8.3, 48.5 ],
+			[ 542.7, 57.8, 10.6, 47.7 ],
+			[ 539.2, 62.6, 13.8, 47 ],
+			[ 534.1, 65.7, 17.8, 46.2 ],
+			[ 501.9, 72.8, 60, 42.7 ],   // Fuchsröhre
+			[ 485.6, 80.2, 60, 42.2 ],
+			[ 466.7, 95.1, 60, 42 ],
+			[ 445.2, 116, 60, 41.6 ],
+			[ 424.4, 133.1, 47.4, 39.7 ],
+			[ 417.2, 142.7, 46.1, 39.1 ],
+			[ 411.4, 156.5, 44, 38.6 ],
+			[ 409.7, 165.3, 58.9, 38.4 ],   // Adenauer Forst
+			[ 408.4, 189.2, 58, 37.1 ],
+			[ 402.3, 206.1, 60, 35.8 ],
+			[ 398.3, 223.6, 23.6, 34.5 ],
+			[ 395.6, 229, 18.2, 34.1 ],
+			[ 389.3, 235.4, 47.1, 33.5 ],   // Metzgesfeld
+			[ 369.7, 249.1, 60, 32.7 ],
+			[ 333.8, 281, 60, 32.5 ],
+			[ 325.3, 289.4, 50.1, 32.4 ],
+			[ 320.1, 296.8, 34.7, 32.4 ],
+			[ 316.9, 305.1, 29.9, 32.3 ],
+			[ 316.1, 314.1, 30.9, 32.2 ],
+			[ 318.4, 325.8, 27.9, 32.2 ],
+			[ 322.7, 333.7, 16.4, 32 ],
+			[ 327.2, 337.6, 17.6, 31.9 ],   // Kallenhard
+			[ 332.7, 340, 16.9, 31.8 ],
+			[ 353.6, 341.4, 60, 30.6 ],
+			[ 365.2, 344.4, 23, 29.4 ],
+			[ 372.4, 349.6, 13.3, 28.3 ],
+			[ 375.3, 357.8, 8.4, 27.4 ],
+			[ 373.4, 363.5, 11.7, 26.9 ],
+			[ 369.2, 367.6, 14.8, 26.4 ],
+			[ 349.9, 375.7, 45.8, 25 ],
+			[ 340.4, 382.9, 21, 23.7 ],   // Spiegelkurve
+			[ 335.9, 390.6, 28.6, 22.4 ],
+			[ 331.2, 411.1, 56.7, 18.7 ],   // Dreifach-Rechts
+			[ 327.9, 419.4, 29.1, 17.3 ],
+			[ 322.4, 426.5, 17.2, 15.9 ],
+			[ 317.4, 429.7, 14.9, 14.9 ],
+			[ 308.6, 431.4, 17.5, 13.9 ],
+			[ 297.2, 428, 26.6, 12.7 ],
+			[ 289.9, 422.9, 60, 12 ],   // Wehrseifen
+			[ 272.3, 406.5, 37.8, 10.1 ],
+			[ 261.6, 401.4, 20.9, 9 ],
+			[ 252.6, 401, 38.4, 8 ],
+			[ 234.9, 404.2, 60, 5.6 ],   // Breidscheid
+			[ 223, 404.9, 60, 3.8 ],
+			[ 211.1, 403.5, 60, 2.3 ],
+			[ 190.8, 398, 21.4, 0.5 ],
+			[ 184.9, 398, 15, 0.2 ],
+			[ 179.3, 400.2, 12.3, 0 ],
+			[ 175.4, 404.6, 14.2, 0 ],   // Breidscheid
+			[ 173.3, 410.2, 25.7, 0.1 ],
+			[ 170.8, 431, 14.4, 1 ],   // Exmühle
+			[ 167.9, 436.2, 18.9, 1.4 ],
+			[ 163.6, 440.3, 19.6, 1.8 ],
+			[ 155.5, 444.3, 45.6, 2.4 ],
+			[ 146.9, 446.8, 60, 3 ],
+			[ 105.4, 453.4, 60, 5.9 ],   // Lauda-Links
+			[ 93.8, 456.4, 41.5, 6.7 ],
+			[ 81, 464, 59.9, 7.2 ],
+			[ 61.7, 482.8, 21.1, 7.4 ],
+			[ 56.4, 485.7, 16.7, 7.6 ],   // Bergwerk
+			[ 50.6, 486.6, 9.3, 7.9 ],
+			[ 42.6, 483, 9.2, 8.6 ],
+			[ 39.6, 477.9, 16, 9.2 ],
+			[ 38.5, 472, 22.2, 9.8 ],
+			[ 39.2, 463.1, 60, 10.9 ],
+			[ 45.5, 430.7, 60, 13.7 ],   // Senkenlinks
+			[ 46, 418.7, 60, 14.4 ],
+			[ 44.6, 406.8, 44.4, 15.2 ],
+			[ 39, 392.9, 43.6, 15.9 ],
+			[ 29.4, 381.6, 45.6, 16.6 ],
+			[ 19.6, 374.7, 60, 17.1 ],
+			[ 8.9, 369.2, 60, 17.8 ],
+			[ - 16.6, 360.6, 49.2, 19.7 ],
+			[ - 28.6, 359.4, 60, 20.6 ],   // Kesselchen
+			[ - 70.5, 360.3, 60, 25 ],
+			[ - 91.4, 358.1, 60, 28 ],
+			[ - 109, 354.3, 60, 31.2 ],
+			[ - 120.2, 350, 51.5, 33.6 ],
+			[ - 127.9, 345.3, 49.9, 35.4 ],
+			[ - 148.3, 327.7, 60, 40.7 ],
+			[ - 158.1, 320.8, 47, 42.9 ],   // Mutkurve
+			[ - 169.3, 316.6, 27.1, 45.2 ],
+			[ - 178.2, 316.1, 29, 46.5 ],
+			[ - 186.9, 318.3, 32, 47.2 ],
+			[ - 197.4, 324.1, 46.7, 47.5 ],
+			[ - 223.5, 348.8, 60, 47.8 ],   // Klostertal
+			[ - 233.1, 356, 42.6, 47.9 ],
+			[ - 247.1, 361.4, 36.4, 48 ],
+			[ - 258.9, 362.2, 11.4, 48.1 ],   // Steilstrecke
+			[ - 264.3, 359.7, 10.6, 48.2 ],
+			[ - 267.7, 354.9, 10.4, 48.5 ],
+			[ - 268.3, 349.1, 13.1, 48.9 ],
+			[ - 264.3, 337.8, 14, 50 ],
+			[ - 266.4, 329.3, 8.1, 50.9 ],   // Karussell
+			[ - 271.1, 325.8, 8.6, 51.7 ],
+			[ - 279.8, 325.6, 24.2, 52.8 ],
+			[ - 316.8, 338.2, 58.8, 60.6 ],
+			[ - 324.8, 342.3, 48.1, 62.7 ],
+			[ - 331.9, 347.7, 36.5, 64.9 ],
+			[ - 337.6, 354.7, 29.1, 66.8 ],
+			[ - 341, 363, 28.8, 68.6 ],
+			[ - 341.8, 371.9, 54.2, 70.1 ],
+			[ - 340.6, 389.9, 38.2, 71 ],
+			[ - 343.4, 401.4, 14.3, 71.1 ],
+			[ - 346.9, 406.3, 16.4, 71.2 ],
+			[ - 351.8, 409.6, 15.3, 71.2 ],
+			[ - 357.6, 411, 17.9, 71.2 ],
+			[ - 363.5, 410.5, 19, 71.2 ],
+			[ - 396.8, 397, 60, 70.6 ],   // Hedwigshöhe
+			[ - 420.5, 378.7, 60, 68.7 ],   // Wippermann
+			[ - 445.6, 368.7, 36.6, 66.6 ],
+			[ - 452.9, 363.6, 25.1, 66 ],
+			[ - 456.9, 359.1, 18.9, 65.6 ],   // Eschbach
+			[ - 460.6, 351, 18.6, 64.9 ],
+			[ - 460.4, 342.1, 20.9, 64.1 ],
+			[ - 456.7, 334, 51.8, 63.1 ],
+			[ - 446.7, 319.1, 19.8, 60.9 ],
+			[ - 444.9, 313.4, 15.1, 60.2 ],
+			[ - 445.3, 307.4, 11.9, 59.5 ],
+			[ - 448.3, 302.4, 12.6, 58.8 ],
+			[ - 453.2, 299, 14.3, 58.2 ],
+			[ - 473.8, 295, 21.6, 56.2 ],   // Brünnchen
+			[ - 479.1, 292.3, 18, 55.6 ],
+			[ - 483.4, 288.1, 16.7, 55.1 ],
+			[ - 487.3, 280.1, 34.8, 54.5 ],
+			[ - 489.2, 271.3, 42.3, 54.2 ],
+			[ - 489.2, 262.3, 18.7, 54.1 ],
+			[ - 487.5, 256.6, 14.4, 54.2 ],
+			[ - 483.7, 252, 10.2, 54.4 ],
+			[ - 475.4, 249.1, 17.7, 54.7 ],
+			[ - 466.5, 250.3, 37.9, 55.1 ],
+			[ - 449.7, 256.6, 49.7, 55.6 ],   // Eiskurve
+			[ - 440.9, 258.3, 15.4, 56 ],
+			[ - 435, 257.2, 12.2, 56.2 ],
+			[ - 427.9, 251.9, 23.3, 56.5 ],   // Pflanzgarten
+			[ - 410.1, 224.1, 45.8, 56.1 ],
+			[ - 406.4, 212.8, 30.9, 55.1 ],
+			[ - 407, 200.8, 59.6, 54 ],
+			[ - 414.8, 168.8, 24.5, 52.4 ],
+			[ - 414.8, 162.8, 19.9, 52.5 ],
+			[ - 413.2, 157.1, 15.3, 52.6 ],
+			[ - 409.6, 152.3, 15.1, 52.8 ],
+			[ - 404.5, 149.2, 13.9, 53 ],
+			[ - 380.8, 145.8, 25.7, 53.7 ],
+			[ - 375.2, 143.7, 22.9, 53.7 ],
+			[ - 367.9, 138.5, 37.6, 53.5 ],   // Sprunghügel
+			[ - 361.9, 131.8, 43.8, 53.2 ],
+			[ - 357.4, 124.1, 44, 52.9 ],
+			[ - 347.5, 95.8, 23.5, 51.3 ],   // Stefan-Bellof-S
+			[ - 341.7, 89, 35.2, 50.9 ],
+			[ - 334.4, 83.7, 60, 50.5 ],
+			[ - 316.2, 73.2, 60, 50.1 ],
+			[ - 290.1, 66.6, 60, 49.9 ],   // Schwalbenschwanz
+			[ - 259.8, 53.7, 21.8, 50.8 ],
+			[ - 250.9, 53.5, 14.2, 51.2 ],
+			[ - 245.4, 55.7, 17.6, 51.5 ],
+			[ - 240.8, 59.6, 25, 51.8 ],
+			[ - 228.4, 76.4, 16.3, 52.5 ],
+			[ - 220.3, 80.1, 10.9, 52.7 ],
+			[ - 214.3, 79.5, 18.6, 52.9 ],
+			[ - 208.8, 77.2, 35.3, 53 ],   // Mini-Karussell
+			[ - 188.5, 64.4, 53.7, 53.9 ],
+			[ - 181.8, 58.5, 16.1, 54.4 ],
+			[ - 178.9, 50.2, 9.2, 54.7 ],
+			[ - 180.4, 44.5, 14.4, 54.9 ],
+			[ - 184, 39.7, 19.1, 55.1 ],
+			[ - 191.3, 34.5, 26.8, 55.2 ],
+			[ - 208.4, 29.2, 60, 55.3 ],   // Galgenkopf
+			[ - 241.3, 26.8, 18.6, 56.2 ],
+			[ - 246.9, 24.6, 19.3, 56.6 ],
+			[ - 251.5, 20.8, 14.9, 57 ],
+			[ - 258.9, 7.9, 50.1, 57.7 ],
+			[ - 262.4, - 6.7, 31.2, 58 ],
+			[ - 260.8, - 18.5, 22.6, 57.8 ],
+			[ - 253.9, - 28.1, 20.5, 57.5 ],
+			[ - 246.2, - 32.7, 41.9, 57.3 ],
+			[ - 220.6, - 41.4, 60, 56.7 ],
+			[ - 204.6, - 49.5, 60, 55.9 ],   // Döttinger Höhe
+			[ - 99.2, - 112.9, 60, 54.4 ],
+			[ 28, - 192.6, 60, 64.6 ],   // Antoniusbuche
+			[ 67.1, - 214.8, 31.7, 66 ],
+			[ 73.4, - 221.2, 52.7, 65.9 ],
+			[ 87.3, - 240.7, 60, 65.9 ],   // Tiergarten
+			[ 104.5, - 261.5, 60, 66 ],
+			[ 113.8, - 283.6, 54.1, 67.3 ],   // Hohenrain
+			[ 128.3, - 298.7, 29, 69.3 ],
+			[ 131.5, - 303.7, 28.2, 69.8 ],
+			[ 135.7, - 314.9, 10.7, 70.6 ],
+			[ 140.3, - 318.7, 11.5, 71 ],
+			[ 152, - 321, 31.6, 71.9 ],
+			[ 170, - 331, 15, 73.2 ],   // T13
+		],
+		features: [],
+		branches: [
+			{
+				name: 'Grand Prix loop', other: 'Hatzenbach', from: { s: 3400 }, to: { s: 205 }, width: 11,
+				corners: [
+					[ 60, - 302, 22, 69 ],
+					[ 74, - 376, 16, 70 ],
+					[ 140, - 420, 14, 69 ],
+					[ 186, - 392, 14, 68 ],
+					[ 214, - 440, 14, 67 ],
+					[ 262, - 408, 14, 66 ],
+					[ 276, - 450, 14, 64 ],
+					[ 326, - 434, 15, 63 ],
+					[ 334, - 380, 18, 63 ],
+				],
+			},
+			{
+				name: 'Forest trail', other: 'Fuchsröhre', from: { s: 745 }, to: { s: 1010 }, width: 9, sand: 0.15,
+				corners: [
+					[ 478, 150, 17, 42 ],
+					[ 448, 192, 15, 39 ],
+					[ 482, 234, 15, 41 ],
+					[ 434, 262, 15, 37 ],
+					[ 428, 304, 14, 35 ],
+					[ 385, 292, 15, 33 ],
+				],
+				features: [
+					{ type: 'hill', leg: 3, at: 0.5, height: 1, length: 12 },
+					{ type: 'hill', leg: 5, at: 0.5, height: 1.1, length: 13 },
+				],
+			},
+			{
+				name: 'Steilstrecke', other: 'Karussell', short: true, from: { s: 1905 }, to: { s: 2160 }, width: 9,   // the historic steep climb, bypasses the Karussell
+				corners: [
+					[ - 248, 386, 30, 54 ],
+					[ - 298, 409, 40, 64 ],
+				],
+			},
+		],
+		places: [ [ 1, 'Sabine-Schmitz-Kurve' ], [ 2, 'Hatzenbogen' ], [ 10, 'Hatzenbach' ], [ 18, 'Hocheichen' ], [ 25, 'Quiddelbacher Höhe' ], [ 28, 'Flugplatz' ], [ 36, 'Schwedenkreuz' ], [ 42, 'Aremberg' ], [ 49, 'Fuchsröhre' ], [ 56, 'Adenauer Forst' ], [ 61, 'Metzgesfeld' ], [ 70, 'Kallenhard' ], [ 79, 'Spiegelkurve' ], [ 81, 'Dreifach-Rechts' ], [ 87, 'Wehrseifen' ], [ 91, 'Breidscheid' ], [ 99, 'Exmühle' ], [ 104, 'Lauda-Links' ], [ 108, 'Bergwerk' ], [ 114, 'Senkenlinks' ], [ 122, 'Kesselchen' ], [ 129, 'Mutkurve' ], [ 134, 'Klostertal' ], [ 142, 'Karussell' ], [ 148, 'Hohe Acht' ], [ 157, 'Hedwigshöhe' ], [ 158, 'Wippermann' ], [ 161, 'Eschbach' ], [ 170, 'Brünnchen' ], [ 180, 'Eiskurve' ], [ 183, 'Pflanzgarten' ], [ 194, 'Sprunghügel' ], [ 197, 'Stefan-Bellof-S' ], [ 201, 'Schwalbenschwanz' ], [ 209, 'Mini-Karussell' ], [ 216, 'Galgenkopf' ], [ 226, 'Döttinger Höhe' ], [ 228, 'Antoniusbuche' ], [ 231, 'Tiergarten' ], [ 233, 'Hohenrain' ], [ 239, 'T13' ] ],
+		castle: [ 150, - 212 ],
+		loot: [
+			{ branch: 0, at: 0.16, kind: 'coin', count: 6, swing: 1.6 },
+			{ branch: 0, at: 0.27, kind: 'magnet' },
+			{ branch: 0, at: 0.36, kind: 'coin', count: 7, swing: 2.4 },
+			{ branch: 0, at: 0.52, kind: 'coin', count: 7, swing: 2.4 },
+			{ branch: 0, at: 0.62, kind: 'nitro' },
+			{ branch: 0, at: 0.73, kind: 'coin', count: 7, swing: 2.4 },
+			{ branch: 0, at: 0.86, kind: 'rocket' },
+			{ branch: 1, at: 0.17, kind: 'coin', count: 6, swing: 1.6 },
+			{ branch: 1, at: 0.32, kind: 'coin', count: 6, swing: 1.6 },
+			{ branch: 1, at: 0.45, kind: 'nitro' },
+			{ branch: 1, at: 0.6, kind: 'coin', count: 6, swing: 1.6 },
+			{ branch: 1, at: 0.76, kind: 'coin', count: 6, swing: 1.6 },
+			{ branch: 1, at: 0.88, kind: 'rocket' },
+			{ s: 2004, kind: 'coin', count: 6, side: 1 },      // the Karussell itself
+			{ s: 2050, kind: 'coin', count: 7, swing: 2 },
+			{ s: 2084, kind: 'rocket' },
+			{ s: 2112, kind: 'coin', count: 6, swing: 1.6 },
+		],
+		mountain: { height: 75, follow: [ 130, 250 ], tilt: 0.28 },
+	},
 	kringelschule: {
 		name: 'Donut School',
 		text: 'Short practice lap with three donut areas: small, medium, huge',
@@ -252,7 +625,237 @@ export const TRACKS = {
 const STEP = 1;
 const wrap = ( a ) => Math.atan2( Math.sin( a ), Math.cos( a ) );
 
+// Each branch has its own range of s, far away from the main course: number * FAR + metres
+// Edges on tracks with forks, drawn in world.js and felt in rumble.js: kerbs from this curvature,
+// their width, and the painted line elsewhere, in m from the edge
+export const EDGE = { bend: 1 / 45, kerb: 0.9, line: [ 0.35, 0.6 ] };
+
+export const FAR = 1e5;
+
 export function buildTrack( def ) {
+
+	const main = buildCourse( def );
+	return def.branches?.length ? withBranches( main, def ) : main;
+
+}
+
+// Attaches the branches: every function of the track then also understands their s and samples.
+function withBranches( main, def ) {
+
+	const { length } = main, samples = main.samples, count = samples.length;
+	const wrapS = ( s ) => ( ( s % length ) + length ) % length;
+	const raw = { at: main.at, heightAt: main.heightAt, slopeAt: main.slopeAt, halfAt: main.halfAt, looseAt: main.looseAt, baseAt: main.baseAt };
+	const branches = [], noses = [];
+
+	// Nearest point in one section, i0 and i1 are the range of its samples. Null beyond its ends
+	const near = ( x, z, i0, i1, around, reach = 14 ) => {
+
+		let best = - 1, bd = Infinity;
+		for ( let j = around - reach; j <= around + reach; j ++ ) {
+
+			let i = j;
+			if ( ! i0 ) i = ( j + count ) % count; else if ( i < i0 || i >= i1 ) continue;
+			const p = samples[ i ], d = ( p.x - x ) ** 2 + ( p.z - z ) ** 2;
+			if ( d < bd ) { bd = d; best = i; }
+
+		}
+
+		if ( best < 0 ) return null;
+		const p = samples[ best ], dx = x - p.x, dz = z - p.z;
+		return { index: best, p, along: dx * Math.sin( p.yaw ) + dz * Math.cos( p.yaw ), side: - dx * Math.cos( p.yaw ) + dz * Math.sin( p.yaw ) };
+
+	};
+
+	const mainIndex = ( s ) => { s = wrapS( s ); let lo = 0, hi = count - 1; while ( lo < hi ) { const m = ( lo + hi ) >> 1; if ( samples[ m ].s < s ) lo = m + 1; else hi = m; } return lo; };
+
+	def.branches.forEach( ( b, n ) => {
+
+		const a = main.onLeg( b.from ), e = main.onLeg( b.to ), A = raw.at( a ), E = raw.at( e ), LEAD = b.lead || 24;
+		const go = ( p, d ) => [ p.x + Math.sin( p.yaw ) * d, p.z + Math.cos( p.yaw ) * d ];
+		const list = [ [ A.x, A.z, 0, A.b ], [ ...go( A, LEAD ), 0, raw.baseAt( a + LEAD )[ 0 ] ], ...b.corners, [ ...go( E, - LEAD ), 0, raw.baseAt( e - LEAD )[ 0 ] ], [ E.x, E.z, 0, E.b ] ];
+		// The two corners at the forks get the largest radius that fits
+		for ( const i of [ 1, list.length - 2 ] ) {
+
+			const [ p, q, r ] = [ list[ i - 1 ], list[ i ], list[ i + 1 ] ], u = Math.atan2( q[ 0 ] - p[ 0 ], q[ 1 ] - p[ 1 ] ), v = Math.atan2( r[ 0 ] - q[ 0 ], r[ 1 ] - q[ 1 ] );
+			const other = i === 1 ? r : p;
+			q[ 2 ] = Math.min( 70, Math.min( LEAD - 1, Math.hypot( other[ 0 ] - q[ 0 ], other[ 1 ] - q[ 1 ] ) * 0.5 ) / Math.tan( Math.max( 0.01, Math.abs( wrap( v - u ) ) ) / 2 ) );
+
+		}
+
+		const sub = buildCourse( { ...b, name: b.name, open: true, width: b.width || def.width, corners: list, features: b.features || [], start: { leg: 1, at: 0 }, finish: { leg: 1, at: 0 }, rails: [] } );
+		const base = FAR * ( n + 1 ), len = sub.length, i0 = samples.length;
+		const B = { n, def: b, name: b.name, a, b: e < a ? e + length : e, len, base, sub, sand: b.sand || 0, i0, i1: i0 + sub.samples.length, lift: new Float32Array( Math.ceil( len ) + 2 ), mouth: [ 0, 0 ] };
+		for ( const p of sub.samples ) samples.push( { ...p, s: p.s + base, sec: n + 1, u: p.s } );
+
+		// Where the two roads overlap, the branch takes over the height of the main course
+		const apart = ( u, end ) => {   // distance from the main course, [ gap between the edges, s on the main course ]
+
+			const p = sub.at( u ), g = near( p.x, p.z, 0, 0, mainIndex( end ? e - ( len - u ) : a + u ) ), s = wrapS( g.p.s + g.along );
+			return [ Math.abs( g.side ) - sub.halfAt( u ) - raw.halfAt( s ), s ];
+
+		};
+
+		while ( B.mouth[ 0 ] < len / 2 && apart( B.mouth[ 0 ], 0 )[ 0 ] < 0.9 ) B.mouth[ 0 ] ++;
+		while ( B.mouth[ 1 ] < len / 2 && apart( len - B.mouth[ 1 ], 1 )[ 0 ] < 0.9 ) B.mouth[ 1 ] ++;
+		const L = B.lift, EASE = 26, soft = ( v ) => { v = Math.min( 1, Math.max( 0, v ) ); return v * v * ( 3 - 2 * v ); };
+		const gapTo = ( u, end ) => raw.baseAt( apart( u, end )[ 1 ] )[ 0 ] - sub.baseAt( u )[ 0 ];
+		const last = [ gapTo( B.mouth[ 0 ], 0 ), gapTo( len - B.mouth[ 1 ], 1 ) ];
+		for ( let i = 0; i < L.length; i ++ ) {
+
+			const u = Math.min( len, i ), v = len - u;
+			if ( u <= B.mouth[ 0 ] ) L[ i ] = gapTo( u, 0 );
+			else if ( v <= B.mouth[ 1 ] ) L[ i ] = gapTo( u, 1 );
+			else L[ i ] = last[ 0 ] * ( 1 - soft( ( u - B.mouth[ 0 ] ) / EASE ) ) + last[ 1 ] * ( 1 - soft( ( v - B.mouth[ 1 ] ) / EASE ) );
+
+		}
+
+		for ( let t = 0; t < 12; t ++ ) { const c = L.slice(); for ( let i = 1; i < L.length - 1; i ++ ) L[ i ] = ( c[ i - 1 ] + 2 * c[ i ] + c[ i + 1 ] ) / 4; }
+		branches.push( B );
+		for ( let i = B.i0; i < B.i1; i ++ ) { const p = samples[ i ], d = lift( B, p.u )[ 0 ]; p.y += d; p.b += d; }
+
+		// Open the rails where the other road begins, and put a crash cushion into the fork
+		const inside = ( p, side, i, j, around ) => { const [ x, z ] = offset( p, side * ( p.h + 0.3 ) ), g = near( x, z, i, j, around ); return !! g && Math.abs( g.along ) < 1.2 && Math.abs( g.side ) < g.p.h + 0.25; };
+		for ( const [ end, m ] of B.mouth.entries() ) {
+
+			const from = mainIndex( end ? e - m - 6 : a );
+			for ( let k = 0; k < m + 6; k ++ ) {
+
+				const i = ( from + k ) % count, p = samples[ i ], twin = end ? B.i1 - 1 - ( m + 6 - k ) : B.i0 + k;
+				p.gap ??= {};
+				for ( const side of [ - 1, 1 ] ) if ( inside( p, side, B.i0, B.i1, twin ) ) p.gap[ side ] = true;
+				const j = end ? B.i1 - 1 - k : B.i0 + k, q = samples[ j ];
+				q.gap ??= k < 3 ? { [ - 1 ]: true, 1: true } : {};
+				for ( const side of [ - 1, 1 ] ) if ( inside( q, side, 0, 0, mainIndex( end ? e - k : a + k ) ) ) q.gap[ side ] = true;
+
+			}
+
+			let r = m;   // where the cushion fits in between
+			while ( r < len / 2 && apart( end ? len - r : r, end )[ 0 ] < 2.2 ) r ++;
+			const u = end ? len - r : r, p = samples[ Math.min( B.i1 - 1, B.i0 + Math.round( u / len * ( B.i1 - B.i0 - 1 ) ) ) ], g = near( p.x, p.z, 0, 0, mainIndex( end ? e - r : a + r ) ), q = g.p, t = Math.sign( g.side ) || 1;
+			const [ x0, z0 ] = offset( q, t * q.h ), l = Math.hypot( p.x - q.x, p.z - q.z ), x1 = p.x + ( q.x - p.x ) / l * p.h, z1 = p.z + ( q.z - p.z ) / l * p.h;
+			const x = ( x0 + x1 ) / 2, z = ( z0 + z1 ) / 2, way = end ? - 1 : 1;
+			// Walls along both roads. They start at the cushion itself, otherwise cars slip through behind it.
+			const arms = [ [ 0, t ], [ 1, - t ] ].map( ( [ own, side ] ) => {
+
+				const to = own ? - 0.4 : 0.4, home = own ? p.u : q.s;
+				return [ [ x + ( q.x - p.x ) / l * to, z + ( q.z - p.z ) / l * to, ( p.y + q.y ) / 2 ], ...[ 3, 6, 9, 12, 15, 18 ].map( ( d ) => {
+
+					const c = own ? samples[ Math.max( B.i0, Math.min( B.i1 - 1, B.i0 + Math.round( home + way * d ) ) ) ] : samples[ mainIndex( home + way * d ) ];
+					return [ ...offset( c, side * ( c.h + 0.65 ) ), c.y ];
+
+				} ) ];
+
+			} );
+			noses.push( { arms, x, z, y: ( p.y + q.y ) / 2, yaw: q.yaw, s: q.s, end, branch: n, side: t } );
+
+		}
+
+	} );
+
+	// Correction of a branch's height: [ metres, slope ]
+	function lift( B, u ) {
+
+		const L = B.lift, i = Math.min( L.length - 2, Math.max( 0, Math.floor( u ) ) ), f = Math.min( 1, Math.max( 0, u - i ) ), d = ( k ) => ( L[ Math.min( L.length - 1, k + 1 ) ] - L[ Math.max( 0, k - 1 ) ] ) / 2;
+		return [ L[ i ] + ( L[ i + 1 ] - L[ i ] ) * f, d( i ) + ( d( i + 1 ) - d( i ) ) * f ];
+
+	}
+
+	// Which section does s belong to? Beyond the ends of a branch the main course continues
+	function find( s ) {
+
+		const n = Math.round( s / FAR );
+		if ( ! n ) return [ null, s ];
+		const B = branches[ n - 1 ], u = s - B.base;
+		return u < 0 ? [ null, B.a + u ] : u > B.len ? [ null, B.b + u - B.len ] : [ B, u ];
+
+	}
+
+	const pick = ( name, extra ) => ( s ) => { const [ B, u ] = find( s ); return B ? extra( B, u ) : raw[ name ]( u ); };
+	const at = pick( 'at', ( B, u ) => { const p = B.sub.at( u ), d = lift( B, u )[ 0 ]; return { ...p, s: B.base + u, y: p.y + d, b: p.b + d }; } );
+	const heightAt = pick( 'heightAt', ( B, u ) => B.sub.heightAt( u ) + lift( B, u )[ 0 ] );
+	const slopeAt = pick( 'slopeAt', ( B, u ) => B.sub.slopeAt( u ) + lift( B, u )[ 1 ] );
+	const baseAt = pick( 'baseAt', ( B, u ) => { const r = B.sub.baseAt( u ), d = lift( B, u ); return [ r[ 0 ] + d[ 0 ], r[ 1 ] + d[ 1 ] ]; } );
+	const halfAt = pick( 'halfAt', ( B, u ) => B.sub.halfAt( u ) );
+	const looseAt = pick( 'looseAt', ( B ) => B.sand );
+
+	// Position on the main course, for laps and placing: real metres near the forks, stretched in between
+	function progress( s ) {
+
+		const [ B, u ] = find( s );
+		if ( ! B ) return wrapS( u );
+		const span = B.b - B.a, E = Math.min( 40, span / 3, B.len / 3 );
+		return wrapS( u < E ? B.a + u : u > B.len - E ? B.b - B.len + u : B.a + E + ( u - E ) / ( B.len - 2 * E ) * ( span - 2 * E ) );
+
+	}
+
+	const places = ( def.places || [] ).map( ( [ leg, name ] ) => [ main.onLeg( { leg, at: 0 } ), name ] ).sort( ( a, b ) => a[ 0 ] - b[ 0 ] );
+	function placeName( s ) {
+
+		const [ B, u ] = find( s );
+		return B ? B.name : ( places.findLast( ( p ) => p[ 0 ] <= wrapS( u ) ) || places.at( - 1 ) )?.[ 1 ];
+
+	}
+
+	// d metres further on. route[ n ] = true: takes branch n
+	function ahead( s, d, route = [] ) {
+
+		const [ B, u ] = find( s );
+		if ( B ) return u + d <= B.len ? s + d : ahead( wrapS( B.b ), u + d - B.len, route );
+		for ( const q of branches ) if ( route[ q.n ] ) {
+
+			const past = wrapS( u - q.a );
+			if ( past < q.mouth[ 0 ] ) return ahead( q.base + past, d, route );   // just past the fork
+			if ( length - past <= d ) return ahead( q.base, d - ( length - past ), route );
+
+		}
+
+		return wrapS( u + d );
+
+	}
+
+	function locate( x, z, hint = - 1 ) {
+
+		if ( hint < 0 ) { let bd = Infinity; samples.forEach( ( p, i ) => { const d = ( p.x - x ) ** 2 + ( p.z - z ) ** 2; if ( d < bd ) { bd = d; hint = i; } } ); }
+		const home = samples[ hint ], own = home.sec ? branches[ home.sec - 1 ] : null;
+		let best = own ? near( x, z, own.i0, own.i1, hint ) : near( x, z, 0, 0, hint );
+		const out = ( g ) => Math.abs( g.side ) - g.p.h;
+		if ( own ) {
+
+			const end = home.u > own.len / 2 ? 1 : 0, rest = end ? own.len - home.u : home.u;
+			if ( rest < own.mouth[ end ] + 12 ) {
+
+				const g = near( x, z, 0, 0, mainIndex( end ? own.b - rest : own.a + rest ) ), u = best.p.u + best.along;
+				if ( u < 0.6 || u > own.len - 0.6 || out( g ) < out( best ) - 0.3 ) best = g;
+
+			}
+
+		} else for ( const B of branches ) for ( const end of [ 0, 1 ] ) {
+
+			const rest = end ? wrapS( B.b - home.s ) : wrapS( home.s - B.a );
+			if ( rest > B.mouth[ end ] + 12 ) continue;
+			const g = near( x, z, B.i0, B.i1, end ? B.i1 - 1 - Math.round( rest ) : B.i0 + Math.round( rest ) );
+			if ( ! g ) continue;
+			const u = g.p.u + g.along;
+			if ( u > 1 && u < B.len - 1 && out( g ) < out( best ) - 0.3 ) best = g;
+
+		}
+
+		const p = best.p, B = p.sec ? branches[ p.sec - 1 ] : null;
+		const s = B ? B.base + Math.min( B.len, Math.max( 0, p.u + best.along ) ) : wrapS( p.s + best.along );
+		return { index: best.index, s, side: best.side, half: halfAt( s ), y: heightAt( s ), yaw: p.yaw, slope: slopeAt( s ), gap: p.gap, road: true };
+
+	}
+
+	const indexAt = ( s ) => { const [ B, u ] = find( s ); return B ? Math.min( B.i1 - 1, B.i0 + Math.round( u / B.len * ( B.i1 - B.i0 - 1 ) ) ) : mainIndex( u ); };
+	const features = [ ...main.features, ...branches.flatMap( ( B ) => B.sub.features.map( ( f ) => ( { ...f, s0: f.s0 + B.base, s1: f.s1 + B.base } ) ) ) ];
+	const sections = [ [ 0, count ], ...branches.map( ( B ) => [ B.i0, B.i1 ] ) ];
+	// terrain and ground work on these samples too
+	const land = main.landscape( { samples, count, locate, baseAt } );
+	return { ...main, ...land, samples, sections, branches, noses, features, at, heightAt, slopeAt, baseAt, halfAt, looseAt, progress, ahead, placeName, locate, indexAt, hasWall: ( p, side ) => ! p.gap?.[ side ] };
+
+}
+
+function buildCourse( def ) {
 
 	const n = def.corners.length;
 	const half = def.width / 2, open = !! def.open;
@@ -302,9 +905,10 @@ export function buildTrack( def ) {
 	} );
 
 	const length = s;
-	const onLeg = ( { leg, at } ) => legs[ leg ].s + legs[ leg ].len * at;
+	const onLeg = ( { leg, at, s } ) => s ?? legs[ leg ].s + legs[ leg ].len * at;
 
-	const features = def.features.map( ( f ) => {
+	const rows = def.features.flatMap( ( f ) => Array.from( { length: f.count || 1 }, ( _, i ) => ( { ...f, at: f.at + ( i - ( ( f.count || 1 ) - 1 ) / 2 ) * ( f.spacing || 0 ) / legs[ f.leg ].len } ) ) );
+	const features = rows.map( ( f ) => {
 
 		const c = onLeg( f );
 		return f.type === 'ramp' ? { ...f, s0: c - f.length, s1: c } : { ...f, s0: c - f.length / 2, s1: c + f.length / 2 };
@@ -312,8 +916,10 @@ export function buildTrack( def ) {
 	} );
 
 	// Base height: monotone cubic curve through the corner heights, without overshoot
+	for ( const h of def.heights || [] ) knots.push( [ onLeg( h ), h.y ] );
+	knots.sort( ( a, b ) => a[ 0 ] - b[ 0 ] );
 	const rise = knots.some( ( k ) => k[ 1 ] !== 0 );
-	if ( ! open ) { const [ a, b ] = [ knots[ 0 ], knots[ n - 1 ] ]; knots.unshift( [ b[ 0 ] - length, b[ 1 ] ] ); knots.push( [ a[ 0 ] + length, a[ 1 ] ] ); }
+	if ( ! open ) { const [ a, b ] = [ knots[ 0 ], knots.at( - 1 ) ]; knots.unshift( [ b[ 0 ] - length, b[ 1 ] ] ); knots.push( [ a[ 0 ] + length, a[ 1 ] ] ); }
 	const sec = knots.slice( 1 ).map( ( k, i ) => ( k[ 1 ] - knots[ i ][ 1 ] ) / ( k[ 0 ] - knots[ i ][ 0 ] ) );
 	const tan = knots.map( ( _, i ) => {
 
@@ -448,6 +1054,8 @@ export function buildTrack( def ) {
 	// Sample at a position s, as a hint for locate: at bridges two lie on top of each other
 	const indexAt = ( s ) => { const i = samples.findIndex( ( p ) => p.s >= s ); return i < 0 ? samples.length - 1 : i; };
 
+	const landscape = ( { samples, count = samples.length, locate, baseAt } ) => {
+
 	// 4. Terrain: at road height next to the road, the mountain shape further away. Between
 	// two switchbacks this naturally creates a wall or a slope.
 	const smooth = ( a, b, v ) => { const u = Math.min( 1, Math.max( 0, ( v - a ) / ( b - a ) ) ); return u * u * ( 3 - 2 * u ); };
@@ -457,9 +1065,9 @@ export function buildTrack( def ) {
 	const follow = def.mountain?.follow, spine = [], boxes = [];
 	if ( follow ) {
 
-		for ( let i = 0; i < samples.length; i += 20 ) {
+		for ( let i = 0; i < count; i += 20 ) {
 
-			const l = samples.slice( Math.max( 0, i - 60 ), i + 61 ), avg = ( k ) => l.reduce( ( a, p ) => a + p[ k ], 0 ) / l.length;
+			const l = samples.slice( Math.max( 0, i - 60 ), Math.min( count, i + 61 ) ), avg = ( k ) => l.reduce( ( a, p ) => a + p[ k ], 0 ) / l.length;
 			const a = l[ 0 ], b = l.at( - 1 ), yaw = Math.atan2( b.x - a.x, b.z - a.z );
 			// tilt: the slope is on the left at times, on the right at others
 			spine.push( { x: avg( 'x' ), z: avg( 'z' ), b: avg( 'b' ), sin: Math.sin( yaw ), cos: Math.cos( yaw ), tilt: Math.sin( i / 170 ) } );
@@ -489,7 +1097,7 @@ export function buildTrack( def ) {
 		}
 
 		h /= w;
-		const slant = Math.max( - 40, Math.min( 40, t / w * 1.1 ) );
+		const slant = Math.max( - 40, Math.min( 40, t / w * 1.1 ) ) * ( def.mountain.tilt ?? 1 );
 		return GROUND + Math.max( 0, h + ( slant + bump ) * Math.min( 1, h / 30 ) ) * ( 1 - smooth( ...follow, Math.sqrt( near ) + bump * 3 ) );
 
 	}
@@ -528,7 +1136,7 @@ export function buildTrack( def ) {
 
 			const dist = Math.sqrt( bd ), d = Math.max( 0.02, dist - best.h - SHOULDER ), k = 1 / d ** 3;
 			const along = ( x - best.x ) * Math.sin( best.yaw ) + ( z - best.z ) * Math.cos( best.yaw );
-			h += ( base( Math.min( length, Math.max( 0, best.s + Math.max( - 1, Math.min( 1, along ) ) ) ) )[ 0 ] - 0.06 ) * k;
+			h += ( baseAt( best.s + Math.max( - 1, Math.min( 1, along ) ) )[ 0 ] - 0.06 ) * k;
 			w += k;
 			near = Math.min( near, dist - best.h );
 
@@ -551,6 +1159,13 @@ export function buildTrack( def ) {
 
 	}
 
+	return { terrain, ground };
+
+	};
+
+	const baseAt = ( s ) => base( open ? Math.min( length, Math.max( 0, s ) ) : ( s % length + length ) % length );
+	const { terrain, ground } = landscape( { samples, locate, baseAt } );
+
 	const arenas = ( def.arenas || [] ).map( ( a ) => {
 
 		const s = onLeg( a ), { x, y, z } = at( s );
@@ -559,6 +1174,10 @@ export function buildTrack( def ) {
 	} );
 
 	const bridge = def.bridge ? { s0: onLeg( def.bridge ) - def.bridge.length / 2, s1: onLeg( def.bridge ) + def.bridge.length / 2 } : null;
+
+	const garage = def.garage ? { ...def.garage, s0: onLeg( def.garage.from ), s1: onLeg( def.garage.to ) } : null;
+	if ( garage ) garage.paved = samples.find( ( p ) => p.s >= garage.s0 - 60 ).s;   // on a sample, so that the surfaces meet
+	const looseAt = ( s ) => def.sand && ! ( garage && s >= garage.paved && s < garage.s1 ) ? def.sand : 0;
 
 	// Chicane blocks
 	const blocks = [], zones = [];
@@ -589,7 +1208,8 @@ export function buildTrack( def ) {
 	}
 
 	return {
-		def, open, name: def.name, half, length, samples, features, at, heightAt, locate, indexAt, ground, terrain, hasWall, halfAt, blocks, traps, arenas, bridge,
+		def, open, name: def.name, half, length, samples, sections: [ [ 0, samples.length ] ], branches: [], noses: [], onLeg, slopeAt, baseAt, landscape,
+		placeName: () => '', progress: ( s ) => s, ahead: ( s, d ) => s + d, features, at, heightAt, locate, indexAt, ground, terrain, hasWall, halfAt, blocks, traps, arenas, bridge, garage, looseAt,
 		startS: onLeg( def.start ), finishS, splits: ( def.splits || [] ).map( onLeg ),
 	};
 
