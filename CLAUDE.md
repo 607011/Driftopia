@@ -1,10 +1,11 @@
 # Driftopia
 
-3D arcade racer for the browser: Three.js for graphics, crashcat for physics, plain JavaScript for everything else. No build step: once the test drive has passed, every push to `main` deploys `index.html`, `js/` and `vendor/` to GitHub Pages (`.github/workflows/pages.yml`). Add new files outside of these there.
+3D arcade racer for the browser: Three.js for graphics, crashcat for physics, plain JavaScript for everything else. Development needs no build step. Once the test drive has passed, every push to `main` builds the game with `npm run build` and deploys `dist/` to GitHub Pages (`.github/workflows/pages.yml`).
 
 ## Commands
 
 - `npm start`: local server at http://localhost:8000 (modules do not load via `file://`)
+- `npm run build`: bundles and minifies all JavaScript with esbuild into `dist/` (`tools/build.mjs`, not committed). It takes the libraries from the import map in `index.html`. New files that are not JavaScript have to be copied there.
 - `npm install && npm test`: a test driver drives every vehicle on every track, without a browser. Run after every change to tracks, physics or driving values. Individual tracks only: `npm test -- pikespeak eisgipfel`.
 - `node tools/osm2track.mjs [scale] [height in m] [curves]`: fetches the Nordschleife from OpenStreetMap with heights and turns it into the corner list of `gruenehoelle` (`6 75 2.4`; T13 smoothed by hand, heights levelled at the forks, otherwise there is a step between the two roads).
 - `node tools/gpx2track.mjs file.gpx [scale] [height in m] [curves]`: turns a GPX track into a corner list for `js/track.js` (Pikes Peak: `5 300 1.6`, with start and finish then extended by hand).
