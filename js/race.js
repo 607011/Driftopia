@@ -4,20 +4,31 @@ import { Car, STEP } from './car.js';
 import { setupValues, Suspension } from './setup.js';
 import { VEHICLES } from './cars.js';
 import { Style } from './style.js';
-import { drive } from './driver.js';
+import { drive, racingLine } from './driver.js';
 import { Loot } from './loot.js';
 
 export const LAPS = 3;         // laps on circuits
+// How well the computer drives, from tame to merciless. courage, line, slide, eager: see driver.js.
+// wait: how much it slows down when far ahead of the humans
+export const LEVELS = [
+	{ name: 'Marshmallow', courage: 9.5, line: 0, slide: 0, wait: 0.35 },
+	{ name: 'Caramel', courage: 12, line: 0.35, slide: 0.1, wait: 0.35 },
+	{ name: 'Ginger', courage: 15, line: 0.7, slide: 0.2, wait: 0.3 },
+	{ name: 'Chilli', courage: 26, line: 1, slide: 0.25, wait: 0.15 },
+	{ name: 'Ghost Pepper', courage: 45, line: 1, slide: 0.25, wait: 0, eager: true },
+];
+export const LEVEL = 1;        // unless chosen otherwise
 const COUNTDOWN = 3;           // seconds
 const GRID = [ [ - 5, - 2.2 ], [ - 5, 2.2 ], [ - 9.5, - 2.2 ], [ - 9.5, 2.2 ] ];   // [ ahead of/behind the line, sideways ]
 const clamp = ( v, a, b ) => Math.min( b, Math.max( a, v ) );
 
 export class Race {
 
-	// entries: [ { vehicle, human } ]. on( kind, racer, data ): 'count' | 'go' | 'lap' | 'finish' | 'bump' | 'style'
-	constructor( track, entries, on = () => {} ) {
+	// entries: [ { vehicle, human } ], level: index in LEVELS. on( kind, racer, data ): 'count' | 'go' | 'lap' | 'finish' | 'bump' | 'style'
+	constructor( track, entries, on = () => {}, level = LEVEL ) {
 
-		this.track = track; this.on = on;
+		this.track = track; this.on = on; this.level = LEVELS[ level ];
+		if ( this.level.line ) racingLine( track );   // work it out now, not at the first corner
 		this.loot = new Loot( track );
 		this.goal = track.open ? track.finishS - track.startS : track.length * ( this.laps = track.def.laps || LAPS );
 		this.wait = COUNTDOWN; this.time = 0; this.finished = 0;
@@ -28,7 +39,7 @@ export class Race {
 			const r = {
 				i, vehicle, human, car, springs: new Suspension(), input: { x: 0, z: 0, nitro: false },
 				progress: GRID[ i ][ 0 ], lap: 1, time: 0, done: false, place: 0, stuck: 0,
-				courage: 8.5 + Math.random() * 2, own: GRID[ i ][ 1 ] * 0.8, shift: 0,
+				courage: this.level.courage * ( 0.9 + Math.random() * 0.2 ), own: GRID[ i ][ 1 ] * 0.8 * ( 1 - 0.6 * this.level.line ), shift: 0,
 			};
 			this.choose( r );
 			r.style = new Style( ( kind, d ) => this.on( 'style', r, { kind, d } ) );
@@ -100,22 +111,24 @@ export class Race {
 	// Computer driver: keeps the field together, dodges others and frees itself when stuck
 	steer( r ) {
 
-		const { car } = r, humans = this.racers.filter( ( q ) => q.human && ! q.done );
+		const { car } = r, { line, slide, eager, wait } = this.level, humans = this.racers.filter( ( q ) => q.human && ! q.done );
 		const lead = humans.length ? r.progress - Math.max( ...humans.map( ( q ) => q.progress ) ) : 0;
-		const courage = r.courage * ( 1 - clamp( lead / 200, - 0.25, 0.35 ) );
+		const courage = r.courage * ( 1 - clamp( lead / 200, - 0.25, wait ) );
 
+		// Dodging: the target is a place on the road, so the racing line has to be taken off
+		const base = r.own + ( line && ! this.track.gates.length ? racingLine( this.track ).side( car.where.s ) * line : 0 );
 		let aim = 0;
 		for ( const q of this.racers ) {
 
 			const gap = q.progress - r.progress, aside = q.car.where.side - car.where.side;
-			if ( q !== r && gap > 0 && gap < 12 && Math.abs( aside ) < 2 && q.car.speed < car.speed + 1 ) aim = q.car.where.side + ( aside > 0 || ( aside === 0 && r.i % 2 ) ? - 2.6 : 2.6 ) - r.own;
+			if ( q !== r && gap > 0 && gap < 12 && Math.abs( aside ) < 2 && q.car.speed < car.speed + 1 ) aim = q.car.where.side + ( aside > 0 || ( aside === 0 && r.i % 2 ) ? - 2.6 : 2.6 ) - base;
 
 		}
 
 		r.shift += ( aim - r.shift ) * 0.05;
 		if ( car.speed < 1.5 && ! car.falling ) r.stuck += STEP; else r.stuck = 0;
 		if ( r.stuck > 2.5 && ! r.done ) { r.stuck = 0; r.style.lose(); car.placeAt( car.safeS ); car.event = 'respawn'; }
-		return drive( car, { courage, nitro: ! r.done && lead < 60, own: r.own + r.shift } );
+		return drive( car, { courage, nitro: ! r.done && ( ! wait || lead < 60 ), own: r.own + r.shift, line, slide, eager } );
 
 	}
 

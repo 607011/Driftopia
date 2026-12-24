@@ -6,7 +6,7 @@ import { TRACKS } from './track.js';
 import { padButton, showKeys, usePad } from './pads.js';
 import { VEHICLES, buildCar, disposeCar } from './cars.js';
 import { buildWorld, Effects, C } from './world.js';
-import { Race } from './race.js';
+import { Race, LEVELS, LEVEL } from './race.js';
 import { LootView } from './loot.js';
 import { GateView } from './gates.js';
 import { Rumble } from './rumble.js';
@@ -30,19 +30,23 @@ const LAYOUTS = {
 
 export class Versus {
 
-	// host: what main.js provides (renderer, input, built, fmt, drawTrack, fitted, setRows, dispose, backdrop, sound, muted, leave, keep)
+	// host: what main.js provides (renderer, input, built, fmt, drawTrack, fitted, setRows, dispose, backdrop, sound, muted, leave, keep, level, setLevel)
 	constructor( host ) {
 
-		Object.assign( this, { host, mode: '', held: {}, seats: [], sounds: [], race: null } );
+		Object.assign( this, { host, mode: '', held: {}, seats: [], sounds: [], race: null, level: LEVELS[ host.level ] ? host.level : LEVEL } );
 		$( 'seats' ).innerHTML = COLORS.map( ( c ) => `<div class="seat" style="--c:${ c }"><canvas width="150" height="96"></canvas><strong></strong><span class="who"></span><span class="how"></span></div>` ).join( '' );
 		$( 'vsback' ).addEventListener( 'click', () => this.close() );
 		$( 'vstrack' ).addEventListener( 'click', () => { this.trackId = turn( tracks, this.trackId, 1 ); this.showLobby(); $( 'vstrack' ).blur(); } );
+		$( 'vslevel' ).addEventListener( 'click', () => { this.nextLevel(); $( 'vslevel' ).blur(); } );
 		$( 'vsgo' ).addEventListener( 'click', () => { if ( ! this.humans().length ) this.join( 'keys' ); this.start(); $( 'vsgo' ).blur(); } );
 
 	}
 
 	humans() { return this.seats.filter( ( s ) => s.who !== null ); }
 	seat( who ) { return this.seats.find( ( s ) => s.who === who ); }
+
+	// How well the computer drives; after the hardest level comes the easiest
+	nextLevel() { this.level = ( this.level + 1 ) % LEVELS.length; this.host.setLevel( this.level ); this.showLobby(); }
 
 	// ---------- Joining ----------
 	open( vehicle, trackId ) {
@@ -91,11 +95,13 @@ export class Versus {
 		} );
 		const n = this.humans().length;
 		$( 'vstrack' ).textContent = `Track: ${ TRACKS[ this.trackId ].name }`;
+		$( 'vslevel' ).textContent = `Computer: ${ LEVELS[ this.level ].name } ${ this.level + 1 }/${ LEVELS.length }`;
 		$( 'vshint' ).textContent = n ? `Press ${ padButton( 0 ) } or Enter to go. ▲ ▼ changes the track.${ n < SEATS ? ' The computer drives the free seats.' : '' }` : `To join, press ${ padButton( 9 ) } on the gamepad or Enter on the keyboard.`;
 		// Go and track selection only obey gamepads that have joined
 		const joined = this.humans().some( ( s ) => s.who !== 'keys' );
 		$( 'vsgo' ).dataset.key = joined ? 0 : '';
 		$( 'vstrack' ).dataset.key = joined ? 12 : '';
+		$( 'vslevel' ).dataset.key = joined ? 3 : '';
 		showKeys();
 
 	}
@@ -156,6 +162,7 @@ export class Versus {
 		if ( this.mode === 'lobby' ) {
 
 			if ( what === 'select' ) this.close();
+			else if ( what === 'level' || ( what === 'reset' && s ) ) this.nextLevel();
 			else if ( ! s ) {
 
 				if ( what === 'start' || ( keys && what === 'ok' ) ) this.join( who );
@@ -220,7 +227,7 @@ export class Versus {
 		this.scene = new THREE.Scene();
 		this.world = buildWorld( this.scene, this.track );
 		this.fx = new Effects( this.scene, this.track, 3 );
-		this.race = new Race( this.track, this.seats.map( ( s ) => ( { vehicle: s.vehicle, human: s.who !== null } ) ), ( kind, r, d ) => this.event( kind, r, d ) );
+		this.race = new Race( this.track, this.seats.map( ( s ) => ( { vehicle: s.vehicle, human: s.who !== null } ) ), ( kind, r, d ) => this.event( kind, r, d ), this.level );
 		this.lootView = new LootView( this.scene, this.race.loot ); this.gateView = new GateView( this.scene, this.race.track );
 		for ( const r of this.race.racers ) {
 

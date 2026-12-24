@@ -12,7 +12,7 @@ import { GateView } from '../js/gates.js';
 import { drive, lane } from '../js/driver.js';
 import { Rumble, edgeAt } from '../js/rumble.js';
 import { Badges, BADGES } from '../js/badges.js';
-import { Race } from '../js/race.js';
+import { Race, LEVELS } from '../js/race.js';
 import { Loot } from '../js/loot.js';
 
 const wrap = ( a ) => Math.atan2( Math.sin( a ), Math.cos( a ) );
@@ -180,9 +180,9 @@ for ( const [ id, def ] of tracks ) {
 
 	const track = buildTrack( def );
 	let outside = 0, packs = 0;
-	for ( const B of track.branches ) for ( const end of [ 0, 1 ] ) for ( let n = 0; n < 8; n ++ ) {
+	for ( const B of track.branches ) for ( const end of [ 0, 1 ] ) for ( let n = 0; n < 12; n ++ ) {
 
-		const race = new Race( track, [ 'muscle', 'buggy', 'gruppeb', 'raid' ].map( ( vehicle ) => ( { vehicle, human: false } ) ) );
+		const race = new Race( track, [ 'muscle', 'buggy', 'gruppeb', 'raid' ].map( ( vehicle ) => ( { vehicle, human: false } ) ), () => {}, n % LEVELS.length );
 		race.wait = 0; packs ++;
 		race.racers.forEach( ( { car }, i ) => car.placeAt( ( end ? i % 2 ? B.base + B.len : B.b : B.a + B.mouth[ 0 ] ) - B.mouth[ end ] - 45 - i * 2.5, i % 2 ? 1.5 : - 1.5 ) );
 		while ( race.time < 12 ) { race.step(); for ( const { car } of race.racers ) if ( Math.abs( car.where.side ) > car.where.half + slack( track, car, 0.2 ) ) outside ++; }
@@ -194,9 +194,38 @@ for ( const [ id, def ] of tracks ) {
 
 }
 
-// Race: four computer drivers, every vehicle takes part
+// Levels: each one is clearly faster than the one before, on every track
+console.log( '\nLevels of the computer drivers, buggy, muscle and gruppeb together' );
+for ( const [ id, def ] of tracks ) {
+
+	const track = buildTrack( def ), goal = track.open ? track.finishS : track.length + track.startS;
+	const times = LEVELS.map( ( level ) => [ 'buggy', 'muscle', 'gruppeb' ].reduce( ( sum, vid ) => {
+
+		const car = Object.assign( new Car( track, setupValues( VEHICLES[ vid ].set, 'original' ) ), { route: track.branches.map( () => false ) } );
+		let s = track.startS - 6, time = 0;
+		while ( s < goal && time < 300 ) {
+
+			const from = track.progress( car.where.s );
+			car.step( drive( car, level ) );
+			let d = track.progress( car.where.s ) - from;
+			if ( ! track.open && Math.abs( d ) > track.length / 2 ) d -= Math.sign( d ) * track.length;
+			s += d; time += STEP;
+
+		}
+
+		check( s >= goal, `${ id }: ${ vid } does not finish on level ${ level.name }` );
+		return sum + time;
+
+	}, 0 ) );
+	console.log( `  ${ def.name.padEnd( 17 ) }${ times.map( ( t, i ) => `${ LEVELS[ i ].name } ${ t.toFixed( 1 ) }` ).join( ', ' ) }` );
+	check( times.every( ( t, i ) => ! i || t < times[ i - 1 ] ), `${ id }: a harder level is not faster` );
+	check( times.at( - 1 ) < times[ 0 ] * 0.9, `${ id }: the hardest level is hardly faster than the easiest` );
+
+}
+
+// Race: four computer drivers, every vehicle takes part, on the easiest, a middle and the hardest level
 console.log( '\nRaces' );
-for ( const [ id, def ] of tracks ) for ( const field of [ [ 'buggy', 'muscle', 'kart', 'eiswagen' ], [ 'zitrusbus', 'formel', 'kart', 'grandprix' ], [ 'raid', 'gruppeb', 'buggy', 'muscle' ] ] ) {
+for ( const [ id, def ] of tracks ) for ( const level of [ 0, 2, 4 ] ) for ( const field of [ [ 'buggy', 'muscle', 'kart', 'eiswagen' ], [ 'zitrusbus', 'formel', 'kart', 'grandprix' ], [ 'raid', 'gruppeb', 'buggy', 'muscle' ] ] ) {
 
 	const track = buildTrack( def );
 	let bumps = 0, falls = 0, resets = 0, outside = 0, seen = [];
@@ -206,7 +235,7 @@ for ( const [ id, def ] of tracks ) for ( const field of [ [ 'buggy', 'muscle', 
 		if ( kind === 'count' ) seen.push( d );
 		if ( kind === 'go' ) seen.push( 0 );
 
-	} );
+	}, level );
 	while ( race.finished < 4 && race.time < 420 ) {
 
 		race.step();
@@ -222,7 +251,7 @@ for ( const [ id, def ] of tracks ) for ( const field of [ [ 'buggy', 'muscle', 
 	}
 
 	const order = race.order();
-	console.log( `  ${ def.name.padEnd( 17 ) }${ order.map( ( r ) => `${ r.place }. ${ r.vehicle } ${ r.time.toFixed( 1 ) }` ).join( ', ' ) } | ${ Math.round( bumps ) } bumps, ${ falls } falls, ${ resets } resets` );
+	console.log( `  ${ def.name.padEnd( 17 ) }${ LEVELS[ level ].name.padEnd( 13 ) }${ order.map( ( r ) => `${ r.place }. ${ r.vehicle } ${ r.time.toFixed( 1 ) }` ).join( ', ' ) } | ${ Math.round( bumps ) } bumps, ${ falls } falls, ${ resets } resets` );
 	check( race.finished === 4, `Race on ${ id }: only ${ race.finished } of 4 finished` );
 	check( order.every( ( r, i ) => r.place === i + 1 && ( ! i || r.time >= order[ i - 1 ].time ) ), `Race on ${ id }: placing is wrong` );
 	check( seen.join() === '3,2,1,0', `Wrong countdown: ${ seen }` );

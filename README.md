@@ -18,7 +18,7 @@ A riotously colourful 3D arcade racer with a pixel look, right in your browser. 
 - **Medals, split times and a ghost** of your best time.
 - **Night drive** on Ice Peak: faint moonlight, headlights, and nitro as high beam. With its own best times.
 - **Rain** on Ice Peak: a slippery road, longer braking distances and spray behind the wheels, by day or by night. Also with its own best times.
-- **Multiplayer** for up to four on a split screen: press Start on a gamepad to join, even in the middle of a race. The computer drives the free seats.
+- **Multiplayer** for up to four on a split screen: press Start on a gamepad to join, even in the middle of a race. The computer drives the free seats, on five levels from Marshmallow to Ghost Pepper.
 - **Garage** for grip, downforce, suspension and more, with immediate effect.
 
 ![Choosing a vehicle](docs/garage.png)
@@ -34,6 +34,7 @@ A riotously colourful 3D arcade racer with a pixel look, right in your browser. 
 | Back onto the track | R | Y |
 | Restart | Enter | Start |
 | Start screen | Esc | Back |
+| Level of the computer drivers, in the multiplayer lobby | C | Y |
 | Ghost, garage, sound | G, E, M | LB (ghost) |
 
 The game labels its buttons to match your gamepad (Xbox, PlayStation or Nintendo) as soon as you press something on it. The table uses the Xbox names.

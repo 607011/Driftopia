@@ -30,8 +30,8 @@
 | `js/loot.js` | Coins and power-ups: rules (values in `LOOT`) and models; for single player and multiplayer |
 | `js/gates.js` | Slalom gates on screen (`GateView`): bendy poles, flags, colours; rules and points are `slalom` in `style.js` |
 | `js/badges.js` | Badges: rules (`Badges`, without a page), announcement and display case (`BadgeCase`); single player only |
-| `js/driver.js` | Computer driver, also used as the test driver |
-| `js/race.js` | Multiplayer race without graphics: grid, bumping, placing |
+| `js/driver.js` | Computer driver, also used as the test driver; `racingLine` works out the best line once per track. Without options it drives like it always has, the tests rely on that |
+| `js/race.js` | Multiplayer race without graphics: grid, bumping, placing, skill of the computer drivers (`LEVELS`, the choice is stored in `level`) |
 | `js/versus.js` | Multiplayer: joining, split screen, display |
 | `js/input.js` | Keyboard and gamepad, for racing and menus |
 | `js/rumble.js` | Gamepad rumble on kerbs and edge strips (`vibrationActuator`), values in `RUMBLE`; the zones have to match the road drawn in `world.js` |
@@ -63,7 +63,7 @@ If the course of a track changes, increase `rev`: best times and ghosts are then
 - **German IDs:** Track, vehicle and preset IDs (`zuckerschleife`, `eiswagen`, `eigen` and so on) are part of the storage keys and therefore stay as they are. Only their display names are in English.
 - **Badges:** ids are part of the storage (`badges`), never rename them. The rules see every physics step via `badges.step`, reasons for a badge that `style.js` does not know are measured there. Custom setups only earn badges with `any: true`. A new badge needs proof that it can be won: extend `runs` in the test drive.
 - **`zuckerpiste.`** in front of all storage keys is the game's old working title. Leave it, or best times will be gone.
-- **Sound** only starts after a click or key press; a gamepad does not count for browsers.
+- **Sound** only starts after a click or key press; a gamepad does not count for browsers. That is what the title with "Click to start" is for (`gate` in `main.js`); while it is up, only the cake stand turns.
 - **Diesel** (`zitrusbus`): the firing loop has a second channel with the blows of the knock, so both stay in step at any engine speed. They ring fixed resonances (`KNOCK` in `sound.js`); `knock` is the volume, `revs` how fast the engine revs up, `shift` the length of a gear change.
 - Display: 1 m/s equals 9 "km/h".
 

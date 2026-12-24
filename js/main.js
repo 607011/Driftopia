@@ -20,6 +20,9 @@ import { padButton, showKeys } from './pads.js';
 import { Night, NIGHT } from './night.js';
 import { Rain, RAIN } from './rain.js';
 
+// The signs in the world are painted once, so the font has to be there first. Starts without it after a second.
+await Promise.race( [ Promise.allSettled( [ 500, 700 ].map( ( w ) => document.fonts.load( `${ w } 18px "Pixelify Sans"` ) ) ), new Promise( ( r ) => setTimeout( r, 1000 ) ) ] );
+
 const PIXEL_ROWS = 270;   // picture height in coarse pixels; smaller = coarser
 const $ = ( id ) => document.getElementById( id );
 
@@ -564,6 +567,7 @@ function nav( dir ) {
 
 	}
 
+	if ( dir === 'level' ) return;   // only in the lobby
 	if ( dir === 'versus' ) openVersus();
 	else if ( dir === 'badges' ) { if ( menu.page === 'car' ) { $( 'help' ).hidden = true; badgeCase.show( true ); } else toggleRain(); }
 	else if ( dir === 'rain' ) toggleRain();
@@ -768,6 +772,7 @@ const versus = new Versus( {
 	setRows( n = PIXEL_ROWS ) { rows = n; resize(); },
 	leave() { openMenu(); },
 	keep: ( vehicle, shot ) => album.add( vehicle, shot ),
+	level: parseInt( store.get( 'level' ) ), setLevel( n ) { store.set( 'level', n ); },
 } );
 
 function openVersus() {
@@ -817,6 +822,7 @@ function frame( now ) {
 	const dt = Math.min( 0.1, ( now - then ) / 1000 );
 	then = now;
 
+	if ( gate.waiting ) { pollGate(); showroom( dt ); return; }
 	if ( versus.mode ) { versus.frame( dt ); return; }
 	if ( menu.open ) {
 
@@ -844,5 +850,58 @@ const game = window.game = { style, badges, badgeCase, TUNING, SOUND, NIGHT, RAI
 menu.pick = TRACKS[ store.get( 'track' ) ] ? store.get( 'track' ) : 'eisgipfel';
 chooseVehicle( store.get( 'vehicle' ) );
 openMenu();
-$( 'load' ).remove();
+
+// ---------- Title ----------
+// Asks for a click or a key, otherwise the browser keeps the sound off. A gamepad alone only
+// gets in if the browser accepts it for sound.
+const gate = { waiting: true, pressed: false, held: false };
+
+function enter() {
+
+	if ( ! gate.waiting ) return;
+	gate.waiting = false;
+	wake();
+	sound?.chime( 3 );
+	document.body.classList.remove( 'waiting' );
+	$( 'load' ).remove();
+
+}
+
+function pollGate() {
+
+	let pads = [];
+	try { pads = [ ...navigator.getGamepads() ]; } catch { /* blocked in frames */ }
+	const down = pads.some( ( p ) => p?.connected && p.buttons.some( ( b ) => b.pressed ) );
+	if ( down && ! gate.pressed ) wake();
+	else if ( gate.pressed && ! down ) {
+
+		if ( sound?.ctx.state === 'running' ) enter();
+		else $( 'why' ).textContent = 'Your browser wants a click or a key press before it allows sound. After that, the gamepad is all you need.';
+
+	}
+
+	gate.pressed = down;
+
+}
+
+// Before all other key handlers, so that the key does nothing else, not even when held down
+addEventListener( 'keydown', ( e ) => {
+
+	if ( gate.waiting ) {
+
+		if ( e.ctrlKey || e.metaKey || e.altKey || [ 'Escape', 'Tab', 'Shift', 'CapsLock' ].includes( e.key ) ) return e.stopImmediatePropagation();   // do not count for sound
+		gate.held = true;
+		enter();
+
+	} else if ( ! e.repeat || ! gate.held ) { gate.held = false; return; }
+	e.preventDefault();
+	e.stopImmediatePropagation();
+
+}, true );
+
+document.body.classList.add( 'waiting' );
+$( 'load' ).className = 'ready';
+$( 'load' ).innerHTML = `<h1>Driftopia</h1><button type="button">${ matchMedia( '(pointer:coarse)' ).matches ? 'Tap' : 'Click' } to start</button><p id="why" role="status"></p>`;
+$( 'load' ).addEventListener( 'click', enter );
+$( 'load' ).querySelector( 'button' ).focus( { preventScroll: true } );
 requestAnimationFrame( frame );
