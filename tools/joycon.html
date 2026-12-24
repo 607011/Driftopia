@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Joy-Con wheel test</title>
+<meta name="viewport" content="width=device-width">
+<!-- Prototype, not part of the game: reads tilt and buttons of a Joy-Con (first Switch) via WebHID. Chrome or Edge only. -->
+<style>
+@font-face{font-family:"Pixelify Sans";font-weight:500;src:url(../vendor/fonts/pixelify-sans-latin-500-normal.woff2) format("woff2")}
+body{margin:0 auto;max-width:760px;padding:24px;background:#35137a;color:#fff6fb;font:500 18px/1.4 "Pixelify Sans",monospace}
+h1{margin:0 0 8px;color:#ffe14d}
+button{min-height:48px;padding:0 18px;margin:0 8px 8px 0;font:inherit;color:#35137a;background:#ffe14d;border:3px solid #fff6fb;cursor:pointer}
+button:disabled{opacity:.4;cursor:default}
+#status{min-height:2.8em}
+#wheel{display:block;width:240px;margin:16px auto}
+#bar{position:relative;height:28px;border:3px solid #fff6fb;background:#1b0a45}
+#bar i{position:absolute;top:0;bottom:0;left:50%;width:0;background:#ff3fa4}
+#bar b{position:absolute;top:0;bottom:0;left:50%;width:2px;margin-left:-1px;background:#fff6fb}
+dl{display:grid;grid-template-columns:max-content 1fr;gap:4px 20px}dd{margin:0;color:#ffe14d;font-variant-numeric:tabular-nums}
+</style>
+</head>
+<body>
+<h1>Joy-Con wheel test</h1>
+<p id="status" role="status">Pair the Joy-Con with your computer via Bluetooth first, then connect it here.</p>
+<button id="connect">Connect Joy-Con</button><button id="centre" disabled>1. Holding it straight</button><button id="right" disabled>2. Wrong way? Turned to the right</button>
+<p><label>Full lock at <output id="lockout">45</output>° <input id="lock" type="range" min="20" max="90" step="5" value="45"></label></p>
+<svg id="wheel" viewBox="-60 -60 120 120" aria-hidden="true"><g id="spin"><circle r="48" fill="none" stroke="#ff3fa4" stroke-width="12"/><rect x="-46" y="-9" width="92" height="18" fill="#5fd6ff"/><rect x="-4" y="-56" width="8" height="16" fill="#ffe14d"/></g></svg>
+<div id="bar"><i></i><b></b></div>
+<dl>
+<dt>Steering</dt><dd id="steer">–</dd>
+<dt>Angle</dt><dd id="angle">–</dd>
+<dt>Buttons</dt><dd id="buttons">–</dd>
+<dt>Raw bytes 0 to 11</dt><dd id="raw">–</dd>
+<dt>Changed since button 1</dt><dd id="changed">–</dd>
+<dt>Left stick / right stick</dt><dd id="sticks">–</dd>
+<dt>Held flat?</dt><dd id="flat">–</dd>
+<dt>Reports per second</dt><dd id="rate">–</dd>
+<dt>Longest gap, last 5 s</dt><dd id="gap">–</dd>
+</dl>
+<script type="module">
+const $ = ( id ) => document.getElementById( id );
+const LEFT = 0x2006, RIGHT = 0x2007;
+// Bits in the bytes 2, 3 and 4 of report 0x30
+const BUTTONS = [ [ 'Y', 'X', 'B', 'A', 'SR', 'SL', 'R', 'ZR' ], [ '−', '+', 'Right stick', 'Left stick', 'Home', 'Capture' ], [ 'Down', 'Up', 'Right', 'Left', 'SR', 'SL', 'L', 'ZL' ] ];
+const G = 1 / 4096, DEG = 2000 / 32767, RAD = 180 / Math.PI, SAMPLE = 0.005;   // full scale: 8 g, 2000 degrees/s; three samples per report
+const wrap = ( a ) => ( ( a + 180 ) % 360 + 360 ) % 360 - 180;
+
+let device = null, count = 0, last = 0, fullAt = 0, gaps = [], times = [];
+let angle = null, centre = 0, sign = 1, pressed = [], level = 1, raw = [], rest = null;
+const say = ( text ) => { $( 'status' ).textContent = text; };
+
+// Subcommand with a neutral rumble in front
+const send = ( cmd, ...args ) => device.sendReport( 0x01, new Uint8Array( [ count ++ & 15, 0, 1, 0x40, 0x40, 0, 1, 0x40, 0x40, cmd, ...args ] ) );
+const wait = ( ms ) => new Promise( ( r ) => setTimeout( r, ms ) );
+
+async function connect() {
+
+	if ( ! navigator.hid ) { say( 'This browser has no WebHID. Please use Chrome or Edge, at http://localhost.' ); return; }
+	try {
+
+		const [ found ] = await navigator.hid.requestDevice( { filters: [ LEFT, RIGHT ].map( ( productId ) => ( { vendorId: 0x057e, productId } ) ) } );
+		if ( ! found ) { say( 'No Joy-Con chosen. Not in the list? Then it is not paired yet, or asleep: press a button on it.' ); return; }
+		if ( device && device !== found ) await device.close();
+		device = found; angle = null; centre = 0;
+		sign = device.productId === LEFT ? - 1 : 1;   // the left one sits in the wheel the other way round
+		fullAt = 0; last = 0; gaps = []; times = [];
+		if ( ! device.opened ) await device.open();
+		device.oninputreport = report;
+		say( 'Connected, switching on the motion sensor …' );
+		// Commands get lost now and then, so repeat until the full reports arrive
+		for ( let i = 0; i < 5 && ! fullAt; i ++ ) { await send( 0x40, 1 ); await wait( 100 ); await send( 0x03, 0x30 ); await wait( 400 ); }
+		if ( ! fullAt ) { say( 'The Joy-Con sends no motion data. Disconnect it in the Bluetooth settings, pair it again and retry.' ); return; }
+		await send( 0x30, 1 );   // first player light
+		$( 'centre' ).disabled = false; $( 'right' ).disabled = true;
+		say( `${ device.productId === LEFT ? 'Left' : 'Right' } Joy-Con is ready. Hold the wheel straight and press button 1.` );
+
+	} catch ( e ) { say( `That did not work: ${ e.message }` ); }
+
+}
+
+function report( { reportId, data } ) {
+
+	if ( reportId !== 0x30 || data.byteLength < 48 ) return;
+	const now = performance.now();
+	if ( last ) gaps.push( [ now, now - last ] );
+	last = fullAt = now; times.push( now );
+	raw = Array.from( { length: 12 }, ( _, i ) => data.getUint8( i ) );
+	pressed = BUTTONS.flatMap( ( names, i ) => names.filter( ( _, bit ) => data.getUint8( 2 + i ) >> bit & 1 ) );
+
+	for ( let i = 0; i < 3; i ++ ) {
+
+		// z is the axis through the front of the Joy-Con, and so the axle of the wheel
+		const at = 12 + i * 12, v = ( k ) => data.getInt16( at + k * 2, true );
+		const x = v( 0 ) * G, y = v( 1 ) * G, z = v( 2 ) * G, turn = v( 5 ) * DEG * SAMPLE;
+		const tilt = Math.atan2( x, y ) * RAD, force = Math.hypot( x, y, z );
+		level = Math.hypot( x, y );
+		if ( angle === null ) { angle = tilt; continue; }
+		// The gyroscope is quick, gravity corrects its drift. Held flat or shaken, gravity says little.
+		const trust = Math.abs( force - 1 ) < 0.25 ? 0.02 * Math.min( 1, Math.max( 0, ( level - 0.2 ) / 0.4 ) ) : 0;
+		angle = wrap( angle + turn );
+		angle = wrap( angle + wrap( tilt - angle ) * trust );
+
+	}
+
+}
+
+function show() {
+
+	requestAnimationFrame( show );
+	if ( angle === null ) return;
+	const now = performance.now(), a = wrap( angle - centre ) * sign, steer = Math.max( - 1, Math.min( 1, a / $( 'lock' ).value ) );
+	while ( times[ 0 ] < now - 1000 ) times.shift();
+	while ( gaps[ 0 ]?.[ 0 ] < now - 5000 ) gaps.shift();
+	$( 'spin' ).setAttribute( 'transform', `rotate(${ a })` );
+	Object.assign( $( 'bar' ).firstChild.style, { left: `${ 50 + Math.min( 0, steer ) * 50 }%`, width: `${ Math.abs( steer ) * 50 }%` } );
+	$( 'steer' ).textContent = `${ Math.round( steer * 100 ) } %`;
+	$( 'angle' ).textContent = `${ a.toFixed( 1 ) }°`;
+	$( 'buttons' ).textContent = pressed.join( ', ' ) || '–';
+	const hex = ( v ) => v.toString( 16 ).padStart( 2, '0' ), stick = ( i ) => `${ raw[ i ] | ( raw[ i + 1 ] & 15 ) << 8 }, ${ raw[ i + 1 ] >> 4 | raw[ i + 2 ] << 4 }`;
+	$( 'raw' ).textContent = raw.map( hex ).join( ' ' );
+	$( 'changed' ).textContent = rest ? raw.flatMap( ( v, i ) => i && v !== rest[ i ] ? [ `byte ${ i }: ${ hex( rest[ i ] ) } → ${ hex( v ) }` ] : [] ).join( ', ' ) || 'nothing' : 'press button 1 first';
+	$( 'sticks' ).textContent = `${ stick( 5 ) } / ${ stick( 8 ) }`;
+	$( 'flat' ).textContent = level < 0.4 ? 'Yes, too flat: hold it more upright' : 'No, fine';
+	$( 'rate' ).textContent = times.length;
+	$( 'gap' ).textContent = gaps.length ? `${ Math.round( Math.max( ...gaps.map( ( g ) => g[ 1 ] ) ) ) } ms` : '–';
+
+}
+
+$( 'connect' ).addEventListener( 'click', connect );
+$( 'centre' ).addEventListener( 'click', () => { centre = angle; rest = raw; $( 'right' ).disabled = false; say( 'Ready to steer. Only if it turns the wrong way: hold it turned to the right and press button 2.' ); } );
+$( 'right' ).addEventListener( 'click', () => {
+
+	const a = wrap( angle - centre );
+	if ( Math.abs( a ) < 10 ) { say( 'That was hardly a turn. A bit further to the right, please, then button 2 again.' ); return; }
+	sign = Math.sign( a );
+	say( 'All set. Steer away, and try the buttons too.' );
+
+} );
+$( 'lock' ).addEventListener( 'input', () => { $( 'lockout' ).textContent = $( 'lock' ).value; } );
+navigator.hid?.addEventListener( 'disconnect', ( e ) => { if ( e.device === device ) { angle = null; $( 'centre' ).disabled = $( 'right' ).disabled = true; say( 'The Joy-Con is gone. Press a button on it and connect again.' ); } } );
+requestAnimationFrame( show );
+</script>
+</body>
+</html>

@@ -1,8 +1,11 @@
 // Car tuning: sliders, presets and suspension.
+import { Trailer } from './trailer.js';
+
 // Vehicles (cars.js) override the base values.
 export const TUNING = {
 	topSpeed: 180,      // km/h on the flat
 	accel: 1.5,         // how quickly the engine responds to the throttle
+	torque: 0,          // extra thrust in m/s² from a standstill, fades towards top speed (electric motor)
 	brake: 8,           // how quickly drive fades when braking
 	brakeForce: 6,      // braking force in m/s² with the pedal fully pressed
 	steer: 2.7,         // steering rate
@@ -81,12 +84,16 @@ const clamp = ( v, m ) => Math.min( m, Math.max( - m, v ) );
 
 export class Suspension {
 
-	constructor() { this.reset(); }
+	constructor( trailer ) { this.tow( trailer ); this.reset(); }
 
-	reset() { Object.assign( this, { y: 0, vy: 0, pitch: 0, vp: 0, roll: 0, vr: 0, along: 0, side: 0, up: 0, last: null } ); this.load = { cone: [ 0, 0 ], vc: [ 0, 0 ], scoop: [ 0, 0 ], vs: [ 0, 0 ], whip: [ 0, 0 ], vw: [ 0, 0 ], lash: [ 0, 0 ], vl: [ 0, 0 ], squash: 0, vq: 0 }; }
+	// Hitch up a trailer (see trailer.js) or none
+	tow( spec ) { this.trailer = spec ? new Trailer( spec ) : null; }
+
+	reset() { this.trailer?.reset(); Object.assign( this, { y: 0, vy: 0, pitch: 0, vp: 0, roll: 0, vr: 0, along: 0, side: 0, up: 0, last: null } ); this.load = { cone: [ 0, 0 ], vc: [ 0, 0 ], scoop: [ 0, 0 ], vs: [ 0, 0 ], whip: [ 0, 0 ], vw: [ 0, 0 ], lash: [ 0, 0 ], vl: [ 0, 0 ], squash: 0, vq: 0 }; }
 
 	step( car, dt ) {
 
+		this.trailer?.step( car, dt );
 		const sin = Math.sin( car.yaw ), cos = Math.cos( car.yaw ), l = this.last;
 		this.last = [ car.vx, car.vy, car.vz ];
 		if ( ! l ) return;

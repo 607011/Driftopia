@@ -4,12 +4,38 @@
 // engine speed. The fixed filters behind it are the exhaust, which is why its
 // character stays the same while the engine revs up.
 export const SOUND = {
-	volume: 0.75, engine: 0.42, squeal: 1.5, pops: 1.2, nitro: 0.75, rain: 0.16,
+	volume: 0.75, engine: 0.42, squeal: 1.5, pops: 1.2, nitro: 0.75, rain: 0.16, rival: 0.5,
 		squealFrom: 0.34, squealFull: 0.95,       // slip angle in radians
 };
 
 const BASE_RPM = 1500, CYCLES = 24;
 const clamp = ( v, a = 0, b = 1 ) => Math.min( b, Math.max( a, v ) );
+
+// How someone hears another car. ear: { x, z, vx, vz, yaw }, yaw is where they look.
+// pan: - 1 left to 1 right. tone: cutoff in Hz, dull from afar and from behind. pitch: Doppler effect
+export function hear( ear, car ) {
+
+	const dx = car.x - ear.x, dz = car.z - ear.z, d = Math.hypot( dx, dz ) || 0.01, sin = Math.sin( ear.yaw ), cos = Math.cos( ear.yaw );
+	const right = ( - dx * cos + dz * sin ) / d, ahead = ( dx * sin + dz * cos ) / d, away = ( ( car.vx - ear.vx ) * dx + ( car.vz - ear.vz ) * dz ) / d;
+	return {
+		gain: 1 / ( 1 + ( d / 11 ) ** 1.6 ) * clamp( ( 140 - d ) / 40 ),
+		pan: right * 0.9 * Math.min( 1, d / 4 ),
+		tone: 14000 / ( 1 + d / 25 ) * ( 0.75 + 0.25 * ahead ),
+		pitch: clamp( 1 / ( 1 + away / 160 ), 0.8, 1.25 ),
+	};
+
+}
+
+// Common output for the other cars: however many crowd around, together they stay below one's own engine
+export function crowd( ctx ) {
+
+	const limit = ctx.createDynamicsCompressor(), out = ctx.createGain();
+	limit.threshold.value = - 14; limit.knee.value = 6; limit.ratio.value = 12; limit.attack.value = 0.002;
+	out.gain.value = 0.5;   // the browser makes up for the limiting by itself, and too much so
+	limit.connect( out ).connect( ctx.destination );
+	return limit;
+
+}
 
 // Firings per working cycle: [ time 0..1, volume ]
 const FIRING = {
@@ -79,10 +105,11 @@ const KNOCK = [ [ 780, 5, 0.8 ], [ 1450, 7, 1 ], [ 2350, 8, 0.8 ], [ 3900, 5, 0.
 
 export class Sound {
 
-	constructor( ctx, spec ) {
+	// far: another car, to be placed around the listener with place; the output from crowd
+	constructor( ctx, spec, far = null ) {
 
 		this.ctx = ctx;
-		this.gear = 0; this.load = 0; this.shift = 0; this.overrun = 0; this.muted = false;
+		this.gear = 0; this.load = 0; this.shift = 0; this.overrun = 0; this.muted = false; this.pitch = 1;
 
 		const filter = ( type, f, Q = 1, gain = 0 ) => { const b = ctx.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = Q; b.gain.value = gain; return b; };
 		const gain = ( v ) => { const g = ctx.createGain(); g.gain.value = v; return g; };
@@ -92,7 +119,13 @@ export class Sound {
 		this.master = gain( SOUND.volume );
 		const limit = ctx.createDynamicsCompressor();
 		limit.threshold.value = - 10; limit.ratio.value = 6;
-		chain( this.master, limit, ctx.destination );
+		chain( this.master, limit );
+		if ( far ) {
+
+			this.far = { gain: gain( 0 ), tone: filter( 'lowpass', 8000, 0.5 ), pan: ctx.createStereoPanner() };
+			chain( limit, this.far.tone, this.far.gain, this.far.pan, far );
+
+		} else limit.connect( ctx.destination );
 
 		this.noise = ctx.createBuffer( 1, ctx.sampleRate * 2, ctx.sampleRate );
 		const nd = this.noise.getChannelData( 0 );
@@ -229,11 +262,11 @@ export class Sound {
 
 	}
 
-	// The citrus bus's three-tone horn when the nitro ignites
+	// Horn when the nitro ignites: the citrus bus plays three notes, the truck blows its air horns
 	horn() {
 
-		const c = this.ctx;
-		for ( const [ f, at, length ] of [ [ 277.2, 0, 0.17 ], [ 329.6, 0.19, 0.17 ], [ 440, 0.38, 0.42 ] ] ) for ( const [ k, v ] of [ [ 1, 0.24 ], [ 1.005, 0.18 ], [ 2, 0.09 ] ] ) {
+		const c = this.ctx, notes = this.spec.horn === 'air' ? [ [ 185, 0, 0.95 ], [ 233.1, 0.03, 0.92 ], [ 277.2, 0.05, 0.9 ] ] : [ [ 277.2, 0, 0.17 ], [ 329.6, 0.19, 0.17 ], [ 440, 0.38, 0.42 ] ];
+		for ( const [ f, at, length ] of notes ) for ( const [ k, v ] of [ [ 1, 0.24 ], [ 1.005, 0.18 ], [ 2, 0.09 ] ] ) {
 
 			const o = c.createOscillator(), g = c.createGain(), lp = c.createBiquadFilter(), t = c.currentTime + at;
 			o.type = 'sawtooth'; o.frequency.value = f * k; lp.type = 'lowpass'; lp.frequency.value = 1900;
@@ -266,6 +299,14 @@ export class Sound {
 		this.jetHeat = on ? Math.min( 1, ( this.jetHeat || 0 ) + dt * 1.2 ) : 0;
 		this.set( this.jetGain.gain, on ? SOUND.nitro : 0, on ? 0.04 : 0.1 );
 		this.set( this.jetTone.frequency, 450 + ( this.jetHeat || 0 ) * 900, 0.08 );
+
+	}
+
+	// at: from hear
+	place( { gain, pan, tone, pitch } ) {
+
+		this.set( this.far.gain.gain, gain, 0.06 ); this.set( this.far.pan.pan, pan, 0.06 ); this.set( this.far.tone.frequency, tone, 0.06 );
+		this.pitch += ( pitch - this.pitch ) * 0.2;
 
 	}
 
@@ -413,7 +454,7 @@ export class Sound {
 
 		const f = 340 + 760 * v ** 0.95 + ( car.grounded ? 0 : gas * 250 );
 		const coil = 2900 + this.load * 450 + Math.min( 1.5, v ) * 1500;
-		for ( const w of this.whine ) if ( w.ratio ) this.set( w.osc.frequency, ( w.coil ? coil : f ) * w.ratio, 0.05 );
+		for ( const w of this.whine ) if ( w.ratio ) this.set( w.osc.frequency, ( w.coil ? coil : f ) * w.ratio * this.pitch, 0.05 );
 		this.set( this.coilGain.gain, this.spec.level * ( 0.022 + this.load * 0.012 ), 0.08 );
 		this.load += ( gas - this.load ) * 0.12;
 		this.set( this.whineAir.frequency, Math.min( 9000, 1800 + f * 3.2 ), 0.08 );
@@ -439,7 +480,7 @@ export class Sound {
 		const before = this.load;
 		this.load += ( gas * ( this.shift ? 0.25 : 1 ) - this.load ) * ( 1 - Math.exp( - 14 * dt ) );
 		const r = clamp( ( this.rpm - S.idle ) / ( S.redline - S.idle ) ), l = this.load;
-		this.set( this.engine.playbackRate, this.rpm / BASE_RPM );
+		this.set( this.engine.playbackRate, this.rpm / BASE_RPM * this.pitch );
 		this.set( this.drive.gain, 0.7 + l * 0.6 + r * 0.2 );
 		this.set( this.exhaust.frequency, S.tone * ( 55 + r * 38 ) );
 		this.set( this.muffler.frequency, Math.min( 9000, S.tone * ( 650 + r * 650 + l * ( 750 + r * 1100 ) ) ) );

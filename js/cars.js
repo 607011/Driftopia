@@ -2,6 +2,7 @@
 // set overrides the base values from setup.js. par: factor applied to medal times.
 // nitroTime: 0 in set means no nitro on board.
 // hull: outline for bumping, two discs (reach in front of and behind the centre) and weight.
+// trailer: dimensions of a trailer, see trailer.js. Its model is made with tow.
 import * as THREE from 'three';
 import { C } from './world.js';
 
@@ -36,21 +37,36 @@ export const VEHICLES = {
 	zitrusbus: {
 		name: 'Citrus Bus', text: 'A city bus. Steers on schedule, brakes on a hunch. But it has nitro all the way to the terminus.', par: 1.12, wetPar: 1.22,
 		hull: { reach: 1.1, radius: 0.7, mass: 3 },
-		stats: [ 0.35, 0.15, 0.4, 1 ],
+		stats: [ 0.35, 0.15, 0.4, 0.8 ],
 		set: { topSpeed: 152, accel: 0.8, grip: 4.2, steer: 2.1, steerResponse: 3, brakeForce: 4, nitroTime: 11, nitroRefill: 38, nitroDrift: 13, nitroPush: 8, springRate: 1.1, springDamping: 0.14 },
 		sound: { type: 'diesel', idle: 520, redline: 2100, gears: [ 0.16, 0.32, 0.52, 0.76, 1.1 ], tone: 0.55, pops: 0, level: 0.85, knock: 6.5, revs: 3.2, shift: 0.42, horn: true },
 	},
+	sattelzug: {
+		name: 'Rocky Road Rig', text: 'Eighteen tons of chocolate on four axles. Even slower than the bus, but with twice the nitro. Mind the trailer, it has a mind of its own.', par: 1.18, wetPar: 1.24,
+		hull: { reach: 0.42, radius: 0.68, mass: 5 }, trailer: { hitch: 0.55, length: 2.65, tail: 3.85, nose: 1, discs: [ 0.5, 1.6, 2.75 ] },
+		stats: [ 0.3, 0.1, 0.4, 1 ],
+		set: { topSpeed: 142, accel: 0.7, grip: 4.2, steer: 2, steerResponse: 2.8, brakeForce: 3.6, hillDrag: 1, nitroTime: 22, nitroRefill: 76, nitroDrift: 26, nitroPush: 7, springRate: 1.2, springDamping: 0.16 },
+		sound: { type: 'diesel', idle: 440, redline: 1750, gears: [ 0.12, 0.23, 0.37, 0.54, 0.76, 1.05 ], tone: 0.46, pops: 0, level: 0.92, knock: 5, revs: 2.6, shift: 0.5, horn: 'air' },
+	},
+	gliederzug: {
+		name: 'Dubai Choc Convoy', text: 'Two containers of Dubai chocolate, five axles, two joints. Nobody has ever reversed it on purpose.', par: 1.22, wetPar: 1.26,
+		hull: { reach: 0.55, radius: 0.68, mass: 7 },
+		trailer: { hitch: 1.25, length: 1, tail: 4.95, nose: 1, fold: 1.3, next: { length: 2, fold: 1.3, discs: [ 0.2, 1.2, 2.1 ] } },
+		stats: [ 0.26, 0.07, 0.38, 1 ],
+		set: { topSpeed: 137, accel: 0.66, grip: 4.2, steer: 1.95, steerResponse: 2.7, brakeForce: 3.4, hillDrag: 0.95, nitroTime: 22, nitroRefill: 76, nitroDrift: 26, nitroPush: 7, springRate: 1.2, springDamping: 0.16 },
+		sound: { type: 'diesel', idle: 400, redline: 1600, gears: [ 0.11, 0.21, 0.34, 0.5, 0.72, 1.05 ], tone: 0.42, pops: 0, level: 0.95, knock: 5.5, revs: 2.3, shift: 0.55, horn: 'air' },
+	},
 	formel: {
-		name: 'Formula Fizz', text: 'Fully electric. Downforce glues it to the road at speed, but it gets moody when slow.', par: 0.88, wetPar: 1.05, boost: 'Boost',
+		name: 'Formula Fizz', text: 'Fully electric, nothing launches harder. Downforce glues it to the road at speed, but it gets moody when slow.', par: 0.88, wetPar: 1.05, boost: 'Boost',
 		hull: { reach: 0.85, radius: 0.66, mass: 0.85 },
-		stats: [ 0.82, 0.75, 0.8, 0.4 ],
-		set: { topSpeed: 245, accel: 2.6, grip: 7, friction: 1.5, downforce: 22, steer: 2.6, steerResponse: 7, brakeForce: 13, nitroTime: 1.7, nitroPush: 7, springRate: 6.5, springDamping: 0.9 },
+		stats: [ 0.82, 1, 0.8, 0.4 ],
+		set: { topSpeed: 245, accel: 3, torque: 45, grip: 7, friction: 1.5, downforce: 22, steer: 2.6, steerResponse: 7, brakeForce: 13, nitroTime: 1.7, nitroPush: 7, springRate: 6.5, springDamping: 0.9 },
 		sound: { type: 'electric', level: 1 },
 	},
 	grandprix: {
 		name: 'Formula Fireball', text: 'Ten screaming cylinders, hot as cinnamon. No nitro on board, and none needed.', par: 0.86, wetPar: 1.04,
 		hull: { reach: 0.95, radius: 0.66, mass: 0.8 },
-		stats: [ 1, 1, 0.95, 0 ],
+		stats: [ 1, 0.92, 0.95, 0 ],
 		set: { topSpeed: 390, accel: 3, grip: 8, friction: 2, downforce: 25, steer: 2.7, steerResponse: 8, brakeForce: 15, nitroTime: 0, springRate: 7, springDamping: 1 },
 		sound: { type: 'v10', idle: 3800, redline: 15500, gears: [ 0.5, 0.82, 1.14, 1.46, 1.8, 2.2 ], tone: 3.4, pops: 1, level: 0.62 },
 	},
@@ -108,15 +124,15 @@ function kit() {
 	const box = ( w, h, l, x, y, z, color, parent, basic ) => add( new THREE.BoxGeometry( w, h, l ), color, x, y, z, parent, basic );
 	// Brake light: dark red, bright when braking with a glow to the rear
 	const lamps = [];
-	const lamp = ( w, h, x, y, z ) => {
+	const lamp = ( w, h, x, y, z, parent = body ) => {
 
-		box( w + 0.07, h + 0.07, 0.04, x, y, z + 0.02, '#24123f' );   // dark housing
-		const m = box( w, h, 0.05, x, y, z, '#7a0f30', undefined, true );
-		const core = box( w * 0.5, h * 0.45, 0.02, x, y, z - 0.03, '#ffe9b0', undefined, true );
+		box( w + 0.07, h + 0.07, 0.04, x, y, z + 0.02, '#24123f', parent );   // dark housing
+		const m = box( w, h, 0.05, x, y, z, '#7a0f30', parent, true );
+		const core = box( w * 0.5, h * 0.45, 0.02, x, y, z - 0.03, '#ffe9b0', parent, true );
 		core.visible = false;
 		const glow = new THREE.Mesh( new THREE.PlaneGeometry( w + 0.26, h + 0.26 ).rotateY( Math.PI ), new THREE.MeshBasicMaterial( { color: '#ff1236', transparent: true, opacity: 0.5, depthWrite: false } ) );
 		glow.position.set( x, y, z - 0.024 ); glow.visible = false;
-		body.add( glow );
+		parent.add( glow );
 		lamps.push( { m, glow, core } );
 
 	};
@@ -126,27 +142,41 @@ function kit() {
 	const ball = ( r, x, y, z, color, sy = 1, parent ) => { const m = add( new THREE.IcosahedronGeometry( r, 1 ), color, x, y, z, parent ); m.scale.y = sy; return m; };
 
 	// Wheels: front/rear axle distance, half track width, radius, width
-	const axle = ( z, x, r, w, color, hub, front ) => {
+	const axle = ( z, x, r, w, color, hub, front, parent = root ) => {
 
 		for ( const side of [ - 1, 1 ] ) {
 
 			const h = new THREE.Group(), t = add( new THREE.CylinderGeometry( r, r, w, 10 ).rotateZ( Math.PI / 2 ), color, 0, 0, 0, h );
 			box( w + 0.03, r * 0.8, r * 0.8, 0, 0, 0, hub, t );
 			h.position.set( x * side, r, z );
-			root.add( h );
-			wheels.push( { hub: h, w: t, front } );
+			parent.add( h );
+			wheels.push( { hub: h, w: t, front, towed: parent !== root } );
 
 		}
 
 	};
 
-	const jets = ( x, y, z, size = 1, outer = '#ff3fd0', inner = '#6ff0ff' ) => {
+	// Trailer: hangs at height h on the kingpin z, of the tractor or of the link in front. Measured from
+	// the ground and from the kingpin; frame for the wheels, box for everything that leans
+	const trailers = [], tow = ( z, h, front ) => {
+
+		const group = new THREE.Group(), frame = new THREE.Group(), box = new THREE.Group();
+		group.position.set( 0, h, z ); frame.position.y = - h;
+		( front?.group || root ).add( group ); group.add( frame ); frame.add( box );
+		const link = { group, frame, box, h };
+		if ( front ) { front.next = link; group.position.y -= front.h; } else trailers.push( link );
+		return link;
+
+	};
+
+	// lift: 0 to the rear, up to a quarter turn = straight up
+	const jets = ( x, y, z, size = 1, outer = '#ff3fd0', inner = '#6ff0ff', lift = 0 ) => {
 
 		for ( const side of x ? [ - 1, 1 ] : [ 1 ] ) {
 
 			const f = new THREE.Group();
 			for ( const [ rad, len, col ] of [ [ 0.17, 1.1, outer ], [ 0.1, 0.75, inner ] ] ) add( new THREE.ConeGeometry( rad * size, len * size, 6 ).rotateX( - Math.PI / 2 ).translate( 0, 0, - len * size / 2 ), col, 0, 0, 0, f, true ).castShadow = false;
-			f.position.set( x * side, y, z );
+			f.position.set( x * side, y, z ); f.rotation.x = lift;
 			f.visible = false;
 			body.add( f );
 			flames.push( f );
@@ -155,7 +185,7 @@ function kit() {
 
 	};
 
-	return { root, body, wheels, flames, load, loose, whip, aerial, box, ball, add, axle, jets, lamp, brake };
+	return { root, body, wheels, flames, load, loose, whip, aerial, box, ball, add, axle, jets, lamp, brake, tow, trailers };
 
 }
 
@@ -293,6 +323,137 @@ const BODIES = {
 		axle( 1.02, 0.62, 0.34, 0.26, '#2b1650', C.orange, true );
 		axle( - 1.02, 0.62, 0.34, 0.3, '#2b1650', C.orange );
 		jets( 0.4, 0.44, - 1.84, 1.5, C.orange, '#fff27a' );
+
+	},
+
+	sattelzug( { box, ball, add, axle, jets, lamp, tow } ) {
+
+		const berry = '#e8337f', dark = '#2a1420', choc = '#5b2a16', milk = '#7a3d20', glass = '#7fe3ff', chrome = '#d9d4ea', w = C.white, gold = C.yellow;
+		// Tractor: a cab above the front axle, behind it only the frame
+		box( 0.62, 0.16, 1.9, 0, 0.42, - 0.05, dark );
+		box( 1.26, 0.62, 0.78, 0, 0.74, 0.58, berry );
+		box( 1.2, 0.52, 0.7, 0, 1.3, 0.57, glass );
+		box( 1.26, 0.2, 0.78, 0, 1.62, 0.56, berry );
+		for ( const x of [ - 0.58, 0.58 ] ) for ( const z of [ 0.24, 0.9 ] ) box( 0.1, 0.54, 0.1, x, 1.3, z, berry );
+		box( 1.26, 0.56, 0.1, 0, 1.3, 0.23, berry );
+		box( 1.06, 0.2, 0.44, 0, 1.8, 0.44, w ).rotation.x = - 0.25;   // wind deflector
+		box( 1.29, 0.08, 0.8, 0, 1.02, 0.58, w );
+		box( 0.8, 0.3, 0.05, 0, 0.72, 0.98, dark );              // grille
+		for ( let i = 0; i < 3; i ++ ) box( 0.7, 0.035, 0.03, 0, 0.63 + i * 0.09, 1.01, chrome );
+		box( 1.32, 0.2, 0.14, 0, 0.4, 0.98, chrome );            // bumper
+		for ( let i = 0; i < 4; i ++ ) box( 0.14, 0.09, 0.05, - 0.36 + i * 0.24, 1.74, 0.97, '#fffbd0', undefined, true );
+		for ( const s of [ - 1, 1 ] ) {
+
+			box( 0.2, 0.16, 0.04, s * 0.5, 0.62, 0.98, '#fffbd0' );
+			box( 0.1, 0.34, 0.06, s * 0.74, 1.3, 0.92, dark );    // mirrors
+			box( 0.3, 0.05, 0.62, s * 0.56, 0.66, - 0.6, berry );  // mudguards
+			add( new THREE.CylinderGeometry( 0.15, 0.15, 0.4, 9 ).rotateX( Math.PI / 2 ), chrome, s * 0.5, 0.36, 0.05 );   // tanks full of nitro
+			add( new THREE.CylinderGeometry( 0.065, 0.065, 1.7, 8 ), chrome, s * 0.7, 1.3, 0.24 );   // chimneys
+			lamp( 0.16, 0.1, s * 0.3, 0.5, - 1.02 );
+
+		}
+
+		add( new THREE.CylinderGeometry( 0.3, 0.3, 0.06, 10 ), chrome, 0, 0.52, - 0.55 );   // fifth wheel
+		axle( 0.62, 0.6, 0.31, 0.26, dark, chrome, true );
+		axle( - 0.6, 0.58, 0.31, 0.34, dark, chrome );
+		jets( 0.7, 2.14, 0.24, 1.15, C.orange, '#fff27a', 1.15 );
+
+		// Trailer: a bar of chocolate with icing, marshmallows and cherries on top
+		const t = tow( - 0.55, 0.56 ), on = t.box;
+		box( 0.6, 0.12, 3.3, 0, 0.56, - 1.6, dark, on );
+		box( 1.3, 1.16, 3.5, 0, 1.2, - 1.5, choc, on );
+		for ( const x of [ - 0.66, 0.66 ] ) for ( let i = 0; i < 5; i ++ ) for ( const y of [ 0.94, 1.44 ] ) box( 0.07, 0.4, 0.56, x, y, - 0.12 - i * 0.69, milk, on );
+		for ( const x of [ - 0.31, 0.31 ] ) { box( 0.56, 1, 0.05, x, 1.2, - 3.26, milk, on ); box( 0.04, 0.8, 0.04, x * 0.3, 1.2, - 3.3, chrome, on ); }   // doors
+		box( 1.38, 0.12, 3.58, 0, 1.82, - 1.5, C.pink, on );
+		for ( const x of [ - 0.67, 0.67 ] ) for ( let i = 0; i < 9; i ++ ) box( 0.07, 0.12 + ( i * 5 % 4 ) * 0.07, 0.24, x, 1.76 - ( i * 5 % 4 ) * 0.035, 0.05 - i * 0.39, C.pink, on );   // drips
+		for ( let i = 0; i < 6; i ++ ) {
+
+			const x = i % 2 ? 0.3 : - 0.28, z = - 0.1 - i * 0.56;
+			box( 0.34, 0.24, 0.34, x, 1.98, z, i % 3 ? w : '#ffd0e6', on ).rotation.set( 0.12 * ( i % 3 - 1 ), i * 0.7, 0 );
+			ball( 0.13, - x, 1.97, z - 0.1, i % 2 ? C.red : gold, 1, on );
+
+		}
+
+		box( 1.3, 0.1, 0.1, 0, 0.42, - 3.2, chrome, t.frame );
+		for ( const x of [ - 0.46, 0.46 ] ) { lamp( 0.26, 0.14, x, 0.56, - 3.28, on ); box( 0.34, 0.26, 0.03, x, 0.26, - 3.12, dark, t.frame ); }
+		for ( const x of [ - 0.4, 0.4 ] ) box( 0.09, 0.42, 0.09, x, 0.34, - 0.95, dark, t.frame );   // landing legs
+		for ( const z of [ - 2.3, - 3 ] ) axle( z, 0.58, 0.31, 0.32, dark, C.pink, false, t.frame );
+
+	},
+
+	gliederzug( { box, add, axle, jets, lamp, tow } ) {
+
+		const green = '#a6cf3a', dark = '#2a1420', choc = '#6b3318', milk = '#874524', gold = '#ffc93c', glass = '#7fe3ff', chrome = '#d9d4ea', kadayif = '#e8b45a';
+
+		// Container in Dubai chocolate: ribs like a shipping container, splashes of pistachio and gold on
+		// top, at the rear a bite shows the filling. From z0 back to z1
+		const container = ( z0, z1, parent, bitten ) => {
+
+			const l = z0 - z1, mid = ( z0 + z1 ) / 2, n = Math.round( l / 0.25 );
+			box( 1.24, 1.1, l, 0, 1.17, mid, choc, parent );
+			for ( const x of [ - 0.63, 0.63 ] ) {
+
+				for ( let i = 0; i < n; i ++ ) box( 0.06, 0.9, l / n * 0.55, x, 1.17, z0 - ( i + 0.5 ) * l / n, milk, parent );
+				for ( const y of [ 0.65, 1.69 ] ) box( 0.09, 0.09, l + 0.04, x, y, mid, gold, parent );
+				for ( const z of [ z0, z1 ] ) box( 0.1, 1.1, 0.1, x, 1.17, z, gold, parent );
+
+			}
+
+			for ( let i = 0; i < n; i ++ ) {
+
+				const z = z0 - ( i + 0.5 ) * l / n;
+				box( 1.1, 0.05, 0.08, 0, 1.75, z, i % 2 ? green : gold, parent ).rotation.y = i % 3 ? 0.5 : - 0.4;   // drizzle
+				if ( i % 2 ) box( 0.16, 0.12, 0.16, ( i * 5 % 7 ) / 7 * 0.9 - 0.4, 1.8, z, green, parent ).rotation.y = i;   // chopped pistachio
+
+			}
+
+			if ( ! bitten ) return;
+			box( 1.02, 0.86, 0.05, 0, 1.17, z1 - 0.01, green, parent );
+			for ( let i = 0; i < 9; i ++ ) box( 0.3, 0.035, 0.03, ( i * 4 % 9 ) / 9 * 0.7 - 0.31, 0.84 + i * 0.083, z1 - 0.05, kadayif, parent ).rotation.z = ( i * 7 % 5 - 2 ) * 0.4;   // crispy threads
+
+		};
+
+		// Truck: cab over the front axle, behind it the small container
+		box( 0.62, 0.14, 2.2, 0, 0.42, - 0.12, dark );
+		box( 1.26, 0.6, 0.66, 0, 0.74, 0.66, green );
+		box( 1.2, 0.5, 0.58, 0, 1.28, 0.65, glass );
+		box( 1.26, 0.18, 0.66, 0, 1.6, 0.64, green );
+		for ( const x of [ - 0.58, 0.58 ] ) for ( const z of [ 0.4, 0.92 ] ) box( 0.1, 0.52, 0.1, x, 1.28, z, green );
+		box( 1.26, 0.54, 0.08, 0, 1.28, 0.37, green );
+		box( 1.29, 0.08, 0.68, 0, 1.01, 0.66, gold );
+		box( 0.8, 0.28, 0.05, 0, 0.72, 1, dark );
+		for ( let i = 0; i < 3; i ++ ) box( 0.7, 0.035, 0.03, 0, 0.64 + i * 0.08, 1.03, gold );
+		box( 1.32, 0.2, 0.14, 0, 0.4, 0.99, chrome );
+		for ( const [ r, h, y ] of [ [ 0.2, 0.16, 1.77 ], [ 0.14, 0.2, 1.95 ], [ 0.085, 0.24, 2.17 ], [ 0.03, 0.34, 2.44 ] ] ) add( new THREE.CylinderGeometry( r * 0.8, r, h, 6 ), gold, 0, y, 0.62 );   // the tallest tower in the world
+		for ( const s of [ - 1, 1 ] ) {
+
+			box( 0.2, 0.16, 0.04, s * 0.5, 0.62, 1.01, '#fffbd0' );
+			box( 0.1, 0.34, 0.06, s * 0.74, 1.28, 0.94, dark );   // mirrors
+			box( 0.12, 0.09, 0.05, s * 0.4, 1.72, 0.96, '#fffbd0', undefined, true );
+			add( new THREE.CylinderGeometry( 0.06, 0.06, 1.7, 8 ), gold, s * 0.7, 1.3, 0.3 );   // chimneys
+			lamp( 0.18, 0.1, s * 0.42, 0.5, - 1.24 );
+
+		}
+
+		container( 0.24, - 1.2, undefined, false );
+		axle( 0.66, 0.6, 0.31, 0.26, dark, gold, true );
+		axle( - 0.72, 0.6, 0.31, 0.34, dark, gold );
+		jets( 0.7, 2.14, 0.3, 1.15, '#7be02a', '#fff27a', 1.15 );
+
+		// Drawbar and turntable with the first axle
+		const dolly = tow( - 1.25, 0.4 );
+		for ( const s of [ - 1, 1 ] ) box( 0.07, 0.07, 0.95, s * 0.16, 0.4, - 0.48, chrome, dolly.frame ).rotation.y = - s * 0.32;
+		box( 0.7, 0.1, 0.6, 0, 0.42, - 1, dark, dolly.frame );
+		add( new THREE.CylinderGeometry( 0.42, 0.42, 0.07, 12 ), gold, 0, 0.5, - 1, dolly.frame );
+		axle( - 1, 0.58, 0.29, 0.3, dark, gold, false, dolly.frame );
+
+		// On it the trailer with the long container and two more axles
+		const t = tow( - 1, 0.56, dolly );
+		box( 0.6, 0.1, 3, 0, 0.57, - 1.15, dark, t.box );
+		container( 0.4, - 2.66, t.box, true );
+		box( 1.3, 0.1, 0.1, 0, 0.4, - 2.62, chrome, t.frame );
+		for ( const x of [ - 0.46, 0.46 ] ) { lamp( 0.26, 0.13, x, 0.55, - 2.72, t.box ); box( 0.34, 0.24, 0.03, x, 0.25, - 2.6, dark, t.frame ); }
+		for ( const z of [ - 1.67, - 2.33 ] ) axle( z, 0.58, 0.29, 0.32, dark, gold, false, t.frame );
 
 	},
 
@@ -458,7 +619,7 @@ export function buildCar( id ) {
 	const rear = k.wheels[ 2 ].hub.position;
 	// Lowest points, so that view.js can keep the car above the road: where the wheels touch
 	// down, and per half metre of the body the lowest spot, on both sides
-	const feet = k.wheels.map( ( w ) => new THREE.Vector3( w.hub.position.x, 0, w.hub.position.z ) ), low = {}, v = new THREE.Vector3();
+	const feet = k.wheels.filter( ( w ) => ! w.towed ).map( ( w ) => new THREE.Vector3( w.hub.position.x, 0, w.hub.position.z ) ), low = {}, v = new THREE.Vector3();
 	for ( const o of k.body.children ) if ( o.isMesh && o.castShadow ) {
 
 		const p = o.geometry.attributes.position;
@@ -474,7 +635,8 @@ export function buildCar( id ) {
 	}
 
 	const soles = Object.values( low ).flatMap( ( q ) => [ - 1, 1 ].map( ( s ) => new THREE.Vector3( q.x * s, q.y, q.z ) ) );
-	return { root: k.root, body: k.body, feet, soles, wheels: k.wheels, flames: k.flames, load: k.load, whip: k.whip, brake: k.brake, id, tx: rear.x < 0 ? - rear.x : rear.x, tz: - rear.z };
+	const { nose, tail } = VEHICLES[ id ].trailer || { nose: 0, tail: 0 };   // middle: how far forward to centre the whole length
+	return { trailer: k.trailers[ 0 ], middle: ( tail - nose ) / 2, span: tail + nose, root: k.root, body: k.body, feet, soles, wheels: k.wheels, flames: k.flames, load: k.load, whip: k.whip, brake: k.brake, id, tx: rear.x < 0 ? - rear.x : rear.x, tz: - rear.z };
 
 }
 

@@ -7,6 +7,7 @@ import { VEHICLES, buildCar, buildGhost, disposeCar } from './cars.js';
 import { Style, STYLE } from './style.js';
 import { buildGarage } from './garage.js';
 import { Input } from './input.js';
+import { Wheel } from './wheel.js';
 import { Sound, SOUND } from './sound.js';
 import { Chase, pose, trails } from './view.js';
 import { Album } from './album.js';
@@ -30,7 +31,7 @@ const renderer = new THREE.WebGLRenderer( { antialias: false, canvas: $( 'view' 
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.BasicShadowMap;
 const camera = new THREE.PerspectiveCamera( 60, 1, 0.1, 900 );
-const springs = new Suspension(), rumble = new Rumble();
+const springs = new Suspension(), ghostTow = new Suspension(), rumble = new Rumble();
 const garage = buildGarage();
 let vehicleId, model, ghostCar;
 let trackId, track, car, scene, world, fx, night, rain, loot, lootView, gateView, wasAt = '';
@@ -165,12 +166,21 @@ function showGhost( dt ) {
 	const show = ghostOn && d && lap.n > 0 && ! lap.done && i + F * 2 <= d.length;
 	ghostCar.root.visible = !! show;
 	ghostAt = null;
-	if ( ! show ) return;
+	if ( ! show ) { ghostTow.trailer?.reset(); return; }
 	const far = Math.hypot( d[ i + 4 ] - d[ i ], d[ i + 6 ] - d[ i + 2 ] ) > 400, k = far ? 0 : u % 1;   // do not glide on a reset
 	const [ x, y, z, yaw ] = [ 0, 1, 2, 3 ].map( ( j ) => ( d[ i + j ] + ( d[ i + j + F ] - d[ i + j ] ) * k ) / 100 );
 	const run = Math.hypot( d[ i + 4 ] - d[ i ], d[ i + 6 ] - d[ i + 2 ] ) || 1, rise = far ? 0 : ( d[ i + 5 ] - d[ i + 1 ] ) / Math.max( 20, run );
 	ghostCar.root.position.set( x, y - 0.5, z );
 	ghostCar.root.rotation.set( - Math.atan( rise ), yaw, 0, 'YXZ' );
+	if ( ghostTow.trailer ) {
+
+		// It was not recorded, but follows from the course of the tractor
+		const now = { x, y, z, yaw, slope: rise };
+		ghostTow.trailer.step( now, dt );
+		ghostTow.trailer.pose( ghostCar, now, 0, 1 );
+
+	}
+
 	for ( const wh of ghostCar.wheels ) wh.w.rotation.x += run / EVERY * 0.2 * dt * 60 / 6;
 	// Paler close to your own car so that it does not block the view
 	ghostCar.material.opacity = Math.min( 0.85, 0.12 + Math.hypot( x - car.x, z - car.z ) * 0.06 );
@@ -363,6 +373,7 @@ function chooseVehicle( id ) {
 	vehicleId = id;
 	model = buildCar( id );
 	ghostCar = buildGhost( id );
+	springs.tow( VEHICLES[ id ].trailer ); ghostTow.tow( VEHICLES[ id ].trailer );
 	store.set( 'vehicle', id );
 
 	let saved = null;
@@ -603,6 +614,7 @@ for ( const b of document.querySelectorAll( '[data-track]' ) ) b.addEventListene
 // ---------- Input ----------
 const input = new Input( {
 	start() { $( 'help' ).hidden = true; },
+	wheel( text ) { $( 'wheelsay' ).textContent = text; },
 	reset() { if ( versus.mode ) { versus.act( 'keys', 'reset' ); return; } style.lose(); car.placeAt( car.safeS ); chase.snap = true; },
 	restart: () => versus.mode ? versus.act( 'keys', 'start' ) : restart(),
 	toggleGhost: () => versus.mode || toggleGhost(),
@@ -610,6 +622,14 @@ const input = new Input( {
 	openMenu: () => versus.mode ? versus.act( 'keys', 'select' ) : openMenu(),
 	nav,
 } );
+
+// Joy-Con wheel, only where the browser can do it
+$( 'wheelbox' ).hidden = ! Wheel.possible;
+$( 'lock' ).value = parseInt( store.get( 'wheellock' ) ) || 45;
+function setLock() { input.wheel.lock = + $( 'lock' ).value; $( 'lockout' ).textContent = $( 'lock' ).value; }
+setLock();
+$( 'lock' ).addEventListener( 'input', () => { setLock(); store.set( 'wheellock', $( 'lock' ).value ); } );
+$( 'wheelbtn' ).addEventListener( 'click', () => { input.wheel.connect(); $( 'wheelbtn' ).blur(); } );
 
 // ---------- Sound ----------
 // Browsers only allow sound after a click or key press, a gamepad does not count.
@@ -674,7 +694,7 @@ function afterStep() {
 
 	if ( car.event === 'fall' && ! ( lap.n && ! lap.done ) ) toast( 'You fell off!' );
 	if ( car.event === 'respawn' ) { chase.snap = true; springs.reset(); }
-	trails( car, model, fx );
+	trails( car, model, fx, springs.trailer );
 	rumble.feel( car, model );
 	if ( car.landed ) { sound?.thump( Math.min( 1, car.landed ) ); }
 
@@ -754,7 +774,7 @@ function hud( dt, controls = { z: 0 } ) {
 	$( 'brake' ).style.height = `${ Math.max( 0, - controls.z ) * 100 }%`;
 	$( 'tank' ).style.width = `${ car.nitro * 100 }%`;
 	$( 'nitro' ).className = car.boost ? 'hud on' : car.nitro < 0.1 ? 'hud low' : 'hud';
-	$( 'pad' ).textContent = input.padName ? 'Gamepad detected' : 'Gamepad: press a button to connect';
+	$( 'pad' ).textContent = input.padName ? ( input.wheel.pad ? 'Joy-Con wheel at the ready' : 'Gamepad detected' ) : 'Gamepad: press a button to connect';
 	if ( toastTimer > 0 && ( toastTimer -= dt ) <= 0 ) $( 'toast' ).classList.remove( 'on' );
 
 	mg.clearRect( 0, 0, map.width, map.height );
@@ -871,6 +891,7 @@ function pollGate() {
 
 	let pads = [];
 	try { pads = [ ...navigator.getGamepads() ]; } catch { /* blocked in frames */ }
+	pads.push( input.wheel.pad );
 	const down = pads.some( ( p ) => p?.connected && p.buttons.some( ( b ) => b.pressed ) );
 	if ( down && ! gate.pressed ) wake();
 	else if ( gate.pressed && ! down ) {

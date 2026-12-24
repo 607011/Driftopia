@@ -1,5 +1,6 @@
 // Keyboard and gamepad. poll() returns { x, z, nitro }, on.* are one-off actions.
 import { usePad } from './pads.js';
+import { Wheel } from './wheel.js';
 
 const LEFT = [ 'ArrowLeft', 'KeyA' ], RIGHT = [ 'ArrowRight', 'KeyD' ];
 const GAS = [ 'ArrowUp', 'KeyW' ], BRAKE = [ 'ArrowDown', 'KeyS' ], NITRO = [ 'Space', 'KeyN' ];
@@ -11,11 +12,13 @@ export function padControls( pad ) {
 	const b = ( i ) => pad.buttons[ i ]?.value || 0;
 	const a = pad.axes[ 0 ] || 0, m = Math.abs( a );
 	let x = m > 0.12 ? Math.sign( a ) * Math.min( 1, ( m - 0.12 ) / 0.8 ) ** 1.4 : null;
+	if ( pad.wheel !== undefined ) x = Math.abs( pad.wheel ) > 0.02 ? pad.wheel : null;   // Joy-Con wheel, see wheel.js
 	if ( b( 14 ) ) x = - 1;
 	if ( b( 15 ) ) x = 1;
 	// Analogue triggers: small dead zone, then linear from 0 to 1
 	const pedal = ( i ) => Math.min( 1, Math.max( 0, ( b( i ) - 0.05 ) / 0.92 ) );
-	const gas = Math.max( pedal( 7 ), b( 0 ) ), brake = Math.max( pedal( 6 ), b( 2 ) );
+	let gas = Math.max( pedal( 7 ), b( 0 ) ), brake = Math.max( pedal( 6 ), b( 2 ) );
+	if ( pad.swap ) [ gas, brake ] = [ brake, gas ];   // left Joy-Con in the wheel
 	return { x, z: brake ? - brake : gas || null, nitro: !! ( b( 1 ) || b( 5 ) ) };
 
 }
@@ -29,9 +32,11 @@ export class Input {
 		this.pad = null;   // the gamepad, while it and not the keyboard is steering
 		this.padName = '';
 		this.padHeld = {};
+		this.wheel = new Wheel( ( text ) => on.wheel?.( text ) );
 		addEventListener( 'keydown', ( e ) => {
 
 			if ( e.ctrlKey || e.metaKey || e.altKey ) return;
+			if ( e.target.type === 'range' && e.code.startsWith( 'Arrow' ) ) return;   // slider via keyboard
 			if ( this.menu ) {
 
 				const go = { ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', KeyN: 'night', KeyR: 'rain', KeyB: 'badges', KeyC: 'level', Enter: 'ok', Space: 'ok', Escape: 'back', Backspace: 'back' }[ e.code ];
@@ -42,7 +47,6 @@ export class Input {
 
 			}
 
-			if ( e.target.type === 'range' && e.code.startsWith( 'Arrow' ) ) return;   // slider via keyboard
 			if ( USED.has( e.code ) ) e.preventDefault();
 			if ( e.repeat ) return;
 			this.down.add( e.code );
@@ -64,7 +68,7 @@ export class Input {
 
 		let pads = [];
 		try { pads = navigator.getGamepads(); } catch { /* blocked in frames */ }
-		const pad = [ ...pads ].find( ( p ) => p && p.connected );
+		const pad = this.wheel.pad || [ ...pads ].find( ( p ) => p && p.connected );   // the browser may list the Joy-Con as well
 		this.padName = pad ? pad.id : '';
 		usePad( this.padName );
 		if ( ! pad ) return;
@@ -95,7 +99,7 @@ export class Input {
 		if ( x || z || nitro ) this.padOn = false;
 		let pads = [];
 		try { pads = navigator.getGamepads(); } catch { /* blocked in frames */ }
-		const pad = [ ...pads ].find( ( p ) => p && p.connected );
+		const pad = this.wheel.pad || [ ...pads ].find( ( p ) => p && p.connected );   // the browser may list the Joy-Con as well
 		this.padName = pad ? pad.id : '';
 		usePad( this.padName );
 

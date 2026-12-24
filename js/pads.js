@@ -6,6 +6,9 @@ const NAMES = {
 	xbox: [ 'A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'View', 'Menu' ],
 	playstation: [ '✕', '○', '□', '△', 'L1', 'R1', 'L2', 'R2', 'Share', 'Options' ],
 	dualsense: [ '✕', '○', '□', '△', 'L1', 'R1', 'L2', 'R2', 'Create', 'Options' ],
+	// Joy-Con in the wheel, lying on its side
+	wheelleft: [ '◄', '▼', '▲', '►', 'L', 'SR', 'SL', '◄', 'Capture', '−' ],
+	wheelright: [ 'A', 'X', 'B', 'Y', 'R', 'SR', 'SL', 'A', 'Home', '+' ],
 	nintendo: [ 'B', 'A', 'Y', 'X', 'L', 'R', 'ZL', 'ZR', '−', '+' ],
 };
 const UP_DOWN = 12;
@@ -13,6 +16,7 @@ const UP_DOWN = 12;
 // The id contains the maker's number, or at least a telling name
 export function padKind( id ) {
 
+	if ( id.startsWith( 'joywheel' ) ) return id === 'joywheel left' ? 'wheelleft' : 'wheelright';
 	if ( /360/.test( id ) ) return 'generic';   // still says Back and Start
 	if ( /045e|xbox|xinput/i.test( id ) ) return 'xbox';
 	if ( /0ce6|0df2|dualsense/i.test( id ) ) return 'dualsense';

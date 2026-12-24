@@ -245,6 +245,14 @@ export class Car {
 
 		}
 
+		// Electric motor: full torque from a standstill
+		if ( T.torque && this.grounded && input.z > 0 ) {
+
+			const k = T.torque * input.z * Math.max( 0, 1 - ( this.speed * 9 / T.topSpeed ) ** 2 ) * dt;
+			rigidBody.addLinearVelocity( this.world, this.ball, [ fx * k, 0, fz * k ] );
+
+		}
+
 		// Downforce presses the car onto the road: more traction, less lift-off over crests
 		if ( T.downforce ) rigidBody.addLinearVelocity( this.world, this.ball, [ 0, - T.downforce * Math.min( 2.5, ( this.speed / 20 ) ** 2 ) * ( this.grounded ? 1 : 0.25 ) * dt, 0 ] );
 

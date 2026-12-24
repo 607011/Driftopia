@@ -13,7 +13,7 @@ import { Rumble } from './rumble.js';
 import { Chase, pose, trails } from './view.js';
 import { Photo } from './photo.js';
 import { padControls } from './input.js';
-import { Sound, SOUND } from './sound.js';
+import { Sound, SOUND, hear, crowd } from './sound.js';
 
 const $ = ( id ) => document.getElementById( id );
 const COLORS = [ C.pink, C.blue, C.lime, C.orange ], SEATS = 4;
@@ -33,7 +33,7 @@ export class Versus {
 	// host: what main.js provides (renderer, input, built, fmt, drawTrack, fitted, setRows, dispose, backdrop, sound, muted, leave, keep, level, setLevel)
 	constructor( host ) {
 
-		Object.assign( this, { host, mode: '', held: {}, seats: [], sounds: [], race: null, level: LEVELS[ host.level ] ? host.level : LEVEL } );
+		Object.assign( this, { host, mode: '', held: {}, seats: [], sounds: [], rivals: [], race: null, level: LEVELS[ host.level ] ? host.level : LEVEL } );
 		$( 'seats' ).innerHTML = COLORS.map( ( c ) => `<div class="seat" style="--c:${ c }"><canvas width="150" height="96"></canvas><strong></strong><span class="who"></span><span class="how"></span></div>` ).join( '' );
 		$( 'vsback' ).addEventListener( 'click', () => this.close() );
 		$( 'vstrack' ).addEventListener( 'click', () => { this.trackId = turn( tracks, this.trackId, 1 ); this.showLobby(); $( 'vstrack' ).blur(); } );
@@ -116,7 +116,7 @@ export class Versus {
 		scene.background = new THREE.Color( C.fog );
 		sun.position.set( - 3, 6, 5 );
 		scene.add( sun, new THREE.HemisphereLight( '#ffffff', '#ffb0e0', 2 ), model.root );
-		model.root.rotation.y = 0.75;
+		model.root.rotation.y = 0.75; model.root.translateZ( model.middle );
 		cam.position.set( 0, 3.2, 8.4 ); cam.lookAt( 0, 1.05, 0 );
 		renderer.setScissorTest( true );
 		renderer.setViewport( 0, 0, w, h ); renderer.setScissor( 0, 0, w, h );
@@ -253,7 +253,7 @@ export class Versus {
 		this.race = null;
 		this.host.dispose( this.scene );
 		this.scene = null;
-		this.sounds.forEach( ( s ) => s.setMuted( true ) );
+		for ( const s of [ ...this.sounds, ...this.rivals ] ) s.setMuted( true );
 		this.host.sound()?.setMuted( this.host.muted() );
 		this.host.setRows();
 		$( 'panes' ).innerHTML = ''; $( 'result' ).hidden = true;
@@ -288,23 +288,47 @@ export class Versus {
 
 	}
 
-	// Every human gets their own engine sound, together no louder than one
+	// Every human gets their own engine sound, together no louder than one. The computer's cars
+	// are heard from where they are, see listen
 	tune() {
 
 		const main = this.host.sound(), people = this.race.racers.filter( ( r ) => r.human );
-		for ( const r of this.race.racers ) r.sound = null;
+		for ( const r of this.race.racers ) r.sound = r.rival = null;
 		if ( ! main ) return;
 		main.setMuted( true );
 		people.forEach( ( r, k ) => {
 
 			const s = this.sounds[ k ] ??= new Sound( main.ctx, VEHICLES[ r.vehicle ].sound );
-			s.volume = SOUND.volume / Math.sqrt( people.length );
+			s.volume = SOUND.volume / Math.sqrt( people.length ) * ( people.length < SEATS ? 0.85 : 1 );   // room for the others
 			s.voice( VEHICLES[ r.vehicle ].sound );
 			r.sound = s;
 
 		} );
 		this.sounds.forEach( ( s, k ) => s.setMuted( this.host.muted() || k >= people.length ) );
+		const others = people.length ? this.race.racers.filter( ( r ) => ! r.human ) : [];
+		others.forEach( ( r, k ) => {
+
+			const s = this.rivals[ k ] ??= new Sound( main.ctx, VEHICLES[ r.vehicle ].sound, this.crowd ??= crowd( main.ctx ) );
+			s.volume = SOUND.volume * SOUND.rival;
+			s.voice( VEHICLES[ r.vehicle ].sound );
+			r.rival = s;
+
+		} );
+		this.rivals.forEach( ( s, k ) => s.setMuted( this.host.muted() || k >= others.length ) );
 		this.quiet = this.host.muted();
+
+	}
+
+	// With several humans the one it is loudest for hears it from their side
+	listen( dt ) {
+
+		const ears = this.race.racers.filter( ( r ) => r.human ).map( ( { car, chase } ) => ( { x: car.x, z: car.z, vx: car.vx, vz: car.vz, yaw: chase.yaw } ) );
+		for ( const r of this.race.racers ) if ( r.rival && ears.length ) {
+
+			r.rival.place( ears.map( ( e ) => hear( e, r.car ) ).reduce( ( a, b ) => b.gain > a.gain ? b : a ) );
+			r.rival.update( dt, r.car, r.pedals || { x: 0, z: 0 } );
+
+		}
 
 	}
 
@@ -318,7 +342,7 @@ export class Versus {
 		else if ( kind === 'go' ) { all( 'Go!', 1 ); this.race.racers.forEach( ( q ) => q.sound?.chime( 3 ) ); }
 		else if ( kind === 'lap' ) this.say( r, r.lap === this.race.laps ? 'Final lap!' : `Lap ${ r.lap }` );
 		else if ( kind === 'finish' ) { this.say( r, r.place === 1 ? 'You won!' : `${ [ '1st', '2nd', '3rd', '4th' ][ r.place - 1 ] } place`, 4 ); r.sound?.fanfare( 5 - r.place ); }
-		else if ( kind === 'bump' ) r.sound?.crash( Math.min( 0.7, d / 14 ), false );
+		else if ( kind === 'bump' ) ( r.sound || r.rival )?.crash( Math.min( 0.7, d / 14 ), false );
 		else if ( kind === 'style' ) this.styled( r, d );
 
 	}
@@ -382,7 +406,7 @@ export class Versus {
 			for ( const r of race.racers ) {
 
 				if ( r.car.event === 'respawn' ) this.jump( r );
-				trails( r.car, r.model, fx );
+				trails( r.car, r.model, fx, r.springs.trailer );
 				if ( r.human ) r.rumble.feel( r.car, r.model );
 				if ( r.car.landed ) r.sound?.thump( Math.min( 1, r.car.landed ) );
 
@@ -422,6 +446,7 @@ export class Versus {
 
 		}
 
+		this.listen( dt );
 		fx.update( dt );
 		this.lootView.update( dt ); this.gateView.update( dt, race.racers.map( ( r ) => r.car ) );
 		world.update( dt );

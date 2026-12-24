@@ -18,6 +18,9 @@ export const BADGES = [
 	{ id: 'drift2', tone: 'drift', mark: '2 s', name: 'Sideways', hint: 'Drift for 2 seconds' },
 	{ id: 'drift5', tone: 'drift', mark: '5 s', name: 'Smooth Caramel', hint: 'Drift for 5 seconds' },
 	{ id: 'drift10', tone: 'drift', mark: '10 s', name: 'Eternal Slide', hint: 'Drift for 10 seconds without a break' },
+	{ id: 'driftloot1', tone: 'drift', mark: '1¢', name: 'Sticky Fingers', hint: 'Grab a coin or power-up while drifting. The Green Hell is full of them' },
+	{ id: 'driftloot2', tone: 'drift', mark: '2¢', name: 'Sideways Shopper', hint: 'Grab 2 coins or power-ups in a single drift' },
+	{ id: 'driftloot5', tone: 'drift', mark: '5¢', name: 'Drift-Thru', hint: 'Grab 5 coins or power-ups in a single drift' },
 	{ id: 'revlap', tone: 'reverse', mark: 'R', name: 'Rear View', hint: 'A whole lap in reverse gear. Turn round before the line' },
 	{ id: 'revhill', tone: 'reverse', mark: 'R↑', name: 'Tail First', hint: 'A whole hill climb in reverse gear' },
 	{ id: 'donut3', tone: 'donut', mark: '×3', name: 'Baker\'s Boy', hint: '3 donuts in a row' },
@@ -82,7 +85,7 @@ export class Badges {
 
 	}
 
-	reset() { this.drift = this.gap = this.scrape = 0; this.newLap(); }
+	reset() { this.drift = this.gap = this.scrape = this.picked = 0; this.newLap(); }
 	newLap() { Object.assign( this, { touched: false, braked: false, forward: false, fell: false, round: null } ); }
 
 	// Every physics step of a timed run, after style.step
@@ -95,6 +98,9 @@ export class Badges {
 		// Counted here and not in style.js, which credits a drift in the spiral every few seconds
 		if ( style.sliding ) { this.drift += STEP; this.gap = 0; for ( const t of [ 1, 2, 5, 10 ] ) if ( this.drift >= t ) this.win( 'drift' + t ); }
 		else if ( this.drift && ( this.gap += STEP ) > STYLE.driftGrace ) this.drift = 0;
+		// Loot of a single drift, from a second on, so that a mere twitch does not count
+		if ( ! this.drift ) this.picked = 0;
+		else if ( style.sliding && this.drift >= 1 ) for ( const n of [ 1, 2, 5 ] ) if ( this.picked >= n ) this.win( 'driftloot' + n );
 
 		if ( car.where.road && ! car.falling ) for ( const v of [ 300, 400, 450 ] ) if ( kmh >= v ) this.win( 'speed' + v );
 
@@ -131,7 +137,8 @@ export class Badges {
 			if ( d.rock && d.tight >= 2.5 ) this.win( 'donutrock' );
 			if ( d.hot >= 0.95 ) this.win( 'donuthot' );
 
-		} else if ( kind === 'gate' ) { if ( d.i === d.total - 1 && d.hits === d.total ) this.win( 'allgates' ); }
+		} else if ( kind === 'coin' || kind === 'power' ) this.picked ++;
+		else if ( kind === 'gate' ) { if ( d.i === d.total - 1 && d.hits === d.total ) this.win( 'allgates' ); }
 		else if ( kind === 'trap' ) {
 
 			if ( d.kmh < 50 ) this.win( 'slowphoto' );

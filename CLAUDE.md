@@ -17,6 +17,7 @@
 | `js/track.js` | Track data (`TRACKS`) and geometry, without Three.js and without physics |
 | `js/car.js` | Driving physics: a rolling ball, fixed step of 1/60 s |
 | `js/setup.js` | Base values (`TUNING`), presets, garage sliders, visible suspension, wobbling load on the roof and the bendy aerial (`WOBBLE`, parts made with `loose` and `aerial` in `cars.js`) |
+| `js/trailer.js` | Trailers of the trucks (`sattelzug`, and `gliederzug` with two links, drawbar and trailer, via `next`): dragged along by the kingpin, swings out, folds up, flies; values in `TRAILER`. It hangs on `Suspension` (`springs.trailer`) and does not act on the tractor's driving, only on bumping (`discs` in `race.js`) |
 | `js/cars.js` | Vehicles: driving values, sound, medal factor, bodywork, brake lights |
 | `js/style.js` | Sugar points: drifts, jumps, speed rush, speed cameras, combo, penalties |
 | `js/world.js` | Visible world: track, terrain, landscape, speed cameras, particles |
@@ -34,6 +35,7 @@
 | `js/race.js` | Multiplayer race without graphics: grid, bumping, placing, skill of the computer drivers (`LEVELS`, the choice is stored in `level`) |
 | `js/versus.js` | Multiplayer: joining, split screen, display |
 | `js/input.js` | Keyboard and gamepad, for racing and menus |
+| `js/wheel.js` | Joy-Con in the plastic steering wheel, via WebHID: tilt, buttons, stick; poses as a gamepad with an extra `wheel` value, single player only. `tools/joycon.html` shows the raw behaviour |
 | `js/rumble.js` | Gamepad rumble on kerbs and edge strips (`vibrationActuator`), values in `RUMBLE`; the zones have to match the road drawn in `world.js` |
 | `js/pads.js` | Gamepad button names by make (Xbox, PlayStation, Nintendo); `data-key` puts a badge on a button, `data-name` fills in a name in text |
 | `js/main.js` | Loop, camera, timing, ghost, garage, start screen, speed camera photo |
@@ -64,7 +66,9 @@ If the course of a track changes, increase `rev`: best times and ghosts are then
 - **Badges:** ids are part of the storage (`badges`), never rename them. The rules see every physics step via `badges.step`, reasons for a badge that `style.js` does not know are measured there. Custom setups only earn badges with `any: true`. A new badge needs proof that it can be won: extend `runs` in the test drive.
 - **`zuckerpiste.`** in front of all storage keys is the game's old working title. Leave it, or best times will be gone.
 - **Sound** only starts after a click or key press; a gamepad does not count for browsers. That is what the title with "Click to start" is for (`gate` in `main.js`); while it is up, only the cake stand turns.
-- **Diesel** (`zitrusbus`): the firing loop has a second channel with the blows of the knock, so both stay in step at any engine speed. They ring fixed resonances (`KNOCK` in `sound.js`); `knock` is the volume, `revs` how fast the engine revs up, `shift` the length of a gear change.
+- **Rivals' sound** (multiplayer): the computer's cars have a `Sound` of their own with `far`, placed by `hear` in `sound.js` (volume, stereo, dullness, Doppler) relative to the human who hears it loudest. Loudness: `SOUND.rival`.
+- **Trailer** (`sattelzug`, `gliederzug`): its group is a child of the tractor's `root`, but turned by `Trailer.pose` in world space. Ghosts do not record it, `showGhost` works it out from the tractor's course. Its wheels are marked `towed` and do not belong to `feet`.
+- **Diesel** (`zitrusbus`, `sattelzug`, `gliederzug`): the firing loop has a second channel with the blows of the knock, so both stay in step at any engine speed. They ring fixed resonances (`KNOCK` in `sound.js`); `knock` is the volume, `revs` how fast the engine revs up, `shift` the length of a gear change.
 - Display: 1 m/s equals 9 "km/h".
 
 ## Style

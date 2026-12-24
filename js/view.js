@@ -85,10 +85,12 @@ export function pose( car, model, springs, dt, t, snap ) {
 
 	}
 
+	if ( springs.trailer ) springs.trailer.pose( model, car, springs.roll, t );
+
 	const flare = model.flare = ( model.flare || 0 ) + ( car.boost - ( model.flare || 0 ) ) * ease( car.boost ? 18 : 10, dt );
 	for ( const f of model.flames ) { f.visible = flare > 0.05; f.scale.set( 0.8 + flare * 0.4, 0.8 + flare * 0.4, flare * ( 0.75 + Math.random() * 0.6 ) + 0.01 ); }
 	model.brake( !! car.braking );
-	return { x, y, z, yaw };
+	return { x, y, z, yaw, tail: springs.trailer?.spec.tail || 0 };
 
 }
 
@@ -97,7 +99,7 @@ export class Chase {
 
 	constructor( camera ) { Object.assign( this, { camera, snap: true, yaw: 0, y: 0, fov: 60, tilt: 0, calm: 0 } ); }
 
-	follow( car, { x, y, z, yaw }, style, flare, dt ) {
+	follow( car, { x, y, z, yaw, tail = 0 }, style, flare, dt ) {
 
 		const camera = this.camera, w = car.where, target = yaw - car.skid * 0.45;
 		if ( this.snap ) { this.yaw = target; this.y = y; }
@@ -105,14 +107,14 @@ export class Chase {
 		this.calm += ( ( style.spin > 2.2 && style.orbit < style.spin * 0.6 ? 1 : 0 ) - this.calm ) * ease( 3, dt );
 		this.yaw += wrap( target - this.yaw ) * ease( 5 * ( 1 - this.calm ) ** 2, dt );
 		this.y += ( y - this.y ) * ease( car.grounded ? 9 : 4, dt );
-		const pace = Math.min( 1, car.speed / 20 ), dist = 6.2 + pace * 0.8 + this.calm * 5;
+		const pace = Math.min( 1, car.speed / 20 ), dist = 6.2 + pace * 0.8 + this.calm * 5 + tail * 0.8;   // room for a trailer
 		if ( car.falling ) camera.lookAt( x, y, z );   // on a fall, stay at the top and watch the car go
 		else {
 
 			const cx = x - Math.sin( this.yaw ) * dist, cz = z - Math.cos( this.yaw ) * dist;
 			const climb = car.grounded && w.road ? w.slope * Math.cos( this.yaw - w.yaw ) : 0;
 			this.tilt += ( climb - this.tilt ) * ease( 4, dt );
-			camera.position.set( cx, Math.max( this.y + 3.9 + this.calm * 4 - this.tilt * dist * 0.8, car.track.terrain( cx, cz )[ 0 ] + 1.6 ), cz );
+			camera.position.set( cx, Math.max( this.y + 3.9 + tail * 0.55 + this.calm * 4 - this.tilt * dist * 0.8, car.track.terrain( cx, cz )[ 0 ] + 1.6 ), cz );
 			camera.lookAt( x + Math.sin( this.yaw ) * 4.5, this.y + 0.7 + this.tilt * 4.5, z + Math.cos( this.yaw ) * 4.5 );
 
 		}
@@ -127,7 +129,7 @@ export class Chase {
 }
 
 // Tyre marks and sugar dust, once per physics step
-export function trails( car, model, fx ) {
+export function trails( car, model, fx, trailer ) {
 
 	const sliding = car.grounded && car.where.road && Math.abs( car.skid ) > 0.38 && car.speed > 5;
 	const g = car.where, travel = Math.atan2( car.vx, car.vz ), sin = Math.sin( car.yaw ), cos = Math.cos( car.yaw );
@@ -144,6 +146,15 @@ export function trails( car, model, fx ) {
 		if ( car.track.def.snow && car.grounded && Math.random() < car.speed * 0.012 ) fx.puff( x, g.y, z, 0.5 );   // powder
 		if ( car.boost && Math.random() < 0.5 ) fx.puff( x - sin * 1.2, car.y - 0.35, z - cos * 1.2, 0.5 );
 		if ( car.landed ) for ( let i = 0; i < 10; i ++ ) fx.puff( x, g.y, z, 1 );
+
+	}
+
+	// The trailer leaves marks of its own when it swings out
+	if ( trailer?.at && car.grounded && car.where.road ) for ( const link of trailer.links() ) if ( Math.abs( link.slide ) > 2.5 ) for ( const side of [ - 1, 1 ] ) {
+
+		const x = link.x + Math.cos( link.yaw ) * 0.6 * side, z = link.z - Math.sin( link.yaw ) * 0.6 * side;
+		fx.mark( x, link.y, z, travel, car.speed * STEP, - Math.atan( g.slope * Math.cos( travel - g.yaw ) ) );
+		if ( Math.random() < 0.3 ) fx.puff( x, link.y, z, 0.6 );
 
 	}
 

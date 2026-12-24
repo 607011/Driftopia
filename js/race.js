@@ -35,10 +35,11 @@ export class Race {
 		this.racers = entries.map( ( { vehicle, human }, i ) => {
 
 			const v = VEHICLES[ vehicle ], car = new Car( track, setupValues( v.set, 'original' ) );
-			car.placeAt( track.startS + GRID[ i ][ 0 ], GRID[ i ][ 1 ] );
+			const tail = v.trailer?.tail || 0, row = GRID[ i ][ 0 ] + ( tail && Math.max( 0, tail - ( i < 2 ? 2 : 3.95 ) ) );   // room for a trailer, in front of the second row or of the start wall
+			car.placeAt( track.startS + row, GRID[ i ][ 1 ] );
 			const r = {
-				i, vehicle, human, car, springs: new Suspension(), input: { x: 0, z: 0, nitro: false },
-				progress: GRID[ i ][ 0 ], lap: 1, time: 0, done: false, place: 0, stuck: 0,
+				i, vehicle, human, car, springs: new Suspension( v.trailer ), input: { x: 0, z: 0, nitro: false },
+				progress: row, lap: 1, time: 0, done: false, place: 0, stuck: 0,
 				courage: this.level.courage * ( 0.9 + Math.random() * 0.2 ), own: GRID[ i ][ 1 ] * 0.8 * ( 1 - 0.6 * this.level.line ), shift: 0,
 			};
 			this.choose( r );
@@ -81,6 +82,7 @@ export class Race {
 		let input = r.input;
 		if ( ! r.human || r.done ) input = this.steer( r );
 		if ( r.done && track.open ) input = { x: input.x, z: car.speed > 2 ? - 1 : 0 };   // coast to a stop at the summit
+		r.pedals = input;   // also those of the computer, for the sound
 		car.step( input );
 		r.springs.step( car, STEP );
 		if ( car.event === 'respawn' ) r.springs.reset();
@@ -132,17 +134,25 @@ export class Race {
 
 	}
 
-	// Bumping: every car consists of two discs, front and rear. Heavy cars push light ones.
+	// Outline: two discs, rear and front, and a few more for a trailer
+	discs( { vehicle, car, springs } ) {
+
+		const { reach, radius } = VEHICLES[ vehicle ].hull;
+		return [ ...[ - 1, 1 ].map( ( i ) => [ car.x + Math.sin( car.yaw ) * reach * i, car.z + Math.cos( car.yaw ) * reach * i ] ), ...springs.trailer?.discs() || [] ].map( ( [ x, z ] ) => ( { x, z, radius } ) );
+
+	}
+
+	// Bumping: disc against disc. Heavy cars push light ones.
 	bump( a, b ) {
 
 		const p = a.car, q = b.car;
-		if ( p.falling || q.falling || Math.abs( p.y - q.y ) > 1.6 || Math.hypot( p.x - q.x, p.z - q.z ) > 5 ) return;
+		if ( p.falling || q.falling || Math.abs( p.y - q.y ) > 1.6 || Math.hypot( p.x - q.x, p.z - q.z ) > 5 + ( a.springs.trailer?.spec.tail || 0 ) + ( b.springs.trailer?.spec.tail || 0 ) ) return;
 		const A = VEHICLES[ a.vehicle ].hull, B = VEHICLES[ b.vehicle ].hull;
 		let deep = 0, nx = 0, nz = 0;
-		for ( const i of [ - 1, 1 ] ) for ( const j of [ - 1, 1 ] ) {
+		for ( const i of this.discs( a ) ) for ( const j of this.discs( b ) ) {
 
-			let dx = q.x + Math.sin( q.yaw ) * B.reach * j - p.x - Math.sin( p.yaw ) * A.reach * i;
-			let dz = q.z + Math.cos( q.yaw ) * B.reach * j - p.z - Math.cos( p.yaw ) * A.reach * i;
+			let dx = j.x - i.x;
+			let dz = j.z - i.z;
 			let d = Math.hypot( dx, dz );
 			if ( d < 0.01 ) { dx = Math.cos( p.yaw ); dz = - Math.sin( p.yaw ); d = 1e-9; } else { dx /= d; dz /= d; }
 			if ( A.radius + B.radius - d > deep ) { deep = A.radius + B.radius - d; nx = dx; nz = dz; }

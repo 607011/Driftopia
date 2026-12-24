@@ -5,7 +5,7 @@ import { C } from './world.js';
 
 export function buildGarage() {
 
-	const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera( 34, 1, 0.1, 100 ), table = new THREE.Group();
+	const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera( 34, 1, 0.1, 100 ), table = new THREE.Group(), cake = new THREE.Group();
 	const mat = ( color ) => new THREE.MeshLambertMaterial( { color, flatShading: true } );
 	const add = ( geo, color, x, y, z, parent = scene ) => { const m = new THREE.Mesh( geo, mat( color ) ); m.position.set( x, y, z ); m.castShadow = m.receiveShadow = true; parent.add( m ); return m; };
 
@@ -23,16 +23,16 @@ export function buildGarage() {
 	floor.rotation.x = - Math.PI / 2;
 
 	// Cake with icing and cherries
-	scene.add( table );
+	scene.add( table ); table.add( cake );
 	add( new THREE.CylinderGeometry( 0.35, 0.9, 1.4, 12 ), C.white, 0, - 1.5, 0 );
-	add( new THREE.CylinderGeometry( 2.9, 2.7, 0.18, 24 ), C.white, 0, - 0.72, 0, table );
-	add( new THREE.CylinderGeometry( 2.45, 2.45, 0.6, 24 ), '#ffc36e', 0, - 0.36, 0, table );
-	add( new THREE.CylinderGeometry( 2.5, 2.5, 0.14, 24 ), C.pink, 0, - 0.07, 0, table );
+	add( new THREE.CylinderGeometry( 2.9, 2.7, 0.18, 24 ), C.white, 0, - 0.72, 0, cake );
+	add( new THREE.CylinderGeometry( 2.45, 2.45, 0.6, 24 ), '#ffc36e', 0, - 0.36, 0, cake );
+	add( new THREE.CylinderGeometry( 2.5, 2.5, 0.14, 24 ), C.pink, 0, - 0.07, 0, cake );
 	for ( let i = 0; i < 14; i ++ ) {
 
 		const a = i / 14 * Math.PI * 2, h = 0.22 + ( i * 7 % 5 ) * 0.07;
-		add( new THREE.CylinderGeometry( 0.17, 0.12, h, 7 ), C.pink, Math.cos( a ) * 2.38, - 0.1 - h / 2, Math.sin( a ) * 2.38, table );
-		add( new THREE.IcosahedronGeometry( 0.12, 1 ), i % 2 ? C.red : C.white, Math.cos( a + 0.2 ) * 2.25, 0.08, Math.sin( a + 0.2 ) * 2.25, table );
+		add( new THREE.CylinderGeometry( 0.17, 0.12, h, 7 ), C.pink, Math.cos( a ) * 2.38, - 0.1 - h / 2, Math.sin( a ) * 2.38, cake );
+		add( new THREE.IcosahedronGeometry( 0.12, 1 ), i % 2 ? C.red : C.white, Math.cos( a + 0.2 ) * 2.25, 0.08, Math.sin( a + 0.2 ) * 2.25, cake );
 
 	}
 
@@ -54,7 +54,8 @@ export function buildGarage() {
 	let hop = 0;
 	return {
 		scene,
-		show( model ) { model.brake( false ); for ( const f of model.flames ) f.visible = false; model.body.position.y = 0; model.body.rotation.set( 0, 0, 0 ); wobble( model, null ); model.root.position.set( 0, 0, 0 ); model.root.quaternion.identity(); table.add( model.root ); hop = 1; },
+		show( model ) { model.brake( false ); for ( const f of model.flames ) f.visible = false; model.body.position.y = 0; model.body.rotation.set( 0, 0, 0 ); wobble( model, null ); model.root.position.set( 0, 0, model.middle ); for ( let p = model.trailer; p; p = p.next ) p.group.quaternion.identity(); cake.scale.x = cake.scale.z = Math.max( 1, model.span / 4.9 );   // nobody hangs over the edge
+		 model.root.quaternion.identity(); table.add( model.root ); hop = 1; },
 		render( renderer, model, dt, still ) {
 
 			const wide = innerWidth > 760, w = innerWidth, h = innerHeight;
@@ -66,7 +67,7 @@ export function buildGarage() {
 			camera.fov = wide ? 34 : 46;
 			// Move the car into the free half of the picture: left of or above the text
 			if ( wide ) camera.setViewOffset( w, h, w * 0.17, h * 0.02, w, h ); else camera.setViewOffset( w, h, 0, h * 0.25, w, h );
-			camera.position.set( 0, 2.9, 10.4 );
+			camera.position.set( 0, 2.9, 10.4 ).multiplyScalar( 1 + model.middle * 0.16 );   // back off for a long vehicle
 			camera.lookAt( 0, 0.75, 0 );
 			camera.updateProjectionMatrix();
 			renderer.render( scene, camera );

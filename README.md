@@ -8,17 +8,17 @@ A riotously colourful 3D arcade racer with a pixel look, right in your browser. 
 
 ## What's inside
 
-- **Nine vehicles**, each with its own handling and sound, from the Licorice Muscle with its V8 and the Citrus Bus with its clattering straight-six diesel to the fully electric Formula Fizz. The Ice Cream Truck plays music on nitro, the bus honks its horn, and the Formula Fireball does without: its V10 is faster than all of them anyway. The Dune Praline shrugs off terrain and landings, the Group Bonbon is an eighties rally car with a turbo.
+- **Eleven vehicles**, each with its own handling and sound, from the Licorice Muscle with its V8 and the Citrus Bus with its clattering straight-six diesel to the fully electric Formula Fizz. The Ice Cream Truck plays music on nitro, the bus honks its horn, and the Formula Fireball does without: its V10 is faster than all of them anyway. The Dune Praline shrugs off terrain and landings, the Group Bonbon is an eighties rally car with a turbo. The Rocky Road Rig is an articulated lorry: slower than the bus, with twice its nitro and a trailer that swings out and jackknifes. The Dubai Choc Convoy goes one further: a drawbar trailer with two joints and five axles in total.
 - **Eight tracks:** Sugar Loop, Sugar Pretzel (a figure eight with a bridge), Ice Peak (a hill climb with switchbacks, dips, chicanes and sheer drops), Pikes Peak (the real "Race to the Clouds" based on a GPX track, scaled down to just over 3 km, with firs, rock and snow instead of sugar), Sugar Slopes (a downhill run on a wide ski piste with slalom gates, kickers and a chairlift), Caramel Dunes (a desert rally full of humps, with a car park spiral and a ski jump), Green Hell (the Nürburgring Nordschleife, scaled down to 3.5 km, with three forks) and Donut School for practising donuts.
 - **Sugar points** for long drifts (the more sideways, the better), jumps and top speed, with combos. Every reward tops up the nitro.
 - **Donut areas** with a rock in the middle, from small to huge: the more donuts in a row, the more absurd the points. Tight donuts count up to triple, and so do donuts on nitro.
 - **Forks** in the Green Hell: a detour round the Grand Prix loop, a gravel trail through the forest, and the Karussell or the historic Steilstrecke. The long ways have coins, which make the car faster until the end of the lap, and power-ups: nitro, rocket and coin magnet.
-- **36 badges** for special feats such as long jumps and drifts, scraping along the rail for 500 m, a whole lap in reverse gear, donuts in a row or every coin of the Green Hell. Four of them are secret. The display case is on the start screen.
+- **39 badges** for special feats such as long jumps and drifts, scraping along the rail for 500 m, a whole lap in reverse gear, donuts in a row or every coin of the Green Hell. Four of them are secret. The display case is on the start screen.
 - **Speed cameras** with photographic evidence and fines payable in lollipops. The latest photos of every vehicle hang in its gallery on the start screen.
 - **Medals, split times and a ghost** of your best time.
 - **Night drive** on Ice Peak: faint moonlight, headlights, and nitro as high beam. With its own best times.
 - **Rain** on Ice Peak: a slippery road, longer braking distances and spray behind the wheels, by day or by night. Also with its own best times.
-- **Multiplayer** for up to four on a split screen: press Start on a gamepad to join, even in the middle of a race. The computer drives the free seats, on five levels from Marshmallow to Ghost Pepper.
+- **Multiplayer** for up to four on a split screen: press Start on a gamepad to join, even in the middle of a race. The computer drives the free seats, on five levels from Marshmallow to Ghost Pepper, and you hear its cars coming, in stereo.
 - **Garage** for grip, downforce, suspension and more, with immediate effect.
 
 ![Choosing a vehicle](docs/garage.png)
@@ -40,6 +40,8 @@ A riotously colourful 3D arcade racer with a pixel look, right in your browser. 
 The game labels its buttons to match your gamepad (Xbox, PlayStation or Nintendo) as soon as you press something on it. The table uses the Xbox names.
 
 The gamepad rumbles on kerbs and edge strips, if the browser can do it. Firefox does not support `vibrationActuator`; there the game simply runs without rumble.
+
+**Joy-Con wheel:** a Joy-Con of the first Switch, clipped into the little plastic wheel, steers by tilting (single player, Chrome or Edge). Pair it via Bluetooth, then choose "Connect Joy-Con wheel" under "Controls" on the start screen. Held with the rail on top, the bottom button is the throttle, the left one or SL brakes, the right one or SR fires the nitro. With the left Joy-Con, throttle and brake are the other way round. Pressing the stick sets the centre.
 
 Best times, ghosts and settings are stored only in your browser.
 

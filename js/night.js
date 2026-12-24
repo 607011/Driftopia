@@ -17,6 +17,7 @@ const LAMPS = {
 	buggy: [ 1, 0.5, 75 ], muscle: [ 1.1, 0.46, 85 ], kart: [ 0.7, 0.54, 55 ],
 	eiswagen: [ 1, 0.56, 70 ], zitrusbus: [ 1.25, 0.66, 75 ], formel: [ 1.35, 0.34, 120 ],
 	grandprix: [ 1.5, 0.34, 135 ], raid: [ 1.35, 0.6, 90 ], gruppeb: [ 1.5, 0.5, 110 ],
+	sattelzug: [ 1.35, 0.64, 80 ], gliederzug: [ 1.35, 0.64, 80 ],
 };
 
 const SKY = '#060923', HAZE = '#070a26';
@@ -96,7 +97,9 @@ export class Night {
 
 		}
 
-		this.rear.position.set( 0, 1.3, - 2.4 ).applyMatrix4( m );
+		let tow = this.model.trailer;
+		while ( tow?.next ) tow = tow.next;
+		this.rear.position.set( 0, 1.3, tow ? - 4.6 : - 2.4 ).applyMatrix4( tow ? tow.group.matrixWorld : m );
 		this.rear.color.copy( flare > 0.05 ? this.nitro : this.stop );
 		this.rear.intensity = flare > 0.05 ? flare * ( 20 + Math.random() * 8 ) : car.braking ? 7 : 0;
 
