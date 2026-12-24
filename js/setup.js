@@ -28,6 +28,9 @@ export const TUNING = {
 // Wet road: factors applied to the driving values, see rain.js for the look
 export const WET = { grip: 0.7, brakeForce: 0.6, steerResponse: 0.85 };
 
+// Snow: the same for tracks with snow
+export const SNOW = { grip: 0.78, brakeForce: 0.75, steerResponse: 0.95 };
+
 const BASE = { ...TUNING };
 
 export const PRESETS = {
@@ -67,6 +70,8 @@ export const SLIDERS = [
 export const WOBBLE = {
 	cone: { rate: 1.5, damping: 0.13, lean: 0.03, limit: 0.44 },    // lean: rad per m/s² when held steadily
 	scoop: { rate: 2.3, damping: 0.12, lean: 0.006, limit: 0.26, lag: 0.5 },   // lag: how much it resists the cone's swing
+	whip: { rate: 1.35, damping: 0.07, lean: 0.06, limit: 1.1 },   // the Dune Praline's aerial: total bend from foot to tip
+	lash: { rate: 3.1, damping: 0.09, lean: 0, limit: 0.8, lag: 0.35 },   // its upper half trails behind
 	squash: { rate: 2.6, damping: 0.16, lean: 0.006, limit: 0.24 }, // stretch and squash, as a share of the height
 };
 
@@ -78,7 +83,7 @@ export class Suspension {
 
 	constructor() { this.reset(); }
 
-	reset() { Object.assign( this, { y: 0, vy: 0, pitch: 0, vp: 0, roll: 0, vr: 0, along: 0, side: 0, up: 0, last: null } ); this.load = { cone: [ 0, 0 ], vc: [ 0, 0 ], scoop: [ 0, 0 ], vs: [ 0, 0 ], squash: 0, vq: 0 }; }
+	reset() { Object.assign( this, { y: 0, vy: 0, pitch: 0, vp: 0, roll: 0, vr: 0, along: 0, side: 0, up: 0, last: null } ); this.load = { cone: [ 0, 0 ], vc: [ 0, 0 ], scoop: [ 0, 0 ], vs: [ 0, 0 ], whip: [ 0, 0 ], vw: [ 0, 0 ], lash: [ 0, 0 ], vl: [ 0, 0 ], squash: 0, vq: 0 }; }
 
 	step( car, dt ) {
 
@@ -113,7 +118,7 @@ export class Suspension {
 	// Only the load, along [ 0 ] and across [ 1 ]. Same signs as pitch and roll: it leans away from the acceleration
 	wobble( car, dt ) {
 
-		const o = this.load, { cone, scoop, squash } = WOBBLE;
+		const o = this.load, { cone, scoop, whip, lash, squash } = WOBBLE;
 		const swing = ( x, v, S, a, extra = 0 ) => {
 
 			const w = Math.PI * 2 * S.rate, pull = - w * w * ( x + a * S.lean ) - 2 * S.damping * w * v + extra;
@@ -128,8 +133,11 @@ export class Suspension {
 			let pull;
 			[ o.cone[ i ], o.vc[ i ], pull ] = swing( o.cone[ i ], o.vc[ i ], cone, a );
 			[ o.scoop[ i ], o.vs[ i ] ] = swing( o.scoop[ i ], o.vs[ i ], scoop, a, - pull * scoop.lag );
+			[ o.whip[ i ], o.vw[ i ], pull ] = swing( o.whip[ i ], o.vw[ i ], whip, a );
+			[ o.lash[ i ], o.vl[ i ] ] = swing( o.lash[ i ], o.vl[ i ], lash, a, - pull * lash.lag );
 
 		} );
+		if ( car.landed ) o.vw[ 0 ] += Math.min( 5, 2 + car.landed * 2 );   // whips forwards on landing
 		if ( car.landed ) o.vq -= Math.min( 4, 1.5 + car.landed * 2 );
 		[ o.squash, o.vq ] = swing( o.squash, o.vq, squash, this.up );
 

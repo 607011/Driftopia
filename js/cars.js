@@ -38,7 +38,7 @@ export const VEHICLES = {
 		hull: { reach: 1.1, radius: 0.7, mass: 3 },
 		stats: [ 0.35, 0.15, 0.4, 1 ],
 		set: { topSpeed: 152, accel: 0.8, grip: 4.2, steer: 2.1, steerResponse: 3, brakeForce: 4, nitroTime: 11, nitroRefill: 38, nitroDrift: 13, nitroPush: 8, springRate: 1.1, springDamping: 0.14 },
-		sound: { type: 'diesel', idle: 480, redline: 2300, gears: [ 0.16, 0.32, 0.52, 0.76, 1.1 ], tone: 0.7, pops: 0, level: 0.95, horn: true },
+		sound: { type: 'diesel', idle: 520, redline: 2100, gears: [ 0.16, 0.32, 0.52, 0.76, 1.1 ], tone: 0.55, pops: 0, level: 0.85, knock: 6.5, revs: 3.2, shift: 0.42, horn: true },
 	},
 	formel: {
 		name: 'Formula Fizz', text: 'Fully electric. Downforce glues it to the road at speed, but it gets moody when slow.', par: 0.88, wetPar: 1.05, boost: 'Boost',
@@ -87,6 +87,23 @@ function kit() {
 
 	// Load on springs: a group that view.js tilts around its foot. Parts are placed relative to the foot. sway: share of the full swing
 	const load = [], loose = ( x, y, z, parent = body, sway = 1 ) => { const g = new THREE.Group(); g.position.set( x, y, z ); g.userData.sway = sway; parent.add( g ); load.push( g ); return g; };
+
+	// Bendy aerial: a chain of links, each standing on the one below; view.js bends it
+	const whip = [], aerial = ( length, x, y, z, color, tip, links = 8 ) => {
+
+		const h = length / links;
+		for ( let i = 0; i < links; i ++ ) {
+
+			const g = new THREE.Group(), r = 0.022 - 0.01 * i / links;
+			g.position.set( i ? 0 : x, i ? h : y, i ? 0 : z );
+			( whip[ i - 1 ] || body ).add( g ); whip.push( g );
+			add( new THREE.CylinderGeometry( r, r, h * 1.05, 4 ).translate( 0, h / 2, 0 ), color, 0, 0, 0, g );
+
+		}
+
+		ball( 0.045, 0, h, 0, tip, 1, whip.at( - 1 ) );
+
+	};
 
 	const box = ( w, h, l, x, y, z, color, parent, basic ) => add( new THREE.BoxGeometry( w, h, l ), color, x, y, z, parent, basic );
 	// Brake light: dark red, bright when braking with a glow to the rear
@@ -138,7 +155,7 @@ function kit() {
 
 	};
 
-	return { root, body, wheels, flames, load, loose, box, ball, add, axle, jets, lamp, brake };
+	return { root, body, wheels, flames, load, loose, whip, aerial, box, ball, add, axle, jets, lamp, brake };
 
 }
 
@@ -350,7 +367,7 @@ const BODIES = {
 
 	},
 
-	raid( { box, ball, add, axle, jets, lamp } ) {
+	raid( { box, ball, add, axle, jets, lamp, aerial } ) {
 
 		const choc = '#5b2a16', dark = '#2a1420', cream = '#ffedd0', gold = '#ffab2e', glass = '#7fe3ff';
 		box( 0.86, 0.14, 2, 0, 0.52, 0, dark );
@@ -381,7 +398,7 @@ const BODIES = {
 
 		}
 
-		box( 0.02, 0.4, 0.02, 0.3, 1.5, - 0.36, dark );
+		aerial( 1.2, 0.3, 1.3, - 0.36, dark, gold );
 		ball( 0.12, 0, 1.36, - 0.72, cream );                     // the hazelnut on top
 		axle( 0.9, 0.68, 0.42, 0.34, dark, gold, true );
 		axle( - 0.88, 0.68, 0.42, 0.34, dark, gold );
@@ -457,7 +474,7 @@ export function buildCar( id ) {
 	}
 
 	const soles = Object.values( low ).flatMap( ( q ) => [ - 1, 1 ].map( ( s ) => new THREE.Vector3( q.x * s, q.y, q.z ) ) );
-	return { root: k.root, body: k.body, feet, soles, wheels: k.wheels, flames: k.flames, load: k.load, brake: k.brake, id, tx: rear.x < 0 ? - rear.x : rear.x, tz: - rear.z };
+	return { root: k.root, body: k.body, feet, soles, wheels: k.wheels, flames: k.flames, load: k.load, whip: k.whip, brake: k.brake, id, tx: rear.x < 0 ? - rear.x : rear.x, tz: - rear.z };
 
 }
 

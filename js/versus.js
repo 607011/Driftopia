@@ -8,6 +8,7 @@ import { VEHICLES, buildCar, disposeCar } from './cars.js';
 import { buildWorld, Effects, C } from './world.js';
 import { Race } from './race.js';
 import { LootView } from './loot.js';
+import { GateView } from './gates.js';
 import { Rumble } from './rumble.js';
 import { Chase, pose, trails } from './view.js';
 import { Photo } from './photo.js';
@@ -220,7 +221,7 @@ export class Versus {
 		this.world = buildWorld( this.scene, this.track );
 		this.fx = new Effects( this.scene, this.track, 3 );
 		this.race = new Race( this.track, this.seats.map( ( s ) => ( { vehicle: s.vehicle, human: s.who !== null } ) ), ( kind, r, d ) => this.event( kind, r, d ) );
-		this.lootView = new LootView( this.scene, this.race.loot );
+		this.lootView = new LootView( this.scene, this.race.loot ); this.gateView = new GateView( this.scene, this.race.track );
 		for ( const r of this.race.racers ) {
 
 			r.model = buildCar( r.vehicle );
@@ -321,6 +322,7 @@ export class Versus {
 		if ( kind === 'award' ) { note( `${ d.name } +${ n( d.gain ) }` ); r.sound?.chime( d.combo ); }
 		else if ( kind === 'coin' ) r.sound?.coin( d.coins );
 		else if ( kind === 'power' ) r.sound?.fanfare( 4 );
+		else if ( kind === 'gate' ) { if ( d.hit ) { note( `Gate${ d.row > 1 ? ' ×' + d.row : '!' } +${ n( d.gain ) }` ); r.sound?.tick( d.row ); } else note( 'Missed a gate!', true ); }
 		else if ( kind === 'donut' ) { note( `${ d.hot >= 0.5 ? 'Nitro ' : '' }Donut ×${ d.n } +${ n( d.gain ) }` ); r.sound?.fanfare( d.n ); }
 		else if ( kind === 'cost' ) note( `${ d.name }${ d.cost ? ` –${ n( d.cost ) }` : '' }`, true );
 		else if ( kind === 'crash' ) r.sound?.crash( d.power, d.block );
@@ -414,7 +416,7 @@ export class Versus {
 		}
 
 		fx.update( dt );
-		this.lootView.update( dt );
+		this.lootView.update( dt ); this.gateView.update( dt, race.racers.map( ( r ) => r.car ) );
 		world.update( dt );
 
 		// Photos first, the panes then draw over the corner used for them

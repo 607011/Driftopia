@@ -38,7 +38,14 @@ const DESERT = { ...C,
 	groundDark: '#efb85c', roadLight: '#c98148', bounce: '#ffcf90', cloud: '#ffd9b8', rail: [ '#ff5a3c', '#fff3dc' ], post: [ '#ff5a3c', '#fff3dc' ],
 	mark: '#6b3518', dust: [ '#f6c66f', '#e8a94f', '#fff0c8', '#d98f45' ],
 };
-const palette = ( track ) => track.def.forest ? FOREST : track.def.nature ? NATURE : track.def.desert ? DESERT : C;
+// Candy winter: powdered sugar over everything
+const SNOW = { ...C,
+	sky: [ '#3aa0f0', '#63b8f6', '#94d2fa', '#c4e8fc', '#ffeaf6', '#ffd2ea' ], fog: '#e9e4fa',
+	ground: '#f4f4ff', groundDark: '#e6e8fb', road: '#d3e3fb', roadDark: '#c4d7f5', roadLight: '#e6f0ff', bounce: '#d9d4ff', cloud: '#ffe0f2',
+	rail: [ '#ff4a8d', '#ff8a1f' ], post: [ '#ff3fa4', '#1fa8ff' ], mark: '#8fb0de', dust: [ '#ffffff', '#eef3ff', '#dbe7ff', '#fff0fa' ],
+	layers: [ '#c9d8f8', '#ffd3ea', '#bfe9f5', '#e0cffa', '#d5e2ff' ], low: [ '#f6f3ff', '#fbe9f6' ], middle: [ '#fbfbff', '#ecf1ff' ], high: [ '#ffffff', '#fff0f8' ], zones: [ 0.3, 0.65 ],
+};
+const palette = ( track ) => track.def.snow ? SNOW : track.def.forest ? FOREST : track.def.nature ? NATURE : track.def.desert ? DESERT : C;
 
 function rng( seed ) {
 
@@ -171,6 +178,35 @@ function wall( track, side ) {
 	g.setAttribute( 'color', new THREE.Float32BufferAttribute( col, 3 ) );
 	g.computeVertexNormals();
 	return new THREE.Mesh( g, mat( { vertexColors: true, side: THREE.DoubleSide } ) );
+
+}
+
+// Safety net on poles, for the piste: hangs exactly where the physics has its rail
+function net( track, side, add ) {
+
+	const S = track.samples, pos = [], uv = [], idx = [], poles = [], TALL = 1.7;
+	S.forEach( ( p, i ) => {
+
+		const [ x, z ] = offset( p, side * ( p.h + 0.05 ) );
+		pos.push( x, p.y - 0.1, z, x, p.y + TALL, z );
+		uv.push( p.s / 1.7, 0, p.s / 1.7, 1 );
+		if ( ! track.hasWall( p, side ) || ! S[ i + 1 ] ) return;
+		const a = i * 2;
+		idx.push( a, a + 2, a + 1, a + 1, a + 2, a + 3 );
+		if ( i % 6 === 0 ) poles.push( [ ...offset( p, side * ( p.h + 0.15 ) ), p.y ] );
+
+	} );
+	const g = new THREE.BufferGeometry();
+	g.setAttribute( 'position', new THREE.Float32BufferAttribute( pos, 3 ) );
+	g.setAttribute( 'uv', new THREE.Float32BufferAttribute( uv, 2 ) );
+	g.setIndex( idx );
+	g.computeVertexNormals();
+	const [ a, b ] = palette( track ).rail, mesh = pixels( 8, 8, ( px ) => { px( a, 0, 0, 8, 1 ); px( a, 0, 7, 8, 1 ); for ( let i = 0; i < 8; i ++ ) { px( b, i, i ); px( b, 7 - i, i ); } } );
+	add( g, mat( { map: mesh, side: THREE.DoubleSide, alphaTest: 0.5, flatShading: false } ) );
+	const m = new THREE.InstancedMesh( new THREE.CylinderGeometry( 0.08, 0.08, 2.1, 5 ), mat( { color: a } ), poles.length ), o = new THREE.Object3D();
+	poles.forEach( ( [ x, z, y ], i ) => { o.position.set( x, y + 0.9, z ); o.updateMatrix(); m.setMatrixAt( i, o.matrix ); } );
+	m.castShadow = true; m.frustumCulled = false;
+	return m;
 
 }
 
@@ -428,6 +464,75 @@ function buildDesert( scatter ) {
 
 }
 
+// Candy winter: frosted firs, sugar snowmen, igloos of sugar cubes and a chairlift.
+// Returns a function that moves the cabins
+function buildWinter( track, add, scatter, stripes ) {
+
+	const tinted = ( geo ) => ( { geo, material: mat( {} ), tint: true } ), plain = ( geo, color ) => ( { geo, material: mat( { color } ) } );
+	const frost = '#ffffff', cone = ( r, h, y, n = 7 ) => new THREE.ConeGeometry( r, h, n ).translate( 0, y, 0 ), ball = ( r, x, y, z = 0 ) => new THREE.IcosahedronGeometry( r, 1 ).translate( x, y, z );
+	// Every tier wears a smaller, slightly higher cone of icing
+	const tiers = [ [ 2, 2.9, 2.6 ], [ 1.55, 2.5, 4.1 ], [ 1.05, 2.3, 5.6 ] ].flatMap( ( [ r, h, y ] ) => [ tinted( cone( r, h, y ) ), plain( cone( r * 0.72, h * 0.72, y + h * 0.2 ), frost ) ] );
+	const trunk = plain( new THREE.CylinderGeometry( 0.25, 0.32, 2, 6 ).translate( 0, 0.6, 0 ), '#a8623a' );
+	scatter( 330, 1.9, 45, [ trunk, ...tiers, plain( ball( 0.34, 0, 6.9 ), C.yellow ) ], [ '#35c997', '#5fdcae', '#ff86c4', '#4fb8f0', '#2fb585' ], [ 0.8, 1.9 ], 0.05 );
+	scatter( 26, 1.5, 14, [ plain( ball( 1.15, 0, 0.8 ), frost ), plain( ball( 0.82, 0, 2.3 ), frost ), plain( ball( 0.56, 0, 3.4 ), frost ), plain( new THREE.ConeGeometry( 0.13, 0.8, 5 ).rotateX( Math.PI / 2 ).translate( 0, 3.4, 0.8 ), C.orange ), tinted( new THREE.CylinderGeometry( 0.62, 0.62, 0.28, 9 ).translate( 0, 2.92, 0 ) ), tinted( new THREE.CylinderGeometry( 0.4, 0.55, 0.6, 8 ).translate( 0, 4.05, 0 ) ), ...[ [ - 0.2, 3.55, 0.5 ], [ 0.2, 3.55, 0.5 ], [ 0, 2.45, 0.78 ], [ 0, 2.1, 0.76 ] ].map( ( v ) => plain( ball( 0.09, ...v ), C.night ) ) ], [ C.pink, C.blue, C.red, C.lime ], [ 0.7, 1.3 ] );
+	scatter( 9, 3.4, 20, [ plain( new THREE.IcosahedronGeometry( 3, 2 ), '#eaf2ff' ), plain( new THREE.CylinderGeometry( 1.2, 1.2, 2.4, 9 ).rotateX( Math.PI / 2 ).translate( 0, 0.5, 2.5 ), '#d6e4fb' ), plain( new THREE.CylinderGeometry( 0.85, 0.85, 2.44, 9 ).rotateX( Math.PI / 2 ).translate( 0, 0.45, 2.52 ), C.night ) ], [ frost ], [ 0.8, 1.2 ] );
+	const cane = new THREE.TubeGeometry( new THREE.CatmullRomCurve3( [ [ 0, 0 ], [ 0, 3.2 ], [ 0.35, 4.1 ], [ 1.1, 4.4 ], [ 1.8, 4 ], [ 2, 3.2 ] ].map( ( [ x, y ] ) => new THREE.Vector3( x, y, 0 ) ) ), 14, 0.3, 6 ), wrap = stripes.clone();
+	wrap.repeat.set( 6, 1 );
+	scatter( 40, 1.6, 12, [ { geo: cane, material: mat( { map: wrap } ) } ], [ frost ], [ 0.8, 1.3 ], 0.15 );
+	scatter( 110, 1.3, 25, [ tinted( new THREE.IcosahedronGeometry( 1.1, 1 ).scale( 1, 0.9, 1 ).translate( 0, 0.35, 0 ) ), plain( new THREE.IcosahedronGeometry( 0.95, 1 ).scale( 1, 0.5, 1 ).translate( 0, 1, 0 ), frost ) ], [ C.pink, C.yellow, C.orange, C.blue, C.lime, '#c65bff' ], [ 0.4, 1.4 ] );
+
+	// Lift: straight up from the finish to the start, right across the piste
+	const lift = track.def.lift;
+	if ( ! lift ) return null;
+	const [ ax, az, bx, bz ] = lift, len = Math.hypot( bx - ax, bz - az ), yaw = Math.atan2( bx - ax, bz - az ), knots = [], n = Math.round( len / 62 );
+	const near = ( x, z ) => track.samples.reduce( ( m, p ) => Math.min( m, Math.hypot( p.x - x, p.z - z ) - p.h ), Infinity );
+	for ( let i = 0; i <= n; i ++ ) {
+
+		let u = i / n;   // push pylons off the piste
+		for ( let d = 0; d < 0.5 / n && near( ax + ( bx - ax ) * u, az + ( bz - az ) * u ) < 4; d += 0.002 ) u = near( ax + ( bx - ax ) * ( i / n + d ), az + ( bz - az ) * ( i / n + d ) ) > 4 ? i / n + d : i / n - d;
+		const x = ax + ( bx - ax ) * u, z = az + ( bz - az ) * u;
+		if ( u < 0 || u > 1 || near( x, z ) < 3 ) continue;
+		const y = track.terrain( x, z )[ 0 ];
+		knots.push( [ u * len, y + 13 ] );
+		const mast = add( new THREE.CylinderGeometry( 0.4, 0.6, 14, 8 ), mat( { map: stripes } ) ), arm = add( new THREE.BoxGeometry( 6, 0.4, 0.5 ), mat( { color: C.blue } ) );
+		mast.position.set( x, y + 6, z ); arm.position.set( x, y + 13, z ); arm.rotation.y = yaw;
+
+	}
+
+	const high = ( d ) => { let i = 0; while ( i < knots.length - 2 && knots[ i + 1 ][ 0 ] < d ) i ++; const [ a, p ] = knots[ i ], [ b, q ] = knots[ i + 1 ], u = Math.min( 1, Math.max( 0, ( d - a ) / ( b - a ) ) ); return p + ( q - p ) * u - Math.sin( u * Math.PI ) * 1.2; };
+	const sin = Math.sin( yaw ), cos = Math.cos( yaw ), spot = ( d, side ) => [ ax + sin * d + cos * side, high( d ), az + cos * d - sin * side ];
+	const rope = [], [ from, to ] = [ knots[ 0 ][ 0 ], knots.at( - 1 )[ 0 ] ];
+	for ( const side of [ - 2.7, 2.7 ] ) for ( let d = from; d < to; d += 6 ) rope.push( ...spot( d, side ), ...spot( Math.min( to, d + 6 ), side ) );
+	const cable = new THREE.LineSegments( new THREE.BufferGeometry().setAttribute( 'position', new THREE.Float32BufferAttribute( rope, 3 ) ), new THREE.LineBasicMaterial( { color: C.night } ) );
+	cable.frustumCulled = false;
+	add( new THREE.BufferGeometry(), mat( {} ), false ).add( cable );
+	const count = Math.floor( ( to - from ) * 2 / 34 ), parts = [ [ new THREE.BoxGeometry( 1.9, 1.7, 1.9 ).translate( 0, - 2.6, 0 ), null ], [ new THREE.BoxGeometry( 1.94, 0.7, 1.94 ).translate( 0, - 2.4, 0 ), '#cdeeff' ], [ new THREE.BoxGeometry( 2, 0.25, 2 ).translate( 0, - 1.7, 0 ), frost ], [ new THREE.BoxGeometry( 0.12, 1.8, 0.12 ).translate( 0, - 0.9, 0 ), C.night ] ].map( ( [ geo, color ] ) => {
+
+		const m = new THREE.InstancedMesh( geo, mat( color ? { color } : {} ), count );
+		if ( ! color ) for ( let i = 0; i < count; i ++ ) m.setColorAt( i, new THREE.Color( [ C.pink, C.yellow, C.lime, C.orange ][ i % 4 ] ) );
+		m.castShadow = true; m.frustumCulled = false;
+		cable.add( m );
+		return m;
+
+	} );
+	const o = new THREE.Object3D(), span = to - from;
+	return ( t ) => {
+
+		for ( let i = 0; i < count; i ++ ) {
+
+			// Up on the right, round the top, down on the left
+			const d = ( i * 34 + t * 5 ) % ( span * 2 ), up = d < span;
+			o.position.set( ...spot( from + ( up ? d : span * 2 - d ), up ? 2.7 : - 2.7 ) ); o.rotation.y = yaw; o.updateMatrix();
+			for ( const m of parts ) m.setMatrixAt( i, o.matrix );
+
+		}
+
+		for ( const m of parts ) m.instanceMatrix.needsUpdate = true;
+
+	};
+
+}
+
 // Giant pretzel with coarse salt (made of sugar, of course)
 function buildPretzel( add, rnd, x, z ) {
 
@@ -662,7 +767,7 @@ function buildPaint( track, add ) {
 
 export function buildWorld( scene, track ) {
 
-	const C = palette( track ), nature = !! track.def.nature, desert = !! track.def.desert;
+	const C = palette( track ), nature = !! track.def.nature, desert = !! track.def.desert, snow = !! track.def.snow;
 	const hill = !! track.def.mountain, follow = track.def.mountain?.follow;   // follow: long mountain along the track
 
 	const add = ( geo, material, shadow = true ) => {
@@ -685,12 +790,12 @@ export function buildWorld( scene, track ) {
 	scene.add( dome );
 	scene.fog = new THREE.Fog( C.fog, 70, hill ? 430 : 300 );
 
-	const sun = new THREE.DirectionalLight( '#fff4d8', 2.3 );
+	const sun = new THREE.DirectionalLight( '#fff4d8', snow ? 1.9 : 2.3 );
 	sun.castShadow = true;
 	sun.shadow.mapSize.setScalar( 1024 );
 	Object.assign( sun.shadow.camera, { left: - 38, right: 38, top: 38, bottom: - 38, near: 1, far: 130 } );
 	sun.shadow.bias = - 0.002;
-	const hemi = new THREE.HemisphereLight( '#ffffff', C.bounce, 2 );
+	const hemi = new THREE.HemisphereLight( '#ffffff', C.bounce, snow ? 1.7 : 2 );
 	scene.add( sun, sun.target, hemi );
 
 	// Ground with sprinkles
@@ -711,7 +816,7 @@ export function buildWorld( scene, track ) {
 		for ( let i = 0; i < 26; i ++ ) {
 
 			const flat = rnd() < 0.5;
-			px( nature ? [ '#6c9150', '#4d6f38' ][ i % 2 ] : desert ? [ '#fbd78f', '#e3a549', '#fff0c8' ][ i % 3 ] : [ C.pink, C.yellow, C.white, C.blue, C.orange ][ i % 5 ], rnd() * 60 | 0, rnd() * 60 | 0, flat ? 3 : 1, flat ? 1 : 3 );
+			px( nature ? [ '#6c9150', '#4d6f38' ][ i % 2 ] : snow ? [ '#ffffff', '#ffe3f2', '#dfe8ff' ][ i % 3 ] : desert ? [ '#fbd78f', '#e3a549', '#fff0c8' ][ i % 3 ] : [ C.pink, C.yellow, C.white, C.blue, C.orange ][ i % 5 ], rnd() * 60 | 0, rnd() * 60 | 0, flat ? 3 : 1, flat ? 1 : 3 );
 
 		}
 
@@ -734,6 +839,15 @@ export function buildWorld( scene, track ) {
 
 		px( C.road, 0, 0, 80, 64 );
 		for ( let i = 0; i < 70; i ++ ) px( i % 2 ? C.roadDark : C.roadLight, 6 + rnd() * 66 | 0, rnd() * 62 | 0, 2, 2 );
+		if ( snow ) {   // grooves of the piste basher
+
+			px( C.road, 0, 0, 80, 64 );
+			for ( let x = 0; x < 80; x += 2 ) px( C.roadLight, x, 0, 1, 64 );
+			for ( let i = 0; i < 40; i ++ ) px( [ C.roadDark, '#ffffff', '#ffdff0' ][ i % 3 ], rnd() * 77 | 0, rnd() * 60 | 0, 2, 3 );
+			return;
+
+		}
+
 		if ( nature ) {   // gravel edge, white edge lines, double yellow centre line
 
 			for ( const x of [ 0, 77 ] ) px( '#9b8b78', x, 0, 3, 64 );
@@ -796,7 +910,8 @@ export function buildWorld( scene, track ) {
 	run( arrows, 'y', - RUN.ramp );
 	for ( const f of track.features ) if ( f.type === 'ramp' ) add( ribbon( track, f.s0, f.s1, 0.6, 0.04, 2.6 ), mat( { map: arrows, flatShading: false } ), false );
 
-	for ( const side of [ - 1, 1 ] ) { const w = wall( track, side ); w.castShadow = w.receiveShadow = true; scene.add( w ); }
+	if ( snow ) for ( const side of [ - 1, 1 ] ) scene.add( net( track, side, add ) );
+	else for ( const side of [ - 1, 1 ] ) { const w = wall( track, side ); w.castShadow = w.receiveShadow = true; scene.add( w ); }
 
 	// Arches at the start, splits and finish
 	const stripes = pixels( 8, 8, ( px ) => { px( C.white, 0, 0, 8, 8 ); for ( let i = 0; i < 8; i ++ ) for ( let k = 0; k < 4; k ++ ) px( C.red, ( i + k ) % 8, i ); } );
@@ -859,7 +974,7 @@ export function buildWorld( scene, track ) {
 	let last = - 99;
 	for ( const p of track.samples ) {
 
-		if ( Math.abs( p.k ) < 1 / 13 || p.s - last < 4 ) continue;
+		if ( Math.abs( p.k ) < 1 / ( snow ? 85 : 13 ) || p.s - last < ( snow ? 15 : 4 ) ) continue;   // long bends on the piste
 		const right = p.k < 0 ? 1 : - 1;   // the yaw angle decreases in right-hand corners
 		if ( p.gap?.[ - right ] || track.noses.some( ( n ) => Math.hypot( n.x - p.x, n.z - p.z ) < 14 ) ) continue;
 		last = p.s;
@@ -1043,10 +1158,11 @@ export function buildWorld( scene, track ) {
 
 	};
 
-	let ridge = null;
+	let ridge = null, move = null;
 	if ( track.def.forest ) ridge = buildForest( track, scene, add, scatter, rnd, bark );
 	else if ( nature ) ridge = buildWilderness( track, scene, add, scatter, rnd, bark );
 	else if ( desert ) buildDesert( scatter );
+	else if ( snow ) { move = buildWinter( track, add, scatter, stripes ); move?.( 0 ); }
 	else {
 
 		const swirl = pixels( 32, 32, ( px ) => {
@@ -1124,6 +1240,7 @@ export function buildWorld( scene, track ) {
 
 		if ( still ) return;
 		clock += dt;
+		move?.( clock );
 		for ( const { tex, axis, speed, size } of running ) tex.offset[ axis ] = Math.floor( clock * speed * size ) / size % 1;
 
 	}, follow( x, y, z ) {

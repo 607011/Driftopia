@@ -8,6 +8,7 @@ import { TUNING, WOBBLE, setupValues, Suspension } from '../js/setup.js';
 import { VEHICLES, buildCar } from '../js/cars.js';
 import { pose, wobble } from '../js/view.js';
 import { Style, STYLE } from '../js/style.js';
+import { GateView } from '../js/gates.js';
 import { drive, lane } from '../js/driver.js';
 import { Rumble, edgeAt } from '../js/rumble.js';
 import { Badges, BADGES } from '../js/badges.js';
@@ -229,6 +230,48 @@ for ( const [ id, def ] of tracks ) for ( const field of [ [ 'buggy', 'muscle', 
 
 }
 
+// Slalom: gates count once, on their line and between their poles; a miss starts the row afresh
+for ( const [ id, def ] of tracks ) if ( def.gates ) {
+
+	const track = buildTrack( def ), G = track.gates, seen = [], style = new Style( ( kind, d ) => { if ( kind === 'gate' ) seen.push( d ); } ), car = new Car( track );
+	G.forEach( ( g, i ) => {
+
+		check( Math.abs( g.side ) + g.half < track.halfAt( g.s ) - 0.5, `${ id }: gate ${ i } stands beyond the edge` );
+		check( ! track.features.some( ( f ) => g.s > f.s0 - 2 && g.s < f.s1 + 2 ), `${ id }: gate ${ i } stands on a ramp or hump` );
+		check( ! i || g.s - G[ i - 1 ].s > 30, `${ id }: gate ${ i } is too close to the one before` );
+
+	} );
+	const pass = ( g, side ) => { for ( const d of [ - 0.4, 0.2, - 0.3, 0.3 ] ) { car.where = { ...car.where, s: g.s + d, side, road: true }; style.slalom( car ); } };
+	G.forEach( ( g, i ) => pass( g, g.side + ( i === 6 ? g.half + 0.2 : i % 2 ? g.half - 0.1 : 0 ) ) );
+	check( seen.length === G.length && style.gateHits === G.length - 1, `${ id }: ${ style.gateHits } of ${ seen.length } gates counted` );
+	check( seen[ 5 ].gain === STYLE.gatePoints * 6 * 2 && ! seen[ 6 ].hit && ! seen[ 6 ].gain && seen[ 7 ].row === 1, `${ id }: gates earn the wrong points: ${ seen.slice( 5, 8 ).map( ( d ) => d.gain ) }` );
+	style.newLap();
+	check( ! style.gateLog.length && ! style.gateHits, `${ id }: gates are not cleared` );
+
+	// Poles tilt when touched and come back up
+	const view = new GateView( { add() {} }, track ), p = view.poles[ 3 ], bump = { x: p.x, y: p.g.y + 0.5, z: p.z, vx: 0, vz: 20, speed: 20 };
+	view.update( STEP, [ bump ] ); let most = 0;
+	for ( let i = 0; i < 240; i ++ ) { view.update( STEP, [] ); most = Math.max( most, p.bend ); }
+	check( most > 0.4 && Math.abs( p.bend ) < 0.02 && ! view.poles[ 9 ].bend, `${ id }: gate pole bends by ${ most.toFixed( 2 ) }, rests at ${ p.bend.toFixed( 2 ) }` );
+
+	for ( const vid in VEHICLES ) {
+
+		const run = slalomRun( track, vid );
+		console.log( `  ${ vid.padEnd( 10 ) } ${ run.hits } of ${ G.length } gates, ${ run.points } points` );
+		check( run.hits >= ( vid === 'muscle' ? 13 : G.length ), `${ vid } hits only ${ run.hits } gates on ${ id }` );
+
+	}
+
+}
+
+function slalomRun( track, vid ) {
+
+	const car = new Car( track, setupValues( VEHICLES[ vid ].set, 'original' ) ), style = new Style( () => {} );
+	for ( let t = 0; t < 200 && car.where.s < track.finishS; t += STEP ) { car.step( drive( car, { nitro: false, courage: 5 } ) ); if ( car.where.s > track.startS ) style.step( car, car.where.s, STEP ); }
+	return { hits: style.gateHits, points: style.points };
+
+}
+
 // Rain: every vehicle makes it to the finish, slower than in the dry, and a medal stays within reach
 for ( const [ id, t ] of tracks ) if ( t.rain ) {
 
@@ -300,6 +343,15 @@ function reverse( car ) {
 
 }
 
+// Along the rail on one side; away: when to keep to the middle instead
+const hug = ( side, away = () => false ) => ( car ) => {
+
+	const { track } = car, S = track.ahead( car.where.s, 5 + car.speed * 0.25, car.route ), p = track.at( S ), o = away( car ) ? 0 : side * ( track.halfAt( S ) + 0.6 );
+	const e = wrap( Math.atan2( p.x - Math.cos( p.yaw ) * o - car.x, p.z + Math.sin( p.yaw ) * o - car.z ) - car.yaw );
+	return { x: clamp( - e * 2.5 ), z: car.speed > 11 ? 0 : 1, nitro: false };
+
+};
+
 const has = ( b, want, not = [] ) => { for ( const id of want ) check( b.got[ id ], `Badge ${ id } was not awarded` ); for ( const id of not ) check( ! b.got[ id ], `Badge ${ id } was awarded for nothing` ); };
 const runs = {
 	zuckerschleife: () => {
@@ -310,7 +362,12 @@ const runs = {
 		has( badgeRun( 'zuckerschleife', 'buggy', ( c, t ) => nitro( () => t < 5 && near( c, - 7, 3 ) )( c ) ), [ 'nitrostart' ], [ 'nitrofinish' ] );
 		has( badgeRun( 'zuckerschleife', 'buggy', ( c, t ) => nitro( () => t > 10 && ( near( c, - 25, 0 ) || near( c, L - 25, L ) ) )( c ) ), [ 'nitrofinish' ], [ 'nitrostart' ] );
 		has( badgeRun( 'zuckerschleife', 'buggy', nitro( ( c ) => near( c, - 7, 3 ) ), { custom: true } ), [], [ 'nitrostart' ] );
-		has( badgeRun( 'zuckerschleife', 'buggy', nitro( () => false ), { laps: 2 } ), [], [ 'nitrostart', 'nitrofinish' ] );
+		has( badgeRun( 'zuckerschleife', 'buggy', nitro( () => false ), { laps: 2 } ), [], [ 'nitrostart', 'nitrofinish', 'scrape100' ] );
+		const metal = [ 'scrape100', 'scrape200', 'scrape500' ];
+		for ( const v of [ 'buggy', 'zitrusbus' ] ) has( badgeRun( 'zuckerschleife', v, hug( - 1 ), { laps: 2 } ), metal, [ 'clean' ] );
+		has( badgeRun( 'zuckerschleife', 'buggy', hug( - 1 ), { laps: 2, custom: true } ), [], metal );
+		has( badgeRun( 'zuckerschleife', 'buggy', hug( - 1, ( c ) => c.where.s % 80 > 45 ), { laps: 3 } ), [], metal );   // bits and pieces do not add up
+		has( badgeRun( 'zuckerschleife', 'buggy', hug( - 1, ( c ) => c.where.s < 60 || c.where.s > 330 ) ), metal.slice( 0, 2 ), [ 'scrape500' ] );
  has( badgeRun( 'zuckerschleife', 'buggy', reverse, { back: true } ), [ 'revlap', 'revflash' ], [ 'revhill', 'nobrake', 'speed300' ] ); has( badgeRun( 'zuckerschleife', 'muscle', ( c ) => drive( c ) ), [ 'air1', 'speed300' ], [ 'revlap', 'revflash', 'air5', 'speed400', 'nightbus', 'peak' ] ); },
 	pikespeak: () => { has( badgeRun( 'pikespeak', 'raid', reverse, { back: true } ), [ 'revhill', 'peak' ], [ 'revlap' ] ); has( badgeRun( 'pikespeak', 'buggy', ( c ) => drive( c, { nitro: false } ) ), [ 'peak' ], [ 'revhill' ] ); },
 	karamellduenen: () => {
@@ -319,6 +376,13 @@ const runs = {
 		has( badgeRun( 'karamellduenen', 'raid', ( c ) => drive( c, { courage: 20, nitro: c.where.s > 410 && c.where.s < 640 } ), o ), [ 'air1', 'air2', 'air3' ], [ 'air5' ] );
 		has( badgeRun( 'karamellduenen', 'buggy', jump, o ), [ 'air2' ], [ 'air3' ] );   // the ramp must not give it away
 		has( badgeRun( 'karamellduenen', 'raid', jump, { ...o, over: { gravity: 0.6 }, custom: true } ), [ 'air5' ], [ 'air1', 'air2', 'air3' ] );
+
+	},
+	puderpiste: () => {
+
+		has( badgeRun( 'puderpiste', 'raid', ( c ) => drive( c, { nitro: false } ) ), [ 'allgates' ], [ 'coins' ] );
+		// One gate left out is enough to lose it
+		has( badgeRun( 'puderpiste', 'raid', ( c ) => drive( c, { nitro: false, own: c.where.s > 1330 && c.where.s < 1420 ? 16 : 0 } ) ), [], [ 'allgates' ] );
 
 	},
 	kringelschule: () => {
@@ -353,6 +417,13 @@ for ( const [ id, def ] of tracks ) {
 
 	const track = buildTrack( def ), kinds = new Set(), model = buildCar( 'buggy' );
 	const feel = ( s, side ) => { const c = new Car( track ), r = new Rumble(), sent = []; c.placeAt( s, side ); c.speed = 20; r.feel( c, model ); r.send( { vibrationActuator: { playEffect: ( kind, e ) => { sent.push( e ); return Promise.reject( new Error( 'busy' ) ); } } }, 1000 ); return sent[ 0 ]; };
+	if ( def.snow ) {   // the piste has no painted edge
+
+		check( track.samples.every( ( p ) => [ - 1, 1 ].every( ( side ) => ! edgeAt( track, { ...p, half: p.h, road: true }, side * ( p.h - 0.2 ) ) ) ), `${ id }: rumble without a kerb` );
+		continue;
+
+	}
+
 	for ( const p of track.samples ) for ( const side of [ - 1, 1 ] ) {
 
 		const at = ( d ) => edgeAt( track, { ...p, half: p.h, road: true }, side * ( p.h - d ) );
@@ -392,6 +463,18 @@ new Rumble().send( null ); new Rumble().send( {} );   // no gamepad, no motor
 	sp.reset(); car.vx = car.vz = 0; run( 0.6, - 8, 0 ); wobble( bus, sp.load );
 	check( bus.load.length === 1 && lemon.rotation.z > 0.03 === sp.load.cone[ 1 ] > 0.06 && Math.abs( lemon.rotation.z ) > 0.03, `Lemon does not rock in corners: ${ lemon.rotation.z }` );
 	check( Math.abs( lemon.rotation.z ) <= WOBBLE.cone.limit / 2, 'Lemon rocks too far' );
+	// The aerial on the Dune Praline: bends outwards in corners, further at the tip, and swings on
+	const raid = buildCar( 'raid' ), end = new Vector3(), whip = () => { wobble( raid, sp.load ); raid.root.updateMatrixWorld( true ); return end.set( 0, 0.15, 0 ).applyMatrix4( raid.whip.at( - 1 ).matrixWorld ); };
+	sp.reset(); car.vx = car.vz = 0; const still = whip().clone();
+	check( Math.abs( still.y - raid.whip[ 0 ].getWorldPosition( top ).y - 1.2 ) < 0.01, 'Aerial has the wrong length' );
+	run( 0.6, - 8, 0 ); check( whip().x > still.x + 0.15, `Aerial does not bend outwards: ${ ( end.x - still.x ).toFixed( 2 ) }` );
+	let flips = 0, was = 0; for ( let i = 0; i < 300; i ++ ) { run( STEP / 2, 0, 0 ); const d = Math.sign( whip().x - still.x ); if ( d * was < 0 ) flips ++; was = d; }
+	check( flips >= 5, `Aerial does not swing on: ${ flips }` );
+	run( 8, 0, 0 ); check( whip().distanceTo( still ) < 0.02, 'Aerial does not come to rest' );
+	for ( const [ ax, az ] of [ [ 30, 0 ], [ - 30, 0 ], [ 0, 30 ], [ 0, - 30 ], [ 30, 30 ] ] ) for ( let i = 0; i < 20; i ++ ) { run( 0.1, ax, az ); check( whip().y > still.y - 0.9, 'Aerial bends into the bodywork' ); }
+	for ( const id in VEHICLES ) check( !! buildCar( id ).whip.length === ( id === 'raid' ), `${ id }: wrong number of aerials` );
+	sp.reset(); car.vx = car.vz = 0; run( 0.6, - 8, 0 );
+
 	wobble( bus, null ); check( ! lemon.rotation.z, 'Lemon does not stand still on the turntable' );
 
 }

@@ -15,7 +15,7 @@
 |---|---|
 | `js/track.js` | Track data (`TRACKS`) and geometry, without Three.js and without physics |
 | `js/car.js` | Driving physics: a rolling ball, fixed step of 1/60 s |
-| `js/setup.js` | Base values (`TUNING`), presets, garage sliders, visible suspension, wobbling load on the roof (`WOBBLE`, parts made with `loose` in `cars.js`) |
+| `js/setup.js` | Base values (`TUNING`), presets, garage sliders, visible suspension, wobbling load on the roof and the bendy aerial (`WOBBLE`, parts made with `loose` and `aerial` in `cars.js`) |
 | `js/cars.js` | Vehicles: driving values, sound, medal factor, bodywork, brake lights |
 | `js/style.js` | Sugar points: drifts, jumps, speed rush, speed cameras, combo, penalties |
 | `js/world.js` | Visible world: track, terrain, landscape, speed cameras, particles |
@@ -27,6 +27,7 @@
 | `js/photo.js` | Speed camera photo: taking and showing it; for single player and, one per pane, multiplayer |
 | `js/album.js` | Photo gallery on the start screen: the latest 12 per vehicle, in `photos.<vehicle>` in the browser's storage |
 | `js/loot.js` | Coins and power-ups: rules (values in `LOOT`) and models; for single player and multiplayer |
+| `js/gates.js` | Slalom gates on screen (`GateView`): bendy poles, flags, colours; rules and points are `slalom` in `style.js` |
 | `js/badges.js` | Badges: rules (`Badges`, without a page), announcement and display case (`BadgeCase`); single player only |
 | `js/driver.js` | Computer driver, also used as the test driver |
 | `js/race.js` | Multiplayer race without graphics: grid, bumping, placing |
@@ -42,6 +43,8 @@
 `corners: [x, z, radius, height]` are corner points that get rounded with the radius. Circuits close by themselves, `open: true` makes a hill climb. `leg i` is the straight before corner i, `at` (0 to 1) the position on it. This is how `features` (ramp, hill, dip), `widths`, `chicanes`, `splits`, `traps`, `bridge`, `arenas` (donut areas with rocks, inner and outer radius), `start` and `finish` are placed. The terrain hugs the road automatically. With `mountain.follow` the mountain follows a long track, otherwise it is a truncated cone around the centre (x = 0).
 
 For the desert rally (`karamellduenen`): a `hill` with `count` and `spacing` is a row of humps, `heights` sets extra heights in the middle of a straight, `garage` is the car park spiral with run-up (its levels need at least 5.5 m between them), `sand` is the loose surface, `desert` the look. In the spiral a drift is credited every `STYLE.driftSpiral` seconds, otherwise one endless drift would be worth more than the rest of the lap.
+
+For the piste (`puderpiste`): `snow` is the look (`SNOW`, `buildWinter` and nets in `world.js`) and the grip (`SNOW` in `setup.js`), `gates` spreads slalom gates over a section, `lift` is the chairlift. Keep gates off ramps and humps. Only with `snow` does `locate` correct distance and slope for positions far off the centre line; the other tracks do without, otherwise their best times would be void.
 
 If the course of a track changes, increase `rev`: best times and ghosts are then void.
 
@@ -60,6 +63,7 @@ If the course of a track changes, increase `rev`: best times and ghosts are then
 - **Badges:** ids are part of the storage (`badges`), never rename them. The rules see every physics step via `badges.step`, reasons for a badge that `style.js` does not know are measured there. Custom setups only earn badges with `any: true`. A new badge needs proof that it can be won: extend `runs` in the test drive.
 - **`zuckerpiste.`** in front of all storage keys is the game's old working title. Leave it, or best times will be gone.
 - **Sound** only starts after a click or key press; a gamepad does not count for browsers.
+- **Diesel** (`zitrusbus`): the firing loop has a second channel with the blows of the knock, so both stay in step at any engine speed. They ring fixed resonances (`KNOCK` in `sound.js`); `knock` is the volume, `revs` how fast the engine revs up, `shift` the length of a gear change.
 - Display: 1 m/s equals 9 "km/h".
 
 ## Style

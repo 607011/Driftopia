@@ -12,6 +12,7 @@ import { Chase, pose, trails } from './view.js';
 import { Album } from './album.js';
 import { Photo } from './photo.js';
 import { Loot, LootView } from './loot.js';
+import { GateView } from './gates.js';
 import { Rumble } from './rumble.js';
 import { Badges, BadgeCase } from './badges.js';
 import { Versus } from './versus.js';
@@ -29,7 +30,7 @@ const camera = new THREE.PerspectiveCamera( 60, 1, 0.1, 900 );
 const springs = new Suspension(), rumble = new Rumble();
 const garage = buildGarage();
 let vehicleId, model, ghostCar;
-let trackId, track, car, scene, world, fx, night, rain, loot, lootView, wasAt = '';
+let trackId, track, car, scene, world, fx, night, rain, loot, lootView, gateView, wasAt = '';
 
 let rows = PIXEL_ROWS;
 function resize() {
@@ -97,8 +98,8 @@ function finish() {
 
 	}
 
-	const head = track.open ? `Summit! ${ fmt( lap.t ) }` : record ? '' : fmt( lap.t );
-	toast( [ head, medal && ( record || track.open ) && `${ medal } medal!`, record && 'New best time!', points, track.open && `Again: Enter or ${ padButton( 9 ) }` ].filter( Boolean ).join( '\n' ), track.open ? 1e9 : 1.6 );
+	const head = track.open ? `${ track.def.snow ? 'Finish!' : 'Summit!' } ${ fmt( lap.t ) }` : record ? '' : fmt( lap.t );
+	toast( [ head, medal && ( record || track.open ) && `${ medal } medal!`, record && 'New best time!', track.gates.length && ( style.gateHits === track.gates.length ? 'All gates!' : `${ style.gateHits } of ${ track.gates.length } gates` ), points, track.open && `Again: Enter or ${ padButton( 9 ) }` ].filter( Boolean ).join( '\n' ), track.open ? 1e9 : 1.6 );
 
 }
 
@@ -297,6 +298,12 @@ const style = new Style( ( kind, d ) => {
 
 	} else if ( kind === 'coin' ) sound?.coin( d.coins );
 	else if ( kind === 'power' ) sound?.fanfare( 4 );
+	else if ( kind === 'gate' ) {
+
+		if ( d.hit ) { feed( `Gate${ d.row > 1 ? ' ×' + d.row : '!' } +${ thousands( d.gain ) }`, d.combo > 1 ? `Combo ×${ d.combo }` : '', 1, 1 + Math.min( 10, d.row ) * 0.05 ); sound?.tick( d.row ); }
+		else feed( 'Missed a gate!', 'The row starts afresh', 1, 1, false, true );
+
+	}
 	else if ( kind === 'donut' ) {
 
 		feed( `${ d.hot >= 0.5 ? 'Nitro ' : '' }${ d.rock ? 'Rock Donut' : 'Donut' }${ d.n > 1 ? ' ×' + d.n : '!' } +${ thousands( d.gain ) }`, `${ d.tight >= 2.5 ? 'Razor-sharp! ' : d.tight >= 2 ? 'Nice and tight! ' : '' }Radius ${ decimal( d.radius ) } m, tight bonus ×${ decimal( d.tight ) }${ d.hot >= 0.1 ? `, Nitro ×${ decimal( d.boost ) }` : '' }\nDonut clock: ${ Math.ceil( d.clock ) } s left`, 2.2, Math.min( 1.7, 1 + d.n * 0.08 ), true );
@@ -312,7 +319,7 @@ const style = new Style( ( kind, d ) => {
 	else if ( kind === 'scrape' ) {
 
 		scrapeTimer = 0.1;
-		if ( feedTimer < 0.9 || $( 'feedmain' ).classList.contains( 'bad' ) ) feed( `Scraping${ d.cost ? ` –${ thousands( d.cost ) }` : '' }`, 'Get off the rail!', 0.5, 1, false, true );
+		if ( feedTimer < 0.9 || $( 'feedmain' ).classList.contains( 'bad' ) ) feed( `Scraping${ d.cost ? ` –${ thousands( d.cost ) }` : '' }`, badges.scrape > 30 ? `${ Math.floor( badges.scrape / 10 ) * 10 } m along the rail` : 'Get off the rail!', 0.5, 1, false, true );
 		if ( Math.random() < 0.6 ) sparks( 1 );
 
 	}
@@ -403,7 +410,7 @@ function load( id ) {
 	car.wet = !! rain;
 	loadRecords();
 	store.set( 'track', id );
-	loot = new Loot( track ); lootView = new LootView( scene, loot ); wasAt = '';
+	loot = new Loot( track ); lootView = new LootView( scene, loot ); gateView = new GateView( scene, track ); wasAt = '';
 	resetTimer();
 	toast( track.name + ( night || rain ? '\n' + [ night && 'by night', rain && 'in the rain' ].filter( Boolean ).join( ', ' ) : '' ) );
 	chase.snap = true;
@@ -442,7 +449,7 @@ function showTracks() {
 		const id = b.dataset.track, tr = built[ id ], ys = tr.samples.map( ( p ) => p.y ), cv = b.querySelector( 'canvas' ), g = cv.getContext( '2d' );
 		const q = ( c ) => b.querySelector( c ), time = parseFloat( store.get( recordKey( 'best', id ) ) ), goals = medalTimes( id );
 		b.setAttribute( 'aria-pressed', String( id === menu.pick ) );
-		q( '.facts' ).textContent = `${ Math.round( tr.open ? tr.finishS - tr.startS : tr.length ).toLocaleString( 'en-GB' ) } m, ${ Math.round( Math.max( ...ys ) - Math.min( ...ys ) ) } m elevation gain`;
+		q( '.facts' ).textContent = `${ Math.round( tr.open ? tr.finishS - tr.startS : tr.length ).toLocaleString( 'en-GB' ) } m, ${ Math.round( Math.max( ...ys ) - Math.min( ...ys ) ) } m ${ tr.open && ys[ 0 ] > ys.at( - 1 ) ? 'drop' : 'elevation gain' }`;
 		q( '.rec' ).textContent = time ? `Best time ${ fmt( time ) }${ setup === 'original' && medalFor( time, id ) ? ', ' + medalFor( time, id ) : '' }` : isNight( id ) || isWet( id ) ? `No best time ${ [ isNight( id ) && 'by night', isWet( id ) && 'in the rain' ].filter( Boolean ).join( ', ' ) } yet` : 'No best time yet';
 		q( '.rec' ).dataset.medal = time && setup === 'original' ? medalFor( time, id ) || '' : '';
 		const pts = parseInt( store.get( recordKey( 'points', id ) ) );
@@ -650,6 +657,7 @@ function draw( dt, t ) {
 	world.update( dt );
 	fx.update( dt );
 	lootView.update( dt );
+	gateView.update( dt, [ car ], style.gateLog );
 	night?.update( car, dt );
 	rain?.update( car, camera, dt );
 	sound?.rain( rain ? 1 : 0 );
@@ -723,7 +731,7 @@ function hud( dt, controls = { z: 0 } ) {
 
 	const place = track.placeName( car.where.s );
 	$( 'lap' ).textContent = track.open ? `Altitude ${ altitude( track, Math.max( 0, car.y - 0.5 ) ) } m` : `Lap ${ Math.max( 1, lap.n ) }${ place ? ` · ${ place }` : '' }`;
-	$( 'coins' ).textContent = car.coins ? `${ car.coins } ${ car.coins === 1 ? 'coin' : 'coins' }` : '';
+	$( 'coins' ).textContent = track.gates.length ? `Gates ${ style.gateHits }/${ track.gates.length }` : car.coins ? `${ car.coins } ${ car.coins === 1 ? 'coin' : 'coins' }` : '';
 	$( 'power' ).textContent = [ car.rocket && `Rocket ${ Math.ceil( car.rocket ) }`, car.magnet && `Magnet ${ Math.ceil( car.magnet ) }` ].filter( Boolean ).join( '   ' );
 	if ( place !== wasAt ) { wasAt = place; const B = track.branches[ Math.round( car.where.s / FAR ) - 1 ]; if ( B ) toast( B.name ); }
 	$( 'time' ).textContent = fmt( lap.t );

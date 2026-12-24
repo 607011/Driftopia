@@ -5,7 +5,7 @@ import { STEP } from './car.js';
 import { FAR } from './track.js';
 import { STYLE } from './style.js';
 
-const TONES = { air: '#3ad8ff', drift: '#ff3fa4', reverse: '#a8f03a', donut: '#ff9a3c', speed: '#ff5a6e', clean: '#fff6fb', ring: '#5fce5a', silly: '#c79bff' };
+const TONES = { air: '#3ad8ff', drift: '#ff3fa4', reverse: '#a8f03a', donut: '#ff9a3c', speed: '#ff5a6e', clean: '#fff6fb', ring: '#5fce5a', scrape: '#ffd84a', silly: '#c79bff' };
 
 // mark: text on the medal. any: also with a custom setup. secret: hint only once won
 // The ids are stored in the browser: never rename them.
@@ -34,9 +34,13 @@ export const BADGES = [
 	{ id: 'clean', tone: 'clean', mark: '✓', name: 'Spotless', hint: 'A lap or climb without touching a rail or block' },
 	{ id: 'nobrake', tone: 'clean', mark: 'GO', name: 'Brakes? What Brakes?', hint: 'A lap or climb without braking' },
 	{ id: 'peak', tone: 'clean', mark: '▲', name: 'Head for Heights', hint: 'Climb Pikes Peak without falling off' },
+	{ id: 'allgates', tone: 'clean', mark: '⚑', name: 'Never Missed a Gate', hint: 'Every gate of the Sugar Slopes in one run' },
 	{ id: 'coins', tone: 'ring', mark: '¢', name: 'Piggy Bank', hint: 'Every coin of the Green Hell in one lap' },
 	{ id: 'forks', tone: 'ring', mark: 'Y', name: 'Pathfinder', hint: 'Drive all three side roads of the Green Hell' },
 	{ id: 'karussell', tone: 'ring', mark: '↻', name: 'Merry-Go-Round', hint: 'Drift all the way round the Karussell' },
+	{ id: 'scrape100', tone: 'scrape', mark: '100m', name: 'Chipped Paint', hint: 'Scrape along the rail for 100 m in one go' },
+	{ id: 'scrape200', tone: 'scrape', mark: '200m', name: 'Wall Hugger', hint: 'Scrape along the rail for 200 m in one go' },
+	{ id: 'scrape500', tone: 'scrape', mark: '500m', name: 'Cheese Grater', hint: 'Scrape along the rail for 500 m in one go. Who needs doors?' },
 	{ id: 'revflash', tone: 'silly', mark: 'R*', name: 'Wrong Profile', hint: 'Get flashed by a speed camera in reverse gear', any: true },
 	{ id: 'fines', tone: 'silly', mark: '100', name: 'Lollipop Debt', hint: '100 lollipops in fines', any: true, secret: true },
 	{ id: 'falls', tone: 'silly', mark: '×10', name: 'Gravity Tester', hint: 'Fell off 10 times', any: true, secret: true },
@@ -78,7 +82,7 @@ export class Badges {
 
 	}
 
-	reset() { this.drift = this.gap = 0; this.newLap(); }
+	reset() { this.drift = this.gap = this.scrape = 0; this.newLap(); }
 	newLap() { Object.assign( this, { touched: false, braked: false, forward: false, fell: false, round: null } ); }
 
 	// Every physics step of a timed run, after style.step
@@ -96,6 +100,9 @@ export class Badges {
 
 		const t = car.touching;
 		if ( t.rail || t.block || t.rock ) this.touched = true;
+		// Metres on the rail; style.js decides when a scrape is over and forgives short hops
+		if ( ! style.scrape ) this.scrape = 0;
+		else if ( t.rail ) { this.scrape += car.speed * STEP; for ( const m of [ 100, 200, 500 ] ) if ( this.scrape >= m ) this.win( 'scrape' + m ); }
 		if ( input.z < 0 ) this.braked = true;
 		// Reverse gear only: no throttle, no nitro, no rolling forwards
 		if ( input.z > 0 || car.boost || car.vx * Math.sin( car.yaw ) + car.vz * Math.cos( car.yaw ) > 1 ) this.forward = true;
@@ -124,7 +131,8 @@ export class Badges {
 			if ( d.rock && d.tight >= 2.5 ) this.win( 'donutrock' );
 			if ( d.hot >= 0.95 ) this.win( 'donuthot' );
 
-		} else if ( kind === 'trap' ) {
+		} else if ( kind === 'gate' ) { if ( d.i === d.total - 1 && d.hits === d.total ) this.win( 'allgates' ); }
+		else if ( kind === 'trap' ) {
 
 			if ( d.kmh < 50 ) this.win( 'slowphoto' );
 			if ( d.back ) this.win( 'revflash' );

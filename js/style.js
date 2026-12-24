@@ -25,6 +25,10 @@ export const STYLE = {
 	orbitRate: 0.3,     // around the rock: minimum orbiting speed in rad/s
 	orbitSlide: 0.4,    // the share of the orbit during which the car has to slide
 	donutGap: 0.6,      // how long the spinning may falter
+	gatePoints: 40,     // the nth slalom gate in a row earns gatePoints * n times combo,
+	gateMax: 10,        // up to this n
+	gateCombo: 5,       // every so many in a row raise the combo
+	gateNitro: 0.04,
 	rushFrom: 1.1,      // speed rush from this multiple of top speed
 	comboTime: 10,      // seconds within which the next reward has to come
 	comboMax: 6,
@@ -41,10 +45,10 @@ const round = ( v ) => Math.round( v / 10 ) * 10;
 
 export class Style {
 
-	// on( kind, data ): 'award' | 'drift' | 'driftSecond' | 'rush' | 'rushEnd' | 'trap' | 'lost' | 'cost' | 'scrape' | 'donut' | 'donutEnd'
+	// on( kind, data ): 'award' | 'drift' | 'driftSecond' | 'rush' | 'rushEnd' | 'trap' | 'lost' | 'cost' | 'scrape' | 'donut' | 'donutEnd' | 'gate'
 	constructor( on ) { this.on = on; this.reset(); }
 
-	reset() { Object.assign( this, { points: 0, combo: 1, timer: 0, rush: 0, rushPoints: 0, rushTop: 0, best: - Infinity, traps: new Set(), takeoff: null, drift: 0, driftBoost: 0, driftWide: 0, driftTop: 0, gap: 0, scrape: 0, scraped: 0, clean: 0, shock: 0, impact: null, spin: 0, donuts: 0, donutSum: 0, orbit: 0, orbitSlide: 0, orbitWide: 0, orbitHot: 0, spinPath: 0, spinHot: 0, whirl: 0, angle: 0, spinGap: 0, place: null, placeBest: new Map(), donutClock: STYLE.donutTime, lastYaw: null, sliding: false } ); }
+	reset() { Object.assign( this, { points: 0, combo: 1, timer: 0, rush: 0, rushPoints: 0, rushTop: 0, best: - Infinity, traps: new Set(), takeoff: null, drift: 0, driftBoost: 0, driftWide: 0, driftTop: 0, gap: 0, scrape: 0, scraped: 0, clean: 0, shock: 0, impact: null, spin: 0, donuts: 0, donutSum: 0, orbit: 0, orbitSlide: 0, orbitWide: 0, orbitHot: 0, spinPath: 0, spinHot: 0, whirl: 0, angle: 0, spinGap: 0, place: null, placeBest: new Map(), donutClock: STYLE.donutTime, lastYaw: null, sliding: false } ); this.clearGates(); }
 
 	award( name, base, nitro, car, detail, chain = true ) {
 
@@ -211,7 +215,37 @@ export class Style {
 	}
 
 	// Circuit: every lap counts for itself
-	newLap() { this.points = 0; this.traps.clear(); this.placeBest.clear(); }
+	newLap() { this.points = 0; this.traps.clear(); this.placeBest.clear(); this.clearGates(); }
+
+	// gateLog[ i ]: whether gate i was hit, one entry for each one behind the car
+	clearGates() { this.gateLog = []; this.gateRow = this.gateHits = 0; this.gateFrom = null; }
+
+	// Slalom gates: judged once, on crossing their line, also in the air
+	slalom( car ) {
+
+		const G = car.track.gates, { s, side } = car.where, from = this.gateFrom;
+		if ( ! G?.length ) return;
+		this.gateFrom = s;
+		while ( this.gateLog.length < G.length && s >= G[ this.gateLog.length ].s ) {
+
+			const i = this.gateLog.length, g = G[ i ], hit = from !== null && from < g.s && s - from < 6 && car.where.road && Math.abs( side - g.side ) < g.half;
+			this.gateLog.push( hit );
+			let gain = 0;
+			if ( hit ) {
+
+				this.gateHits ++; this.gateRow ++;
+				gain = STYLE.gatePoints * Math.min( STYLE.gateMax, this.gateRow ) * this.combo;
+				this.points += gain;
+				car.nitro = Math.min( 1, car.nitro + STYLE.gateNitro );
+				if ( this.gateRow % STYLE.gateCombo === 0 ) { this.combo = Math.min( STYLE.comboMax, this.combo + 1 ); this.timer = STYLE.comboTime; }
+				else if ( this.combo > 1 ) this.timer = Math.max( this.timer, STYLE.comboTime * 0.5 );
+
+			} else this.gateRow = 0;
+			this.on( 'gate', { i, hit, gain, row: this.gateRow, hits: this.gateHits, total: G.length, combo: this.combo } );
+
+		}
+
+	}
 
 	endDonuts() {
 
@@ -237,6 +271,7 @@ export class Style {
 		if ( car.event === 'respawn' ) { this.lose(); return; }
 		const scraping = this.contact( car, dt );
 		this.donut( car, dt, scraping );
+		this.slalom( car );
 
 		// Jump: only counts after a clean landing on the road
 		if ( ! car.grounded && ! this.takeoff ) this.takeoff = { x: car.x, z: car.z, fresh };

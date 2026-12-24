@@ -23,6 +23,16 @@ export function lane( track, s ) {
 
 }
 
+// Line through the slalom gates: a smooth curve from one to the next
+function weave( track, s ) {
+
+	const G = track.gates, k = G.findIndex( ( g ) => g.s > s ), EASE = 40;
+	const b = k < 0 ? { s: G.at( - 1 ).s + EASE, side: 0 } : G[ k ], a = k > 0 ? G[ k - 1 ] : k ? G.at( - 1 ) : { s: b.s - EASE, side: 0 };
+	const u = Math.min( 1, Math.max( 0, ( s - a.s ) / ( b.s - a.s ) ) );
+	return a.side + ( b.side - a.side ) * u * u * ( 3 - 2 * u );
+
+}
+
 // At forks: keep away from the crash cushion, and so on the side of the chosen road
 function shy( track, p ) {
 
@@ -42,12 +52,15 @@ function shy( track, p ) {
 export function drive( car, { courage = 10, nitro = true, own = 0 } = {} ) {
 
 	const track = car.track, s = car.where.s, on = ( d ) => track.ahead( s, d, car.route ), S = on( 3 + car.speed * 0.45 ), p = track.at( S );
-	const bend = ( a, b ) => { let k = 0; for ( let d = a; d < b; d += 2 ) k = Math.max( k, Math.abs( track.at( on( d ) ).k ) ); return k; };
-	const room = Math.max( 0, track.halfAt( S ) - 1.4 ), o = lane( track, S ) || Math.max( - room, Math.min( room, own + shy( track, p ) ) );
+	const G = track.gates.length > 0, w = ( d ) => weave( track, s + d );
+	// Curvature ahead; with gates it includes the weaving
+	const curve = ( d ) => Math.abs( track.at( on( d ) ).k - ( G ? ( w( d + 6 ) - 2 * w( d ) + w( d - 6 ) ) / 36 : 0 ) );
+	const bend = ( a, b ) => { let k = 0; for ( let d = a; d < b; d += 2 ) k = Math.max( k, curve( d ) ); return k; };
+	const room = Math.max( 0, track.halfAt( S ) - 1.4 ), o = G ? weave( track, S ) + own * 0.4 : lane( track, S ) || Math.max( - room, Math.min( room, own + shy( track, p ) ) );
 	const e = wrap( Math.atan2( p.x - Math.cos( p.yaw ) * o - car.x, p.z + Math.sin( p.yaw ) * o - car.z ) - car.yaw );
 	const near = bend( 0, 18 );
 	let v = near ? Math.sqrt( courage / near ) + 1 : 99;
-	for ( let d = 18; d < 70; d += 3 ) { const k = Math.abs( track.at( on( d ) ).k ); if ( k > 0.02 ) v = Math.min( v, Math.sqrt( ( Math.sqrt( courage / k ) + 1 ) ** 2 + 14 * ( d - 14 ) ) ); }
+	for ( let d = 18; d < 70; d += 3 ) { const k = curve( d ); if ( k > 0.02 ) v = Math.min( v, Math.sqrt( ( Math.sqrt( courage / k ) + 1 ) ** 2 + 14 * ( d - 14 ) ) ); }
 	for ( const b of track.blocks ) { const d = b.s - s; if ( d > - 2 && d < 70 ) v = Math.min( v, Math.sqrt( ( Math.min( courage, 12 ) + 3 ) ** 2 + 14 * Math.max( 0, d - 20 ) ) ); }
 	const clear = nitro && bend( 0, 70 ) < 0.02 && ! track.blocks.some( ( b ) => b.s > s && b.s - s < 70 );
 	return { x: clamp( - e * 2.5 ), z: car.speed > v ? ( car.speed > v + 2 ? - 1 : 0 ) : 1, nitro: clear };

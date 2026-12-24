@@ -35,6 +35,10 @@
 // pretzel: [ x, z ] of a giant pretzel as a landmark.
 // nature:  true = firs, rock and snow instead of the candy world.
 // night:   true = can be driven at night (prototype, see night.js).
+// snow:    true = ski piste: slippery (SNOW in setup.js), candy winter, safety nets instead of rails.
+// gates:   slalom gates worth points (style.js): { from, to, count, swing, width } spreads count gates between
+//          two places ({ leg, at } or { s }), alternately swing metres right and left of the middle.
+// lift:    [ x, z, x, z ] chairlift from the valley to the top, together with snow.
 // rain:    true = can be driven in the rain (prototype, see rain.js).
 // practice: practice track. The donut clock restarts with every series, but only the
 //          best series per area and lap counts.
@@ -244,6 +248,48 @@ export const TRACKS = {
 		bridge: { leg: 4, at: 0.5, length: 46 },
 		pretzel: [ 88, 0 ],
 	},
+	puderpiste: {
+		name: 'Sugar Slopes',
+		text: 'Downhill on a wide piste of powdered sugar. Every gate earns points, and rows of them earn more',
+		medals: [ 73, 80, 90 ],
+		open: true, snow: true,
+		width: 26,
+		start: { leg: 1, at: 0.16 },
+		finish: { leg: 12, at: 0.3 },
+		splits: [ { leg: 4, at: 0.5 }, { leg: 8, at: 0.4 } ],
+		traps: [ { leg: 8, at: 0.86 } ],
+		rails: [ 1, 2, 3, 4, 5, 6, 7, 8, 9, 10 ],
+		lift: [ 70, 1420, - 45, 30 ],
+		mountain: { height: 232, follow: [ 125, 235 ], tilt: 0.2 },
+		corners: [
+			[ 0, 0, 0, 228 ],
+			[ 0, 150, 80, 208 ],
+			[ 100, 260, 65, 187 ],
+			[ 100, 390, 60, 164 ],
+			[ - 20, 470, 55, 143 ],
+			[ - 130, 560, 60, 121 ],
+			[ - 130, 700, 70, 97 ],
+			[ - 10, 790, 70, 76 ],
+			[ 10, 960, 90, 46 ],      // the schuss
+			[ - 90, 1080, 60, 27 ],
+			[ - 60, 1220, 80, 12 ],
+			[ 0, 1330, 120, 5 ],
+			[ 0, 1560, 0, 3 ],        // run-out
+		],
+		features: [
+			{ type: 'ramp', leg: 3, at: 0.5, height: 1.6, length: 11 },
+			{ type: 'hill', leg: 6, at: 0.5, height: 1.4, length: 18, count: 2, spacing: 20 },
+			{ type: 'ramp', leg: 8, at: 0.4, height: 2.2, length: 13 },
+		],
+		widths: [ { leg: 5, at: 0.5, width: 18, length: 90, ease: 25 }, { leg: 8, at: 0.6, width: 34, length: 130, ease: 30 } ],
+		gates: [
+			{ from: { leg: 1, at: 0.45 }, to: { leg: 3, at: 0.1 }, count: 6, swing: 5 },
+			{ from: { leg: 4, at: 0.1 }, to: { leg: 6, at: 0.1 }, count: 7, swing: 4 },
+			{ from: { leg: 7, at: 0.1 }, to: { leg: 8, at: 0.05 }, count: 4, swing: 6 },
+			{ from: { leg: 9, at: 0.1 }, to: { leg: 11, at: 0.8 }, count: 8, swing: 5 },
+		],
+	},
+
 	karamellduenen: {
 		name: 'Caramel Dunes',
 		text: 'Desert rally: hump after hump, up the car park spiral and off the ski jump',
@@ -1044,10 +1090,13 @@ function buildCourse( def ) {
 
 		const p = samples[ best ];
 		const dx = x - p.x, dz = z - p.z;
-		const along = dx * Math.sin( p.yaw ) + dz * Math.cos( p.yaw );
 		const side = - dx * Math.cos( p.yaw ) + dz * Math.sin( p.yaw );   // right is positive
+		// Far off the middle a bend is longer or shorter than its centre line, which matters on a wide, steep
+		// piste. The narrow tracks do without it: it would change their driving feel and void the best times.
+		const wide = def.snow ? Math.max( 0.5, 1 + p.k * side ) : 1;
+		const along = ( dx * Math.sin( p.yaw ) + dz * Math.cos( p.yaw ) ) / wide;
 		const s = open ? Math.min( length, Math.max( 0, p.s + along ) ) : ( p.s + along + length ) % length;
-		return { index: best, s, side, half: halfAt( s ), y: heightAt( s ), yaw: p.yaw, slope: slopeAt( s ), road: true };
+		return { index: best, s, side, half: halfAt( s ), y: heightAt( s ), yaw: p.yaw, slope: slopeAt( s ) / wide, road: true };
 
 	}
 
@@ -1197,6 +1246,10 @@ function buildCourse( def ) {
 
 	const traps = ( def.traps || [] ).map( ( t ) => { const s = onLeg( t ); return { s, h: halfAt( s ), ...at( s ) }; } );
 
+	// Slalom gates, in driving order
+	const gates = ( def.gates || [] ).flatMap( ( g ) => { const a = onLeg( g.from ), b = onLeg( g.to ); return Array.from( { length: g.count }, ( _, i ) => ( { s: a + ( b - a ) * i / ( g.count - 1 ), side: i % 2 ? - g.swing : g.swing, half: ( g.width || 8 ) / 2 } ) ); } )
+		.sort( ( a, b ) => a.s - b.s ).map( ( g, i ) => { const p = at( g.s ), [ x, z ] = offset( p, g.side ); return { ...g, i, x, z, y: p.y, yaw: p.yaw }; } );
+
 	// Guard rails: everywhere on circuits, on hill climbs only at the listed corners and at the finish
 	const finishS = open ? onLeg( def.finish ) : null;
 	function hasWall( p, side ) {
@@ -1209,7 +1262,7 @@ function buildCourse( def ) {
 
 	return {
 		def, open, name: def.name, half, length, samples, sections: [ [ 0, samples.length ] ], branches: [], noses: [], onLeg, slopeAt, baseAt, landscape,
-		placeName: () => '', progress: ( s ) => s, ahead: ( s, d ) => s + d, features, at, heightAt, locate, indexAt, ground, terrain, hasWall, halfAt, blocks, traps, arenas, bridge, garage, looseAt,
+		placeName: () => '', progress: ( s ) => s, ahead: ( s, d ) => s + d, features, at, heightAt, locate, indexAt, ground, terrain, hasWall, halfAt, blocks, gates, traps, arenas, bridge, garage, looseAt,
 		startS: onLeg( def.start ), finishS, splits: ( def.splits || [] ).map( onLeg ),
 	};
 

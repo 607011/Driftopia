@@ -19,19 +19,22 @@ const FIRING = {
 	v10: { fires: [ 0, 1, 2, 3, 4, 5, 6, 7, 8, 9 ].map( ( i ) => [ i / 10, i % 2 ? 0.72 : 1 ] ), decay: 46, jitter: 0.003, wild: 0.14 },
 	kart: { fires: [ [ 0, 1 ], [ 0.5, 0.9 ] ], decay: 9, jitter: 0.004, wild: 0.16 },
 	putt: { fires: [ [ 0, 1 ], [ 0.25, 0.55 ], [ 0.5, 0.85 ], [ 0.75, 0.6 ] ], decay: 24, jitter: 0.01, wild: 0.35 },
-	diesel: { fires: [ 0, 1, 2, 3, 4, 5 ].map( ( i ) => [ i / 6, i % 2 ? 0.8 : 1 ] ), decay: 30, jitter: 0.008, wild: 0.3 },
+	// Big straight six: even firing, but no two cylinders are equally strong, which gives the slow
+	// throbbing. knock: the hard combustion rattles the block, see knocking
+	diesel: { fires: [ 1, 0.7, 0.86, 0.62, 0.94, 0.74 ].map( ( loud, i ) => [ i / 6, loud ] ), decay: 17, jitter: 0.006, wild: 0.22, knock: true },
 };
 
-function firingLoop( ctx, { fires, decay, jitter, wild } ) {
+function firingLoop( ctx, { fires, decay, jitter, wild, knock } ) {
 
 	const cycle = 120 / BASE_RPM * ctx.sampleRate;   // one working cycle = 2 revolutions
-	const n = Math.round( cycle * CYCLES ), buf = ctx.createBuffer( 1, n, ctx.sampleRate ), d = buf.getChannelData( 0 );
+	const n = Math.round( cycle * CYCLES ), buf = ctx.createBuffer( knock ? 2 : 1, n, ctx.sampleRate ), d = buf.getChannelData( 0 );
 
 	for ( let c = 0; c < CYCLES; c ++ ) for ( const [ at, loud ] of fires ) {
 
 		const t0 = ( c + at + ( Math.random() - 0.5 ) * jitter ) * cycle;
 		const amp = loud * ( 1 - wild / 2 + Math.random() * wild );
 		const len = cycle * Math.min( 0.9, 10 / decay );
+		if ( knock ) knocking( buf.getChannelData( 1 ), t0, amp, cycle );
 		for ( let k = 0; k < len; k ++ ) {
 
 			const u = k / cycle;
@@ -43,13 +46,36 @@ function firingLoop( ctx, { fires, decay, jitter, wild } ) {
 
 	}
 
-	let mean = 0, max = 0;
-	for ( const v of d ) mean += v / n;
-	for ( let i = 0; i < n; i ++ ) { d[ i ] -= mean; max = Math.max( max, Math.abs( d[ i ] ) ); }
-	for ( let i = 0; i < n; i ++ ) d[ i ] /= max;
+	for ( let ch = 0; ch < buf.numberOfChannels; ch ++ ) {
+
+		const d = buf.getChannelData( ch );
+		let mean = 0, max = 0;
+		for ( const v of d ) mean += v / n;
+		for ( let i = 0; i < n; i ++ ) { d[ i ] -= mean; max = Math.max( max, Math.abs( d[ i ] ) ); }
+		for ( let i = 0; i < n; i ++ ) d[ i ] /= max;
+
+	}
+
 	return buf;
 
 }
+
+// Diesel knock, on the second channel so that it stays in step with the firing: a hard blow at every
+// ignition and the lighter tick of the injector just before. Only the blows; what they ring is KNOCK
+function knocking( d, t0, amp, cycle ) {
+
+	const n = d.length;
+	for ( const [ at, level ] of [ [ - 0.032, 0.22 ], [ 0, 1 ] ] ) {
+
+		const hit = amp * level * ( 0.6 + Math.random() * 0.6 ), len = cycle * 0.03;
+		for ( let k = 0; k < len; k ++ ) d[ ( Math.floor( t0 + at * cycle ) + k + n ) % n ] += hit * ( Math.random() * 2 - 1 ) * Math.exp( - k / cycle * 170 );
+
+	}
+
+}
+
+// Resonances of block, head and valve cover: [ Hz, Q, level ]
+const KNOCK = [ [ 780, 5, 0.8 ], [ 1450, 7, 1 ], [ 2350, 8, 0.8 ], [ 3900, 5, 0.4 ] ];
 
 export class Sound {
 
@@ -85,6 +111,14 @@ export class Sound {
 		this.body = [ filter( 'peaking', 128, 1.5, 9 ), filter( 'peaking', 340, 1.5, 13 ) ];
 		chain( this.drive, shaper, this.exhaust, ...this.body, filter( 'highpass', 30 ), this.muffler, this.engineGain, this.master );
 
+		// Diesel knock -> block, past the exhaust
+		this.knock = gain( 0 );
+		this.block = gain( 1 );
+		for ( const [ f, q, level ] of KNOCK ) chain( this.block, filter( 'bandpass', f, q ), gain( level ), this.knock );
+		const soft = ctx.createWaveShaper();   // rounds off the hardest blows, they would clip
+		soft.curve = Float32Array.from( { length: 513 }, ( _, i ) => Math.tanh( ( i / 256 - 1 ) * 3 ) / 3 );
+		chain( this.knock, soft, this.master );
+
 		// Tyres: several narrow whistling tones, excited by noise and made to tremble
 		this.squeal = gain( 0 );
 		this.squeal.connect( this.master );
@@ -115,7 +149,7 @@ export class Sound {
 		this.rpm = spec.idle || 0; this.gear = 0; this.load = 0; this.overrun = 0; this.step = 0; this.next = 0;
 		this.engine?.stop(); this.engine = null;
 		this.whine?.forEach( ( w ) => w.osc.stop() ); this.whine = null;
-		this.set( this.engineGain.gain, 0, 0.01 );
+		this.set( this.engineGain.gain, 0, 0.01 ); this.set( this.knock.gain, 0, 0.01 );
 
 		if ( spec.type === 'electric' ) {
 
@@ -161,7 +195,12 @@ export class Sound {
 		}
 
 		this.engine = this.loop( firingLoop( this.ctx, FIRING[ spec.type ] ) );
-		this.engine.connect( this.drive );
+		if ( FIRING[ spec.type ].knock ) {
+
+			const split = this.ctx.createChannelSplitter( 2 );
+			this.engine.connect( split ); split.connect( this.drive, 0 ); split.connect( this.block, 1 );
+
+		} else this.engine.connect( this.drive );
 		this.body[ 0 ].frequency.value = 128 * spec.tone;
 		this.body[ 1 ].frequency.value = 340 * spec.tone;
 
@@ -387,7 +426,7 @@ export class Sound {
 
 		// Automatic gearbox
 		const top = S.gears[ this.gear ];
-		if ( car.grounded && v > top * 0.96 && this.gear < S.gears.length - 1 ) { this.gear ++; this.shift = 0.16; }
+		if ( car.grounded && v > top * 0.96 && this.gear < S.gears.length - 1 ) { this.gear ++; this.shift = S.shift || 0.16; }
 		else if ( this.gear && v < S.gears[ this.gear - 1 ] * 0.72 ) { this.gear --; this.shift = 0.08; }
 		this.shift = Math.max( 0, this.shift - dt );
 
@@ -395,7 +434,7 @@ export class Sound {
 		target = Math.max( target, S.idle + gas * ( S.redline - S.idle ) * 0.33 );
 		if ( ! car.grounded && gas ) target = S.redline * 1.1;      // wheels spin freely in the air
 		target += Math.min( 1, Math.abs( car.skid ) ) * gas * 500;   // and a little while sliding
-		this.rpm += ( target - this.rpm ) * ( 1 - Math.exp( - 9 * dt ) );
+		this.rpm += ( target - this.rpm ) * ( 1 - Math.exp( - ( S.revs || 9 ) * dt ) );
 
 		const before = this.load;
 		this.load += ( gas * ( this.shift ? 0.25 : 1 ) - this.load ) * ( 1 - Math.exp( - 14 * dt ) );
@@ -405,6 +444,9 @@ export class Sound {
 		this.set( this.exhaust.frequency, S.tone * ( 55 + r * 38 ) );
 		this.set( this.muffler.frequency, Math.min( 9000, S.tone * ( 650 + r * 650 + l * ( 750 + r * 1100 ) ) ) );
 		this.set( this.engineGain.gain, S.engine * S.level * ( 0.3 + l * 0.3 + r * 0.1 ) );
+
+		// Knocks at idle and even harder under load; coasting burns no fuel and goes quiet
+		if ( S.knock ) this.set( this.knock.gain, S.engine * S.level * S.knock * ( gas < 0.1 && r > 0.25 ? 0.12 : 0.6 + l * 2 ), 0.05 );
 
 		// Overrun burble: irregular backfires after lifting off the throttle
 		if ( S.turbo && gas < 0.1 && before > 0.6 && r > 0.3 && this.overrun <= 0 ) { this.burst( this.master, 0.3, 0.22, 5200 ); this.burst( this.master, 0.16, 0.12, 3000, 0.1 ); }   // wastegate
@@ -421,7 +463,7 @@ export class Sound {
 
 	tyres( car, v, S ) {
 
-		const slide = car.grounded && car.speed > 4 ? clamp( ( Math.abs( car.skid ) - S.squealFrom ) / ( S.squealFull - S.squealFrom ) ) * ( car.wet ? 0.45 : 1 ) : 0;   // wet tyres hardly squeal
+		const slide = car.grounded && car.speed > 4 ? clamp( ( Math.abs( car.skid ) - S.squealFrom ) / ( S.squealFull - S.squealFrom ) ) * ( car.track?.def.snow ? 0.15 : car.wet ? 0.45 : 1 ) : 0;   // wet tyres hardly squeal, on snow even less
 		this.set( this.squeal.gain, S.squeal * slide ** 0.8 * clamp( car.speed / 10, 0.3 ), slide ? 0.05 : 0.08 );
 		const pitch = 930 + slide * 330 + Math.min( 1, v ) * 200;
 		for ( const t of this.tones ) { this.set( t.osc.frequency, pitch * t.ratio, 0.06 ); this.set( t.band.frequency, pitch * t.ratio, 0.06 ); }

@@ -23,6 +23,7 @@ export function edgeAt( track, g, side, tyre = 0.12 ) {
 
 	}
 
+	if ( track.def.snow ) return '';   // no painted edge
 	const px = g.half * 2 / 80, G = track.garage;   // the road texture is 80 pixels wide
 	if ( track.def.nature ) return d - tyre < 7 * px ? 'strip' : '';
 	if ( G && g.s > G.paved && g.s < G.s1 ) return d - tyre < 4 * px ? 'strip' : '';

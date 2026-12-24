@@ -38,6 +38,14 @@ export function wobble( model, o ) {
 		if ( ! i ) g.scale.set( 1 - q * 0.5, 1 + q, 1 - q * 0.5 );
 
 	} );
+	// Aerial: every link bends a little, the upper ones also with the lash
+	const n = model.whip.length;
+	model.whip.forEach( ( g, i ) => {
+
+		const bend = ( k ) => o ? o.whip[ k ] / n + o.lash[ k ] * 2 * i / ( n * ( n - 1 ) ) : 0;
+		g.rotation.set( bend( 0 ), 0, bend( 1 ) );
+
+	} );
 
 }
 
@@ -133,6 +141,7 @@ export function trails( car, model, fx ) {
 
 		}
 
+		if ( car.track.def.snow && car.grounded && Math.random() < car.speed * 0.012 ) fx.puff( x, g.y, z, 0.5 );   // powder
 		if ( car.boost && Math.random() < 0.5 ) fx.puff( x - sin * 1.2, car.y - 0.35, z - cos * 1.2, 0.5 );
 		if ( car.landed ) for ( let i = 0; i < 10; i ++ ) fx.puff( x, g.y, z, 1 );
 

@@ -5,7 +5,7 @@ import {
 	registerAll, updateWorld, rigidBody, box, sphere, MotionType, MotionQuality,
 } from 'crashcat';
 import { offset } from './track.js';
-import { TUNING, WET } from './setup.js';
+import { TUNING, WET, SNOW } from './setup.js';
 import { LOOT } from './loot.js';
 
 const KMH = 92.3;   // displayed km/h per unit of engine power
@@ -199,7 +199,8 @@ export class Car {
 	step( input ) {
 
 		const dry = this.tuning, dt = STEP, m = this.ball.motionProperties;
-		const T = this.wet ? { ...dry, grip: dry.grip * WET.grip, brakeForce: dry.brakeForce * WET.brakeForce, steerResponse: dry.steerResponse * WET.steerResponse } : dry;
+		const slick = this.wet ? WET : this.track.def.snow ? SNOW : null;
+		const T = slick ? { ...dry, grip: dry.grip * slick.grip, brakeForce: dry.brakeForce * slick.brakeForce, steerResponse: dry.steerResponse * slick.steerResponse } : dry;
 
 		// Tuning takes effect immediately. Drive grows with grip so that top speed stays the same.
 		m.angularDamping = T.grip;
