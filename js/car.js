@@ -137,8 +137,9 @@ export class Car {
 
 	}
 
-	// Coins, magnet and rocket only last for one lap, see loot.js
-	empty() { this.coins = this.magnet = this.rocket = 0; }
+	// Coins, magnet and rocket only last for one lap, see loot.js. So does the stack of power-ups when laps
+	// are timed one by one, otherwise a head start could be saved up; in a race it stays
+	empty( keep = false ) { this.coins = this.magnet = this.rocket = 0; if ( ! keep ) this.stack = []; }
 
 	// side: offset from the centre line, right is positive
 	placeAt( s, side = 0 ) {
@@ -153,7 +154,7 @@ export class Car {
 		rigidBody.setAngularVelocity( this.world, this.ball, [ 0, 0, 0 ] );
 		Object.assign( this, {
 			x: p.x, y: pos[ 1 ], z: p.z, vx: 0, vy: 0, vz: 0, yaw: p.yaw, yawRate: 0,
-			throttle: 0, lag: 0, slip: 0, skid: 0, sideways: 0, speed: 0, airTime: 0, grounded: true, landed: 0, steer: 0,
+			throttle: 0, lag: 0, spool: 0, slip: 0, skid: 0, sideways: 0, speed: 0, airTime: 0, grounded: true, landed: 0, steer: 0,
 			safeS: p.s, falling: 0, offroad: 0, event: '', boost: false, trail: [], hit: 0,
 		} );
 		this.where = this.track.ground( p.x, p.z, this.track.indexAt( p.s ) );
@@ -163,6 +164,16 @@ export class Car {
 
 	// Shove from another car: offset and change of speed. The ball's roll is adjusted to match.
 	nudge( dx, dz, dvx, dvz ) {
+
+		// Not through the guard rail, however many are shoving: only along it
+		const g = this.where, side = Math.sign( g.side ), yaw = g.roadYaw ?? g.yaw, ox = - Math.cos( yaw ) * side, oz = Math.sin( yaw ) * side;
+		const out = dx * ox + dz * oz, over = Math.abs( g.side ) - g.half;
+		if ( out > 0 && over > - 0.3 && over < 0.6 && this.track.hasWall( g, side ) ) {
+
+			const push = Math.max( 0, dvx * ox + dvz * oz );
+			dx -= ox * out; dz -= oz * out; dvx -= ox * push; dvz -= oz * push;
+
+		}
 
 		this.x += dx; this.z += dz; this.vx += dvx; this.vz += dvz;
 		const w = this.ball.motionProperties.angularVelocity;
@@ -185,9 +196,15 @@ export class Car {
 
 		// Rails only where the track has them and the car is still behind them
 		const slim = ( this.track.halfAt( g.s + 1 ) - this.track.halfAt( g.s - 1 ) ) / 2;   // road gets wider/narrower
-		for ( const { side, body } of this.planks ) {
+		for ( const plank of this.planks ) {
 
-			const on = Math.abs( g.side ) < g.half + 0.2 && this.track.hasWall( g, side ), d = side * ( g.half + 0.3 ) - g.side;
+			// Where a rail begins or steps inwards at a fork, a car on the very edge would suddenly have it inside.
+			// Then it starts next to the car (give, in m) and eases it back onto the road, also when it has slipped out before
+			const { side, body } = plank, wall = this.track.hasWall( g, side ), out = side * g.side - g.half;
+			plank.give = Math.max( 0, ( plank.give || 0 ) - 0.04 );
+			if ( this.track.branches.length && wall && ( ! plank.wall || plank.half - g.half > 0.2 ) && out < 3 ) plank.give = Math.max( plank.give, out + R );
+			plank.wall = wall; plank.half = g.half;
+			const on = Math.abs( g.side ) < g.half + 0.2 + plank.give && wall, d = side * ( g.half + 0.3 + plank.give ) - g.side;
 			const q = ( g.roadYaw - side * Math.atan( slim ) ) / 2;
 			rigidBody.setTransform( this.world, body, on ? [ x - Math.cos( g.roadYaw ) * d, g.roadY + this.tall - 1, z + Math.sin( g.roadYaw ) * d ] : [ 0, - 500, 0 ], [ 0, Math.sin( q ), 0, Math.cos( q ) ], false );
 
@@ -249,6 +266,16 @@ export class Car {
 		if ( T.torque && this.grounded && input.z > 0 ) {
 
 			const k = T.torque * input.z * Math.max( 0, 1 - ( this.speed * 9 / T.topSpeed ) ** 2 ) * dt;
+			rigidBody.addLinearVelocity( this.world, this.ball, [ fx * k, 0, fz * k ] );
+
+		}
+
+		// Jet engine: takes its time to spool up, and pushes on for a moment after lifting off
+		if ( T.thrust ) {
+
+			const want = Math.max( 0, input.z );
+			this.spool = lerp( this.spool, want, dt * ( input.z < 0 ? 6 : want > this.spool ? 1.5 : 2 ) );
+			const k = T.thrust * this.spool * Math.max( 0, 1 - ( this.speed * 9 / ( top * KMH ) ) ** 2 ) * dt;
 			rigidBody.addLinearVelocity( this.world, this.ball, [ fx * k, 0, fz * k ] );
 
 		}

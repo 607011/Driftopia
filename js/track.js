@@ -42,6 +42,9 @@
 // rain:    true = can be driven in the rain (prototype, see rain.js).
 // practice: practice track. The donut clock restarts with every series, but only the
 //          best series per area and lap counts.
+// spice:   true = hot and savoury world instead of candy (spice.js).
+// limbo:   lorries parked across the road ({ leg, at, cargo }); drifting underneath earns points (style.js).
+// secret (in branches): no sign, not on the map, boxes hide the entrance; computer drivers stay away.
 // widths:  sections with a different width, length = length including soft transitions.
 // chicanes: count blocks alternating from left and right, gap = clear passage.
 export const TRACKS = {
@@ -647,6 +650,40 @@ export const TRACKS = {
 		],
 		mountain: { height: 75, follow: [ 130, 250 ], tilt: 0.28 },
 	},
+	gymkhana: {
+		name: 'Gymkhana Diavola',
+		text: 'Hot stuff: drift under parked lorries, donuts on a giant pizza. Psst, there is a secret',
+		spice: true,
+		medals: [ 60, 66, 76 ],
+		width: 13,
+		start: { leg: 0, at: 0.4 },
+		traps: [ { leg: 0, at: 0.88 } ],
+		corners: [
+			[ 120, 0, 15 ],
+			[ 120, 70, 15 ],
+			[ 40, 70, 14 ],
+			[ 40, 128, 15 ],
+			[ 135, 138, 15 ],
+			[ 130, 210, 18 ],
+			[ - 25, 210, 20 ],
+			[ - 130, 146, 18 ],
+			[ - 130, 0, 16 ],
+		],
+		features: [ { type: 'ramp', leg: 0, at: 0.72, height: 1.5, length: 11 } ],   // over the pizza boxes
+		arenas: [ { leg: 6, at: 0.5, width: 44, length: 74, rock: 3, outer: 18, icing: 'red' } ],
+		limbo: [ { leg: 2, at: 0.55, cargo: 'chilli' }, { leg: 4, at: 0.34, cargo: 'steak' }, { leg: 5, at: 0.52, cargo: 'pizza' }, { leg: 0, at: 0.57, cargo: 'sauce' } ],
+		gates: [ { from: { leg: 8, at: 0.22 }, to: { leg: 8, at: 0.8 }, count: 6, swing: 2.6, width: 6 } ],
+		branches: [ {
+			name: 'The Secret Salami', other: '', secret: true, from: { leg: 7, at: 0.24 }, to: { leg: 0, at: 0.31 }, width: 9,
+			corners: [ [ - 176, 163, 30 ], [ - 206, 120, 28 ], [ - 206, 20, 28 ], [ - 166, - 30, 28 ] ],
+		} ],
+		loot: [
+			{ branch: 0, at: 0.36, kind: 'coin', count: 10, spacing: 4, swing: 2 },
+			{ branch: 0, at: 0.52, kind: 'magnet' },
+			{ branch: 0, at: 0.62, kind: 'coin', count: 14, spacing: 3.5, swing: 2.4 },
+			{ branch: 0, at: 0.8, kind: 'rocket' },
+		],
+	},
 	kringelschule: {
 		name: 'Donut School',
 		text: 'Short practice lap with three donut areas: small, medium, huge',
@@ -1246,6 +1283,9 @@ function buildCourse( def ) {
 
 	const traps = ( def.traps || [] ).map( ( t ) => { const s = onLeg( t ); return { s, h: halfAt( s ), ...at( s ) }; } );
 
+	// Parked lorries to drift under, in driving order
+	const limbo = ( def.limbo || [] ).map( ( l ) => { const s = onLeg( l ); return { ...l, ...at( s ), s, h: halfAt( s ) }; } ).sort( ( a, b ) => a.s - b.s );
+
 	// Slalom gates, in driving order
 	const gates = ( def.gates || [] ).flatMap( ( g ) => { const a = onLeg( g.from ), b = onLeg( g.to ); return Array.from( { length: g.count }, ( _, i ) => ( { s: a + ( b - a ) * i / ( g.count - 1 ), side: i % 2 ? - g.swing : g.swing, half: ( g.width || 8 ) / 2 } ) ); } )
 		.sort( ( a, b ) => a.s - b.s ).map( ( g, i ) => { const p = at( g.s ), [ x, z ] = offset( p, g.side ); return { ...g, i, x, z, y: p.y, yaw: p.yaw }; } );
@@ -1262,7 +1302,7 @@ function buildCourse( def ) {
 
 	return {
 		def, open, name: def.name, half, length, samples, sections: [ [ 0, samples.length ] ], branches: [], noses: [], onLeg, slopeAt, baseAt, landscape,
-		placeName: () => '', progress: ( s ) => s, ahead: ( s, d ) => s + d, features, at, heightAt, locate, indexAt, ground, terrain, hasWall, halfAt, blocks, gates, traps, arenas, bridge, garage, looseAt,
+		placeName: () => '', progress: ( s ) => s, ahead: ( s, d ) => s + d, features, at, heightAt, locate, indexAt, ground, terrain, hasWall, halfAt, blocks, gates, limbo, traps, arenas, bridge, garage, looseAt,
 		startS: onLeg( def.start ), finishS, splits: ( def.splits || [] ).map( onLeg ),
 	};
 

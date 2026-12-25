@@ -2,21 +2,32 @@
 // style.js. For single player and multiplayer.
 import * as THREE from 'three';
 import { offset } from './track.js';
+import { chilliPod } from './spice.js';
 
-const TONES = [ '#ff3fa4', '#1fa8ff' ], HIT = '#a8f03a', MISSED = '#8d8aa8';
+const TONES = [ '#ff3fa4', '#1fa8ff' ], HOT = [ '#e0261b', '#ff8a1f' ], STALK = '#3f8f35', HIT = '#a8f03a', MISSED = '#8d8aa8';
 const REACH = 0.95;   // m around a pole in which a car knocks it over
 
 export class GateView {
 
 	constructor( scene, track ) {
 
-		this.gates = track.gates; this.o = new THREE.Object3D(); this.t = 0; this.seen = [];
+		this.gates = track.gates; this.o = new THREE.Object3D(); this.t = 0; this.seen = []; this.hot = !! track.def.spice;
 		const n = this.gates.length;
 		if ( ! n ) return;
 		const lit = () => new THREE.MeshLambertMaterial( { flatShading: true } );
 		const make = ( geo, count ) => { const m = new THREE.InstancedMesh( geo, lit(), count ); m.castShadow = true; m.frustumCulled = false; scene.add( m ); return m; };
-		this.pole = make( new THREE.CylinderGeometry( 0.09, 0.11, 2.9, 6 ).translate( 0, 1.35, 0 ), n * 2 );
-		this.flag = make( new THREE.BoxGeometry( 1.15, 0.85, 0.06 ).translate( 0.62, 2.25, 0 ), n * 2 );
+		if ( this.hot ) {   // chillies, standing on their stalks
+
+			this.pole = make( chilliPod( 0.15, 0.2 ).rotateX( Math.PI ).scale( 2.7, 2.7, 2.7 ).translate( 0, 1.4, 0 ), n * 2 );
+			this.flag = make( new THREE.ConeGeometry( 0.55, 0.6, 6 ).translate( 0, 0.15, 0 ), n * 2 );
+
+		} else {
+
+			this.pole = make( new THREE.CylinderGeometry( 0.09, 0.11, 2.9, 6 ).translate( 0, 1.35, 0 ), n * 2 );
+			this.flag = make( new THREE.BoxGeometry( 1.15, 0.85, 0.06 ).translate( 0.62, 2.25, 0 ), n * 2 );
+
+		}
+
 		this.line = make( new THREE.BoxGeometry( 1, 0.05, 0.4 ), n );
 		this.line.castShadow = false;
 		this.poles = this.gates.flatMap( ( g, i ) => [ - 1, 1 ].map( ( end ) => { const [ x, z ] = offset( { ...g }, end * g.half ); return { g, i, end, x, z, bend: 0, v: 0, dir: 0 }; } ) );
@@ -32,7 +43,7 @@ export class GateView {
 
 		this.seen = log.slice();
 		const c = this.color, set = ( m, i, tone ) => m.setColorAt( i, c.set( tone ) );
-		this.gates.forEach( ( g, i ) => { const tone = log[ i ] === true ? HIT : log[ i ] === false ? MISSED : TONES[ i % 2 ]; set( this.line, i, tone ); for ( const k of [ 0, 1 ] ) { set( this.flag, i * 2 + k, tone ); set( this.pole, i * 2 + k, tone ); } } );
+		this.gates.forEach( ( g, i ) => { const tone = log[ i ] === true ? HIT : log[ i ] === false ? MISSED : ( this.hot ? HOT : TONES )[ i % 2 ]; set( this.line, i, tone ); for ( const k of [ 0, 1 ] ) { set( this.flag, i * 2 + k, this.hot ? STALK : tone ); set( this.pole, i * 2 + k, tone ); } } );
 		for ( const m of [ this.pole, this.flag, this.line ] ) m.instanceColor.needsUpdate = true;
 
 	}

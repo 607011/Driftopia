@@ -2,6 +2,7 @@
 // All textures are painted in code as small pixel images.
 import * as THREE from 'three';
 import { offset, FAR, EDGE } from './track.js';
+import { buildSpice } from './spice.js';
 
 export const C = {
 	sky: [ '#2fc4ff', '#5fd6ff', '#93e4ff', '#c8efff', '#ffe0f4', '#ffb8e4' ], fog: '#ffb8e4',
@@ -45,7 +46,14 @@ const SNOW = { ...C,
 	rail: [ '#ff4a8d', '#ff8a1f' ], post: [ '#ff3fa4', '#1fa8ff' ], mark: '#8fb0de', dust: [ '#ffffff', '#eef3ff', '#dbe7ff', '#fff0fa' ],
 	layers: [ '#c9d8f8', '#ffd3ea', '#bfe9f5', '#e0cffa', '#d5e2ff' ], low: [ '#f6f3ff', '#fbe9f6' ], middle: [ '#fbfbff', '#ecf1ff' ], high: [ '#ffffff', '#fff0f8' ], zones: [ 0.3, 0.65 ],
 };
-const palette = ( track ) => track.def.snow ? SNOW : track.def.forest ? FOREST : track.def.nature ? NATURE : track.def.desert ? DESERT : C;
+// Hot and savoury: paprika earth and hot tarmac in the evening sun
+const SPICY = { ...C,
+	sky: [ '#3c3f8f', '#8a4a92', '#d95f6e', '#f98f4c', '#ffc05e', '#ffd88a' ], fog: '#fbb566',
+	ground: '#d3793a', groundDark: '#c46a30', road: '#47404a', roadDark: '#3d3741', roadLight: '#544c57', pink: '#e0261b', white: '#fbf1dc',
+	yellow: '#ffc21f', orange: '#ff7a1f', red: '#d81e1e', blue: '#2f7d3a', lime: '#6fae35', night: '#2a1418',
+	bounce: '#ffb070', cloud: '#ffb48a', rail: [ '#e0261b', '#ffc21f' ], post: [ '#e0261b', '#fbf1dc' ], mark: '#120c10', dust: [ '#f3ece6', '#d9cfc8', '#ffb070', '#c9beb8' ],
+};
+const palette = ( track ) => track.def.spice ? SPICY : track.def.snow ? SNOW : track.def.forest ? FOREST : track.def.nature ? NATURE : track.def.desert ? DESERT : C;
 
 function rng( seed ) {
 
@@ -721,7 +729,7 @@ function buildForks( track, scene, add ) {
 		const cushion = pixels( 16, 12, ( px ) => { px( '#ffe135', 0, 0, 16, 12 ); for ( let y = 0; y < 12; y ++ ) { const x = Math.abs( y - 5.5 ) | 0; px( '#c8372d', x, y, 3, 1 ); px( '#c8372d', 13 - x, y, 3, 1 ); } } );
 		const box = add( new THREE.BoxGeometry( 1.6, 1.7, 2 ), glow( 0.5, { map: cushion } ) );
 		box.position.set( n.x, n.y + 0.6, n.z ); box.rotation.y = n.yaw;
-		if ( n.end ) continue;
+		if ( n.end || track.branches[ n.branch ].def.secret ) continue;
 		const B = track.branches[ n.branch ], s = B.a - 14, p = track.at( s ), h = track.halfAt( s ), g = new THREE.Group();
 		const sign = lettering( 256, 48, ( px, c ) => {
 
@@ -752,7 +760,7 @@ function buildForks( track, scene, add ) {
 // Fans have painted the road, as is the custom there
 function buildPaint( track, add ) {
 
-	const words = [ 'DRIFT!', 'GO GO GO', 'HELLO MUM', 'SLOW? NO', '\u2665 \u2665 \u2665', 'CAKE AHEAD', 'WHEEE', 'MIND THE FOX', 'GREEN HELL' ];
+	const words = track.def.spice ? [ 'DRIFT!', 'EXTRA HOT', 'MAMMA MIA', 'SIDEWAYS!', 'NO SUGAR', 'MIND YOUR HEAD' ] : [ 'DRIFT!', 'GO GO GO', 'HELLO MUM', 'SLOW? NO', '\u2665 \u2665 \u2665', 'CAKE AHEAD', 'WHEEE', 'MIND THE FOX', 'GREEN HELL' ];
 	let k = 0;
 	for ( let s = 60; s < track.length - 40; s += 105 ) {
 
@@ -767,7 +775,7 @@ function buildPaint( track, add ) {
 
 export function buildWorld( scene, track ) {
 
-	const C = palette( track ), nature = !! track.def.nature, desert = !! track.def.desert, snow = !! track.def.snow;
+	const C = palette( track ), nature = !! track.def.nature, desert = !! track.def.desert, snow = !! track.def.snow, spice = !! track.def.spice;
 	const hill = !! track.def.mountain, follow = track.def.mountain?.follow;   // follow: long mountain along the track
 
 	const add = ( geo, material, shadow = true ) => {
@@ -816,7 +824,7 @@ export function buildWorld( scene, track ) {
 		for ( let i = 0; i < 26; i ++ ) {
 
 			const flat = rnd() < 0.5;
-			px( nature ? [ '#6c9150', '#4d6f38' ][ i % 2 ] : snow ? [ '#ffffff', '#ffe3f2', '#dfe8ff' ][ i % 3 ] : desert ? [ '#fbd78f', '#e3a549', '#fff0c8' ][ i % 3 ] : [ C.pink, C.yellow, C.white, C.blue, C.orange ][ i % 5 ], rnd() * 60 | 0, rnd() * 60 | 0, flat ? 3 : 1, flat ? 1 : 3 );
+			px( nature ? [ '#6c9150', '#4d6f38' ][ i % 2 ] : snow ? [ '#ffffff', '#ffe3f2', '#dfe8ff' ][ i % 3 ] : desert ? [ '#fbd78f', '#e3a549', '#fff0c8' ][ i % 3 ] : spice ? [ '#e89a55', '#a9501f', '#e0261b', '#5b7f2a' ][ i % 4 ] : [ C.pink, C.yellow, C.white, C.blue, C.orange ][ i % 5 ], rnd() * 60 | 0, rnd() * 60 | 0, flat ? 3 : 1, flat ? 1 : 3 );
 
 		}
 
@@ -1016,13 +1024,13 @@ export function buildWorld( scene, track ) {
 
 		const dough = '#e39a4e', icing = C[ A.icing ], bits = [ C.yellow, C.white, C.blue, C.lime, C.orange ];
 		// Plain surface without a centre line, which would zigzag on the wide section
-		const plain = pixels( 64, 32, ( px ) => { px( C.road, 0, 0, 64, 32 ); for ( let i = 0; i < 46; i ++ ) px( i % 2 ? C.roadDark : '#8a5cff', rnd() * 62 | 0, rnd() * 30 | 0, 1, 2 ); } );
+		const plain = pixels( 64, 32, ( px ) => { px( C.road, 0, 0, 64, 32 ); for ( let i = 0; i < 46; i ++ ) px( i % 2 ? C.roadDark : C.roadLight, rnd() * 62 | 0, rnd() * 30 | 0, 1, 2 ); } );
 		add( ribbon( track, A.s0 - 3, A.s1 + 3, 1.6, 0.03, 12 ), mat( { map: plain, flatShading: false } ), false );
 		const p = track.at( A.s ), inner = A.rock + 1.4, outer = A.outer, paint = new THREE.Group();
 		const disc = ( r0, r1, color, y ) => { const m = new THREE.Mesh( new THREE.RingGeometry( r0, r1, 40 ).rotateX( - Math.PI / 2 ), mat( { color } ) ); m.position.y = y; m.receiveShadow = true; paint.add( m ); };
-		disc( inner, outer, dough, 0.05 );
-		disc( inner + 1.2, outer - 1.2, icing, 0.07 );
-		for ( let i = 0; i < 90 * ( outer ** 2 - inner ** 2 ) / 205; i ++ ) {
+		if ( ! spice ) disc( inner, outer, dough, 0.05 );   // spice.js bakes a pizza instead
+		if ( ! spice ) disc( inner + 1.2, outer - 1.2, icing, 0.07 );
+		if ( ! spice ) for ( let i = 0; i < 90 * ( outer ** 2 - inner ** 2 ) / 205; i ++ ) {
 
 			const a = rnd() * Math.PI * 2, d = inner + 1.8 + rnd() * ( outer - inner - 3.6 ), m = new THREE.Mesh( new THREE.PlaneGeometry( 0.28, 1 ).rotateX( - Math.PI / 2 ), mat( { color: bits[ i % 5 ] } ) );
 			m.position.set( Math.cos( a ) * d, 0.09, Math.sin( a ) * d ); m.rotation.y = rnd() * 3; m.receiveShadow = true;
@@ -1045,7 +1053,7 @@ export function buildWorld( scene, track ) {
 			}
 
 			g.computeVertexNormals();
-			const n = g.attributes.normal, col = new Float32Array( v.count * 3 ), tones = [ '#8a5a3c', '#7a4a34', '#a06a44', '#6d3f3a' ].map( ( c ) => new THREE.Color( c ) ), sugar = new THREE.Color( C.white );
+			const n = g.attributes.normal, col = new Float32Array( v.count * 3 ), tones = ( spice ? [ '#d8301f', '#c92a1b', '#e5442c', '#b8241a' ] : [ '#8a5a3c', '#7a4a34', '#a06a44', '#6d3f3a' ] ).map( ( c ) => new THREE.Color( c ) ), sugar = new THREE.Color( spice ? '#4f9a34' : C.white );   // or a tomato
 			for ( let i = 0; i < v.count; i += 3 ) { const c = n.getY( i ) > 0.62 ? sugar : tones[ rnd() * 4 | 0 ]; for ( let k = 0; k < 3; k ++ ) c.toArray( col, ( i + k ) * 3 ); }
 			g.setAttribute( 'color', new THREE.BufferAttribute( col, 3 ) );
 			const rock = add( g, mat( { vertexColors: true } ) );
@@ -1054,7 +1062,7 @@ export function buildWorld( scene, track ) {
 
 		}
 
-		for ( const s of [ A.s0 - 2, A.s1 + 2 ] ) {
+		if ( ! spice ) for ( const s of [ A.s0 - 2, A.s1 + 2 ] ) {
 
 			const q = track.at( s ), g = new THREE.Group(), R = track.halfAt( s ) + 3.4;
 			g.add( new THREE.Mesh( new THREE.TorusGeometry( R, 1.9, 9, 26 ), mat( { color: dough } ) ), new THREE.Mesh( new THREE.TorusGeometry( R, 2.02, 9, 26 ).scale( 1, 1, 0.92 ).translate( 0, 0, - 0.28 ), mat( { color: icing } ) ) );
@@ -1158,8 +1166,9 @@ export function buildWorld( scene, track ) {
 
 	};
 
-	let ridge = null, move = null;
-	if ( track.def.forest ) ridge = buildForest( track, scene, add, scatter, rnd, bark );
+	let ridge = null, move = null, busy = null;
+	if ( spice ) busy = buildSpice( track, scene, add, scatter, rnd, pixels, lettering );
+	else if ( track.def.forest ) ridge = buildForest( track, scene, add, scatter, rnd, bark );
 	else if ( nature ) ridge = buildWilderness( track, scene, add, scatter, rnd, bark );
 	else if ( desert ) buildDesert( scatter );
 	else if ( snow ) { move = buildWinter( track, add, scatter, stripes ); move?.( 0 ); }
@@ -1236,8 +1245,9 @@ export function buildWorld( scene, track ) {
 	puffs.frustumCulled = false;
 	scene.add( puffs );
 
-	return { sun, hemi, dome, eyes, roads, flash( i, on ) { if ( flashes[ i ] ) flashes[ i ].visible = on; }, update( dt ) {
+	return { sun, hemi, dome, eyes, roads, flash( i, on ) { if ( flashes[ i ] ) flashes[ i ].visible = on; }, update( dt, cars = [] ) {   // cars: [ { car, vehicle } ], for things that react to them
 
+		busy?.( dt, cars, still );
 		if ( still ) return;
 		clock += dt;
 		move?.( clock );

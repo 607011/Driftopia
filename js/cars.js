@@ -49,9 +49,9 @@ export const VEHICLES = {
 		sound: { type: 'diesel', idle: 440, redline: 1750, gears: [ 0.12, 0.23, 0.37, 0.54, 0.76, 1.05 ], tone: 0.46, pops: 0, level: 0.92, knock: 5, revs: 2.6, shift: 0.5, horn: 'air' },
 	},
 	gliederzug: {
-		name: 'Dubai Choc Convoy', text: 'Two containers of Dubai chocolate, five axles, two joints. Nobody has ever reversed it on purpose.', par: 1.22, wetPar: 1.26,
-		hull: { reach: 0.55, radius: 0.68, mass: 7 },
-		trailer: { hitch: 1.25, length: 1, tail: 4.95, nose: 1, fold: 1.3, next: { length: 2, fold: 1.3, discs: [ 0.2, 1.2, 2.1 ] } },
+		name: 'Dubai Choc Convoy', text: 'Two containers of Dubai chocolate, five axles, two joints, one long nose. Nobody has ever reversed it on purpose.', par: 1.22, wetPar: 1.26,
+		hull: { reach: 0.9, radius: 0.68, mass: 7 },
+		trailer: { hitch: 1.25, length: 1, tail: 4.95, nose: 1.85, fold: 1.3, next: { length: 2, fold: 1.3, discs: [ 0.2, 1.2, 2.1 ] } },
 		stats: [ 0.26, 0.07, 0.38, 1 ],
 		set: { topSpeed: 137, accel: 0.66, grip: 4.2, steer: 1.95, steerResponse: 2.7, brakeForce: 3.4, hillDrag: 0.95, nitroTime: 22, nitroRefill: 76, nitroDrift: 26, nitroPush: 7, springRate: 1.2, springDamping: 0.16 },
 		sound: { type: 'diesel', idle: 400, redline: 1600, gears: [ 0.11, 0.21, 0.34, 0.5, 0.72, 1.05 ], tone: 0.42, pops: 0, level: 0.95, knock: 5.5, revs: 2.3, shift: 0.55, horn: 'air' },
@@ -67,7 +67,7 @@ export const VEHICLES = {
 		name: 'Formula Fireball', text: 'Ten screaming cylinders, hot as cinnamon. No nitro on board, and none needed.', par: 0.86, wetPar: 1.04,
 		hull: { reach: 0.95, radius: 0.66, mass: 0.8 },
 		stats: [ 1, 0.92, 0.95, 0 ],
-		set: { topSpeed: 390, accel: 3, grip: 8, friction: 2, downforce: 25, steer: 2.7, steerResponse: 8, brakeForce: 15, nitroTime: 0, springRate: 7, springDamping: 1 },
+		set: { topSpeed: 429, accel: 3, grip: 8.5, friction: 2.6, downforce: 32, steer: 2.7, steerResponse: 8, brakeForce: 15, nitroTime: 0, springRate: 7, springDamping: 1 },
 		sound: { type: 'v10', idle: 3800, redline: 15500, gears: [ 0.5, 0.82, 1.14, 1.46, 1.8, 2.2 ], tone: 3.4, pops: 1, level: 0.62 },
 	},
 	raid: {
@@ -83,6 +83,41 @@ export const VEHICLES = {
 		stats: [ 0.7, 0.8, 0.6, 0.55 ],
 		set: { topSpeed: 208, accel: 2.4, grip: 5, steer: 3.1, steerResponse: 6.5, brakeForce: 8.5, offroad: 0.8, hillDrag: 0.8, nitroTime: 2, nitroPush: 12, nitroDrift: 3.5, springRate: 2.8, springDamping: 0.4 },
 		sound: { type: 'five', idle: 900, redline: 7600, gears: [ 0.26, 0.46, 0.7, 0.96, 1.3 ], tone: 1.7, pops: 2.2, level: 0.8, turbo: true },
+	},
+	pfefferpony: {
+		name: 'Pepper Pony', text: 'A sixties pony car gone wild: two turbos through the bonnet, four driven wheels, no manners. Turns tyres into smoke.', par: 0.91, wetPar: 1.08, boost: 'Turbo',
+		hull: { reach: 0.6, radius: 0.66, mass: 1.15 },
+		stats: [ 0.8, 0.95, 0.4, 0.65 ],
+		set: { topSpeed: 230, accel: 2.8, torque: 14, grip: 3.9, steer: 3.3, steerResponse: 7.5, brakeForce: 8.5, nitroTime: 2.2, nitroPush: 13, nitroDrift: 3, springRate: 2.7, springDamping: 0.4 },
+		sound: { type: 'v8', idle: 850, redline: 5600, gears: [ 0.28, 0.5, 0.78, 1.12, 1.45 ], tone: 1.15, pops: 2.4, level: 1, turbo: true },
+	},
+	rauchlaster: {
+		name: 'Smokehouse Pickup', text: 'A seventies pickup, slammed to the ground, with a lit smoker in the bed. Low and slow? Only the ribs.', par: 0.94, wetPar: 1.1, boost: 'Turbo',
+		hull: { reach: 0.75, radius: 0.68, mass: 1.7 },
+		stats: [ 0.76, 0.86, 0.36, 0.7 ],
+		set: { topSpeed: 220, accel: 2.5, torque: 11, grip: 3.8, steer: 3.15, steerResponse: 6.5, brakeForce: 8, offroad: 1.2, nitroTime: 2.5, nitroPush: 12, nitroDrift: 3.2, springRate: 2.3, springDamping: 0.32 },
+		sound: { type: 'v8', idle: 620, redline: 4300, gears: [ 0.28, 0.5, 0.78, 1.1, 1.45 ], tone: 0.85, pops: 2, level: 1, turbo: true },
+	},
+	ape: {
+		name: 'Honey Ape', text: 'Three wheels, one jar of honey and all the time in the world. Goes where you point it: made for your first laps.', par: 1.28, wetPar: 1.36,
+		hull: { reach: 0.4, radius: 0.54, mass: 0.55 },
+		stats: [ 0.12, 0.25, 0.95, 0.4 ],
+		set: { topSpeed: 112, accel: 1.25, grip: 8.5, steer: 2.5, steerResponse: 6, brakeForce: 8, offroad: 1, hillDrag: 0.8, nitroTime: 4, nitroRefill: 16, nitroPush: 5, springRate: 2.2, springDamping: 0.3 },
+		sound: { type: 'kart', idle: 1100, redline: 5200, gears: [ 0.14, 0.27, 0.42, 0.7 ], tone: 2.1, pops: 0, level: 0.6, horn: 'beep' },
+	},
+	streife: {
+		name: 'Donut Patrol', text: 'A big eighties patrol car, soft as a sofa. Siren and lights run on nitro. Officially it is only here for the donuts.', par: 0.96, wetPar: 1.14, boost: 'Siren',
+		hull: { reach: 0.72, radius: 0.65, mass: 1.5 },
+		stats: [ 0.74, 0.6, 0.38, 0.7 ],
+		set: { topSpeed: 208, accel: 1.5, grip: 3.9, steer: 2.7, steerResponse: 4.5, brakeForce: 6.5, nitroTime: 4, nitroRefill: 17, nitroPush: 10, springRate: 1.5, springDamping: 0.18 },
+		sound: { type: 'v8', idle: 520, redline: 3500, gears: [ 0.28, 0.52, 0.84, 1.3 ], tone: 0.88, pops: 0.6, level: 0.9, siren: true },
+	},
+	duese: {
+		name: 'Pop Rocket', text: 'A sensible compact hatchback, except that somebody swapped the engine for a jet turbine. Takes a moment to spool up, then hold on. Pushes in mid-air, too.', par: 0.92, wetPar: 1.08, boost: 'Afterburner',
+		hull: { reach: 0.52, radius: 0.62, mass: 0.95 },
+		stats: [ 0.92, 0.5, 0.5, 0.75 ],
+		set: { topSpeed: 250, accel: 0.7, thrust: 20, grip: 4.6, steer: 2.9, steerResponse: 6, brakeForce: 8, nitroTime: 2.8, nitroPush: 15, springRate: 3, springDamping: 0.4 },
+		sound: { type: 'turbine', level: 2 },
 	},
 };
 
@@ -137,6 +172,10 @@ function kit() {
 
 	};
 
+	// Lights of a siren: dark until switched on, then left and right in turns, each with a double flash
+	const beacons = [], beacon = ( w, h, l, x, y, z, lit, dark, turn ) => { beacons.push( { m: box( w, h, l, x, y, z, dark, body, true ), lit, dark, turn } ); };
+	const siren = ( on, time ) => { for ( const b of beacons ) { const u = ( time * 2.2 + b.turn ) % 1; b.m.material.color.set( on && ( u < 0.17 || ( u > 0.25 && u < 0.42 ) ) ? b.lit : b.dark ); } };
+
 	const brake = ( on ) => { for ( const l of lamps ) { l.m.material.color.set( on ? '#ff1a2e' : '#7a0f30' ); l.glow.visible = l.core.visible = on; } };
 
 	const ball = ( r, x, y, z, color, sy = 1, parent ) => { const m = add( new THREE.IcosahedronGeometry( r, 1 ), color, x, y, z, parent ); m.scale.y = sy; return m; };
@@ -144,7 +183,7 @@ function kit() {
 	// Wheels: front/rear axle distance, half track width, radius, width
 	const axle = ( z, x, r, w, color, hub, front, parent = root ) => {
 
-		for ( const side of [ - 1, 1 ] ) {
+		for ( const side of x ? [ - 1, 1 ] : [ 0 ] ) {   // x = 0: a single wheel in the middle
 
 			const h = new THREE.Group(), t = add( new THREE.CylinderGeometry( r, r, w, 10 ).rotateZ( Math.PI / 2 ), color, 0, 0, 0, h );
 			box( w + 0.03, r * 0.8, r * 0.8, 0, 0, 0, hub, t );
@@ -185,7 +224,17 @@ function kit() {
 
 	};
 
-	return { root, body, wheels, flames, load, loose, whip, aerial, box, ball, add, axle, jets, lamp, brake, tow, trailers };
+	// Fan of a jet engine, looking forwards. view.js turns it with the engine speed
+	const fans = [], fan = ( r, x, y, z, blade, hub ) => {
+
+		const g = new THREE.Group();
+		g.position.set( x, y, z ); body.add( g ); fans.push( g );
+		for ( let i = 0; i < 7; i ++ ) { const m = box( r * 0.34, r * 0.82, 0.02, 0, 0, 0, blade, g ), a = i / 7 * Math.PI * 2; m.position.set( - Math.sin( a ) * r * 0.55, Math.cos( a ) * r * 0.55, 0 ); m.rotation.set( 0, 0.5, a, 'ZYX' ); }
+		add( new THREE.ConeGeometry( r * 0.28, r * 0.5, 8 ).rotateX( Math.PI / 2 ), hub, 0, 0, 0.05, g );
+
+	};
+
+	return { root, body, wheels, flames, fans, fan, load, loose, whip, aerial, box, ball, add, axle, jets, lamp, brake, beacon, siren, tow, trailers };
 
 }
 
@@ -413,21 +462,34 @@ const BODIES = {
 
 		};
 
-		// Truck: cab over the front axle, behind it the small container
-		box( 0.62, 0.14, 2.2, 0, 0.42, - 0.12, dark );
+		// Truck: long bonnet over the front axle, behind it the cab and the small container
+		box( 0.62, 0.14, 2.9, 0, 0.42, 0.23, dark );
 		box( 1.26, 0.6, 0.66, 0, 0.74, 0.66, green );
 		box( 1.2, 0.5, 0.58, 0, 1.28, 0.65, glass );
 		box( 1.26, 0.18, 0.66, 0, 1.6, 0.64, green );
 		for ( const x of [ - 0.58, 0.58 ] ) for ( const z of [ 0.4, 0.92 ] ) box( 0.1, 0.52, 0.1, x, 1.28, z, green );
 		box( 1.26, 0.54, 0.08, 0, 1.28, 0.37, green );
 		box( 1.29, 0.08, 0.68, 0, 1.01, 0.66, gold );
-		box( 0.8, 0.28, 0.05, 0, 0.72, 1, dark );
-		for ( let i = 0; i < 3; i ++ ) box( 0.7, 0.035, 0.03, 0, 0.64 + i * 0.08, 1.03, gold );
-		box( 1.32, 0.2, 0.14, 0, 0.4, 0.99, chrome );
+		// Bonnet, upright grille, bumper, and a pistachio for a mascot
+		box( 0.8, 0.5, 0.76, 0, 0.72, 1.32, green );
+		box( 0.66, 0.1, 0.78, 0, 1, 1.3, green ).rotation.x = 0.05;
+		box( 0.08, 0.03, 0.78, 0, 1.06, 1.3, gold ).rotation.x = 0.05;
+		box( 0.76, 0.6, 0.06, 0, 0.73, 1.72, chrome );
+		box( 0.64, 0.48, 0.05, 0, 0.73, 1.74, dark );
+		for ( let i = 0; i < 5; i ++ ) box( 0.04, 0.46, 0.03, ( i - 2 ) * 0.13, 0.73, 1.77, gold );
+		add( new THREE.SphereGeometry( 0.07, 6, 5 ).scale( 0.8, 0.9, 1.5 ), dark, 0, 1.1, 1.64 );
+		box( 1.34, 0.2, 0.14, 0, 0.36, 1.78, chrome );
 		for ( const [ r, h, y ] of [ [ 0.2, 0.16, 1.77 ], [ 0.14, 0.2, 1.95 ], [ 0.085, 0.24, 2.17 ], [ 0.03, 0.34, 2.44 ] ] ) add( new THREE.CylinderGeometry( r * 0.8, r, h, 6 ), gold, 0, y, 0.62 );   // the tallest tower in the world
 		for ( const s of [ - 1, 1 ] ) {
 
-			box( 0.2, 0.16, 0.04, s * 0.5, 0.62, 1.01, '#fffbd0' );
+			// Sweeping wings with the lamps on them, vents in the bonnet, tank and step below the door
+			box( 0.32, 0.08, 0.62, s * 0.56, 0.78, 1.26, green );
+			box( 0.32, 0.08, 0.28, s * 0.56, 0.68, 1.62, green ).rotation.x = 0.8;
+			box( 0.32, 0.08, 0.34, s * 0.56, 0.66, 0.89, green ).rotation.x = - 0.8;
+			add( new THREE.CylinderGeometry( 0.12, 0.12, 0.14, 8 ).rotateX( Math.PI / 2 ), chrome, s * 0.55, 0.9, 1.52 );
+			add( new THREE.CylinderGeometry( 0.095, 0.095, 0.04, 8 ).rotateX( Math.PI / 2 ), '#fffbd0', s * 0.55, 0.9, 1.6 );
+			for ( let i = 0; i < 3; i ++ ) box( 0.02, 0.16, 0.05, s * 0.405, 0.9, 1.1 + i * 0.12, dark );
+			add( new THREE.CylinderGeometry( 0.15, 0.15, 0.56, 8 ).rotateX( Math.PI / 2 ), chrome, s * 0.5, 0.33, 0.46 );
 			box( 0.1, 0.34, 0.06, s * 0.74, 1.28, 0.94, dark );   // mirrors
 			box( 0.12, 0.09, 0.05, s * 0.4, 1.72, 0.96, '#fffbd0', undefined, true );
 			add( new THREE.CylinderGeometry( 0.06, 0.06, 1.7, 8 ), gold, s * 0.7, 1.3, 0.3 );   // chimneys
@@ -436,7 +498,7 @@ const BODIES = {
 		}
 
 		container( 0.24, - 1.2, undefined, false );
-		axle( 0.66, 0.6, 0.31, 0.26, dark, gold, true );
+		axle( 1.26, 0.56, 0.31, 0.26, dark, gold, true );
 		axle( - 0.72, 0.6, 0.31, 0.34, dark, gold );
 		jets( 0.7, 2.14, 0.3, 1.15, '#7be02a', '#fff27a', 1.15 );
 
@@ -610,6 +672,208 @@ const BODIES = {
 
 	},
 
+	// Sixties fastback in cracked black pepper, wide as a barn door
+	pfefferpony( { box, add, axle, jets, lamp } ) {
+
+		const b = '#2b2b30', d = '#141417', w = '#f3efe4', r = '#e0261b', chrome = '#c9c9d2';
+		box( 1.12, 0.3, 2.5, 0, 0.44, 0, b );
+		box( 1.06, 0.14, 1.06, 0, 0.64, 0.7, b );                // long bonnet
+		box( 1.06, 0.13, 0.5, 0, 0.64, - 1, b );
+		box( 0.92, 0.27, 0.86, 0, 0.8, - 0.28, '#6d8fa0' );
+		box( 0.86, 0.08, 0.66, 0, 0.96, - 0.26, b );
+		box( 0.84, 0.06, 0.62, 0, 0.83, - 0.82, b ).rotation.x = - 0.32;   // fastback
+		// Cracked pepper: splinters of white across the flanks and the bonnet
+		for ( const [ x, z, a ] of [ [ - 0.34, 0.45, 0.5 ], [ 0.36, 0.95, - 0.6 ], [ 0.3, 0.35, 0.9 ], [ - 0.36, 1, - 0.4 ] ] ) box( 0.07, 0.02, 0.44, x, 0.72, z, w ).rotation.y = a;
+		for ( const s of [ - 1, 1 ] ) {
+
+			for ( const [ z, a ] of [ [ 0.3, 0.6 ], [ 0.02, - 0.5 ], [ - 0.25, 0.7 ] ] ) box( 0.02, 0.07, 0.36, s * 0.57, 0.48, z, w ).rotation.x = a;
+			box( 0.27, 0.2, 0.78, s * 0.64, 0.58, 0.8, b );      // bolted-on flares
+			box( 0.31, 0.24, 0.84, s * 0.66, 0.58, - 0.8, b );
+			for ( const z of [ 0.8, - 0.8 ] ) for ( const o of [ - 0.3, 0, 0.3 ] ) box( 0.03, 0.03, 0.05, s * 0.8, 0.63, z + o, chrome );
+			box( 0.1, 0.09, 0.74, s * 0.6, 0.22, 0, r );         // sills
+			add( new THREE.CylinderGeometry( 0.14, 0.14, 0.12, 9 ).rotateZ( Math.PI / 2 ), chrome, s * 0.27, 0.86, 0.94 );   // turbos
+			add( new THREE.CylinderGeometry( 0.1, 0.13, 0.12, 9 ).rotateX( Math.PI / 2 ), r, s * 0.27, 0.86, 1.05 );
+			box( 0.16, 0.16, 0.05, s * 0.42, 0.52, 1.26, '#fffbd0' );
+			for ( const x of [ 0.26, 0.36, 0.46 ] ) lamp( 0.06, 0.16, s * x, 0.52, - 1.27 );   // three in a row
+			box( 0.05, 0.3, 0.1, s * 0.4, 0.86, - 1.2, d );
+
+		}
+
+		for ( let i = 0; i < 4; i ++ ) for ( const x of [ - 0.09, 0.09 ] ) add( new THREE.CylinderGeometry( 0.055, 0.04, 0.2, 7 ), chrome, x, 0.82, 0.46 + i * 0.13 );   // eight trumpets
+		box( 0.62, 0.14, 0.05, 0, 0.5, 1.26, d );
+		box( 1.34, 0.05, 0.34, 0, 0.17, 1.28, r );               // splitter
+		box( 1.36, 0.05, 0.38, 0, 1.03, - 1.24, d );             // wing
+		for ( const s of [ - 1, 1 ] ) box( 0.04, 0.18, 0.4, s * 0.68, 1.05, - 1.24, r );
+		axle( 0.8, 0.64, 0.31, 0.32, d, r, true );
+		axle( - 0.8, 0.64, 0.33, 0.4, d, r );
+		jets( 0.3, 0.28, - 1.32, 1.2, '#ff5a1f', '#ffe27a' );
+
+	},
+	// Seventies pickup on its belly, with a smoker full of ribs where others carry hay
+	rauchlaster( { box, add, ball, axle, jets, lamp } ) {
+
+		const c = '#b8391c', cream = '#f4e3bd', d = '#1c1512', steel = '#4a4a50', chrome = '#cfcfd6', meat = '#8c3b22';
+		box( 1.22, 0.36, 2.9, 0, 0.5, 0, c );
+		box( 1.24, 0.12, 2.92, 0, 0.5, 0, cream );
+		box( 1.16, 0.12, 0.86, 0, 0.74, 0.98, c );
+		box( 0.3, 0.03, 0.84, 0, 0.81, 0.98, cream );
+		box( 1.06, 0.36, 0.76, 0, 0.86, 0.2, '#6d8fa0' );
+		box( 1.1, 0.1, 0.78, 0, 1.08, 0.2, c );
+		for ( const s of [ - 1, 1 ] ) {
+
+			for ( const z of [ - 0.14, 0.54 ] ) box( 0.08, 0.36, 0.08, s * 0.51, 0.86, z, c );
+			box( 0.12, 0.3, 1.24, s * 0.55, 0.82, - 0.82, c );   // sides of the bed
+			box( 0.28, 0.2, 0.86, s * 0.69, 0.6, 0.92, c );      // flares
+			box( 0.32, 0.22, 0.9, s * 0.71, 0.6, - 0.92, c );
+			box( 0.2, 0.2, 0.05, s * 0.44, 0.58, 1.46, '#fffbd0' );
+			lamp( 0.12, 0.26, s * 0.52, 0.6, - 1.47 );
+			box( 0.05, 0.42, 0.1, s * 0.46, 1.14, - 1.36, d );
+			box( 0.12, 0.09, 0.8, s * 0.64, 0.24, 0, chrome );
+
+		}
+
+		box( 0.98, 0.1, 1.2, 0, 0.7, - 0.82, d );
+		box( 1.1, 0.26, 0.08, 0, 0.82, - 1.42, c );
+		box( 0.66, 0.2, 0.05, 0, 0.58, 1.47, d );
+		for ( let i = 0; i < 3; i ++ ) box( 0.64, 0.025, 0.03, 0, 0.52 + i * 0.06, 1.5, chrome );
+		box( 1.32, 0.13, 0.14, 0, 0.34, 1.46, chrome );
+		box( 1.44, 0.05, 0.34, 0, 0.18, 1.42, d );
+		for ( let i = 0; i < 4; i ++ ) add( new THREE.CylinderGeometry( 0.08, 0.08, 0.08, 9 ).rotateX( Math.PI / 2 ), '#ffc21f', - 0.36 + i * 0.24, 1.2, 0.5 );
+		add( new THREE.BoxGeometry( 0.4, 0.2, 0.4 ), steel, 0, 0.88, 1.02 );   // supercharger
+		// The smoker: barrel, chimney, glowing firebox, ribs on the lid
+		add( new THREE.CylinderGeometry( 0.29, 0.29, 0.84, 10 ).rotateX( Math.PI / 2 ), steel, 0, 1.02, - 0.8 );
+		add( new THREE.CylinderGeometry( 0.07, 0.07, 0.5, 7 ), d, 0.18, 1.42, - 0.5 );
+		box( 0.34, 0.16, 0.03, 0, 1, - 1.23, '#ff7a1f', undefined, true );
+		for ( let i = 0; i < 4; i ++ ) { box( 0.36, 0.05, 0.1, 0, 1.32, - 0.66 - i * 0.14, meat ); for ( const x of [ - 0.21, 0.21 ] ) ball( 0.035, x, 1.33, - 0.66 - i * 0.14, cream ); }
+		box( 1.3, 0.05, 0.32, 0, 1.37, - 1.38, d );              // wing
+		axle( 0.92, 0.68, 0.32, 0.32, d, cream, true );
+		axle( - 0.92, 0.68, 0.34, 0.4, d, cream );
+		jets( 0.42, 0.3, - 1.5, 1.2, '#ff5a1f', '#ffe27a' );
+
+	},
+	// The little three-wheeler, whose name is Italian for bee
+	ape( { box, ball, add, axle, jets, lamp, loose } ) {
+
+		const y = '#ffc52e', dy = '#e8a417', d = '#2b1c12', w = '#fff6e0', glass = '#8fdcf0';
+		// Cab: narrow, taller than wide, with a snout over the single wheel
+		box( 0.94, 0.42, 0.66, 0, 0.5, 0.42, y );
+		box( 0.86, 0.46, 0.58, 0, 0.92, 0.4, y );
+		box( 0.7, 0.3, 0.04, 0, 0.96, 0.7, glass );
+		for ( const s of [ - 1, 1 ] ) box( 0.04, 0.28, 0.34, s * 0.44, 0.96, 0.42, glass );
+		box( 0.9, 0.08, 0.64, 0, 1.18, 0.4, w );
+		box( 0.4, 0.3, 0.3, 0, 0.46, 0.84, y );
+		box( 0.42, 0.06, 0.46, 0, 0.38, 0.86, dy );            // mudguard
+		box( 0.24, 0.05, 0.04, 0, 0.56, 1, d );
+		for ( const s of [ - 1, 1 ] ) {
+
+			ball( 0.09, s * 0.33, 0.62, 0.76, '#fffbd0' );
+			box( 0.05, 0.1, 0.14, s * 0.55, 0.92, 0.66, d );       // mirrors
+			box( 0.02, 0.2, 0.02, s * 0.16, 1.3, 0.6, d ); ball( 0.045, s * 0.16, 1.42, 0.6, d );   // feelers
+
+		}
+
+		// Bed with bee stripes
+		box( 1.06, 0.1, 1.16, 0, 0.42, - 0.5, dy );
+		for ( let i = 0; i < 4; i ++ ) for ( const s of [ - 1, 1 ] ) box( 0.06, 0.26, 0.29, s * 0.52, 0.58, - 0.065 - i * 0.29, i % 2 ? y : d );
+		box( 1.1, 0.26, 0.06, 0, 0.58, - 1.08, y );
+		for ( const s of [ - 1, 1 ] ) lamp( 0.12, 0.12, s * 0.42, 0.58, - 1.12 );
+		// The jar of honey wobbles along, dipper and all
+		const jar = loose( 0, 0.47, - 0.52, undefined, 0.6 );
+		add( new THREE.CylinderGeometry( 0.33, 0.33, 0.56, 9 ), '#f79a16', 0, 0.28, 0, jar );
+		add( new THREE.CylinderGeometry( 0.34, 0.34, 0.24, 9 ), w, 0, 0.26, 0, jar );
+		add( new THREE.CylinderGeometry( 0.27, 0.33, 0.08, 9 ), '#ffb52e', 0, 0.6, 0, jar );
+		add( new THREE.CylinderGeometry( 0.29, 0.29, 0.1, 9 ), '#d23a2e', 0, 0.68, 0, jar );
+		add( new THREE.CylinderGeometry( 0.03, 0.03, 0.4, 5 ), '#a86b34', 0.08, 0.88, 0, jar );
+		ball( 0.09, 0.08, 1.08, 0, '#c98846', 1.3, jar );
+		axle( 0.84, 0, 0.21, 0.14, d, w, true );
+		axle( - 0.56, 0.52, 0.21, 0.16, d, w );
+		jets( 0.2, 0.32, - 1.14, 0.7, '#ffb52e', '#fff6c0' );
+
+	},
+	// Black and white, chrome and corners: the patrol car of every eighties chase
+	streife( { box, ball, add, axle, jets, lamp, beacon } ) {
+
+		const b = '#1d1b26', w = '#f7f5ef', d = '#0f0e14', chrome = '#c9ccd4', glass = '#5f7f92';
+		box( 1.24, 0.34, 2.86, 0, 0.5, 0, b );
+		box( 1.2, 0.08, 1.02, 0, 0.7, 0.9, b );                 // long flat bonnet
+		box( 1.2, 0.08, 0.62, 0, 0.7, - 1.1, b );
+		box( 1.27, 0.36, 1.16, 0, 0.5, - 0.18, w );            // doors
+		box( 1.06, 0.3, 1.18, 0, 0.85, - 0.2, glass );
+		box( 1, 0.07, 0.94, 0, 1.03, - 0.24, w );
+		for ( const s of [ - 1, 1 ] ) {
+
+			for ( const [ z, a ] of [ [ 0.36, - 0.45 ], [ - 0.2, 0 ], [ - 0.78, 0.4 ] ] ) box( 0.05, 0.32, 0.07, s * 0.52, 0.87, z, w ).rotation.x = a;   // pillars
+			box( 0.02, 0.03, 2.8, s * 0.635, 0.52, 0, chrome );
+			box( 0.02, 0.34, 0.02, s * 0.64, 0.51, - 0.2, '#b9b7b0' );
+			for ( const z of [ 0.24, - 0.34 ] ) box( 0.03, 0.03, 0.12, s * 0.65, 0.61, z - 0.12, d );   // handles
+			add( new THREE.CylinderGeometry( 0.12, 0.12, 0.02, 10 ).rotateZ( Math.PI / 2 ), '#e39a4e', s * 0.645, 0.53, 0.1 );   // badge: a donut, what else
+			add( new THREE.CylinderGeometry( 0.095, 0.095, 0.03, 10 ).rotateZ( Math.PI / 2 ), '#ff6fb5', s * 0.645, 0.53, 0.1 );
+			add( new THREE.CylinderGeometry( 0.035, 0.035, 0.04, 8 ).rotateZ( Math.PI / 2 ), w, s * 0.645, 0.53, 0.1 );
+			for ( const x of [ 0.36, 0.5 ] ) box( 0.12, 0.13, 0.04, s * x, 0.56, 1.44, '#fffbd0' );   // twin square headlights
+			box( 0.05, 0.13, 0.08, s * 0.6, 0.56, 1.42, '#ff9a1f' );
+			lamp( 0.34, 0.13, s * 0.4, 0.56, - 1.45 );
+			box( 0.07, 0.4, 0.1, s * 0.2, 0.48, 1.6, d );       // push bar
+			ball( 0.08, s * 0.62, 0.86, 0.46, chrome );           // spotlights
+
+		}
+
+		box( 0.56, 0.14, 0.04, 0, 0.56, 1.44, d );
+		for ( let i = 0; i < 6; i ++ ) box( 0.015, 0.13, 0.02, - 0.22 + i * 0.088, 0.56, 1.465, chrome );
+		box( 1.28, 0.13, 0.14, 0, 0.37, 1.47, chrome );
+		box( 1.28, 0.13, 0.14, 0, 0.37, - 1.47, chrome );
+		box( 0.46, 0.05, 0.08, 0, 0.6, 1.6, d );
+		// Light bar: blue on the car's right, red on its left, loudspeaker in the middle
+		box( 1.1, 0.04, 0.22, 0, 1.09, - 0.12, d );
+		box( 0.22, 0.13, 0.22, 0, 1.17, - 0.12, chrome );
+		for ( const [ x, lit, dark, turn ] of [ [ - 0.44, '#5fb4ff', '#1b3f9c', 0 ], [ - 0.23, '#a8dcff', '#1b3f9c', 0.5 ], [ 0.23, '#ff9a8a', '#8c1420', 0 ], [ 0.44, '#ff3a2e', '#8c1420', 0.5 ] ] ) beacon( 0.2, 0.14, 0.23, x, 1.17, - 0.12, lit, dark, turn );
+		axle( 0.92, 0.6, 0.29, 0.22, d, chrome, true );
+		axle( - 0.88, 0.6, 0.29, 0.24, d, chrome );
+		jets( 0.36, 0.28, - 1.56, 1, '#3f8cff', '#ff5a5a' );
+
+	},
+	// The compact everybody's neighbour had, round lamps, red line round the grille and all. And then the back end
+	duese( { box, ball, add, axle, jets, lamp, fan } ) {
+
+		const c = '#2476e8', dc = '#1a5bbd', d = '#15151d', glass = '#8fdcf0', steel = '#b4b9c4', hot = '#6e5a52', r = '#ff2f3e';
+		const tube = ( r0, r1, l, color, x, y, z ) => add( new THREE.CylinderGeometry( r0, r1, l, 12 ).rotateX( Math.PI / 2 ), color, x, y, z );
+		box( 1.12, 0.34, 2.1, 0, 0.5, 0, c );
+		box( 1.06, 0.12, 0.66, 0, 0.72, 0.7, c ).rotation.x = 0.08;   // short sloping bonnet
+		box( 0.98, 0.34, 1.3, 0, 0.84, - 0.3, glass );
+		box( 0.94, 0.07, 1.16, 0, 1.04, - 0.36, c );
+		for ( const s of [ - 1, 1 ] ) {
+
+			box( 0.05, 0.36, 0.07, s * 0.48, 0.85, 0.32, c ).rotation.x = - 0.42;
+			box( 0.05, 0.34, 0.06, s * 0.48, 0.85, - 0.24, d );
+			box( 0.06, 0.36, 0.34, s * 0.48, 0.85, - 0.78, c );   // the famous thick rear pillar
+			box( 0.03, 0.07, 2.06, s * 0.565, 0.47, 0, d );
+			box( 0.02, 0.02, 2.06, s * 0.58, 0.49, 0, r );
+			for ( const z of [ 0.64, - 0.66 ] ) box( 0.08, 0.12, 0.66, s * 0.56, 0.56, z, d );   // flared arches
+			tube( 0.1, 0.1, 0.05, '#fffbd0', s * 0.4, 0.56, 1.06 );
+			tube( 0.06, 0.06, 0.05, '#fffbd0', s * 0.23, 0.56, 1.06 );
+			box( 0.07, 0.1, 0.12, s * 0.58, 0.82, 0.3, d );
+			lamp( 0.2, 0.14, s * 0.43, 0.6, - 1.06 );
+
+		}
+
+		box( 1.02, 0.22, 0.04, 0, 0.56, 1.04, d );
+		for ( const y of [ 0.45, 0.67 ] ) box( 1.04, 0.02, 0.05, 0, y, 1.05, r );
+		for ( const s of [ - 1, 1 ] ) box( 0.02, 0.22, 0.05, s * 0.52, 0.56, 1.05, r );
+		box( 1.16, 0.15, 0.16, 0, 0.35, 1.06, d ); box( 1.16, 0.15, 0.16, 0, 0.35, - 1.06, d );
+		box( 0.96, 0.05, 0.2, 0, 1.06, - 0.98, d );
+		// The engine: lies along the roof, fan in front, nozzle far out over the tailgate
+		for ( const z of [ - 0.2, - 0.75 ] ) box( 0.2, 0.14, 0.14, 0, 1.12, z, d );
+		tube( 0.25, 0.27, 1.15, steel, 0, 1.38, - 0.5 );
+		add( new THREE.TorusGeometry( 0.25, 0.05, 6, 14 ), r, 0, 1.38, 0.09 );
+		tube( 0.22, 0.22, 0.02, d, 0, 1.38, 0.085 );
+		fan( 0.22, 0, 1.38, 0.11, '#e8ecf2', C.yellow );
+		for ( const z of [ - 0.2, - 0.7 ] ) tube( 0.285, 0.285, 0.05, dc, 0, 1.38, z );
+		tube( 0.26, 0.19, 0.42, hot, 0, 1.38, - 1.27 );
+		add( new THREE.CylinderGeometry( 0.15, 0.15, 0.02, 10 ).rotateX( Math.PI / 2 ), '#ff9a3f', 0, 1.38, - 1.485, undefined, true );
+		axle( 0.66, 0.54, 0.26, 0.22, d, steel, true );
+		axle( - 0.66, 0.54, 0.26, 0.24, d, steel );
+		jets( 0, 1.38, - 1.48, 1.5, '#ff7a1f', '#8fd8ff' );
+
+	},
 };
 
 export function buildCar( id ) {
@@ -636,7 +900,8 @@ export function buildCar( id ) {
 
 	const soles = Object.values( low ).flatMap( ( q ) => [ - 1, 1 ].map( ( s ) => new THREE.Vector3( q.x * s, q.y, q.z ) ) );
 	const { nose, tail } = VEHICLES[ id ].trailer || { nose: 0, tail: 0 };   // middle: how far forward to centre the whole length
-	return { trailer: k.trailers[ 0 ], middle: ( tail - nose ) / 2, span: tail + nose, root: k.root, body: k.body, feet, soles, wheels: k.wheels, flames: k.flames, load: k.load, whip: k.whip, brake: k.brake, id, tx: rear.x < 0 ? - rear.x : rear.x, tz: - rear.z };
+	return { trailer: k.trailers[ 0 ], middle: ( tail - nose ) / 2, span: tail + nose, climb: 0.4 * Math.max( 1, nose / 1.3 ),   // climb: how far view.js may lift it out of the road, more for a long nose
+		 root: k.root, body: k.body, feet, soles, wheels: k.wheels, flames: k.flames, fans: k.fans, load: k.load, whip: k.whip, brake: k.brake, siren: k.siren, id, tx: rear.x < 0 ? - rear.x : rear.x, tz: - rear.z };
 
 }
 

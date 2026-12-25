@@ -39,7 +39,7 @@ export class Input {
 			if ( e.target.type === 'range' && e.code.startsWith( 'Arrow' ) ) return;   // slider via keyboard
 			if ( this.menu ) {
 
-				const go = { ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', KeyN: 'night', KeyR: 'rain', KeyB: 'badges', KeyC: 'level', Enter: 'ok', Space: 'ok', Escape: 'back', Backspace: 'back' }[ e.code ];
+				const go = { ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', KeyN: 'night', KeyR: 'rain', KeyB: 'badges', KeyC: 'level', KeyF: 'fight', Enter: 'ok', Space: 'ok', Escape: 'back', Backspace: 'back' }[ e.code ];
 				if ( ! go || ( go === 'ok' && e.target.tagName === 'BUTTON' ) ) return;   // button selected with Tab
 				e.preventDefault();
 				on.nav( go );
@@ -53,6 +53,7 @@ export class Input {
 			if ( e.code === 'KeyR' ) on.reset();
 			else if ( e.code === 'Enter' ) on.restart();
 			else if ( e.code === 'Escape' ) on.openMenu();
+			else if ( e.code === 'KeyQ' ) on.power();
 			else if ( e.code === 'KeyG' ) on.toggleGhost();
 			else if ( e.code === 'KeyE' ) on.toggleShop();
 			else if ( USED.has( e.code ) ) on.start();
@@ -82,7 +83,7 @@ export class Input {
 		}
 
 		this.navHeld = now;
-		this.padHeld = { 8: b( 8 ), 9: b( 9 ), 3: b( 3 ), 4: b( 4 ) };
+		this.padHeld = { 8: b( 8 ), 9: b( 9 ), 3: b( 3 ), 4: b( 4 ), 12: b( 12 ) };
 
 	}
 
@@ -110,7 +111,7 @@ export class Input {
 			if ( c.z !== null ) { z = c.z; this.on.start(); }
 			if ( c.nitro ) { nitro = true; this.on.start(); }
 			if ( c.x !== null || c.z !== null || c.nitro ) this.padOn = true;
-			for ( const [ i, act ] of [ [ 3, 'reset' ], [ 9, 'restart' ], [ 8, 'openMenu' ], [ 4, 'toggleGhost' ] ] ) {
+			for ( const [ i, act ] of [ [ 3, 'power' ], [ 4, 'reset' ], [ 9, 'restart' ], [ 8, 'openMenu' ], [ 12, 'toggleGhost' ] ] ) {
 
 				if ( b( i ) && ! this.padHeld[ i ] ) this.on[ act ]();
 				this.padHeld[ i ] = b( i ) > 0;

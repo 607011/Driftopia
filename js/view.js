@@ -2,6 +2,7 @@
 // chase camera. For single player and multiplayer.
 import * as THREE from 'three';
 import { STEP } from './car.js';
+import { SPICE, ducking } from './spice.js';
 
 const up = new THREE.Vector3(), fwd = new THREE.Vector3(), right = new THREE.Vector3(), m4 = new THREE.Matrix4(), quat = new THREE.Quaternion();
 const wrap = ( a ) => Math.atan2( Math.sin( a ), Math.cos( a ) );
@@ -11,7 +12,7 @@ const spot = new THREE.Vector3();
 
 // How far the lowest of these points on the car is below the ground. Capped, because the
 // back wall of a ramp is no ground to climb onto.
-function depth( points, { root, body }, car, onBody ) {
+function depth( points, { root, body, climb }, car, onBody ) {
 
 	let d = 0;
 	if ( car.falling ) return d;
@@ -24,7 +25,7 @@ function depth( points, { root, body }, car, onBody ) {
 
 	}
 
-	return Math.min( 0.4, d );
+	return Math.min( climb, d );
 
 }
 
@@ -88,8 +89,10 @@ export function pose( car, model, springs, dt, t, snap ) {
 	if ( springs.trailer ) springs.trailer.pose( model, car, springs.roll, t );
 
 	const flare = model.flare = ( model.flare || 0 ) + ( car.boost - ( model.flare || 0 ) ) * ease( car.boost ? 18 : 10, dt );
-	for ( const f of model.flames ) { f.visible = flare > 0.05; f.scale.set( 0.8 + flare * 0.4, 0.8 + flare * 0.4, flare * ( 0.75 + Math.random() * 0.6 ) + 0.01 ); }
-	model.brake( !! car.braking );
+	const burn = Math.max( flare, car.spool * 0.45 || 0 );   // a jet engine always has a little flame
+	for ( const f of model.fans ) f.rotation.z += ( 3 + ( car.spool || 0 ) * 40 ) * dt;
+	for ( const f of model.flames ) { f.visible = burn > 0.05; f.scale.set( 0.8 + burn * 0.4, 0.8 + burn * 0.4, burn * ( 0.75 + Math.random() * 0.6 ) + 0.01 ); }
+	model.brake( !! car.braking ); model.siren( car.boost, performance.now() / 1000 );
 	return { x, y, z, yaw, tail: springs.trailer?.spec.tail || 0 };
 
 }
@@ -114,7 +117,9 @@ export class Chase {
 			const cx = x - Math.sin( this.yaw ) * dist, cz = z - Math.cos( this.yaw ) * dist;
 			const climb = car.grounded && w.road ? w.slope * Math.cos( this.yaw - w.yaw ) : 0;
 			this.tilt += ( climb - this.tilt ) * ease( 4, dt );
-			camera.position.set( cx, Math.max( this.y + 3.9 + tail * 0.55 + this.calm * 4 - this.tilt * dist * 0.8, car.track.terrain( cx, cz )[ 0 ] + 1.6 ), cz );
+			let cy = Math.max( this.y + 3.9 + tail * 0.55 + this.calm * 4 - this.tilt * dist * 0.8, car.track.terrain( cx, cz )[ 0 ] + 1.6 );
+			cy += ( w.y + SPICE.eye - cy ) * ducking( car.track, car, dist );   // heads down, a lorry
+			camera.position.set( cx, cy, cz );
 			camera.lookAt( x + Math.sin( this.yaw ) * 4.5, this.y + 0.7 + this.tilt * 4.5, z + Math.cos( this.yaw ) * 4.5 );
 
 		}

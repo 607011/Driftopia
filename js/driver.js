@@ -1,5 +1,7 @@
 // Computer driver: stays in lane, brakes before corners, fires nitro on clear stretches.
 // Drives as an opponent in multiplayer and as the test driver in tests/.
+import { FAR } from './track.js';
+
 const wrap = ( a ) => Math.atan2( Math.sin( a ), Math.cos( a ) );
 const clamp = ( v ) => Math.max( - 1, Math.min( 1, v ) );
 
@@ -33,6 +35,9 @@ function weave( track, s ) {
 
 }
 
+// Do the gates set the line here? On the piste always, on circuits only around them
+export const weaves = ( track, s ) => track.gates.length > 0 && ( track.open || ( s > track.gates[ 0 ].s - 60 && s < track.gates.at( - 1 ).s + 40 ) );
+
 // At forks: keep away from the crash cushion, and so on the side of the chosen road
 function shy( track, p ) {
 
@@ -49,11 +54,15 @@ function shy( track, p ) {
 
 // Racing line: the smoothest curve that fits between the edges, wide in, close to the apex, wide out.
 // Worked out once per track as an offset ( right is positive ) and the curvature that is left.
-const PITCH = 6, lines = new WeakMap();
+// cut: { pull, verge } makes it short rather than smooth, for cars that never have to brake anyway:
+// pull (0 to 1) straightens the bends, verge is how many m beyond the edge it may go where there is no rail
+const PITCH = 6, RAIL = 1.3, lines = new WeakMap();
 
-export function racingLine( track ) {
+export function racingLine( track, cut = null ) {
 
-	if ( lines.has( track ) ) return lines.get( track );
+	const key = cut ? `${ cut.pull } ${ cut.verge }` : '', known = lines.get( track ) || new Map();
+	lines.set( track, known );
+	if ( known.has( key ) ) return known.get( key );
 	const pieces = [ { base: 0, len: track.length, loop: ! track.open }, ...track.branches.map( ( B ) => ( { base: B.base, len: B.len, loop: false } ) ) ].map( ( { base, len, loop } ) => {
 
 		const n = Math.floor( len / PITCH ), gap = len / n, o = new Float64Array( n ), k = new Float64Array( n );
@@ -71,11 +80,22 @@ export function racingLine( track ) {
 			return Math.max( 0, Math.min( 9, half - 2 ) );
 
 		} );
+		// How far to the left and to the right. Ramps, humps and other tight spots are the same for all lines
+		const [ lo, hi ] = [ - 1, 1 ].map( ( side ) => Float64Array.from( room, ( r, i ) => {
+
+			const s = base + i * gap;
+			if ( ! cut || ! r || track.features.some( ( f ) => s > f.s0 - 12 && s < f.s1 + 12 ) ) return side * r;
+			let free = 12;
+			for ( const d of [ - gap, 0, gap ] ) { const q = track.at( loop ? ( s + d + len ) % len : Math.max( base, Math.min( base + len - 0.1, s + d ) ) ); free = Math.min( free, track.halfAt( q.s ) + ( track.hasWall( q, side ) ? - RAIL : cut.verge ) ); }
+			return side * Math.max( 0, free );
+
+		} ) );
 		for ( let round = 0; round < 500; round ++ ) for ( let i = 0; i < n; i ++ ) if ( room[ i ] ) {
 
 			const a = id( i - 1 ), b = id( i + 1 ), c = id( i - 2 ), d = id( i + 2 ), p = P[ i ];
 			const x = ( 4 * ( X[ a ] + X[ b ] ) - X[ c ] - X[ d ] ) / 6 - p.x, z = ( 4 * ( Z[ a ] + Z[ b ] ) - Z[ c ] - Z[ d ] ) / 6 - p.z;
-			o[ i ] = Math.max( - room[ i ], Math.min( room[ i ], - x * Math.cos( p.yaw ) + z * Math.sin( p.yaw ) ) );
+			const mid = cut ? cut.pull : 0, mx = ( X[ a ] + X[ b ] ) / 2 - p.x, mz = ( Z[ a ] + Z[ b ] ) / 2 - p.z;
+			o[ i ] = Math.max( lo[ i ], Math.min( hi[ i ], - ( x + ( mx - x ) * mid ) * Math.cos( p.yaw ) + ( z + ( mz - z ) * mid ) * Math.sin( p.yaw ) ) );
 			X[ i ] = p.x - Math.cos( p.yaw ) * o[ i ]; Z[ i ] = p.z + Math.sin( p.yaw ) * o[ i ];
 
 		}
@@ -87,7 +107,7 @@ export function racingLine( track ) {
 
 		}
 
-		return { base, len, n, gap, loop, id, o, k };
+		return { base, len, n, gap, loop, id, o, k, lo, hi };
 
 	} );
 	const read = ( key ) => ( s ) => {
@@ -97,33 +117,55 @@ export function racingLine( track ) {
 		return q[ key ][ q.id( i ) ] * ( 1 - t ) + q[ key ][ q.id( i + 1 ) ] * t;
 
 	};
-	const line = { side: read( 'o' ), bend: read( 'k' ) };
-	lines.set( track, line );
+	const line = { side: read( 'o' ), bend: read( 'k' ), lo: read( 'lo' ), hi: read( 'hi' ) };
+	known.set( key, line );
 	return line;
+
+}
+
+// Where the roads of a fork still overlap, a slow car may count as being on the one it does not want.
+// It then goes on as if on the main road, instead of giving in
+function wanted( { track, where: { s }, route } ) {
+
+	const B = s >= FAR && track.branches[ Math.round( s / FAR ) - 1 ];
+	return B && route && ! route[ B.n ] && s - B.base < B.mouth[ 0 ] - 8 ? B.a + s - B.base : s;
+
+}
+
+// Is this the moment for the power-up on top of the stack? Nitro once the tank runs low, a rocket
+// where the road is straight, the magnet at once
+export function craves( { track, stack, nitro, route, grounded, skid, where: { s } } ) {
+
+	const kind = stack.at( - 1 );
+	if ( kind !== 'rocket' ) return kind === 'magnet' || ( kind === 'nitro' && nitro < 0.25 );
+	if ( ! grounded || Math.abs( skid ) > 0.2 ) return false;
+	for ( let d = 0; d < 60; d += 5 ) if ( Math.abs( track.at( track.ahead( s, d, route ) ).k ) > 0.015 ) return false;
+	return true;
 
 }
 
 // courage: lateral acceleration it dares to use in corners. own: its own line in m,
 // right is positive; only applies where no obstacle dictates the line.
 // line: how closely it follows the racing line, 0 to 1. slide: how well it catches the tail,
-// 0 to 1. eager: fires nitro even where the road is not quite straight.
-export function drive( car, { courage = 10, nitro = true, own = 0, line = 0, slide = 0, eager = false } = {} ) {
+// 0 to 1. eager: fires nitro even where the road is not quite straight: clear for reach metres, no bend
+// tighter than bold. brake: how late it brakes. look: how far it looks ahead, in s. cut: see racingLine.
+export function drive( car, { courage = 10, nitro = true, own = 0, line = 0, slide = 0, eager = false, brake = 14, look = 0.45, reach = 40, bold = 0.035, cut = null } = {} ) {
 
-	const track = car.track, s = car.where.s, on = ( d ) => track.ahead( s, d, car.route ), S = on( 3 + car.speed * 0.45 ), p = track.at( S );
-	const G = track.gates.length > 0, w = ( d ) => weave( track, s + d ), best = line && ! G ? racingLine( track ) : null;
+	const track = car.track, s = wanted( car ), on = ( d ) => track.ahead( s, d, car.route ), S = on( 3 + car.speed * look ), p = track.at( S );
+	const G = weaves( track, S ), w = ( d ) => weave( track, s + d ), best = line && ! G ? racingLine( track, cut ) : null;
 	// Curvature ahead; with gates it includes the weaving
 	const curve = ( d ) => best ? Math.abs( track.at( on( d ) ).k * ( 1 - line ) + best.bend( on( d ) ) * line ) : Math.abs( track.at( on( d ) ).k - ( G ? ( w( d + 6 ) - 2 * w( d ) + w( d - 6 ) ) / 36 : 0 ) );
 	const bend = ( a, b ) => { let k = 0; for ( let d = a; d < b; d += 2 ) k = Math.max( k, curve( d ) ); return k; };
 	const room = Math.max( 0, track.halfAt( S ) - 1.4 ), mine = own + ( best ? best.side( S ) * line : 0 );
-	const o = G ? weave( track, S ) + own * 0.4 : lane( track, S ) || Math.max( - room, Math.min( room, mine + shy( track, p ) ) );
+	const o = G ? weave( track, S ) + own * 0.4 : lane( track, S ) || Math.max( best && cut ? Math.min( - room, best.lo( S ) ) : - room, Math.min( best && cut ? Math.max( room, best.hi( S ) ) : room, mine + shy( track, p ) ) );
 	const e = wrap( Math.atan2( p.x - Math.cos( p.yaw ) * o - car.x, p.z + Math.sin( p.yaw ) * o - car.z ) - car.yaw + ( car.grounded ? car.slip * slide : 0 ) );
 	const near = bend( 0, 18 );
 	let v = near ? Math.sqrt( courage / near ) + 1 : 99;
-	for ( let d = 18; d < 70; d += 3 ) { const k = curve( d ); if ( k > 0.02 ) v = Math.min( v, Math.sqrt( ( Math.sqrt( courage / k ) + 1 ) ** 2 + 14 * ( d - 14 ) ) ); }
+	for ( let d = 18; d < 70; d += 3 ) { const k = curve( d ); if ( k > 0.02 ) v = Math.min( v, Math.sqrt( ( Math.sqrt( courage / k ) + 1 ) ** 2 + brake * ( d - 14 ) ) ); }
 	for ( const b of track.blocks ) { const d = b.s - s; if ( d > - 2 && d < 70 ) v = Math.min( v, Math.sqrt( ( Math.min( courage, 12 ) + 3 ) ** 2 + 14 * Math.max( 0, d - 20 ) ) ); }
 	// Eager, but not when pointing askew or just before a crest, that ends in the abyss
 	const calm = Math.abs( e ) < 0.15 && ! track.features.some( ( f ) => s > f.s0 - 45 && s < f.s1 + 5 );
-	const [ far, limit ] = eager && calm ? [ 40, 0.035 ] : [ 70, 0.02 ];
+	const [ far, limit ] = eager && calm ? [ reach, bold ] : [ 70, 0.02 ];
 	const clear = nitro && bend( 0, far ) < limit && ! track.blocks.some( ( b ) => b.s > s && b.s - s < 70 );
 	return { x: clamp( - e * 2.5 ), z: car.speed > v ? ( car.speed > v + 2 ? - 1 : 0 ) : 1, nitro: clear };
 

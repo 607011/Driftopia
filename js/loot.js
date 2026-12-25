@@ -1,5 +1,5 @@
-// Coins and power-ups. Coins raise the top speed until the end of the lap, power-ups work
-// at once. The rules come without graphics, so that the test driver can check them.
+// Coins and power-ups. Coins raise the top speed until the end of the lap, power-ups go onto a
+// stack in the car, and usePower sets off the one on top. The rules come without graphics, so that the test driver can check them.
 import * as THREE from 'three';
 import { offset } from './track.js';
 
@@ -13,6 +13,7 @@ export const LOOT = {
 	coinSpeed: 0.003,  // share of top speed per coin
 	coinMax: 50,       // more coins only earn points
 	rocketSpeed: 1.35, // multiple of top speed
+	stack: 5,          // power-ups that fit into the car, any more stay on the road
 };
 
 export const POWERS = { nitro: 'Full Tank', rocket: 'Rocket', magnet: 'Coin Magnet' };
@@ -51,16 +52,45 @@ export class Loot {
 			if ( q.gone > 0 ) continue;
 			const dx = q.x - car.x, dz = q.z - car.z, reach = q.kind === 'coin' && car.magnet > 0 ? LOOT.magnetReach : LOOT.reach;
 			if ( dx * dx + dz * dz > reach * reach || Math.abs( q.y - car.y ) > 3 ) continue;
+			if ( q.kind !== 'coin' && car.stack.length >= LOOT.stack ) continue;
 			q.gone = LOOT.back;
-			if ( q.kind === 'coin' ) car.coins ++;
-			else if ( q.kind === 'magnet' ) car.magnet = LOOT.magnetTime;
-			else if ( q.kind === 'nitro' && car.tuning.nitroTime ) car.nitro = 1;
-			else car.rocket = LOOT.rocketTime;   // also instead of nitro, for cars without a tank
-			style.loot( q.kind, car );
+			const kind = q.kind === 'nitro' && ! car.tuning.nitroTime ? 'rocket' : q.kind;   // cars without a tank get a rocket instead
+			if ( kind === 'coin' ) car.coins ++; else car.stack.push( kind );
+			style.loot( kind, car );
 
 		}
 
 	}
+
+}
+
+// Sets off the power-up on top of the stack. Returns which one, or nothing
+export function usePower( car, style ) {
+
+	if ( car.falling || ! car.stack.length ) return;
+	const kind = car.stack.pop();
+	if ( kind === 'nitro' ) car.nitro = 1;
+	else if ( kind === 'magnet' ) car.magnet += LOOT.magnetTime;
+	else car.rocket += LOOT.rocketTime;
+	style.on( 'used', { kind } );
+	return kind;
+
+}
+
+// The stack on screen, the top one first and with the button that sets it off
+export function showStack( el, { stack }, button ) {
+
+	const now = `${ button } ${ stack }`;
+	if ( el.dataset.now === now ) return;
+	el.dataset.now = now;
+	el.replaceChildren( ...stack.toReversed().map( ( kind, i ) => {
+
+		const row = document.createElement( 'div' );
+		row.className = kind; row.textContent = POWERS[ kind ];
+		if ( ! i ) row.prepend( Object.assign( document.createElement( 'kbd' ), { textContent: button } ) );
+		return row;
+
+	} ) );
 
 }
 

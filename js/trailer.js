@@ -107,8 +107,8 @@ export class Trailer {
 
 	}
 
-	// Discs for bumping, along the trailer
-	discs() { return this.at ? [ ...this.spec.discs.map( ( d ) => [ this.at[ 0 ] - Math.sin( this.yaw ) * d, this.at[ 1 ] - Math.cos( this.yaw ) * d ] ), ...this.next?.discs() || [] ] : []; }
+	// Discs for bumping, along the trailer: position, velocity and heading
+	discs() { return this.at ? [ ...this.spec.discs.map( ( d ) => [ this.at[ 0 ] - Math.sin( this.yaw ) * d, this.at[ 1 ] - Math.cos( this.yaw ) * d, ( this.v?.[ 0 ] || 0 ) - Math.cos( this.yaw ) * this.rate * d, ( this.v?.[ 1 ] || 0 ) + Math.sin( this.yaw ) * this.rate * d, this.yaw ] ), ...this.next?.discs() || [] ] : []; }
 
 	// Turn the model between two steps (t = 0..1), after its tractor has been placed
 	pose( { root, trailer }, car, roll, t ) {

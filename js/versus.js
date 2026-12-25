@@ -7,7 +7,7 @@ import { padButton, showKeys, usePad } from './pads.js';
 import { VEHICLES, buildCar, disposeCar } from './cars.js';
 import { buildWorld, Effects, C } from './world.js';
 import { Race, LEVELS, LEVEL } from './race.js';
-import { LootView } from './loot.js';
+import { LootView, POWERS, showStack, usePower } from './loot.js';
 import { GateView } from './gates.js';
 import { Rumble } from './rumble.js';
 import { Chase, pose, trails } from './view.js';
@@ -30,14 +30,15 @@ const LAYOUTS = {
 
 export class Versus {
 
-	// host: what main.js provides (renderer, input, built, fmt, drawTrack, fitted, setRows, dispose, backdrop, sound, muted, leave, keep, level, setLevel)
+	// host: what main.js provides (renderer, input, built, fmt, drawTrack, fitted, setRows, dispose, backdrop, sound, muted, leave, keep, level, setLevel, fight, setFight)
 	constructor( host ) {
 
-		Object.assign( this, { host, mode: '', held: {}, seats: [], sounds: [], rivals: [], race: null, level: LEVELS[ host.level ] ? host.level : LEVEL } );
+		Object.assign( this, { host, mode: '', held: {}, seats: [], sounds: [], rivals: [], race: null, level: LEVELS[ host.level ] ? host.level : LEVEL, fight: host.fight } );
 		$( 'seats' ).innerHTML = COLORS.map( ( c ) => `<div class="seat" style="--c:${ c }"><canvas width="150" height="96"></canvas><strong></strong><span class="who"></span><span class="how"></span></div>` ).join( '' );
 		$( 'vsback' ).addEventListener( 'click', () => this.close() );
 		$( 'vstrack' ).addEventListener( 'click', () => { this.trackId = turn( tracks, this.trackId, 1 ); this.showLobby(); $( 'vstrack' ).blur(); } );
 		$( 'vslevel' ).addEventListener( 'click', () => { this.nextLevel(); $( 'vslevel' ).blur(); } );
+		$( 'vsfight' ).addEventListener( 'click', () => { this.toggleFight(); $( 'vsfight' ).blur(); } );
 		$( 'vsgo' ).addEventListener( 'click', () => { if ( ! this.humans().length ) this.join( 'keys' ); this.start(); $( 'vsgo' ).blur(); } );
 
 	}
@@ -47,6 +48,8 @@ export class Versus {
 
 	// How well the computer drives; after the hardest level comes the easiest
 	nextLevel() { this.level = ( this.level + 1 ) % LEVELS.length; this.host.setLevel( this.level ); this.showLobby(); }
+
+	toggleFight() { this.fight = ! this.fight; this.host.setFight( this.fight ); this.showLobby(); }
 
 	// ---------- Joining ----------
 	open( vehicle, trackId ) {
@@ -96,12 +99,14 @@ export class Versus {
 		const n = this.humans().length;
 		$( 'vstrack' ).textContent = `Track: ${ TRACKS[ this.trackId ].name }`;
 		$( 'vslevel' ).textContent = `Computer: ${ LEVELS[ this.level ].name } ${ this.level + 1 }/${ LEVELS.length }`;
+		$( 'vsfight' ).textContent = `Fight: ${ this.fight ? 'on' : 'off' }`;
 		$( 'vshint' ).textContent = n ? `Press ${ padButton( 0 ) } or Enter to go. ▲ ▼ changes the track.${ n < SEATS ? ' The computer drives the free seats.' : '' }` : `To join, press ${ padButton( 9 ) } on the gamepad or Enter on the keyboard.`;
 		// Go and track selection only obey gamepads that have joined
 		const joined = this.humans().some( ( s ) => s.who !== 'keys' );
 		$( 'vsgo' ).dataset.key = joined ? 0 : '';
 		$( 'vstrack' ).dataset.key = joined ? 12 : '';
 		$( 'vslevel' ).dataset.key = joined ? 3 : '';
+		$( 'vsfight' ).dataset.key = joined ? 2 : '';
 		showKeys();
 
 	}
@@ -162,7 +167,8 @@ export class Versus {
 		if ( this.mode === 'lobby' ) {
 
 			if ( what === 'select' ) this.close();
-			else if ( what === 'level' || ( what === 'reset' && s ) ) this.nextLevel();
+			else if ( what === 'level' && ( keys || s ) ) this.nextLevel();
+			else if ( what === 'fight' && ( keys || s ) ) this.toggleFight();
 			else if ( ! s ) {
 
 				if ( what === 'start' || ( keys && what === 'ok' ) ) this.join( who );
@@ -178,6 +184,7 @@ export class Versus {
 			if ( what === 'select' ) this.lobby();
 			else if ( ! s ) { if ( what === 'start' && ! this.over ) this.join( who ); }
 			else if ( this.over ) { if ( what === 'ok' || what === 'start' ) this.start(); else if ( what === 'back' ) this.lobby(); }
+			else if ( what === 'power' ) { const r = this.race.racers[ this.seats.indexOf( s ) ]; if ( ! this.race.wait && ! r.done ) usePower( r.car, r.style ); }
 			else if ( what === 'reset' ) { const r = this.race.racers[ this.seats.indexOf( s ) ]; if ( ! this.race.wait && ! r.done ) { r.style.lose(); r.car.placeAt( r.car.safeS ); this.jump( r ); } }
 
 		}
@@ -192,7 +199,7 @@ export class Versus {
 	buttons( p ) {
 
 		const b = ( i ) => ( p.buttons[ i ]?.value || 0 ) > 0.5, [ ax = 0, ay = 0 ] = p.axes;
-		return { left: b( 14 ) || ax < - 0.6, right: b( 15 ) || ax > 0.6, up: b( 12 ) || ay < - 0.6, down: b( 13 ) || ay > 0.6, ok: b( 0 ), back: b( 1 ), start: b( 9 ), select: b( 8 ), reset: b( 3 ) };
+		return { left: b( 14 ) || ax < - 0.6, right: b( 15 ) || ax > 0.6, up: b( 12 ) || ay < - 0.6, down: b( 13 ) || ay > 0.6, ok: b( 0 ), back: b( 1 ), start: b( 9 ), select: b( 8 ), level: b( 3 ), power: b( 3 ), reset: b( 4 ), fight: b( 2 ) };
 
 	}
 
@@ -227,7 +234,7 @@ export class Versus {
 		this.scene = new THREE.Scene();
 		this.world = buildWorld( this.scene, this.track );
 		this.fx = new Effects( this.scene, this.track, 3 );
-		this.race = new Race( this.track, this.seats.map( ( s ) => ( { vehicle: s.vehicle, human: s.who !== null } ) ), ( kind, r, d ) => this.event( kind, r, d ), this.level );
+		this.race = new Race( this.track, this.seats.map( ( s ) => ( { vehicle: s.vehicle, human: s.who !== null } ) ), ( kind, r, d ) => this.event( kind, r, d ), this.level, this.fight );
 		this.lootView = new LootView( this.scene, this.race.loot ); this.gateView = new GateView( this.scene, this.race.track );
 		for ( const r of this.race.racers ) {
 
@@ -276,7 +283,7 @@ export class Versus {
 			const [ x, y, w, h ] = boxes[ k ], el = document.createElement( 'div' );
 			el.className = `pane p${ k }`;
 			el.style.cssText = `left:${ x * 100 }%;top:${ y * 100 }%;width:${ w * 100 }%;height:${ h * 100 }%;--c:${ COLORS[ r.i ] }`;
-			el.innerHTML = '<div class="pos"></div><div class="name"></div><div class="info"></div><div class="big"></div><div class="small"></div><div class="tank"><i></i></div><div class="kmh"></div><figure class="photo"></figure>';
+			el.innerHTML = '<div class="pos"></div><div class="name"></div><div class="info"></div><div class="big"></div><div class="small"></div><div class="tank"><i></i></div><div class="kmh"></div><div class="stack"></div><figure class="photo"></figure>';
 			el.querySelector( '.name' ).textContent = `${ r.human ? 'Player ' + ( r.i + 1 ) : 'Computer' }, ${ VEHICLES[ r.vehicle ].name }`;
 			el.querySelector( '.tank' ).hidden = ! r.car.tuning.nitroTime;
 			$( 'panes' ).append( el );
@@ -344,6 +351,12 @@ export class Versus {
 		else if ( kind === 'finish' ) { this.say( r, r.place === 1 ? 'You won!' : `${ [ '1st', '2nd', '3rd', '4th' ][ r.place - 1 ] } place`, 4 ); r.sound?.fanfare( 5 - r.place ); }
 		else if ( kind === 'bump' ) ( r.sound || r.rival )?.crash( Math.min( 0.7, d / 14 ), false );
 		else if ( kind === 'style' ) this.styled( r, d );
+		else if ( kind === 'fight' && d.kind !== 'ram' ) {
+
+			this.say( r, d.kind === 'fall' ? 'Bye-bye!' : 'Out of my way!' );
+			this.say( d.victim, `Shoved by ${ r.human ? 'Player ' + ( r.i + 1 ) : VEHICLES[ r.vehicle ].name }!` );
+
+		}
 
 	}
 
@@ -352,9 +365,9 @@ export class Versus {
 		const n = ( v ) => Math.round( v ).toLocaleString( 'en-GB' ), note = ( text, bad ) => { r.small = { text, bad, time: 1.6 }; };
 		if ( kind === 'award' ) { note( `${ d.name } +${ n( d.gain ) }` ); r.sound?.chime( d.combo ); }
 		else if ( kind === 'coin' ) r.sound?.coin( d.coins );
-		else if ( kind === 'power' ) r.sound?.fanfare( 4 );
+		else if ( kind === 'used' ) { note( `${ POWERS[ d.kind ] }!` ); r.sound?.fanfare( 4 ); }
 		else if ( kind === 'gate' ) { if ( d.hit ) { note( `Gate${ d.row > 1 ? ' ×' + d.row : '!' } +${ n( d.gain ) }` ); r.sound?.tick( d.row ); } else note( 'Missed a gate!', true ); }
-		else if ( kind === 'donut' ) { note( `${ d.hot >= 0.5 ? 'Nitro ' : '' }Donut ×${ d.n } +${ n( d.gain ) }` ); r.sound?.fanfare( d.n ); }
+		else if ( kind === 'donut' ) { note( `${ d.hot >= 0.5 ? 'Nitro ' : d.back >= 0.95 ? 'Reverse ' : '' }Donut ×${ d.n } +${ n( d.gain ) }` ); r.sound?.fanfare( d.n ); }
 		else if ( kind === 'cost' ) note( `${ d.name }${ d.cost ? ` –${ n( d.cost ) }` : '' }`, true );
 		else if ( kind === 'crash' ) r.sound?.crash( d.power, d.block );
 		else if ( kind === 'trap' && r.human ) {
@@ -371,11 +384,13 @@ export class Versus {
 	result() {
 
 		$( 'result' ).hidden = false;
+		const bully = this.race.bully();
 		$( 'ranks' ).replaceChildren( ...this.race.order().map( ( r, k ) => {
 
 			const li = document.createElement( 'li' );
 			li.style.setProperty( '--c', COLORS[ r.i ] );
 			li.textContent = `${ k + 1 }. ${ r.human ? 'Player ' + ( r.i + 1 ) : 'Computer' }, ${ VEHICLES[ r.vehicle ].name }: ${ r.done ? this.host.fmt( r.time ) : 'still driving' }, ${ Math.round( r.style.points ).toLocaleString( 'en-GB' ) } points`;
+			if ( r === bully ) li.append( Object.assign( document.createElement( 'em' ), { textContent: `Bully of the Race: ${ r.fight.toLocaleString( 'en-GB' ) } fight points` } ) );
 			return li;
 
 		} ) );
@@ -449,7 +464,7 @@ export class Versus {
 		this.listen( dt );
 		fx.update( dt );
 		this.lootView.update( dt ); this.gateView.update( dt, race.racers.map( ( r ) => r.car ) );
-		world.update( dt );
+		world.update( dt, race.racers );
 
 		// Photos first, the panes then draw over the corner used for them
 		for ( const { r, photo } of this.views ) {
@@ -478,6 +493,7 @@ export class Versus {
 
 			el.pos.textContent = `${ order.indexOf( r ) + 1 }.`;
 			el.info.textContent = `${ this.track.open ? `${ Math.max( 0, Math.round( race.goal - r.progress ) ).toLocaleString( 'en-GB' ) } m to go` : `Lap ${ r.lap }/${ race.laps }` }   ${ this.host.fmt( r.done ? r.time : race.time ) }${ r.style.combo > 1 ? `   Combo ×${ r.style.combo }` : '' }${ r.car.coins ? `   ${ r.car.coins } ${ r.car.coins === 1 ? 'coin' : 'coins' }` : '' }${ r.car.rocket ? '   Rocket!' : r.car.magnet ? '   Magnet' : '' }`;
+			showStack( el.stack, r.car, r.human ? this.seats[ r.i ].who === 'keys' ? 'Q' : padButton( 3, this.padId( this.seats[ r.i ].who ) ) : '' );
 			el.kmh.textContent = `${ Math.round( r.car.speed * 9 ) }`;
 			el.big.textContent = r.big?.text || '';
 			el.small.textContent = r.small?.text || '';

@@ -63,6 +63,8 @@ export function buildGarage() {
 			hop = Math.max( 0, hop - dt * 2.4 );
 			model.root.position.y = Math.abs( Math.sin( hop * Math.PI ) ) * 0.5;
 			for ( const wh of model.wheels ) if ( wh.front ) wh.hub.rotation.y = Math.sin( performance.now() / 900 ) * 0.25;
+			if ( ! still ) for ( const f of model.fans ) f.rotation.z += dt * 5;
+			model.siren( ! still, performance.now() / 1000 );
 			camera.aspect = w / h;
 			camera.fov = wide ? 34 : 46;
 			// Move the car into the free half of the picture: left of or above the text

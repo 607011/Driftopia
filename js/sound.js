@@ -184,6 +184,26 @@ export class Sound {
 		this.whine?.forEach( ( w ) => w.osc.stop() ); this.whine = null;
 		this.set( this.engineGain.gain, 0, 0.01 ); this.set( this.knock.gain, 0, 0.01 );
 
+		if ( spec.type === 'turbine' ) {
+
+			// Jet engine: roaring exhaust, a rumble you feel rather than hear, and the whistling fan on top
+			const c = this.ctx, air = this.loop( this.noise ), node = ( type, f, q ) => { const b = c.createBiquadFilter(), g = c.createGain(); b.type = type; b.frequency.value = f; b.Q.value = q; g.gain.value = 0; return { b, g }; };
+			this.roar = node( 'lowpass', 300, 0.7 ); this.rumble = node( 'bandpass', 70, 1.2 ); this.hiss = node( 'bandpass', 3000, 0.8 );
+			for ( const n of [ this.roar, this.rumble, this.hiss ] ) { air.connect( n.b ); n.b.connect( n.g ).connect( this.master ); }
+			const fan = this.whineGain = c.createGain(); fan.gain.value = 0; fan.connect( this.master );
+			this.whine = [ [ 'sine', 1, 0.5 ], [ 'triangle', 1.012, 0.25 ], [ 'sine', 1.62, 0.22 ], [ 'sine', 2.41, 0.12 ] ].map( ( [ type, ratio, level ] ) => {
+
+				const osc = c.createOscillator(), g = c.createGain();
+				osc.type = type; osc.frequency.value = 700 * ratio; g.gain.value = level;
+				osc.connect( g ).connect( fan ); osc.start();
+				return { osc, ratio };
+
+			} );
+			this.whine.push( { osc: air } );
+			return;
+
+		}
+
 		if ( spec.type === 'electric' ) {
 
 			// Electric motor: stacked tones whose pitch follows the speed directly
@@ -262,10 +282,34 @@ export class Sound {
 
 	}
 
-	// Horn when the nitro ignites: the citrus bus plays three notes, the truck blows its air horns
+	// Siren for as long as the nitro burns: a slow wail that turns into a yelp after two seconds
+	siren( on ) {
+
+		const c = this.ctx, t = c.currentTime;
+		if ( ! this.wail ) {
+
+			if ( ! on ) return;
+			const o = c.createOscillator(), lp = c.createBiquadFilter(), g = c.createGain();
+			o.type = 'sawtooth'; lp.type = 'bandpass'; lp.frequency.value = 1100; lp.Q.value = 0.8; g.gain.value = 0;
+			o.connect( lp ).connect( g ).connect( this.master ); o.start();
+			this.wail = { o, g, since: 0 };
+
+		}
+
+		const W = this.wail;
+		if ( on && ! W.on ) W.since = t;
+		W.on = on;
+		this.set( W.g.gain, on ? 0.2 : 0, on ? 0.04 : 0.12 );
+		if ( ! on ) return;
+		const u = t - W.since, k = u < 2 ? 0.5 - 0.5 * Math.cos( u * Math.PI ) : ( ( u - 2 ) * 3.2 ) % 1;
+		this.set( W.o.frequency, ( 620 + 780 * k ) * this.pitch, 0.02 );
+
+	}
+
+	// Horn when the nitro ignites: the citrus bus plays three notes, the truck blows its air horns, the Ape beeps twice
 	horn() {
 
-		const c = this.ctx, notes = this.spec.horn === 'air' ? [ [ 185, 0, 0.95 ], [ 233.1, 0.03, 0.92 ], [ 277.2, 0.05, 0.9 ] ] : [ [ 277.2, 0, 0.17 ], [ 329.6, 0.19, 0.17 ], [ 440, 0.38, 0.42 ] ];
+		const c = this.ctx, notes = this.spec.horn === 'beep' ? [ [ 740, 0, 0.1 ], [ 740, 0.16, 0.16 ] ] : this.spec.horn === 'air' ? [ [ 185, 0, 0.95 ], [ 233.1, 0.03, 0.92 ], [ 277.2, 0.05, 0.9 ] ] : [ [ 277.2, 0, 0.17 ], [ 329.6, 0.19, 0.17 ], [ 440, 0.38, 0.42 ] ];
 		for ( const [ f, at, length ] of notes ) for ( const [ k, v ] of [ [ 1, 0.24 ], [ 1.005, 0.18 ], [ 2, 0.09 ] ] ) {
 
 			const o = c.createOscillator(), g = c.createGain(), lp = c.createBiquadFilter(), t = c.currentTime + at;
@@ -443,10 +487,26 @@ export class Sound {
 
 		this.jet( car.boost, dt );
 		if ( car.boost && this.spec.jingle ) this.music();
+		if ( this.spec.siren ) this.siren( !! car.boost );
 		const S = { ...SOUND, ...this.spec }, gas = car.boost ? 1 : Math.max( 0, input.z ), v = car.speed / 20;
 
-		if ( this.whine ) this.electric( car, gas, v ); else this.combust( dt, car, gas, v, S );
+		if ( this.spec.type === 'turbine' ) this.turbine( dt, car );
+		else if ( this.whine ) this.electric( car, gas, v ); else this.combust( dt, car, gas, v, S );
 		this.tyres( car, v, S );
+
+	}
+
+	// Follows the engine speed, not the car: it howls before the car gets going and dies away slowly
+	turbine( dt, car ) {
+
+		const n = car.spool || 0, l = this.spec.level * SOUND.engine, hot = car.boost ? 1 : 0;
+		for ( const w of this.whine ) if ( w.ratio ) this.set( w.osc.frequency, ( 700 + 2100 * n ** 0.8 ) * w.ratio * this.pitch, 0.05 );
+		this.set( this.whineGain.gain, l * ( 0.07 + 0.12 * n ), 0.06 );
+		this.set( this.roar.b.frequency, ( 260 + 1300 * n * n + hot * 400 ) * this.pitch, 0.08 );
+		this.set( this.roar.g.gain, l * ( 0.2 + 1.1 * n + hot * 0.1 ), 0.08 );
+		this.set( this.rumble.g.gain, l * ( 0.5 + 3 * n + hot * 0.4 ), 0.08 );
+		this.set( this.hiss.g.gain, l * ( 0.05 + 0.2 * n ), 0.08 );
+		if ( hot && Math.random() < dt * 14 ) this.burst( this.master, 0.06 + Math.random() * 0.1, 0.05, 500 + Math.random() * 700 );   // crackle
 
 	}
 

@@ -7,6 +7,7 @@
 - `npm start`: local server at http://localhost:8000 (modules do not load via `file://`)
 - `npm run build`: bundles and minifies all JavaScript with esbuild into `dist/` (`tools/build.mjs`, not committed). It takes the libraries from the import map in `index.html`. New files that are not JavaScript have to be copied there.
 - `npm install && npm test`: a test driver drives every vehicle on every track, without a browser. Run after every change to tracks, physics or driving values. Individual tracks only: `npm test -- pikespeak eisgipfel`.
+- `node tools/train.mjs [track ...] [--cars=a,b]`: finds line and temper for the two top levels of the computer drivers (Pepper X, Capsaicin) per track and vehicle and writes `js/trained.js`, about two minutes. Run again after changes to tracks, physics or driving values, otherwise it may fall off; the test drive checks that.
 - `node tools/osm2track.mjs [scale] [height in m] [curves]`: fetches the Nordschleife from OpenStreetMap with heights and turns it into the corner list of `gruenehoelle` (`6 75 2.4`; T13 smoothed by hand, heights levelled at the forks, otherwise there is a step between the two roads).
 - `node tools/gpx2track.mjs file.gpx [scale] [height in m] [curves]`: turns a GPX track into a corner list for `js/track.js` (Pikes Peak: `5 300 1.6`, with start and finish then extended by hand).
 
@@ -23,16 +24,18 @@
 | `js/world.js` | Visible world: track, terrain, landscape, speed cameras, particles |
 | `js/night.js` | Night drive (prototype, single player, tracks with `night: true`): moonlight, headlights, glowing parts; values in `NIGHT`, also via `game.NIGHT` in the console |
 | `js/rain.js` | Rain (prototype, single player, tracks with `rain: true`, goes with the night): sky, drops, wet road, spray; values in `RAIN`. Its effect on the car is `WET` in `setup.js`, switched on with `car.wet`; medal times are scaled by `wetPar` in `cars.js` |
+| `js/spice.js` | Everything hot and savoury on tracks with `spice: true`: parked lorries (values in `SPICE`, their bed rises for tall vehicles, `ducking` lowers the chase camera), hangar with pizza, the secret tunnel behind its pizza boxes, flags, landscape. Points for drifting under lorries are `limbo` in `style.js` |
 | `js/garage.js` | Turntable on the start screen |
 | `js/sound.js` | All sounds, fully synthetic |
 | `js/view.js` | The car on screen: pose, marks, chase camera; for single player and multiplayer |
 | `js/photo.js` | Speed camera photo: taking and showing it; for single player and, one per pane, multiplayer |
 | `js/album.js` | Photo gallery on the start screen: the latest 12 per vehicle, in `photos.<vehicle>` in the browser's storage |
-| `js/loot.js` | Coins and power-ups: rules (values in `LOOT`) and models; for single player and multiplayer |
+| `js/loot.js` | Coins and power-ups: rules (values in `LOOT`), the stack in the car (`car.stack`, `usePower` sets off the top one, `craves` in `driver.js` decides for the computer; in single player it is emptied every lap so that times stay comparable) and models; for single player and multiplayer |
 | `js/gates.js` | Slalom gates on screen (`GateView`): bendy poles, flags, colours; rules and points are `slalom` in `style.js` |
 | `js/badges.js` | Badges: rules (`Badges`, without a page), announcement and display case (`BadgeCase`); single player only |
-| `js/driver.js` | Computer driver, also used as the test driver; `racingLine` works out the best line once per track. Without options it drives like it always has, the tests rely on that |
-| `js/race.js` | Multiplayer race without graphics: grid, bumping, placing, skill of the computer drivers (`LEVELS`, the choice is stored in `level`) |
+| `js/driver.js` | Computer driver, also used as the test driver; `racingLine` works out the best line once per track, with `cut` a shorter one across the verge. Without options it drives like it always has, the tests rely on that |
+| `js/race.js` | Multiplayer race without graphics: grid, bumping, placing, skill of the computer drivers (`LEVELS`, the top two drive by the table in `js/trained.js`, `trained` is their share of it, the choice is stored in `level`) |
+| `js/fight.js` | Fight mode (multiplayer, on by default): who rammed whom (`lead`), points for ramming, shoving off and over the edge, values in `FIGHT`. `Race` reports contacts from `bump`; how often the computer rams is `fight` in `LEVELS` |
 | `js/versus.js` | Multiplayer: joining, split screen, display |
 | `js/input.js` | Keyboard and gamepad, for racing and menus |
 | `js/wheel.js` | Joy-Con in the plastic steering wheel, via WebHID: tilt, buttons, stick; poses as a gamepad with an extra `wheel` value, single player only. `tools/joycon.html` shows the raw behaviour |
@@ -50,6 +53,8 @@ For the desert rally (`karamellduenen`): a `hill` with `count` and `spacing` is 
 For the piste (`puderpiste`): `snow` is the look (`SNOW`, `buildWinter` and nets in `world.js`) and the grip (`SNOW` in `setup.js`), `gates` spreads slalom gates over a section, `lift` is the chairlift. Keep gates off ramps and humps. Only with `snow` does `locate` correct distance and slope for positions far off the centre line; the other tracks do without, otherwise their best times would be void.
 
 If the course of a track changes, increase `rev`: best times and ghosts are then void.
+
+For the Gymkhana (`gymkhana`): `spice` is the look (`SPICY` in `world.js`, `buildSpice`), `limbo` parks lorries across the road; they are display only, the rails run between their wheels. `secret` on a branch: no sign, not on the map, computer drivers stay away. Badges of other tracks (`allgates`, `coins`, `forks`) are tied to their track.
 
 **Forks** (`gruenehoelle`): `branches` are alternative roads with their own corners. `buildTrack` appends their samples to those of the main course; their `s` starts at `FAR` (100000) times their number. All track functions understand both, but never calculate with `s` directly: `track.progress( s )` is the position on the main course (laps, placing), `track.ahead( s, d, route )` the point d metres further on along the chosen way. At the forks both roads overlap, `locate` switches to the one the car is on, `gap` on a sample opens the rail, `noses` are the crash cushions. Put forks on straight stretches, otherwise cars slide into the wrong road.
 
@@ -69,12 +74,13 @@ If the course of a track changes, increase `rev`: best times and ghosts are then
 - **Rivals' sound** (multiplayer): the computer's cars have a `Sound` of their own with `far`, placed by `hear` in `sound.js` (volume, stereo, dullness, Doppler) relative to the human who hears it loudest. Loudness: `SOUND.rival`.
 - **Trailer** (`sattelzug`, `gliederzug`): its group is a child of the tractor's `root`, but turned by `Trailer.pose` in world space. Ghosts do not record it, `showGhost` works it out from the tractor's course. Its wheels are marked `towed` and do not belong to `feet`.
 - **Diesel** (`zitrusbus`, `sattelzug`, `gliederzug`): the firing loop has a second channel with the blows of the knock, so both stay in step at any engine speed. They ring fixed resonances (`KNOCK` in `sound.js`); `knock` is the volume, `revs` how fast the engine revs up, `shift` the length of a gear change.
+- **Jet engine** (`duese`): `thrust` in `setup.js` pushes the body directly, also in the air; `car.spool` is the engine speed (0 to 1) and drives sound (`turbine`), flame and `fans`.
 - Display: 1 m/s equals 9 "km/h".
 
 ## Style
 
 - In-game text in English, informal and playful.
-- Riotously colourful candy world, coarse pixels, flat shading. Tracks with `desert: true` get the caramel desert (`DESERT`, `buildDesert`). Exception: tracks with `nature: true` (Pikes Peak) have natural colours (`NATURE`, with `forest: true` `FOREST` and `buildForest`) and landscape (`buildWilderness`) in `js/world.js`. Models, textures and sounds are created in code, no asset files.
+- Riotously colourful candy world, coarse pixels, flat shading. Tracks with `desert: true` get the caramel desert (`DESERT`, `buildDesert`). Tracks with `spice: true` are savoury instead of sweet. Exception: tracks with `nature: true` (Pikes Peak) have natural colours (`NATURE`, with `forest: true` `FOREST` and `buildForest`) and landscape (`buildWilderness`) in `js/world.js`. Models, textures and sounds are created in code, no asset files.
 - Code: tabs and spaces inside parentheses as in Three.js, comments in English and concise.
 
 ## Ideas for later

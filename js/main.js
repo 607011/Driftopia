@@ -12,7 +12,7 @@ import { Sound, SOUND } from './sound.js';
 import { Chase, pose, trails } from './view.js';
 import { Album } from './album.js';
 import { Photo } from './photo.js';
-import { Loot, LootView } from './loot.js';
+import { Loot, LootView, LOOT, POWERS, showStack, usePower } from './loot.js';
 import { GateView } from './gates.js';
 import { Rumble } from './rumble.js';
 import { Badges, BadgeCase } from './badges.js';
@@ -310,7 +310,7 @@ const style = new Style( ( kind, d ) => {
 		}
 
 	} else if ( kind === 'coin' ) sound?.coin( d.coins );
-	else if ( kind === 'power' ) sound?.fanfare( 4 );
+	else if ( kind === 'used' ) { feed( `${ POWERS[ d.kind ] }!`, { nitro: 'Go, go, go!', rocket: `${ LOOT.rocketTime } s of thrust`, magnet: 'Coins come flying' }[ d.kind ] ); sound?.fanfare( 4 ); }
 	else if ( kind === 'gate' ) {
 
 		if ( d.hit ) { feed( `Gate${ d.row > 1 ? ' ×' + d.row : '!' } +${ thousands( d.gain ) }`, d.combo > 1 ? `Combo ×${ d.combo }` : '', 1, 1 + Math.min( 10, d.row ) * 0.05 ); sound?.tick( d.row ); }
@@ -319,7 +319,7 @@ const style = new Style( ( kind, d ) => {
 	}
 	else if ( kind === 'donut' ) {
 
-		feed( `${ d.hot >= 0.5 ? 'Nitro ' : '' }${ d.rock ? 'Rock Donut' : 'Donut' }${ d.n > 1 ? ' ×' + d.n : '!' } +${ thousands( d.gain ) }`, `${ d.tight >= 2.5 ? 'Razor-sharp! ' : d.tight >= 2 ? 'Nice and tight! ' : '' }Radius ${ decimal( d.radius ) } m, tight bonus ×${ decimal( d.tight ) }${ d.hot >= 0.1 ? `, Nitro ×${ decimal( d.boost ) }` : '' }\nDonut clock: ${ Math.ceil( d.clock ) } s left`, 2.2, Math.min( 1.7, 1 + d.n * 0.08 ), true );
+		feed( `${ d.hot >= 0.5 ? 'Nitro ' : d.back >= 0.95 ? 'Reverse ' : '' }${ d.rock ? 'Rock Donut' : 'Donut' }${ d.n > 1 ? ' ×' + d.n : '!' } +${ thousands( d.gain ) }`, `${ d.tight >= 2.5 ? 'Razor-sharp! ' : d.tight >= 2 ? 'Nice and tight! ' : '' }Radius ${ decimal( d.radius ) } m, tight bonus ×${ decimal( d.tight ) }${ d.hot >= 0.1 ? `, Nitro ×${ decimal( d.boost ) }` : '' }\nDonut clock: ${ Math.ceil( d.clock ) } s left`, 2.2, Math.min( 1.7, 1 + d.n * 0.08 ), true );
 		sound?.fanfare( d.n );
 
 	} else if ( kind === 'donutEnd' ) {
@@ -578,7 +578,7 @@ function nav( dir ) {
 
 	}
 
-	if ( dir === 'level' ) return;   // only in the lobby
+	if ( dir === 'level' || dir === 'fight' ) return;   // only in the lobby
 	if ( dir === 'versus' ) openVersus();
 	else if ( dir === 'badges' ) { if ( menu.page === 'car' ) { $( 'help' ).hidden = true; badgeCase.show( true ); } else toggleRain(); }
 	else if ( dir === 'rain' ) toggleRain();
@@ -616,6 +616,7 @@ const input = new Input( {
 	start() { $( 'help' ).hidden = true; },
 	wheel( text ) { $( 'wheelsay' ).textContent = text; },
 	reset() { if ( versus.mode ) { versus.act( 'keys', 'reset' ); return; } style.lose(); car.placeAt( car.safeS ); chase.snap = true; },
+	power: () => { if ( versus.mode ) versus.act( 'keys', 'power' ); else if ( ! lap.done ) usePower( car, style ); },
 	restart: () => versus.mode ? versus.act( 'keys', 'start' ) : restart(),
 	toggleGhost: () => versus.mode || toggleGhost(),
 	toggleShop: () => versus.mode || toggleShop(),
@@ -678,7 +679,7 @@ function draw( dt, t ) {
 	chase.follow( car, at, style, model.flare, dt );
 	showGhost( dt );
 	world.follow( at.x, at.y, at.z );
-	world.update( dt );
+	world.update( dt, [ { car, vehicle: vehicleId } ] );
 	fx.update( dt );
 	lootView.update( dt );
 	gateView.update( dt, [ car ], style.gateLog );
@@ -717,7 +718,7 @@ function drawTrack( g, tr, f, width ) {
 	for ( const [ w, color ] of [ [ width + 3, C.night ], [ width, C.white ] ] ) {
 
 		g.beginPath();
-		tr.sections.forEach( ( [ a, b ], n ) => { for ( let i = a; i < b; i ++ ) { const p = tr.samples[ i ]; g[ i === a ? 'moveTo' : 'lineTo' ]( f.x( p.x ), f.y( p.z ) ); } if ( ! n && ! tr.open ) g.closePath(); } );
+		tr.sections.forEach( ( [ a, b ], n ) => { if ( n && tr.branches[ n - 1 ].def.secret ) return; for ( let i = a; i < b; i ++ ) { const p = tr.samples[ i ]; g[ i === a ? 'moveTo' : 'lineTo' ]( f.x( p.x ), f.y( p.z ) ); } if ( ! n && ! tr.open ) g.closePath(); } );
 		g.lineWidth = w; g.strokeStyle = color; g.lineJoin = 'round'; g.stroke();
 
 	}
@@ -755,8 +756,9 @@ function hud( dt, controls = { z: 0 } ) {
 
 	const place = track.placeName( car.where.s );
 	$( 'lap' ).textContent = track.open ? `Altitude ${ altitude( track, Math.max( 0, car.y - 0.5 ) ) } m` : `Lap ${ Math.max( 1, lap.n ) }${ place ? ` · ${ place }` : '' }`;
-	$( 'coins' ).textContent = track.gates.length ? `Gates ${ style.gateHits }/${ track.gates.length }` : car.coins ? `${ car.coins } ${ car.coins === 1 ? 'coin' : 'coins' }` : '';
+	$( 'coins' ).textContent = [ track.gates.length && `Gates ${ style.gateHits }/${ track.gates.length }`, car.coins && `${ car.coins } ${ car.coins === 1 ? 'coin' : 'coins' }` ].filter( Boolean ).join( ' · ' );
 	$( 'power' ).textContent = [ car.rocket && `Rocket ${ Math.ceil( car.rocket ) }`, car.magnet && `Magnet ${ Math.ceil( car.magnet ) }` ].filter( Boolean ).join( '   ' );
+	showStack( $( 'stack' ), car, input.pad ? padButton( 3 ) : 'Q' );
 	if ( place !== wasAt ) { wasAt = place; const B = track.branches[ Math.round( car.where.s / FAR ) - 1 ]; if ( B ) toast( B.name ); }
 	$( 'time' ).textContent = fmt( lap.t );
 	$( 'last' ).textContent = fmt( lap.last );
@@ -793,6 +795,7 @@ const versus = new Versus( {
 	leave() { openMenu(); },
 	keep: ( vehicle, shot ) => album.add( vehicle, shot ),
 	level: parseInt( store.get( 'level' ) ), setLevel( n ) { store.set( 'level', n ); },
+	fight: store.get( 'fight' ) !== 'off', setFight( on ) { store.set( 'fight', on ? 'on' : 'off' ); },
 } );
 
 function openVersus() {

@@ -6,6 +6,7 @@ export const TUNING = {
 	topSpeed: 180,      // km/h on the flat
 	accel: 1.5,         // how quickly the engine responds to the throttle
 	torque: 0,          // extra thrust in m/s² from a standstill, fades towards top speed (electric motor)
+	thrust: 0,          // jet engine: thrust in m/s² once spooled up, needs no grip and works in the air, fades towards top speed
 	brake: 8,           // how quickly drive fades when braking
 	brakeForce: 6,      // braking force in m/s² with the pedal fully pressed
 	steer: 2.7,         // steering rate

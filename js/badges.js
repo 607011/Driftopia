@@ -28,6 +28,7 @@ export const BADGES = [
 	{ id: 'donut10', tone: 'donut', mark: '×10', name: 'Donut Factory', hint: '10 donuts in a row' },
 	{ id: 'donutrock', tone: 'donut', mark: '◎', name: 'Rock Hugger', hint: 'A razor-sharp donut around the rock' },
 	{ id: 'donuthot', tone: 'donut', mark: 'N₂O', name: 'Deep-Fried', hint: 'A whole donut on nitro' },
+	{ id: 'donutback', tone: 'donut', mark: 'R◎', name: 'Inside-Out Donut', hint: 'A whole donut in reverse gear. Trailers may be pushed along sideways' },
 	{ id: 'speed300', tone: 'speed', mark: '300', name: 'Sugar Rush', hint: 'Reach 300 km/h' },
 	{ id: 'speed400', tone: 'speed', mark: '400', name: 'Tooth Rattler', hint: 'Reach 400 km/h' },
 	{ id: 'speed450', tone: 'speed', mark: '450', name: 'Melting Point', hint: 'Reach 450 km/h. Coins make you faster' },
@@ -38,6 +39,8 @@ export const BADGES = [
 	{ id: 'nobrake', tone: 'clean', mark: 'GO', name: 'Brakes? What Brakes?', hint: 'A lap or climb without braking' },
 	{ id: 'peak', tone: 'clean', mark: '▲', name: 'Head for Heights', hint: 'Climb Pikes Peak without falling off' },
 	{ id: 'allgates', tone: 'clean', mark: '⚑', name: 'Never Missed a Gate', hint: 'Every gate of the Sugar Slopes in one run' },
+	{ id: 'limbo', tone: 'drift', mark: '⟂', name: 'Limbo Lord', hint: 'Drift sideways under every lorry of the Gymkhana in one lap' },
+	{ id: 'salami', tone: 'ring', mark: '?!', name: 'Secret Ingredient', hint: 'Found the hollow salami', any: true, secret: true },
 	{ id: 'coins', tone: 'ring', mark: '¢', name: 'Piggy Bank', hint: 'Every coin of the Green Hell in one lap' },
 	{ id: 'forks', tone: 'ring', mark: 'Y', name: 'Pathfinder', hint: 'Drive all three side roads of the Green Hell' },
 	{ id: 'karussell', tone: 'ring', mark: '↻', name: 'Merry-Go-Round', hint: 'Drift all the way round the Karussell' },
@@ -115,6 +118,9 @@ export class Badges {
 		if ( car.event === 'fall' ) { this.fell = true; this.count.falls ++; this.save(); if ( this.count.falls >= 10 ) this.win( 'falls' ); }
 
 		if ( ! track.branches.length ) return;
+		const side = track.branches[ Math.round( s / FAR ) - 1 ];
+		if ( side?.def.secret ) { if ( ( s - side.base ) / side.len > 0.6 ) this.win( 'salami' ); }
+		if ( track.def.spice ) return;   // the rest is about the Green Hell
 		// Only in the middle: at the junctions the roads overlap and the car may count as being on either
 		const n = Math.round( s / FAR ) - 1, B = track.branches[ n ];
 		if ( B && Math.abs( ( s - B.base ) / B.len - 0.5 ) < 0.1 && ! this.count.forks.includes( n ) ) { this.count.forks.push( n ); this.save(); }
@@ -136,9 +142,11 @@ export class Badges {
 			for ( const n of [ 3, 5, 10 ] ) if ( d.n >= n ) this.win( 'donut' + n );
 			if ( d.rock && d.tight >= 2.5 ) this.win( 'donutrock' );
 			if ( d.hot >= 0.95 ) this.win( 'donuthot' );
+			if ( d.back >= 0.95 ) this.win( 'donutback' );
 
 		} else if ( kind === 'coin' || kind === 'power' ) this.picked ++;
-		else if ( kind === 'gate' ) { if ( d.i === d.total - 1 && d.hits === d.total ) this.win( 'allgates' ); }
+		else if ( kind === 'gate' ) { if ( d.i === d.total - 1 && d.hits === d.total && this.ctx?.track === 'puderpiste' ) this.win( 'allgates' ); }
+		else if ( kind === 'limbo' ) { if ( d.done === d.total ) this.win( 'limbo' ); }
 		else if ( kind === 'trap' ) {
 
 			if ( d.kmh < 50 ) this.win( 'slowphoto' );
