@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Driftopia</title>
-<meta name="description" content="Driftopia: a riotously colourful 3D arcade racer with a pixel look, right in your browser. Twenty-one vehicles, ten tracks, drifts, nitro, jumps and speed cameras.">
+<meta name="description" content="Driftopia: a riotously colourful 3D arcade racer with a pixel look, right in your browser. Twenty-one vehicles, twelve tracks, drifts, nitro, jumps and speed cameras.">
 <meta property="og:title" content="Driftopia">
 <meta property="og:description" content="Riotously colourful 3D arcade racer with a pixel look, right in your browser.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' shape-rendering='crispEdges'%3E%3Cpath fill='%23ff3fa4' d='M4 1h8v2h2v6h-2v2H4V9H2V3h2z'/%3E%3Cpath fill='%23fff6fb' d='M5 3h6v1H6v4h3V6H8V5h2v4H5z'/%3E%3Cpath fill='%2335137a' d='M7 11h2v5H7z'/%3E%3C/svg%3E">
@@ -34,7 +34,7 @@ body{margin:0;overflow:hidden;background:#5fd6ff;color:var(--white);font:500 18p
 #pedals div{width:18px;height:76px;display:flex;align-items:flex-end;background:var(--night);border:3px solid var(--white)}
 #pedals i{display:block;width:100%;height:0}#gas{background:#a8f03a}#brake{background:#ff2f4e}
 #nitro{right:16px;bottom:100px;width:170px;text-align:right}
-#stack{right:16px;bottom:156px}.stack{display:grid;gap:3px;justify-items:end}.stack div{padding:1px 8px;font-size:14px;line-height:1.3;color:var(--white);background:var(--night);border-right:8px solid var(--k);opacity:.75}.stack div:first-child{font-size:18px;font-weight:700;opacity:1;border-width:3px 8px 3px 3px;border-style:solid;border-color:var(--k)}.stack .nitro{--k:#3ad8ff}.stack .rocket{--k:#ff5a6e}.stack .magnet{--k:#ffe135}.stack kbd{text-shadow:none;margin-right:8px;padding:0 6px;font:inherit;color:var(--night);background:var(--white)}.stack kbd:empty{display:none}
+#stack{right:16px;bottom:156px}.stack{display:grid;gap:3px;justify-items:end}.stack div{padding:1px 8px;font-size:14px;line-height:1.3;color:var(--white);background:var(--night);border-right:8px solid var(--k);opacity:.75}.stack div:first-child{font-size:18px;font-weight:700;opacity:1;border-width:3px 8px 3px 3px;border-style:solid;border-color:var(--k)}.stack .nitro{--k:#3ad8ff}.stack .rocket{--k:#ff5a6e}.stack .magnet{--k:#ffe135}.stack .oil{--k:#b98cff}.stack .iskandy{--k:#a8f03a}.stack kbd{text-shadow:none;margin-right:8px;padding:0 6px;font:inherit;color:var(--night);background:var(--white)}.stack kbd:empty{display:none}
 #nitro div{height:20px;margin-top:3px;background:var(--night);border:3px solid var(--white)}
 #tank{display:block;height:100%;width:100%;background:#3ad8ff}
 #nitro.on #tank{background:var(--pink)}#nitro.low{opacity:.6}
@@ -188,7 +188,7 @@ dt{color:#ffb8e4}dd{margin:0}
 <dt>Throttle</dt><dd>↑ or W, <span class="usual"><span class="ana"><span data-name="7">RT</span> (analogue) or </span><span data-name="0">A</span></span><span class="swapped"><span data-name="6">SL</span> or <span data-name="2">▲</span></span></dd>
 <dt>Brake</dt><dd>↓ or S, <span class="usual"><span data-name="6">LT</span><span class="ana"> (analogue)</span> or <span data-name="2">X</span></span><span class="swapped" data-name="0">◄</span></dd>
 <dt>Nitro</dt><dd>Space or N, <span data-name="1">B</span> or <span data-name="5">RB</span> on the pad</dd>
-<dt>Power-up</dt><dd>Q, <span data-name="3">Y</span> on the pad. What you collect goes onto a stack, this sets off the one on top</dd>
+<dt>Power-up</dt><dd>Q, <span data-name="3">Y</span> on the pad. What you collect goes onto a stack, this sets off the one on top. Red ring around you: brake or nitro!</dd>
 <dt>Reset</dt><dd>R, <span data-name="4">LB</span> on the pad</dd>
 <dt>Restart</dt><dd>Enter, <span data-name="9">Start</span> on the pad</dd>
 <dt>Start screen</dt><dd>Esc, <span data-name="8">Back</span> on the pad</dd>

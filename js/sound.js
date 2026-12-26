@@ -52,8 +52,8 @@ const FIRING = {
 	// Big straight six: even firing, but no two cylinders are equally strong, which gives the slow
 	// throbbing. knock: the hard combustion rattles the block, see knocking
 	diesel: { fires: [ 1, 0.7, 0.86, 0.62, 0.94, 0.74 ].map( ( loud, i ) => [ i / 6, loud ] ), decay: 17, jitter: 0.006, wild: 0.22, knock: true },
-	// Small straight four, common rail: tight and even, more of a rattle than a throb
-	diesel4: { fires: [ 1, 0.78, 0.92, 0.72 ].map( ( loud, i ) => [ i / 4, loud ] ), decay: 20, jitter: 0.004, wild: 0.16, knock: true },
+	// Modern straight four, well wrapped up: even and soft
+	four: { fires: [ 1, 0.93, 0.98, 0.9 ].map( ( loud, i ) => [ i / 4, loud ] ), decay: 15, jitter: 0.002, wild: 0.08 },
 };
 
 function firingLoop( ctx, { fires, decay, jitter, wild, knock } ) {
@@ -511,11 +511,29 @@ export class Sound {
 
 	}
 
+	// Weapons (arms.js): something wet, a missile taking off, the alarm of whoever it is after, and the bang
+	splat() { this.burst( this.master, 0.5, 0.12, 700 ); this.burst( this.master, 0.35, 0.3, 380, 0.07 ); this.slide( 'sine', 420, 90, 0.22, 0.22 ); }
+	launch() { this.burst( this.master, 0.6, 1.1, 1500 ); this.burst( this.master, 0.4, 1.4, 420, 0.1 ); this.slide( 'sawtooth', 110, 700, 1.1, 0.07 ); }
+	alarm( last ) { for ( let i = 0; i < ( last ? 5 : 3 ); i ++ ) this.slide( 'square', last ? 1250 : 880, last ? 1250 : 700, last ? 0.07 : 0.16, 0.11, i * ( last ? 0.12 : 0.24 ) ); }
+	boom( power ) { this.burst( this.master, 1.1 * power, 0.9, 520 ); this.burst( this.master, 0.7 * power, 0.25, 3000 ); this.slide( 'sine', 95, 26, 0.8, 0.8 * power ); }
+
+	splash( power ) { this.burst( this.master, 0.35 + 0.6 * power, 0.5, 2400 ); this.burst( this.master, 0.5 * power, 0.9, 900, 0.05 ); this.slide( 'sine', 300, 110, 0.18, 0.2 * power, 0.03 ); }
+
+	// One note that glides from one pitch to another
+	slide( type, from, to, length, level, delay = 0 ) {
+
+		const c = this.ctx, t = c.currentTime + delay, o = c.createOscillator(), g = c.createGain();
+		o.type = type; o.frequency.setValueAtTime( from, t ); o.frequency.exponentialRampToValueAtTime( to, t + length );
+		g.gain.setValueAtTime( level, t ); g.gain.exponentialRampToValueAtTime( 0.001, t + length );
+		o.connect( g ).connect( this.master ); o.start( t ); o.stop( t + length + 0.02 );
+
+	}
+
 	setMuted( m ) { this.muted = m; this.set( this.master.gain, m ? 0 : this.volume ?? SOUND.volume ); }
 
 	update( dt, car, input ) {
 
-		this.jet( car.boost, dt );
+		this.jet( car.boost && ! this.spec.kickdown, dt );
 		if ( car.boost && this.spec.jingle ) this.music();
 		if ( this.spec.siren ) this.siren( !! car.boost );
 		const S = { ...SOUND, ...this.spec }, gas = car.boost ? 1 : Math.max( 0, input.z ), v = car.speed / 20;
@@ -559,9 +577,12 @@ export class Sound {
 		const top = S.gears[ this.gear ];
 		if ( car.grounded && v > top * 0.96 && this.gear < S.gears.length - 1 ) { this.gear ++; this.shift = S.shift || 0.16; }
 		else if ( this.gear && v < S.gears[ this.gear - 1 ] * 0.72 ) { this.gear --; this.shift = 0.08; }
+		// Kickdown instead of nitro: the gearbox drops a gear and the engine revs up, no hiss
+		const kick = S.kickdown && car.boost ? 1 : 0;
+		if ( S.kickdown && kick !== ( this.kick || 0 ) ) { this.kick = kick; this.shift = 0.14; }
 		this.shift = Math.max( 0, this.shift - dt );
 
-		let target = S.idle + ( S.redline - S.idle ) * clamp( v / S.gears[ this.gear ], 0, 1.05 );
+		let target = S.idle + ( S.redline - S.idle ) * clamp( v / S.gears[ this.gear ] * ( 1 + kick * 0.35 ), 0, 1.05 + kick * 0.05 );
 		target = Math.max( target, S.idle + gas * ( S.redline - S.idle ) * 0.33 );
 		if ( ! car.grounded && gas ) target = S.redline * 1.1;      // wheels spin freely in the air
 		target += Math.min( 1, Math.abs( car.skid ) ) * gas * 500;   // and a little while sliding
@@ -574,7 +595,7 @@ export class Sound {
 		this.set( this.drive.gain, 0.7 + l * 0.6 + r * 0.2 );
 		this.set( this.exhaust.frequency, S.tone * ( 55 + r * 38 ) );
 		this.set( this.muffler.frequency, Math.min( 9000, S.tone * ( 650 + r * 650 + l * ( 750 + r * 1100 ) ) ) );
-		this.set( this.engineGain.gain, S.engine * S.level * ( 0.3 + l * 0.3 + r * 0.1 ) );
+		this.set( this.engineGain.gain, S.engine * S.level * ( 0.3 + l * 0.3 + r * 0.1 ) * ( 1 + kick * 0.25 ) );
 
 		// Knocks at idle and even harder under load; coasting burns no fuel and goes quiet
 		if ( S.knock ) this.set( this.knock.gain, S.engine * S.level * S.knock * ( gas < 0.1 && r > 0.25 ? 0.12 : 0.6 + l * 2 ), 0.05 );

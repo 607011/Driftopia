@@ -47,8 +47,8 @@ function run( track, vid, how, own, rival ) {
 }
 
 // The values of a row in trained.js: how much they vary, least, most. The first two are added to, the others multiplied
-const KNOBS = [ [ 0.3, 0, 0.9 ], [ 1.2, 0, 4 ], [ 0.4, 20, 300 ], [ 0.3, 0.2, 1.6 ], [ 0.6, 0.03, 1.2 ], [ 0.5, 8, 80 ], [ 0.6, 0.02, 1 ], [ 0.4, 10, 80 ], [ 0.4, 1, 8 ], [ 0.3, 0, 0.9 ] ];
-const ADDED = [ 0, 1, 9 ], LINES = [ - 0.5, 0, 0.4 ];
+const KNOBS = [ [ 0.3, 0, 0.9 ], [ 1.2, 0, 4 ], [ 0.4, 20, 300 ], [ 0.3, 0.2, 1.6 ], [ 0.6, 0.03, 2 ], [ 0.5, 8, 80 ], [ 0.6, 0.02, 1 ], [ 0.4, 10, 80 ], [ 0.4, 1, 8 ], [ 0.3, 0, 0.9 ], [ 0.5, 0, 1 ], [ 0.5, 0, 1 ] ];
+const ADDED = [ 0, 1, 9, 10, 11 ], LINES = [ - 0.5, 0, 0.4 ];
 
 function train( id, vid ) {
 
@@ -64,8 +64,11 @@ function train( id, vid ) {
 		time = sum; best = row; marks = all;
 
 	};
-	for ( const row of rows ) if ( row ) attempt( [ ...row, 0.05, 28, 2.5, 0 ].slice( 0, row.length > 6 ? row.length : 10 ) );
+	const fill = [ 0, 0, 0, 0, 0, 0, 0.05, 28, 2.5, 0, 0, 0 ], full = ( row ) => fill.map( ( v, i ) => row[ i ] ?? v );
+	for ( const row of rows ) if ( row ) attempt( full( row ) );
 	const first = time;
+	// The same again, drifting into the bends and catching it with nitro
+	if ( best && ! best[ 10 ] && ! best[ 11 ] ) for ( const [ scrub, rescue ] of [ [ 0.6, 0 ], [ 0, 0.6 ], [ 0.6, 0.6 ], [ 0.9, 0.9 ] ] ) attempt( [ ...best.slice( 0, 10 ), scrub, rescue ] );
 	for ( let n = 0; n < TRIES && best; n ++ ) {
 
 		const share = random() < 0.5 ? 0.2 : 0.45;

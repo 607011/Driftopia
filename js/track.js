@@ -28,6 +28,10 @@
 //          width, sand and features, other = name of the main course on the sign, short = the shortcut (leg 0 and the last one are the shared stretches at the forks).
 //          Their s starts at FAR * number, see buildTrack.
 // loot:    coins and power-ups (loot.js): { branch or leg, at, kind, count, spacing, side, swing }.
+// water:   rivers and lakes, only without mountain and where the road is at height 0: { path: [ [ x, z, width ], ... ] }.
+//          Wherever the path crosses the road there is water: a river is shallow and slows cars down, with deep: true
+//          it is a lake. A ramp or hill that ends within 3 m of it makes a jump. pier: side of the pier across the
+//          lake ( 1 = right ), back: m before it where whoever fell in starts again.
 // laps:    laps in multiplayer, if not the usual number.
 // places:  names for the display: [ leg, name ], valid from there to the next one.
 // castle:  [ x, z ] of a castle ruin.
@@ -49,6 +53,13 @@
 // secret (in branches): no sign, not on the map, boxes hide the entrance; computer drivers stay away.
 // widths:  sections with a different width, length = length including soft transitions.
 // chicanes: count blocks alternating from left and right, gap = clear passage.
+// Width that lets one car through at a time: two of the smallest do not fit side by side
+export const SQUEEZE = 2;
+
+// Water: level of the surface, how deep the road runs through a river, where the bottom of a lake is, and
+// the width of the pier along the edge that leads across a lake
+export const WATER = { level: - 0.45, ford: 0.85, bottom: - 6, pier: 3.4 };
+
 export const TRACKS = {
 	zuckerschleife: {
 		name: 'Sugar Loop',
@@ -711,6 +722,104 @@ export const TRACKS = {
 			{ leg: 2, at: 0.5, width: 47, length: 74, rock: 5.5, outer: 21, ease: 18, icing: 'blue' },
 		],
 	},
+	knallbonbon: {
+		name: 'Jawbreaker Alley',
+		text: 'Made for fighting: five squeezes with room for just one car, a chicane, and plenty of oil and missiles',
+		medals: [ 66, 71, 80 ],
+		width: 13,
+		start: { leg: 1, at: 0.13 },
+		traps: [ { leg: 1, at: 0.86 } ],
+		corners: [
+			[ - 130, - 70, 20, 0 ],
+			[ 130, - 70, 24, 0 ],     // the long straight: two squeezes with a bay between them
+			[ 130, 14, 18, 1.5 ],
+			[ 66, 14, 14, 3 ],
+			[ 66, - 26, 12, 2 ],
+			[ 10, - 26, 12, 1 ],
+			[ 10, 58, 16, 0 ],        // third squeeze on the way up
+			[ 76, 58, 13, 1 ],
+			[ 76, 104, 18, 2.5 ],
+			[ - 74, 104, 20, 1 ],     // chicane on the back straight
+			[ - 74, 14, 15, 0 ],      // fourth
+			[ - 130, 14, 16, 0 ],
+		],
+		features: [
+			{ type: 'ramp', leg: 9, at: 0.13, height: 1.4, length: 10 },
+			{ type: 'hill', leg: 5, at: 0.5, height: 0.9, length: 14 },
+		],
+		widths: [
+			{ leg: 1, at: 0.42, width: SQUEEZE, length: 62, ease: 24 },
+			{ leg: 1, at: 0.68, width: SQUEEZE, length: 56, ease: 24 },
+			{ leg: 6, at: 0.5, width: SQUEEZE, length: 50, ease: 20 },
+			{ leg: 10, at: 0.5, width: SQUEEZE, length: 58, ease: 22 },
+			{ leg: 0, at: 0.5, width: SQUEEZE, length: 46, ease: 20 },
+		],
+		chicanes: [
+			{ leg: 9, at: 0.62, count: 3, spacing: 24, gap: 6.4 },
+		],
+		loot: [
+			{ leg: 1, at: 0.24, kind: 'iskandy', side: - 3.2 },     // three abreast before the first squeeze
+			{ leg: 1, at: 0.24, kind: 'nitro' },
+			{ leg: 1, at: 0.24, kind: 'oil', side: 3.2 },
+			{ leg: 1, at: 0.55, kind: 'oil', side: - 2.2 },         // in the bay
+			{ leg: 1, at: 0.55, kind: 'rocket', side: 2.2 },
+			{ leg: 2, at: 0.5, kind: 'iskandy', side: - 2.4 },
+			{ leg: 2, at: 0.5, kind: 'oil', side: 2.4 },
+			{ leg: 5, at: 0.5, kind: 'coin', count: 5, swing: 2 },
+			{ leg: 6, at: 0.5, kind: 'oil' },                       // in the squeeze, for whoever gets there first
+			{ leg: 7, at: 0.5, kind: 'nitro', side: - 2.4 },
+			{ leg: 7, at: 0.5, kind: 'iskandy', side: 2.4 },
+			{ leg: 9, at: 0.33, kind: 'oil', side: - 3 },
+			{ leg: 9, at: 0.33, kind: 'iskandy' },
+			{ leg: 9, at: 0.33, kind: 'rocket', side: 3 },
+			{ leg: 10, at: 0.5, kind: 'coin', count: 5 },
+			{ leg: 11, at: 0.5, kind: 'iskandy', side: 2.4 },
+			{ leg: 11, at: 0.5, kind: 'oil', side: - 2.4 },
+		],
+	},
+	brauseseen: {
+		name: 'Soda Springs',
+		text: 'Two lakes and two rivers of blue raspberry soda. Fly across, wade through, or sneak along the pier',
+		medals: [ 55, 60, 68 ],
+		width: 13,
+		start: { leg: 1, at: 0.08 },
+		traps: [ { leg: 1, at: 0.525 } ],     // right on the edge of the big jump
+		corners: [
+			[ - 170, - 90, 26, 0 ],
+			[ 170, - 90, 30, 0 ],     // the big lake
+			[ 170, 50, 30, 0 ],       // river with a ramp
+			[ 70, 50, 20, 0 ],
+			[ 70, 130, 24, 0 ],
+			[ - 90, 130, 30, 0 ],     // the small lake
+			[ - 90, 10, 22, 0 ],      // river behind a hill
+			[ - 170, 10, 24, 0 ],
+		],
+		water: [
+			{ path: [ [ 14, - 45, 26 ], [ 14.5, - 78, 17 ], [ 14.5, - 104, 17 ], [ 24, - 128, 44 ], [ 8, - 150, 60 ] ], deep: true, back: 90 },
+			{ path: [ [ - 14, 190, 46 ], [ - 14, 162, 34 ], [ - 14, 146, 12 ], [ - 14, 114, 12 ], [ - 8, 90, 26 ] ], deep: true, pier: - 1, back: 45 },
+			{ path: [ [ 262, 22, 34 ], [ 225, 4, 9 ], [ 190, - 2, 8 ], [ 150, - 2, 8 ], [ 105, - 14, 11 ], [ 60, - 34, 13 ], [ 14, - 45, 22 ] ] },
+			{ path: [ [ - 8, 90, 26 ], [ - 40, 66, 11 ], [ - 70, 56, 7 ], [ - 112, 56, 7 ], [ - 160, 66, 12 ], [ - 215, 52, 36 ] ] },
+			{ path: [ [ - 8, 90, 22 ], [ 12, 40, 9 ], [ 2, 0, 9 ], [ 14, - 45, 20 ] ] },   // joins the lakes
+		],
+		features: [
+			{ type: 'ramp', leg: 1, at: 0.5282, height: 2.3, length: 14 },
+			{ type: 'ramp', leg: 2, at: 0.6625, height: 1.6, length: 11 },
+			{ type: 'ramp', leg: 5, at: 0.5094, height: 2, length: 13 },
+			{ type: 'hill', leg: 6, at: 0.51, height: 1.5, length: 15 },
+		],
+		loot: [
+			{ leg: 1, at: 0.24, kind: 'nitro', side: - 2.5 },
+			{ leg: 1, at: 0.24, kind: 'rocket', side: 2.5 },
+			{ leg: 1, at: 0.5585, kind: 'coin', count: 5, spacing: 3.4, side: - 1.5, lift: 2 },   // in the air above the lake
+			{ leg: 2, at: 0.16, kind: 'nitro' },
+			{ leg: 3, at: 0.5, kind: 'coin', count: 6, swing: 2.4 },
+			{ leg: 5, at: 0.12, kind: 'magnet', side: - 2.5 },
+			{ leg: 5, at: 0.12, kind: 'oil', side: 2.5 },
+			{ leg: 5, at: 0.566, kind: 'coin', count: 4, spacing: 3, side: 1.5, lift: 2 },
+			{ leg: 6, at: 0.15, kind: 'iskandy' },
+			{ leg: 0, at: 0.5, kind: 'coin', count: 6, swing: 2.4 },
+		],
+	},
 	karamellgewitter: {
 		name: 'Toffee Thunder',
 		text: 'A stormy night in the desert: three bridges, hairpins, one enormous sweeper, and oncoming traffic just across the rail',
@@ -1136,6 +1245,21 @@ function buildCourse( def ) {
 
 	const dips = features.filter( ( f ) => f.type === 'dip' ), bumps = features.filter( ( f ) => f.type !== 'dip' );
 
+	// Rivers dip the road into the water: steeply on this side, with a gentle way out
+	const fords = [];
+	function ford( s ) {
+
+		for ( const w of fords ) if ( s > w.s0 && s < w.s1 ) {
+
+			const [ d, l, dir ] = s - w.s0 < 1.5 ? [ s - w.s0, 1.5, 1 ] : [ w.s1 - s, 4, - 1 ], u = Math.min( 1, d / l );
+			return [ - WATER.ford * u * u * ( 3 - 2 * u ), - WATER.ford * 6 * u * ( 1 - u ) / l * dir ];
+
+		}
+
+		return [ 0, 0 ];
+
+	}
+
 	function base( s ) {   // [ height, slope ] including dips
 
 		const r = grade( s );
@@ -1167,7 +1291,7 @@ function buildCourse( def ) {
 
 	function heightAt( s ) {
 
-		let y = base( s )[ 0 ];
+		let y = base( s )[ 0 ] + ( fords.length ? ford( s )[ 0 ] : 0 );
 		for ( const f of bumps ) {
 
 			if ( s < f.s0 || s > f.s1 ) continue;
@@ -1182,7 +1306,7 @@ function buildCourse( def ) {
 
 	function slopeAt( s ) {   // exact derivative, so that ramp edges stay clean
 
-		let k = base( s )[ 1 ];
+		let k = base( s )[ 1 ] + ( fords.length ? ford( s )[ 1 ] : 0 );
 		for ( const f of bumps ) {
 
 			if ( s < f.s0 || s > f.s1 ) continue;
@@ -1224,11 +1348,54 @@ function buildCourse( def ) {
 
 	}
 
+	// How far a place is inside the water, in m; negative on land
+	const inWater = ( x, z, all = def.water || [] ) => {
+
+		let most = - Infinity;
+		for ( const { path } of all ) for ( let i = 1; i < path.length; i ++ ) {
+
+			const [ ax, az, aw ] = path[ i - 1 ], [ bx, bz, bw ] = path[ i ], dx = bx - ax, dz = bz - az;
+			const u = Math.min( 1, Math.max( 0, ( ( x - ax ) * dx + ( z - az ) * dz ) / ( dx * dx + dz * dz ) ) );
+			most = Math.max( most, ( aw + ( bw - aw ) * u ) / 2 - Math.hypot( ax + dx * u - x, az + dz * u - z ) );
+
+		}
+
+		return most;
+
+	};
+
+	// Where the road meets it, in driving order
+	const water = [];
+	for ( const w of def.water || [] ) {
+
+		let from = null;
+		for ( let s = 0; s < length; s += 0.25 ) {
+
+			const p = at( s ), wet = inWater( p.x, p.z, [ w ] ) > 0;
+			if ( wet && from === null ) from = s;
+			if ( wet || from === null ) continue;
+			const edge = features.find( ( f ) => f.type !== 'dip' && Math.abs( f.s1 - from ) < 3 ), s0 = edge ? edge.s1 + 0.02 : from;
+			water.push( { s0, s1: s, deep: !! w.deep, pier: w.pier || 1, back: s0 - ( w.back || 60 ), jump: edge } );
+			from = null;
+
+		}
+
+	}
+
+	water.sort( ( a, b ) => a.s0 - b.s0 );
+	fords.push( ...water.filter( ( w ) => ! w.deep ) );
+	const lakes = water.filter( ( w ) => w.deep );
+	// Is there nothing but water here? The pier is on the edge of the road
+	const lakeAt = ( s, side ) => lakes.find( ( w ) => s > w.s0 && s < w.s1 && side * w.pier < halfAt( s ) - WATER.pier );
+	// Nobody starts on the ramp or on the pier, that would be pointless
+	const shore = ( s ) => lakes.find( ( w ) => s > w.back && s < w.s1 + 1 )?.back ?? s;
+
 	// 3. Sampling. Twice at ramp edges, to create a real edge.
 	const stops = [];
 	const count = Math.round( length / STEP );
 	for ( let i = 0; i < count + open; i ++ ) stops.push( i * length / count );
 	for ( const f of features ) if ( f.type === 'ramp' ) stops.push( f.s1 - 0.001, f.s1 + 0.02 );
+	for ( const w of water ) stops.push( w.s0, w.s1, ...w.deep ? [] : [ w.s0 + 0.75, w.s0 + 1.5, w.s1 - 4, w.s1 - 2 ] );
 	stops.sort( ( a, b ) => a - b );
 	const samples = stops.map( ( s ) => Object.assign( at( s ), { h: halfAt( s ) } ) );
 
@@ -1361,6 +1528,7 @@ function buildCourse( def ) {
 
 		const g = locate( x, z, hint );
 		g.roadY = g.y; g.roadYaw = g.yaw;
+		if ( lakes.length && lakeAt( g.s, g.side ) ) return Object.assign( g, { road: false, lake: true, y: WATER.bottom, slope: 0 } );
 		if ( Math.abs( g.side ) <= g.half + 0.4 ) return g;
 		if ( def.airfield ) return Object.assign( g, { y: 0, roadY: 0, slope: 0 } );   // tarmac all around, also beside a ramp
 		if ( ! def.mountain ) return g;
@@ -1427,7 +1595,7 @@ function buildCourse( def ) {
 
 	return {
 		def, open, name: def.name, half, length, samples, sections: [ [ 0, samples.length ] ], branches: [], noses: [], onLeg, slopeAt, baseAt, landscape,
-		placeName: () => '', progress: ( s ) => s, ahead: ( s, d ) => s + d, features, at, heightAt, locate, indexAt, ground, terrain, hasWall, halfAt, blocks, gates, limbo, traps, arenas, bridges, garage, looseAt,
+		placeName: () => '', progress: ( s ) => s, ahead: ( s, d ) => s + d, features, at, heightAt, locate, indexAt, ground, terrain, hasWall, halfAt, blocks, gates, limbo, traps, arenas, bridges, garage, looseAt, water, lakes, lakeAt, inWater, shore,
 		startS: onLeg( def.start ), finishS, splits: ( def.splits || [] ).map( onLeg ),
 	};
 

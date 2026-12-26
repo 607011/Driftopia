@@ -1,7 +1,7 @@
 // Test driver: drives every vehicle over every track without a browser and checks
 // that it arrives, does not get stuck and does not fall off. Usage: npm test
 // Only certain tracks: npm test -- eisgipfel pikespeak
-import { TRACKS, buildTrack, FAR, offset } from '../js/track.js';
+import { TRACKS, buildTrack, FAR, SQUEEZE, WATER, offset } from '../js/track.js';
 import { Car, STEP } from '../js/car.js';
 import { PerspectiveCamera, Vector3 } from 'three';
 import { TUNING, WOBBLE, setupValues, Suspension } from '../js/setup.js';
@@ -14,6 +14,7 @@ import { Rumble, edgeAt } from '../js/rumble.js';
 import { Badges, BADGES } from '../js/badges.js';
 import { Race, LEVELS, manner } from '../js/race.js';
 import { FIGHT } from '../js/fight.js';
+import { ARMS } from '../js/arms.js';
 import { Loot, LOOT, usePower } from '../js/loot.js';
 import { SPICE, salami } from '../js/spice.js';
 import { hear } from '../js/sound.js';
@@ -305,7 +306,7 @@ const attacks = {};
 for ( const [ id, def ] of tracks ) for ( const level of [ 0, 2, 5, 6 ] ) for ( const field of [ [ 'buggy', 'muscle', 'kart', 'eiswagen' ], [ 'zitrusbus', 'formel', 'kart', 'grandprix' ], [ 'raid', 'gruppeb', 'buggy', 'muscle' ], [ 'sattelzug', 'gliederzug', 'gliederzug', 'kart' ], [ 'pfefferpony', 'rauchlaster', 'nachtschicht', 'formel' ], [ 'ape', 'streife', 'duese', 'elfer' ] ] ) {
 
 	const track = buildTrack( def );
-	let bumps = 0, falls = 0, fights = { ram: 0, off: 0, rail: 0, fall: 0 }, resets = 0, outside = '', leaked = false, seen = [];
+	let bumps = 0, falls = 0, fights = { ram: 0, off: 0, rail: 0, fall: 0, oil: 0, missile: 0 }, resets = 0, outside = '', leaked = false, seen = [];
 	const race = new Race( track, field.map( ( vehicle ) => ( { vehicle, human: false } ) ), ( kind, r, d ) => {
 
 		if ( kind === 'bump' ) bumps += 0.5;
@@ -341,6 +342,7 @@ for ( const [ id, def ] of tracks ) for ( const level of [ 0, 2, 5, 6 ] ) for ( 
 	check( race.finished === 4, `Race on ${ id }: only ${ race.finished } of 4 finished` );
 	check( order.every( ( r, i ) => r.place === i + 1 && ( ! i || r.time >= order[ i - 1 ].time ) ), `Race on ${ id }: placing is wrong` );
 	check( seen.join() === '3,2,1,0', `Wrong countdown: ${ seen }` );
+	if ( id === 'knallbonbon' ) check( fights.oil + fights.missile > 0, `Race on ${ id }: no weapons used, ${ JSON.stringify( fights ) }` );
 	check( ! leaked, `Race on ${ id }: a computer driver gave the secret away` );
 	check( ! outside || def.airfield, `Race on ${ id }: car pushed through the guard rail, ${ outside }` );
 
@@ -483,6 +485,22 @@ const hug = ( side, away = () => false ) => ( car ) => {
 
 const has = ( b, want, not = [] ) => { for ( const id of want ) check( b.got[ id ], `Badge ${ id } was not awarded` ); for ( const id of not ) check( ! b.got[ id ], `Badge ${ id } was awarded for nothing` ); };
 const runs = {
+	knallbonbon: () => {
+
+		const dash = ( from ) => ( c ) => ( { ...drive( c, { courage: 45 } ), nitro: c.where.s > from && c.where.s < 300 } ), o = { at: 60, time: 14 };
+		has( badgeRun( 'knallbonbon', 'muscle', dash( 85 ), o ), [ 'needle' ] );
+		has( badgeRun( 'knallbonbon', 'muscle', dash( 85 ), { ...o, custom: true } ), [], [ 'needle' ] );
+		has( badgeRun( 'knallbonbon', 'ape', dash( 85 ), { ...o, time: 25 } ), [], [ 'needle' ] );
+		has( badgeRun( 'knallbonbon', 'muscle', ( c ) => drive( c, { nitro: false } ), o ), [], [ 'needle' ] );
+
+	},
+	brauseseen: () => {
+
+		has( badgeRun( 'brauseseen', 'muscle', ( c ) => drive( c, { courage: 20 } ) ), [ 'lakes' ] );
+		has( badgeRun( 'brauseseen', 'muscle', ( c ) => drive( c, { courage: 20 } ), { custom: true } ), [], [ 'lakes' ] );
+		has( badgeRun( 'brauseseen', 'ape', ( c ) => drive( c ) ), [], [ 'lakes' ] );   // takes the pier
+
+	},
 	zuckerschleife: () => {
 
 		// Nitro only at the start, only at the finish, and with a custom setup
@@ -619,7 +637,7 @@ for ( const [ id, def ] of tracks ) {
 
 		const at = ( d ) => edgeAt( track, { ...p, half: p.h, road: true }, side * ( p.h - d ) );
 		check( ! at( p.h * 0.6 ), `${ id }: rumble in the middle of the road at ${ p.s }` );
-		if ( ! track.branches.length || track.hasWall( p, side ) ) { for ( const d of [ 0, 0.2, 0.4 ] ) { const e = at( d ); kinds.add( e ); check( e, `${ id }: no rumble ${ d } m from the edge at ${ p.s }` ); } }
+		if ( p.h > 2.5 && ( ! track.branches.length || track.hasWall( p, side ) ) ) { for ( const d of [ 0, 0.2, 0.4 ] ) { const e = at( d ); kinds.add( e ); check( e, `${ id }: no rumble ${ d } m from the edge at ${ p.s }` ); } }
 
 	}
 
@@ -755,6 +773,94 @@ new Rumble().send( null ); new Rumble().send( {} );   // no gamepad, no motor
 	K.car.placeAt( 30 ); K.car.nudge( tail.x + tail.vx / l * 1.2 - K.car.x, tail.z + tail.vz / l * 1.2 - K.car.z, 0, 0 );
 	rig.race.bump( T, K );
 	check( l > 7 && rig.got.length === 1 && rig.got[ 0 ].by === 0, `Fight: the trailer does not ram: ${ l.toFixed( 1 ) } m/s, ${ rig.got.length }` );
+
+}
+
+// Squeezes let everyone through, but not two at a time
+for ( const [ id, def ] of tracks ) for ( const w of def.widths || [] ) if ( w.width === SQUEEZE ) {
+
+	const track = buildTrack( def ), { half } = track.at( 0 ), h = track.halfAt( track.onLeg( w ) ), slim = Math.min( ...Object.values( VEHICLES ).map( ( v ) => v.hull.radius ) );
+	check( 2 * ( h - 0.5 ) < 2 * slim, `${ id }: two cars fit through the squeeze on leg ${ w.leg }` );
+	check( w.length > w.ease * 2 && ! track.blocks.some( ( b ) => Math.abs( b.s - track.onLeg( w ) ) < w.length / 2 + 5 ), `${ id }: the squeeze on leg ${ w.leg } is not one` );
+
+}
+
+// Water: rivers can be waded through by everyone, lakes swallow everyone who neither jumps nor takes the pier
+{
+
+	const track = buildTrack( TRACKS.brauseseen ), start = ( v, s, side ) => { const c = new Car( track, setupValues( VEHICLES[ v ].set, 'original' ) ); c.placeAt( s, side ); return c; };
+	check( track.water.map( ( w ) => w.deep ).join() === 'true,false,true,false' && track.water.every( ( w ) => w.jump && Math.abs( track.at( w.s0 + 0.1 ).b ) < 0.05 && w.s1 - w.s0 > 5 ), 'Water: rivers and lakes are not where they should be' );
+	check( TRACKS.brauseseen.water.every( ( { path } ) => path.every( ( [ x, z ] ) => track.inWater( x, z ) > 2 ) ) && track.inWater( - 130, - 90 ) < 0, 'Water: in the wrong place' );
+	for ( const v in VEHICLES ) {
+
+		const w = track.water[ 1 ], c = start( v, w.s0 + 4 ); let t = 0, wet = 0;
+		while ( c.where.s < w.s1 + 3 && t < 12 ) { c.step( { x: 0, z: 1 } ); t += STEP; if ( c.wade ) wet ++; }
+		check( t < 12 && wet > 20 && ! c.sunk, `Water: ${ v } does not get out of the river` );
+		for ( const l of track.lakes ) {
+
+			// Slowly along the pier
+			const h = track.halfAt( l.s0 ), p = start( v, l.s0 - 9, l.pier * ( h - WATER.pier / 2 ) ); let fell = false;
+			for ( t = 0; p.where.s < l.s1 + 3 && t < 25; t += STEP ) { p.step( { ...drive( p, { nitro: false } ), z: p.speed > 6 ? 0 : 1 } ); fell ||= p.sunk; }
+			check( ! fell && t < 25, `Water: ${ v } cannot use the pier at ${ l.s0.toFixed( 0 ) }` );
+			// Slowly off the ramp
+			const q = start( v, l.s0 - 5 ); let back = false, high = - 9;
+			for ( t = 0; ! back && t < 12; t += STEP ) { q.step( { x: 0, z: q.speed > 5 ? 0 : 1 } ); if ( q.sunk ) high = Math.max( high, q.y ); back = q.event === 'respawn'; }
+			check( back && high < 0.6 && Math.abs( q.where.s - l.back ) < 1 && ! q.sunk, `Water: ${ v } falls into the lake and comes back at ${ q.where.s.toFixed( 0 ) }, ${ high.toFixed( 1 ) } m high` );
+
+		}
+
+	}
+
+	// Fast into the river: slower than next to it, and a splash each
+	const wade = ( side ) => { const c = start( 'muscle', side ? 512 : track.water[ 1 ].s0 + 1.6 ); c.nudge( 0, 0, Math.sin( c.yaw ) * 18, Math.cos( c.yaw ) * 18 ); let n = 0; for ( let i = 0; i < 25; i ++ ) { c.step( { x: 0, z: 0.5 } ); if ( c.splash ) n ++; } return [ c.speed, n ]; };
+	const [ v, n ] = wade( 0 ); check( v < 13 && n === 1, `Water: ${ v.toFixed( 1 ) } m/s after wading, ${ n } splashes` );
+
+}
+
+// Weapons: oil spins whoever comes after, a missile comes down on the next one ahead, and both pay
+{
+
+	const track = buildTrack( TRACKS.knallbonbon ), s = track.onLeg( { leg: 1, at: 0.16 } );
+	const duel = ( { gap = 20, speed = 15, kind, field = [ 'buggy', 'buggy' ], input = () => ( { x: 0, z: 0.6 } ), time = 4, fight = true, side = 0 } ) => {
+
+		const said = [], race = new Race( track, field.map( ( vehicle ) => ( { vehicle, human: true } ) ), ( k, r, d ) => { if ( k === 'arms' || k === 'fight' ) said.push( `${ d.kind }${ r.i }` ); }, 0, fight );
+		race.wait = 0; race.loot.items = [];
+		race.racers.forEach( ( { car }, i ) => { car.placeAt( s + i * gap, i * side ); car.nudge( 0, 0, Math.sin( car.yaw ) * speed, Math.cos( car.yaw ) * speed ); car.throttle = speed / 10; } );
+		race.racers.forEach( ( r, i ) => { r.progress = i * gap; } );
+		const [ one, two ] = race.racers, yaw = [ one.car.yaw, two.car.yaw ], turned = [ 0, 0 ];
+		let slow = 99, high = 0;
+		( kind === 'oil' ? two : one ).car.stack = [ kind ]; usePower( ( kind === 'oil' ? two : one ).car, one.style );
+		while ( race.time < time ) {
+
+			for ( const r of race.racers ) r.input = input( r, race );
+			race.step();
+			race.racers.forEach( ( { car }, i ) => { turned[ i ] = Math.max( turned[ i ], Math.abs( car.yaw - yaw[ i ] ) ); } );
+			slow = Math.min( slow, two.car.speed ); high = Math.max( high, two.car.y );
+
+		}
+
+		return { said: said.join(), race, one, two, turned, slow, high };
+
+	};
+
+	const oil = duel( { kind: 'oil', time: 2.8 } );
+	check( oil.said === 'oil1,oil1,slip0' && Math.abs( oil.turned[ 0 ] - Math.PI * 2 ) < 0.4 && oil.turned[ 1 ] < 0.3 && oil.two.fight >= ARMS.oilPoints, `Oil: ${ oil.said }, turned ${ oil.turned.map( ( v ) => v.toFixed( 2 ) ) }` );
+	check( duel( { kind: 'oil', side: 4, time: 2.8 } ).said === 'oil1', 'Oil: spins a car that drives past it' );
+	const rig = duel( { kind: 'oil', field: [ 'sattelzug', 'buggy' ], time: 2.8 } );
+	check( rig.said.includes( 'slip0' ) && rig.turned[ 0 ] < 1.8, `Oil: the rig turns by ${ rig.turned[ 0 ].toFixed( 2 ) }` );
+	const hit = duel( { kind: 'iskandy' } );
+	check( hit.said.startsWith( 'launch0,lock1,missile0,boom1' ) && hit.slow < 10 && hit.high > 0.7 && hit.one.fight >= ARMS.hitPoints, `Missile: ${ hit.said }, down to ${ hit.slow.toFixed( 1 ) } m/s, ${ hit.high.toFixed( 1 ) } m high` );
+	// Braking as soon as it has locked on gets you out of there, with some time to react
+	let lock = 0;
+	const dodge = duel( { kind: 'iskandy', input: ( r, race ) => { if ( race.arms.missiles[ 0 ]?.locked ) lock ||= race.time; return { x: 0, z: r.i && lock && race.time > lock + 0.15 ? - 1 : 0.6 }; } } );
+	check( dodge.said.startsWith( 'launch0,lock1,boom1' ), `Missile: cannot be dodged, ${ dodge.said }` );
+	const lead = duel( { kind: 'iskandy', gap: - 20 } );
+	check( lead.said.includes( 'missile0' ), `Missile: the leader has no target, ${ lead.said }` );
+	const alone = duel( { kind: 'iskandy', field: [ 'buggy' ].concat( 'buggy' ), gap: 400 } );
+	check( alone.said === 'launch0,boom0' && ! alone.one.fight && alone.one.style.points >= ARMS.show, `Missile: no fireworks, ${ alone.said }` );
+	check( new Race( track, [ { vehicle: 'buggy' } ], () => {}, 0, false ).loot.items.every( ( q ) => q.kind !== 'oil' && q.kind !== 'iskandy' ) && new Race( track, [ { vehicle: 'buggy' } ], () => {}, 0 ).loot.items.some( ( q ) => q.kind === 'oil' ), 'Weapons on the road without fight mode, or none with it' );
+	const arms = oil.race.arms; for ( let t = 0; t < ARMS.oilTime; t += 0.5 ) arms.step( 0.5, [] );
+	check( ! arms.slicks.length, 'Oil never dries up' );
 
 }
 

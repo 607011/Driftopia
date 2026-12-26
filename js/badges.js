@@ -2,7 +2,7 @@
 // kept with vehicle and date. The rules (Badges) know no page, so that the test driver
 // can check them; BadgeCase shows the announcement and the display case.
 import { STEP } from './car.js';
-import { FAR } from './track.js';
+import { FAR, SQUEEZE } from './track.js';
 import { STYLE } from './style.js';
 import { under } from './rumble.js';
 
@@ -52,6 +52,8 @@ export const BADGES = [
 	{ id: 'revflash', tone: 'silly', mark: 'R*', name: 'Wrong Profile', hint: 'Get flashed by a speed camera in reverse gear', any: true },
 	{ id: 'airflash', tone: 'silly', mark: '↑*', name: 'In-Flight Photo', hint: 'Get flashed by a speed camera in mid-air', any: true },
 	{ id: 'fines', tone: 'silly', mark: '100', name: 'Lollipop Debt', hint: '100 lollipops in fines', any: true, secret: true },
+	{ id: 'needle', tone: 'speed', mark: '200', name: 'Eye of the Needle', hint: 'Over 200 mph (322 km/h) all the way through a squeeze of Jawbreaker Alley' },
+	{ id: 'lakes', tone: 'air', mark: '≈', name: 'Flying Fish', hint: 'Fly across both lakes of Soda Springs in one lap' },
 	{ id: 'falls', tone: 'silly', mark: '×10', name: 'Gravity Tester', hint: 'Fell off 10 times', any: true, secret: true },
 	{ id: 'nightbus', tone: 'silly', mark: 'N1', name: 'Night Bus', hint: 'Up Ice Peak by night in the Citrus Bus', any: true, secret: true },
 	{ id: 'slowphoto', tone: 'silly', mark: '<50', name: 'Say Cheese', hint: 'Speed camera photo at less than 50 km/h', any: true, secret: true },
@@ -93,7 +95,7 @@ export class Badges {
 	}
 
 	reset() { this.drift = this.gap = this.curb = this.offCurb = this.scrape = this.picked = 0; this.newLap(); }
-	newLap() { Object.assign( this, { touched: false, braked: false, forward: false, fell: false, round: null } ); }
+	newLap() { Object.assign( this, { touched: false, braked: false, forward: false, fell: false, round: null, flown: new Set(), over: null, tight: null } ); }
 
 	// Every physics step of a timed run, after style.step
 	step( car, input, style ) {
@@ -124,6 +126,17 @@ export class Badges {
 		// Reverse gear only: no throttle, no nitro, no rolling forwards
 		if ( input.z > 0 || car.boost || car.vx * Math.sin( car.yaw ) + car.vz * Math.cos( car.yaw ) > 1 ) this.forward = true;
 		if ( car.event === 'fall' ) { this.fell = true; this.count.falls ++; this.save(); if ( this.count.falls >= 10 ) this.win( 'falls' ); }
+
+		// Squeezes: the slowest moment between both ends counts, and only when driven through from the start
+		const tight = car.where.half < SQUEEZE / 2 + 0.1;
+		if ( tight && car.event !== 'respawn' ) this.tight = Math.min( this.tight ?? ( this.wide ? kmh : 0 ), kmh );
+		else { if ( this.tight >= 322 && ! car.event ) this.win( 'needle' ); this.tight = null; }
+		this.wide = ! tight && car.event !== 'respawn';
+
+		// Lakes: from one bank to the other without the pier
+		const lake = track.lakes?.find( ( w ) => s > w.s0 && s < w.s1 );
+		if ( lake ) { if ( this.over?.lake !== lake ) this.over = { lake, dry: true }; if ( car.grounded || car.sunk ) this.over.dry = false; }
+		else if ( this.over ) { if ( this.over.dry && s > this.over.lake.s1 ) { this.flown.add( this.over.lake ); if ( this.flown.size === track.lakes.length ) this.win( 'lakes' ); } this.over = null; }
 
 		if ( ! track.branches.length ) return;
 		const side = track.branches[ Math.round( s / FAR ) - 1 ];

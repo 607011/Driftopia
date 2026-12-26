@@ -7,6 +7,7 @@ import { Style } from './style.js';
 import { craves, drive, racingLine, weaves } from './driver.js';
 import { Loot, usePower } from './loot.js';
 import { Fight } from './fight.js';
+import { Arms, ARMS } from './arms.js';
 import { TRACKS, offset } from './track.js';
 import { TRAINED, nerves } from './trained.js';
 
@@ -23,6 +24,7 @@ export const LEVELS = [
 	{ name: 'Pepper X', courage: 45, line: 1, slide: 0.25, wait: 0, eager: true, fight: 1, trained: 0.5 },
 	{ name: 'Capsaicin', courage: 45, line: 1, slide: 0.25, wait: 0, eager: true, fight: 1, trained: 1 },
 ];
+const WEAPONS = { oil: 1, iskandy: 1 };
 export const LEVEL = 1;        // unless chosen otherwise
 const COUNTDOWN = 3;           // seconds
 const GRID = [ [ - 5, - 2.2 ], [ - 5, 2.2 ], [ - 9.5, - 2.2 ], [ - 9.5, 2.2 ] ];   // [ ahead of/behind the line, sideways ]
@@ -34,19 +36,20 @@ export function manner( track, vehicle, level ) {
 	const best = level.trained && TRAINED[ Object.keys( TRACKS ).find( ( id ) => TRACKS[ id ] === track.def ) ]?.[ vehicle ];
 	if ( ! best ) return level;
 	const how = nerves( best ), t = level.trained, mix = ( a, b ) => a + ( b - a ) * t;
-	return t === 1 ? how : { ...how, courage: mix( level.courage, how.courage ), look: mix( 0.45, how.look ), slide: mix( level.slide, how.slide ), reach: mix( 40, how.reach ), bold: mix( 0.035, how.bold ), brake: mix( 14, how.brake ), turn: mix( 2.5, how.turn ), save: how.save * t, cut: { pull: how.cut.pull * t, verge: how.cut.verge * t } };
+	return t === 1 ? how : { ...how, courage: mix( level.courage, how.courage ), look: mix( 0.45, how.look ), slide: mix( level.slide, how.slide ), reach: mix( 40, how.reach ), bold: mix( 0.035, how.bold ), brake: mix( 14, how.brake ), turn: mix( 2.5, how.turn ), save: how.save * t, scrub: how.scrub * t, rescue: how.rescue * t, cut: { pull: how.cut.pull * t, verge: how.cut.verge * t } };
 
 }
 
 export class Race {
 
 	// entries: [ { vehicle, human } ], level: index in LEVELS, fight: points for ramming.
-	// on( kind, racer, data ): 'count' | 'go' | 'lap' | 'finish' | 'bump' | 'style' | 'fight'
+	// on( kind, racer, data ): 'count' | 'go' | 'lap' | 'finish' | 'bump' | 'style' | 'fight' | 'arms'
 	constructor( track, entries, on = () => {}, level = LEVEL, fight = true ) {
 
 		this.track = track; this.on = on; this.level = LEVELS[ level ];
-		this.loot = new Loot( track );
 		this.fight = fight ? new Fight( ( kind, r, victim, gain ) => this.on( 'fight', r, { kind, victim, gain } ) ) : null;
+		this.loot = new Loot( track, fight );
+		this.arms = new Arms( track, ( kind, r, data ) => this.on( 'arms', r, { kind, data } ), ( ...hit ) => this.fight?.pay( ...hit ) );
 		this.goal = track.open ? track.finishS - track.startS : track.length * ( this.laps = track.def.laps || LAPS );
 		this.wait = COUNTDOWN; this.time = 0; this.finished = 0;
 		this.racers = entries.map( ( { vehicle, human }, i ) => {
@@ -58,7 +61,7 @@ export class Race {
 			if ( how.line ) racingLine( track, how.cut );   // work it out now, not at the first corner
 			const r = {
 				how, i, vehicle, human, car, springs: new Suspension( v.trailer ), input: { x: 0, z: 0, nitro: false },
-				progress: row, lap: 1, time: 0, done: false, place: 0, stuck: 0, fight: 0, hurt: null, ram: null, calm: 0,
+				progress: row, lap: 1, time: 0, done: false, place: 0, stuck: 0, fight: 0, hurt: null, ram: null, calm: 0, itch: 0, idle: 0, far: row,
 				courage: how.courage * ( trained ? 1 : 0.9 + Math.random() * 0.2 ), own: GRID[ i ][ 1 ] * ( trained ? 0.2 : 0.8 * ( 1 - 0.6 * this.level.line ) ), shift: 0,
 			};
 			this.choose( r );
@@ -91,6 +94,7 @@ export class Race {
 		this.time += STEP;
 		this.loot.tick( STEP );
 		for ( const r of this.racers ) this.move( r );
+		this.arms.step( STEP, this.racers );
 		for ( let a = 0; a < 4; a ++ ) for ( let b = a + 1; b < this.racers.length; b ++ ) this.bump( this.racers[ a ], this.racers[ b ] );
 
 	}
@@ -112,7 +116,7 @@ export class Race {
 		r.progress += d;
 		if ( r.done ) return;
 		this.loot.collect( car, r.style );
-		if ( ! r.human && craves( car ) ) usePower( car, r.style );
+		if ( ! r.human && ( car.stack.at( - 1 ) in WEAPONS ? this.shoots( r ) : craves( car ) ) ) usePower( car, r.style );
 		if ( r.progress > 0 ) r.style.step( car, r.progress, STEP );
 		if ( r.progress >= this.goal ) {
 
@@ -133,6 +137,22 @@ export class Race {
 
 	// Who has points to be proud of?
 	bully() { const r = this.racers.reduce( ( a, b ) => b.fight > a.fight ? b : a ); return r.fight ? r : null; }
+
+	// Computer driver: time for the weapon on top of the stack? The tame ones take a while to think of it.
+	// Oil goes in front of a pursuer, best where the road is narrow, a missile to someone ahead. Nobody
+	// sits on a weapon forever, it would block the stack
+	shoots( r ) {
+
+		const { fight = 0 } = this.level, { car } = r, narrow = car.where.half < 2.5;
+		r.itch += STEP;
+		if ( r.itch < 1 + ( 1 - fight ) * 5 || ! car.where.road || ! car.grounded ) return false;
+		const gaps = this.racers.filter( ( q ) => q !== r && ! q.done ).map( ( q ) => q.progress - r.progress );
+		const now = car.stack.at( - 1 ) === 'oil' ? gaps.some( ( d ) => d < - 4 && d > ( narrow ? - 60 : - 22 ) ) : gaps.some( ( d ) => d > 12 && d < ARMS.range / 2 );
+		if ( ! now && r.itch < 12 ) return false;
+		r.itch = 0;
+		return true;
+
+	}
 
 	// Is there an abyss beside this car?
 	drop( { where }, side ) {
@@ -188,11 +208,25 @@ export class Race {
 
 		}
 
+		// Around oil, for those who look where they are going and where there is room
+		if ( this.level.fight ) for ( const o of this.arms.slicks ) {
+
+			let gap = o.s - car.where.s;
+			if ( gap < 0 && ! this.track.open ) gap += this.track.length;
+			const aside = o.side - car.where.side, room = this.track.halfAt( o.s ) - 1;
+			if ( gap < 0 || gap > 28 || Math.abs( aside ) > 2.4 || room < 2.4 ) continue;
+			const to = [ - 1, 1 ].map( ( e ) => o.side + e * 2.6 ).filter( ( v ) => Math.abs( v ) < room ).sort( ( a, b ) => Math.abs( a - car.where.side ) - Math.abs( b - car.where.side ) )[ 0 ];
+			if ( to !== undefined ) aim = to - base;
+
+		}
+
 		const ram = this.ram( r );
 		if ( ram !== null ) aim = ram - base;
 		r.shift += ( aim - r.shift ) * ( ram === null ? 0.05 : 0.15 );
 		if ( car.speed < 1.5 && ! car.falling ) r.stuck += STEP; else r.stuck = 0;
-		if ( r.stuck > 2.5 && ! r.done ) { r.stuck = 0; r.style.lose(); car.placeAt( car.safeS ); car.event = 'respawn'; }
+		// Bouncing about in front of an obstacle counts as well
+		if ( ! r.done && ! car.falling && r.progress < r.far + 2 ) r.idle += STEP; else { r.idle = 0; r.far = r.progress; }
+		if ( ( r.stuck > 2.5 || r.idle > 5 ) && ! r.done ) { r.stuck = r.idle = 0; r.far = r.progress; r.style.lose(); car.placeAt( car.safeS ); car.event = 'respawn'; }
 		return drive( car, { ...r.how, courage, nitro: ! r.done && ( ! wait || lead < 60 ), own: r.own + r.shift } );
 
 	}

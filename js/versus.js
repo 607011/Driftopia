@@ -7,6 +7,7 @@ import { padButton, showKeys, usePad } from './pads.js';
 import { VEHICLES, buildCar, disposeCar } from './cars.js';
 import { buildWorld, Effects, C } from './world.js';
 import { Race, LEVELS, LEVEL } from './race.js';
+import { ArmsView } from './armsview.js';
 import { LootView, POWERS, showStack, usePower } from './loot.js';
 import { GateView } from './gates.js';
 import { Rumble } from './rumble.js';
@@ -237,7 +238,7 @@ export class Versus {
 		this.world = buildWorld( this.scene, this.track );
 		this.fx = new Effects( this.scene, this.track, 3 );
 		this.race = new Race( this.track, this.seats.map( ( s ) => ( { vehicle: s.vehicle, human: s.who !== null } ) ), ( kind, r, d ) => this.event( kind, r, d ), this.level, this.fight );
-		this.lootView = new LootView( this.scene, this.race.loot ); this.gateView = new GateView( this.scene, this.race.track );
+		this.lootView = new LootView( this.scene, this.race.loot ); this.armsView = new ArmsView( this.scene, this.race.arms, this.fx ); this.gateView = new GateView( this.scene, this.race.track );
 		for ( const r of this.race.racers ) {
 
 			r.model = buildCar( r.vehicle ); r.car.wet = host.isWet( this.trackId );
@@ -357,10 +358,34 @@ export class Versus {
 		else if ( kind === 'finish' ) { this.say( r, r.place === 1 ? 'You won!' : `${ [ '1st', '2nd', '3rd', '4th' ][ r.place - 1 ] } place`, 4 ); r.sound?.fanfare( 5 - r.place ); }
 		else if ( kind === 'bump' ) ( r.sound || r.rival )?.crash( Math.min( 0.7, d / 14 ), false );
 		else if ( kind === 'style' ) this.styled( r, d );
-		else if ( kind === 'fight' && d.kind !== 'ram' ) {
+		else if ( kind === 'arms' ) this.armed( r, d );
+		else if ( kind === 'fight' && ( d.kind === 'oil' || d.kind === 'missile' ) ) {
 
-			this.say( r, d.kind === 'fall' ? 'Bye-bye!' : 'Out of my way!' );
-			this.say( d.victim, `Shoved by ${ r.human ? 'Player ' + ( r.i + 1 ) : VEHICLES[ r.vehicle ].name }!` );
+			this.say( r, 'Gotcha!', 1.2 );
+			this.say( d.victim, `${ d.kind === 'oil' ? 'Oiled' : 'Blown up' } by ${ this.who( r ) }!` );
+
+		} else if ( kind === 'fight' && d.kind !== 'ram' ) {
+
+			this.say( r, d.kind === 'fall' ? d.victim.car.sunk ? 'Splash!' : 'Bye-bye!' : 'Out of my way!' );
+			this.say( d.victim, `Shoved by ${ this.who( r ) }!` );
+
+		}
+
+	}
+
+	who( r ) { return r.human ? 'Player ' + ( r.i + 1 ) : VEHICLES[ r.vehicle ].name; }
+
+	// Oil and missiles, see arms.js
+	armed( r, { kind, data } ) {
+
+		const voice = r.sound || r.rival;
+		if ( kind === 'oil' || kind === 'slip' ) voice?.splat();
+		else if ( kind === 'launch' ) { voice?.launch(); if ( data.target ) { data.target.sound?.alarm(); if ( data.target.human ) this.say( data.target, 'Incoming!', data.flight ); } }
+		else if ( kind === 'lock' ) { r.sound?.alarm( true ); if ( r.human ) this.say( r, 'Dodge it!', 1 ); }
+		else {
+
+			this.armsView.boom( data.aim, ! data.target );
+			for ( const q of this.race.racers ) q.sound?.boom( Math.max( 0.12, 1 - Math.hypot( q.car.x - data.aim.x, q.car.z - data.aim.z ) / 90 ) );
 
 		}
 
@@ -429,6 +454,7 @@ export class Versus {
 				if ( r.car.event === 'respawn' ) { this.jump( r ); if ( r.car.shortcut && r.human ) this.say( r, 'No shortcuts!' ); }
 				trails( r.car, r.model, fx, r.springs.trailer );
 				if ( r.human ) r.rumble.feel( r.car, r.model );
+				if ( r.car.splash ) ( r.sound || r.rival )?.splash( Math.min( 1, r.car.splash / 20 ) );
 				if ( r.car.landed ) r.sound?.thump( Math.min( 1, r.car.landed ) );
 
 			}
@@ -469,7 +495,7 @@ export class Versus {
 
 		this.listen( dt );
 		fx.update( dt );
-		this.lootView.update( dt ); this.gateView.update( dt, race.racers.map( ( r ) => r.car ) );
+		this.lootView.update( dt ); this.armsView.update( dt ); this.gateView.update( dt, race.racers.map( ( r ) => r.car ) );
 		world.update( dt, race.racers );
 		const all = race.racers.map( ( r ) => r.car );
 		this.night?.update( all, dt ); this.rain?.tick( all, dt );

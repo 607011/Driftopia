@@ -12,6 +12,8 @@ import { Sound, SOUND } from './sound.js';
 import { Chase, pose, trails } from './view.js';
 import { Album } from './album.js';
 import { Photo } from './photo.js';
+import { Arms } from './arms.js';
+import { ArmsView } from './armsview.js';
 import { Loot, LootView, LOOT, POWERS, showStack, usePower } from './loot.js';
 import { GateView } from './gates.js';
 import { Rumble } from './rumble.js';
@@ -34,7 +36,7 @@ const camera = new THREE.PerspectiveCamera( 60, 1, 0.1, 900 );
 const springs = new Suspension(), ghostTow = new Suspension(), rumble = new Rumble();
 const garage = buildGarage();
 let vehicleId, model, ghostCar;
-let trackId, track, car, scene, world, fx, night, rain, loot, lootView, gateView, wasAt = '';
+let trackId, track, car, scene, world, fx, night, rain, loot, lootView, arms, armsView, rider, gateView, wasAt = '';
 
 let rows = PIXEL_ROWS;
 function resize() {
@@ -72,7 +74,7 @@ function restart() {
 
 	car.placeAt( track.startS - 6 );
 	car.nitro = 1;
-	car.empty(); loot.reset();
+	car.empty(); loot.reset(); arms.reset(); delete rider.dizzy;
 	springs.reset();
 	resetTimer();
 	toastTimer = 0.01;
@@ -327,7 +329,7 @@ const style = new Style( ( kind, d ) => {
 		}
 
 	} else if ( kind === 'coin' ) sound?.coin( d.coins );
-	else if ( kind === 'used' ) { feed( `${ POWERS[ d.kind ] }!`, { nitro: 'Go, go, go!', rocket: `${ LOOT.rocketTime } s of thrust`, magnet: 'Coins come flying' }[ d.kind ] ); sound?.fanfare( 4 ); }
+	else if ( kind === 'used' ) { feed( `${ POWERS[ d.kind ] }!`, { nitro: 'Go, go, go!', rocket: `${ LOOT.rocketTime } s of thrust`, magnet: 'Coins come flying', oil: 'Do not go back there', iskandy: 'Nobody to aim at? Fireworks!' }[ d.kind ] ); sound?.fanfare( 4 ); }
 	else if ( kind === 'gate' ) {
 
 		if ( d.hit ) { feed( `Gate${ d.row > 1 ? ' ×' + d.row : '!' } +${ thousands( d.gain ) }`, d.combo > 1 ? `Combo ×${ d.combo }` : '', 1, 1 + Math.min( 10, d.row ) * 0.05 ); sound?.tick( d.row ); }
@@ -442,12 +444,22 @@ function load( id ) {
 	car.coast = coasting;
 	loadRecords();
 	store.set( 'track', id );
-	loot = new Loot( track ); lootView = new LootView( scene, loot ); gateView = new GateView( scene, track ); wasAt = '';
+	loot = new Loot( track ); lootView = new LootView( scene, loot ); arms = new Arms( track, armed ); rider = { i: 0, car, style, vehicle: vehicleId, progress: 0 }; armsView = new ArmsView( scene, arms, fx ); gateView = new GateView( scene, track ); wasAt = '';
 	resetTimer();
 	toast( track.name + ( night || rain ? '\n' + [ night && 'by night', rain && 'in the rain' ].filter( Boolean ).join( ', ' ) : '' ) );
 	chase.snap = true;
 	fitMap();
 	Object.assign( game, { car, track, id } );
+
+}
+
+// Oil and missiles, see arms.js
+function armed( kind, r, d ) {
+
+	if ( kind === 'launch' ) sound?.launch();
+	else if ( kind === 'boom' ) { armsView.boom( d.aim, ! d.target ); sound?.boom( 0.6 ); }
+	else sound?.splat();
+	if ( kind === 'slip' ) feed( 'Slipped on your own oil!', 'Serves you right', 1, 1, false, true );
 
 }
 
@@ -699,7 +711,7 @@ function draw( dt, t ) {
 	world.follow( at.x, at.y, at.z );
 	world.update( dt, [ { car, vehicle: vehicleId } ] );
 	fx.update( dt );
-	lootView.update( dt );
+	lootView.update( dt ); armsView.update( dt );
 	gateView.update( dt, [ car ], style.gateLog );
 	night?.update( [ car ], dt );
 	rain?.update( car, camera, dt );
@@ -715,6 +727,7 @@ function afterStep() {
 	if ( car.event === 'respawn' ) { chase.snap = true; springs.reset(); if ( car.shortcut ) toast( 'No shortcuts!' ); }
 	trails( car, model, fx, springs.trailer );
 	rumble.feel( car, model );
+	if ( car.splash ) sound?.splash( Math.min( 1, car.splash / 20 ) );
 	if ( car.landed ) { sound?.thump( Math.min( 1, car.landed ) ); }
 
 }
@@ -727,11 +740,15 @@ function fitted( tr, w, h, pad ) {
 	const xs = tr.samples.map( ( p ) => p.x ), zs = tr.samples.map( ( p ) => p.z );
 	const minX = Math.min( ...xs ), maxX = Math.max( ...xs ), minZ = Math.min( ...zs ), maxZ = Math.max( ...zs );
 	const k = Math.min( ( w - pad ) / ( maxX - minX ), ( h - pad ) / ( maxZ - minZ ) );
-	return { x: ( x ) => w / 2 - ( x - ( minX + maxX ) / 2 ) * k, y: ( z ) => h / 2 - ( z - ( minZ + maxZ ) / 2 ) * k };
+	return { k, x: ( x ) => w / 2 - ( x - ( minX + maxX ) / 2 ) * k, y: ( z ) => h / 2 - ( z - ( minZ + maxZ ) / 2 ) * k };
 
 }
 
 function drawTrack( g, tr, f, width ) {
+
+	g.strokeStyle = C.blue; g.lineCap = 'round';
+	for ( const { path } of tr.def.water || [] ) path.forEach( ( [ x, z, w ], i ) => { if ( ! i ) return; const [ a, b, v ] = path[ i - 1 ]; g.lineWidth = Math.max( 2, Math.min( w, v ) * f.k ); g.beginPath(); g.moveTo( f.x( a ), f.y( b ) ); g.lineTo( f.x( x ), f.y( z ) ); g.stroke(); } );
+	g.lineCap = 'butt';
 
 	for ( const [ w, color ] of [ [ width + 3, C.night ], [ width, C.white ] ] ) {
 
@@ -834,6 +851,7 @@ function tick( controls ) {
 	springs.step( car, STEP );
 	loot.tick( STEP );
 	if ( ! lap.done ) loot.collect( car, style );
+	arms.step( STEP, [ rider ] );
 	badges.ctx = { vehicle: vehicleId, custom: setup === 'eigen', track: trackId, night: !! night };
 	if ( lap.n && ! lap.done ) {
 

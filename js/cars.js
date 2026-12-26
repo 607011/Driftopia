@@ -134,11 +134,11 @@ export const VEHICLES = {
 		sound: { type: 'v8', idle: 850, redline: 7200, gears: [ 0.28, 0.48, 0.7, 0.94, 1.2, 1.5 ], tone: 1.35, pops: 2.4, level: 0.85 },
 	},
 	familie: {
-		name: "Blueberry S'Max", text: 'The family van, metallic blue, 136 horsepower of diesel. Takes its time getting there, then runs a stubborn 210. Seven seats, isofix, and a big tank of AdBlue that was never meant for this.', par: 1, wetPar: 1.14, boost: 'AdBlue',
+		name: "Blueberry S'Max", text: 'The family van, metallic blue, 136 horses that purr so softly you forget they drink diesel. Takes its time getting there, then runs a stubborn 210. Seven seats, isofix, and a big tank of AdBlue that was never meant for this.', par: 1, wetPar: 1.14, boost: 'AdBlue',
 		hull: { reach: 0.72, radius: 0.64, mass: 1.45 },
 		stats: [ 0.75, 0.28, 0.5, 0.72 ],
 		set: { topSpeed: 218, accel: 0.95, grip: 5, steer: 2.6, steerResponse: 4.6, brakeForce: 7, nitroTime: 5, nitroRefill: 20, nitroDrift: 6.5, nitroPush: 8.5, springRate: 1.7, springDamping: 0.26 },
-		sound: { type: 'diesel4', idle: 800, redline: 4500, gears: [ 0.17, 0.32, 0.5, 0.7, 0.9, 1.15 ], tone: 0.85, pops: 0, level: 0.8, knock: 4, revs: 5, shift: 0.3 },
+		sound: { type: 'four', idle: 750, redline: 4600, gears: [ 0.17, 0.32, 0.5, 0.7, 0.9, 1.15 ], tone: 0.8, pops: 0, level: 0.48, revs: 5, shift: 0.22 },
 	},
 	ram: {
 		name: 'Hellcandy Ram', text: 'A full-size pickup with 700 horses of supercharged V8. That scream is not the tyres, it is the blower. The bed is empty, nothing would stay in it anyway.', par: 0.94, wetPar: 1.12,
@@ -152,7 +152,7 @@ export const VEHICLES = {
 		hull: { reach: 0.8, radius: 0.66, mass: 1.55 },
 		stats: [ 0.72, 0.4, 0.42, 0.66 ],
 		set: { topSpeed: 208, accel: 1.2, grip: 4.4, steer: 2.6, steerResponse: 4.2, brakeForce: 6, nitroTime: 4, nitroRefill: 18, nitroDrift: 5.8, nitroPush: 9, springRate: 1.15, springDamping: 0.2 },
-		sound: { type: 'six', idle: 650, redline: 5400, gears: [ 0.32, 0.58, 0.9, 1.4 ], tone: 0.95, pops: 0.35, level: 0.8, shift: 0.24, revs: 6.5 },
+		sound: { type: 'six', idle: 650, redline: 5400, gears: [ 0.32, 0.58, 0.9, 1.4 ], tone: 0.95, pops: 0, level: 0.8, shift: 0.24, revs: 6.5, kickdown: true },
 	},
 };
 
@@ -1254,8 +1254,6 @@ const BODIES = {
 		lamp( 0.16, 0.012, 0, 1.105, - 1.255 );
 		plate( [ [ - 0.4, 0.27 ], [ - 0.33, 0.36 ], [ 0.33, 0.36 ], [ 0.4, 0.27 ] ], - 1.394, d );
 		const wiper = box( 0.24, 0.014, 0.014, 0.07, 0.875, - 1.3, d ); wiper.rotation.z = 0.12;
-		const sign = box( 0.13, 0.13, 0.012, - 0.22, 1, - 1.243, C.yellow ); sign.rotation.set( 0.42, 0, Math.PI / 4 );   // baby on board
-		ball( 0.026, - 0.22, 1, - 1.25, '#ff5fae' ).castShadow = false;
 		box( 1, 0.08, 2.3, 0, 0.25, 0, d );
 		axle( 0.84, 0.51, 0.25, 0.2, d, chrome, true );
 		axle( - 0.76, 0.51, 0.25, 0.2, d, chrome );

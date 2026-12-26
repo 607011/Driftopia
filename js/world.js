@@ -1,8 +1,9 @@
 // Everything visible: track, candy landscape, car, sugar dust.
 // All textures are painted in code as small pixel images.
 import * as THREE from 'three';
-import { offset, FAR, EDGE, ARCH } from './track.js';
+import { offset, FAR, EDGE, ARCH, SQUEEZE } from './track.js';
 import { buildSpice } from './spice.js';
+import { buildWater } from './water.js';
 
 export const C = {
 	sky: [ '#2fc4ff', '#5fd6ff', '#93e4ff', '#c8efff', '#ffe0f4', '#ffb8e4' ], fog: '#ffb8e4',
@@ -106,7 +107,7 @@ export function ribbon( track, from, to, inset, lift, vLen ) {
 
 		}
 
-		if ( i ) { const a = i * 2 - 2; idx.push( a, a + 1, a + 2, a + 1, a + 3, a + 2 ); }
+		if ( i && ! track.lakes.some( ( w ) => S[ i - 1 ].s > w.s0 - 0.01 && p.s < w.s1 + 0.01 ) ) { const a = i * 2 - 2; idx.push( a, a + 1, a + 2, a + 1, a + 3, a + 2 ); }
 
 	} );
 	const g = new THREE.BufferGeometry();
@@ -170,7 +171,7 @@ function wall( track, side ) {
 
 		if ( ! track.hasWall( p, side ) || ( track.open && i === S.length - 1 ) ) return;
 		const next = follower( track, i );
-		if ( ! next || ( p.gap && ! track.hasWall( next, side ) ) ) return;
+		if ( ! next || ( p.gap && ! track.hasWall( next, side ) ) || track.lakeAt( ( p.s + next.s ) / 2, side * p.h ) ) return;
 		const r = ring( p ), q = ring( next );
 		const c = Math.floor( p.s / 2 ) % 2 ? a : b;
 		for ( let k = 0; k < 3; k ++ ) {
@@ -226,7 +227,7 @@ function skirt( track, side, color = palette( track ).roadDark ) {
 
 		const [ x, z ] = offset( p, side * p.h );
 		pos.push( x, p.y, z, x, p.b - 0.8, z );
-		if ( i && S[ i - 1 ].sec === p.sec ) { const a = i * 2 - 2; idx.push( a, a + 1, a + 2, a + 1, a + 3, a + 2 ); }
+		if ( i && S[ i - 1 ].sec === p.sec && ! track.lakeAt( ( S[ i - 1 ].s + p.s ) / 2, 0 ) ) { const a = i * 2 - 2; idx.push( a, a + 1, a + 2, a + 1, a + 3, a + 2 ); }
 
 	} );
 	const g = new THREE.BufferGeometry();
@@ -830,9 +831,15 @@ export function buildWorld( scene, track ) {
 	} );
 	const [ gw, gd ] = follow ? [ box3.maxX - box3.minX + 1100, box3.maxZ - box3.minZ + 1100 ] : [ 900, 900 ];
 	sprinkles.repeat.set( gw / 11, gd / 11 );
-	const ground = add( new THREE.PlaneGeometry( gw, gd ), mat( { map: sprinkles } ), false );
-	ground.rotation.x = - Math.PI / 2;
-	ground.position.set( cx, hill ? - 0.45 : - 0.3, cz );
+	const land = mat( { map: sprinkles } );
+	if ( ! track.def.water ) {   // otherwise see buildWater
+
+		const ground = add( new THREE.PlaneGeometry( gw, gd ), land, false );
+		ground.rotation.x = - Math.PI / 2;
+		ground.position.set( cx, hill ? - 0.45 : - 0.3, cz );
+
+	}
+
 	if ( hill ) {
 
 		scene.add( buildMountain( track, rnd, box3 ) );
@@ -903,6 +910,8 @@ export function buildWorld( scene, track ) {
 	const running = [], still = matchMedia( '(prefers-reduced-motion: reduce)' ).matches;
 	const run = ( tex, axis, speed ) => { running.push( { tex, axis, speed, size: axis === 'x' ? tex.image.width : tex.image.height } ); return tex; };
 	let clock = 0;
+	const float = track.def.water ? buildWater( track, scene, { add, mat, pixels, run, rnd, C }, box3, land ) : null;
+	if ( track.water.length ) for ( const side of [ - 1, 1 ] ) scene.add( skirt( track, side ) );
 
 	// Finish line and ramp arrows lie just above the road
 	const check = pixels( 20, 4, ( px ) => { for ( let y = 0; y < 4; y ++ ) for ( let x = 0; x < 20; x ++ ) px( ( x + y ) % 2 ? C.white : C.night, x, y ); } );
@@ -1021,6 +1030,23 @@ export function buildWorld( scene, track ) {
 
 	}
 
+	// Squeezes: giant jawbreakers on both sides of where the road gets as narrow as one car
+	for ( const w of track.def.widths || [] ) if ( w.width === SQUEEZE ) for ( const end of [ - 1, 1 ] ) {
+
+		const s = track.onLeg( w ) + end * ( w.length / 2 - w.ease ), p = track.at( s ), size = 2.3;
+		const layers = pixels( 32, 16, ( px ) => { [ C.white, C.red, C.yellow, C.white, C.blue, C.lime, C.white, C.pink ].forEach( ( c, y ) => px( c, 0, y * 2, 32, 2 ) ); for ( let i = 0; i < 26; i ++ ) px( C.white, rnd() * 32 | 0, rnd() * 16 | 0, 1, 1 ); } );
+		for ( const side of [ - 1, 1 ] ) {
+
+			const [ x, z ] = offset( p, side * ( track.halfAt( s ) + size + 0.7 ) );
+			const m = new THREE.Mesh( new THREE.IcosahedronGeometry( size, 2 ), mat( { map: layers } ) );
+			m.position.set( x, p.y + 1.3, z ); m.rotation.set( side * 0.5, p.yaw, side * 0.4 );
+			m.castShadow = m.receiveShadow = true;
+			scene.add( m );
+
+		}
+
+	}
+
 	// Donut areas: a painted giant donut, plus two donuts to drive through
 	for ( const A of track.arenas ) {
 
@@ -1113,7 +1139,7 @@ export function buildWorld( scene, track ) {
 	const roomy = track.def.forest ? 0.6 : hill ? 3 : 0;
 	if ( track.def.pretzel ) { const [ x, z ] = track.def.pretzel; scene.add( buildPretzel( add, rnd, x, z ) ); spots.push( [ x, z, 14 ] ); }
 	if ( track.def.castle ) spots.push( [ ...track.def.castle, 34 ] );
-	const free = ( x, z, r ) => track.samples.every( ( p, i ) => i % 3 || ( p.x - x ) ** 2 + ( p.z - z ) ** 2 > ( p.h + r + roomy ) ** 2 ) && spots.every( ( q ) => ( q[ 0 ] - x ) ** 2 + ( q[ 1 ] - z ) ** 2 > ( q[ 2 ] + r ) ** 2 );
+	const free = ( x, z, r ) => track.inWater( x, z ) < - r - 2 && track.samples.every( ( p, i ) => i % 3 || ( p.x - x ) ** 2 + ( p.z - z ) ** 2 > ( p.h + r + roomy ) ** 2 ) && spots.every( ( q ) => ( q[ 0 ] - x ) ** 2 + ( q[ 1 ] - z ) ** 2 > ( q[ 2 ] + r ) ** 2 );
 	const yard = track.def.airfield?.fence;   // nothing grows within
 	const scatter = ( n, r, margin, parts, colors, scale, tilt = 0, zone = [ - 9, 999 ] ) => {
 
@@ -1257,6 +1283,7 @@ export function buildWorld( scene, track ) {
 		if ( still ) return;
 		clock += dt;
 		move?.( clock );
+		float?.( clock, cars );
 		for ( const { tex, axis, speed, size } of running ) tex.offset[ axis ] = Math.floor( clock * speed * size ) / size % 1;
 
 	}, follow( x, y, z ) {
@@ -1277,13 +1304,15 @@ export class Effects {
 	constructor( scene, track, many = 1 ) {
 
 		const { mark, dust } = palette( track );
+		this.wet = track.water.length > 0;
 		this.N = 140 * many; this.M = 700 * many; this.i = 0; this.j = 0;
 		this.dust = new THREE.InstancedMesh( new THREE.BoxGeometry( 1, 1, 1 ), mat( {} ), this.N );
 		this.marks = new THREE.InstancedMesh( new THREE.PlaneGeometry( 0.24, 1 ).rotateX( - Math.PI / 2 ), new THREE.MeshBasicMaterial( { color: mark, transparent: true, opacity: 0.55, depthWrite: false } ), this.M );
 		this.p = Array.from( { length: this.N }, () => ( { life: 0 } ) );
 		this.o = new THREE.Object3D();
 		this.o.scale.setScalar( 0 ); this.o.updateMatrix();
-		const c = dust.map( ( x ) => new THREE.Color( x ) );
+		const c = this.colors = dust.map( ( x ) => new THREE.Color( x ) );
+		this.water = [ '#1fb6ff', '#8fe2ff', '#e6faff' ].map( ( x ) => new THREE.Color( x ) );
 		for ( let i = 0; i < this.N; i ++ ) { this.dust.setMatrixAt( i, this.o.matrix ); this.dust.setColorAt( i, c[ i % 4 ] ); }
 		for ( let i = 0; i < this.M; i ++ ) this.marks.setMatrixAt( i, this.o.matrix );
 		this.dust.frustumCulled = this.marks.frustumCulled = false;
@@ -1291,9 +1320,11 @@ export class Effects {
 
 	}
 
-	puff( x, y, z, power ) {
+	// wet: drops instead of sugar dust
+	puff( x, y, z, power, wet = false ) {
 
-		const r = () => Math.random() - 0.5;
+		const r = () => Math.random() - 0.5, i = this.i % this.N;
+		if ( this.wet ) { this.dust.setColorAt( i, wet ? this.water[ i % 3 ] : this.colors[ i % 4 ] ); this.dust.instanceColor.needsUpdate = true; }
 		this.p[ this.i ++ % this.N ] = { x: x + r() * 0.3, y: y + 0.15, z: z + r() * 0.3, vx: r() * 2, vy: 0.8 + Math.random() * 1.6 * power, vz: r() * 2, life: 1, size: 0.16 + Math.random() * 0.26 * power };
 
 	}

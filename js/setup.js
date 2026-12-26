@@ -35,6 +35,9 @@ export const WET = { grip: 0.7, brakeForce: 0.6, steerResponse: 0.85 };
 // Snow: the same for tracks with snow
 export const SNOW = { grip: 0.78, brakeForce: 0.75, steerResponse: 0.95 };
 
+// Oil, or hit by a missile: for as long as the car spins (arms.js)
+export const OILY = { grip: 0.3, brakeForce: 0.15, steerResponse: 0.3 };
+
 const BASE = { ...TUNING };
 
 export const PRESETS = {

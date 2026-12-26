@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { STEP } from './car.js';
 import { SPICE, burrow, ducking } from './spice.js';
+import { WATER } from './track.js';
 
 const up = new THREE.Vector3(), fwd = new THREE.Vector3(), right = new THREE.Vector3(), m4 = new THREE.Matrix4(), quat = new THREE.Quaternion();
 const wrap = ( a ) => Math.atan2( Math.sin( a ), Math.cos( a ) );
@@ -153,6 +154,11 @@ export function trails( car, model, fx, trailer ) {
 		if ( car.landed ) for ( let i = 0; i < 10; i ++ ) fx.puff( x, g.y, z, 1 );
 
 	}
+
+	// Water: a bow wave in the river, a fountain on the way in
+	if ( car.wade ) for ( let i = 0; i < car.speed / 6; i ++ ) fx.puff( car.x + ( Math.random() - 0.5 ) * 1.6 + sin * 0.6, car.where.y + car.wade, car.z + ( Math.random() - 0.5 ) * 1.6 + cos * 0.6, 1.2, true );
+	if ( car.splash ) for ( let i = 0; i < 34; i ++ ) fx.puff( car.x + ( Math.random() - 0.5 ) * 2, WATER.level, car.z + ( Math.random() - 0.5 ) * 2, 1 + car.splash / 12 * Math.random(), true );
+	if ( car.sunk && Math.random() < 0.3 ) fx.puff( car.x, WATER.level, car.z, 0.4, true );   // blub
 
 	// The trailer leaves marks of its own when it swings out
 	if ( trailer?.at && car.grounded && car.where.road ) for ( const link of trailer.links() ) if ( Math.abs( link.slide ) > 2.5 ) for ( const side of [ - 1, 1 ] ) {

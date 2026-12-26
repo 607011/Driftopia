@@ -288,11 +288,12 @@ export class Style {
 		const ratio = car.speed * KMH / car.tuning.topSpeed, fresh = progress > this.best;
 		if ( car.event ) this.lastYaw = null;
 		this.sliding = false;
-		if ( car.event === 'fall' ) { this.lose(); if ( this.pushed ) this.pay( 'Shoved over the edge!', 0 ); else this.pay( 'You fell off!', this.points * STYLE.fallCost, 'Recovery costs' ); return; }   // pushed: by a rival, see fight.js
+		if ( car.event === 'fall' ) { this.lose(); if ( this.pushed ) this.pay( car.sunk ? 'Pushed into the lake!' : 'Shoved over the edge!', 0 ); else if ( car.sunk ) this.pay( 'Splash!', this.points * STYLE.fallCost, 'Towing costs' ); else this.pay( 'You fell off!', this.points * STYLE.fallCost, 'Recovery costs' ); return; }   // pushed: by a rival, see fight.js
 		if ( car.event === 'respawn' ) { this.lose(); return; }
 		const scraping = this.contact( car, dt );
-		this.donut( car, dt, scraping );
+		if ( ! car.twirl ) this.donut( car, dt, scraping );
 		this.slalom( car );
+		if ( car.twirl ) { this.lastYaw = null; return; }   // spun by oil or a missile: no feat of the driver
 		this.limbo( car, scraping );
 
 		// Jump: only counts after a clean landing on the road

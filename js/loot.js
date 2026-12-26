@@ -16,7 +16,8 @@ export const LOOT = {
 	stack: 5,          // power-ups that fit into the car, any more stay on the road
 };
 
-export const POWERS = { nitro: 'Full Tank', rocket: 'Rocket', magnet: 'Coin Magnet' };
+export const POWERS = { nitro: 'Full Tank', rocket: 'Rocket', magnet: 'Coin Magnet', oil: 'Oil Slick', iskandy: 'Iskandy Missile' };
+const PEACE = { oil: 'nitro', iskandy: 'rocket' };   // instead of weapons in races without fighting
 
 // Rows from the track data become single items with a position
 export function placeLoot( track ) {
@@ -29,7 +30,7 @@ export function placeLoot( track ) {
 
 			const s = mid + ( i - ( n - 1 ) / 2 ) * ( l.spacing || 5 ), p = track.at( s );
 			const [ x, z ] = offset( p, ( l.side || 0 ) + Math.sin( i / Math.max( 1, n - 1 ) * Math.PI * 2 ) * ( l.swing || 0 ) );
-			return { kind: l.kind, s, x, y: p.y + 0.95, z, gone: 0 };
+			return { kind: l.kind, s, x, y: p.y + 0.95 + ( l.lift || 0 ), z, gone: 0 };
 
 		} );
 
@@ -39,7 +40,7 @@ export function placeLoot( track ) {
 
 export class Loot {
 
-	constructor( track ) { this.items = placeLoot( track ); }
+	constructor( track, fight = true ) { this.items = placeLoot( track ); if ( ! fight ) for ( const q of this.items ) q.kind = PEACE[ q.kind ] || q.kind; }
 	reset() { for ( const q of this.items ) q.gone = 0; }
 	tick( dt ) { for ( const q of this.items ) if ( q.gone > 0 ) q.gone -= dt; }
 
@@ -71,7 +72,8 @@ export function usePower( car, style ) {
 	const kind = car.stack.pop();
 	if ( kind === 'nitro' ) car.nitro = 1;
 	else if ( kind === 'magnet' ) car.magnet += LOOT.magnetTime;
-	else car.rocket += LOOT.rocketTime;
+	else if ( kind === 'rocket' ) car.rocket += LOOT.rocketTime;
+	else car.fired = kind;   // Arms takes over
 	style.on( 'used', { kind } );
 	return kind;
 
@@ -129,7 +131,7 @@ export class LootView {
 
 }
 
-function model( kind ) {
+export function model( kind ) {
 
 	const g = new THREE.Group(), put = ( geo, color, x = 0, y = 0, z = 0 ) => {
 
@@ -149,6 +151,20 @@ function model( kind ) {
 		put( new THREE.CylinderGeometry( 0.42, 0.42, 1.2, 9 ), '#fff6fb' ); put( new THREE.ConeGeometry( 0.44, 0.7, 9 ), '#ff2f4e', 0, 0.95 );
 		for ( const a of [ 0, 1, 2 ] ) { const f = put( new THREE.BoxGeometry( 0.12, 0.6, 0.5 ), '#ff2f4e', Math.sin( a * 2.094 ) * 0.55, - 0.45, Math.cos( a * 2.094 ) * 0.55 ); f.rotation.y = a * 2.094; }
 		put( new THREE.ConeGeometry( 0.3, 0.7, 7 ).rotateX( Math.PI ), '#ff8a1f', 0, - 0.95 );
+
+	} else if ( kind === 'oil' ) {
+
+		put( new THREE.CylinderGeometry( 0.55, 0.55, 1.3, 10 ), '#3a2a5c' );
+		for ( const y of [ - 0.62, 0, 0.62 ] ) put( new THREE.CylinderGeometry( 0.6, 0.6, 0.12, 10 ), '#ffe135', 0, y );
+		put( new THREE.IcosahedronGeometry( 0.26, 0 ), '#17101f', 0, 0.98 ); put( new THREE.ConeGeometry( 0.2, 0.4, 6 ), '#17101f', 0, 1.24 );
+
+	} else if ( kind === 'iskandy' ) {
+
+		// A candy cane with a warhead
+		for ( let i = 0; i < 5; i ++ ) put( new THREE.CylinderGeometry( 0.3, 0.3, 0.32, 9 ), i % 2 ? '#fff6fb' : '#ff3fa4', 0, - 0.65 + i * 0.32 );
+		put( new THREE.ConeGeometry( 0.31, 0.95, 9 ), '#a8f03a', 0, 1.26 );
+		for ( let a = 0; a < 4; a ++ ) { const f = put( new THREE.BoxGeometry( 0.08, 0.45, 0.4 ), '#a8f03a', Math.sin( a * Math.PI / 2 ) * 0.42, - 0.62, Math.cos( a * Math.PI / 2 ) * 0.42 ); f.rotation.y = a * Math.PI / 2; }
+		put( new THREE.ConeGeometry( 0.22, 0.6, 7 ).rotateX( Math.PI ), '#ff8a1f', 0, - 1.1 );
 
 	} else {
 

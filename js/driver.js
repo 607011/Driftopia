@@ -1,6 +1,6 @@
 // Computer driver: stays in lane, brakes before corners, fires nitro on clear stretches.
 // Drives as an opponent in multiplayer and as the test driver in tests/.
-import { FAR } from './track.js';
+import { FAR, WATER } from './track.js';
 
 const wrap = ( a ) => Math.atan2( Math.sin( a ), Math.cos( a ) );
 const clamp = ( v ) => Math.max( - 1, Math.min( 1, v ) );
@@ -22,6 +22,26 @@ export function lane( track, s ) {
 	if ( da < 30 && db < 30 ) return a.pass + ( b.pass - a.pass ) * Math.min( 1, Math.max( 0, ( da - 3 ) / ( b.s - a.s - 6 ) ) );
 	if ( db < 22 ) return b.pass * Math.min( 1, ( 22 - db ) / 16 );
 	return da < 14 ? a.pass * ( 1 - da / 14 ) : 0;
+
+}
+
+// Lakes: fly across or take the pier? Settled shortly before the ramp, by how far it would get with this
+// speed. Returns the place to aim for and whether nitro is needed, or nothing where there is no lake
+function ferry( car, s, S, nitro ) {
+
+	const { track, tuning: T } = car, w = track.lakes?.find( ( l ) => s > l.s0 - 70 && s < l.s1 + 4 );
+	if ( ! w ) return car.leap = null;
+	const f = w.jump, far = ( v ) => {
+
+		const g = 9.81 * T.gravity + T.downforce * 0.25 * Math.min( 2.5, ( v / 20 ) ** 2 ), up = v * 1.6 * f.height / ( f.s1 - f.s0 );
+		return v * ( up + Math.sqrt( up * up + 2 * g * f.height ) ) / g;
+
+	};
+
+	const need = w.s1 - w.s0 + 2.5, tank = nitro && T.nitroTime && car.nitro > 0.25;
+	const fast = car.nitro > 0.55 || car.rocket > 2.5 ? car.speed : Math.min( car.speed, T.topSpeed / 9 );   // no more than what will last
+	if ( ! f ) car.leap = false; else if ( s < w.s0 - 38 || car.leap === null ) car.leap = s < w.s0 - 20 && far( fast * 0.87 + ( tank ? 3.5 : 0 ) ) > need;   // the ramp costs some speed
+	return { side: car.leap ? - w.pier * WATER.pier / 2 : w.pier * ( track.halfAt( S ) - WATER.pier / 2 ), nitro: car.leap && far( car.speed ) < need + 3 };
 
 }
 
@@ -74,7 +94,7 @@ export function racingLine( track, cut = null ) {
 			const s = base + i * gap;
 			if ( ! loop && ( i < 3 || i > n - 4 ) ) return 0;
 			if ( track.noses.some( ( q ) => Math.hypot( q.x - p.x, q.z - p.z ) < 40 && Math.abs( q.y - p.y ) < 5 ) ) return 0;
-			if ( track.blocks.some( ( b ) => Math.abs( b.s - s ) < 30 ) || track.arenas.some( ( A ) => Math.abs( A.s - s ) < A.rock + 26 ) ) return 0;
+			if ( track.lakes?.some( ( w ) => s > w.s0 - 45 && s < w.s1 + 10 ) || track.blocks.some( ( b ) => Math.abs( b.s - s ) < 30 ) || track.arenas.some( ( A ) => Math.abs( A.s - s ) < A.rock + 26 ) ) return 0;
 			let half = 99;   // narrowest spot nearby
 			for ( const d of [ - gap, 0, gap ] ) half = Math.min( half, track.halfAt( loop ? ( s + d + len ) % len : Math.max( base, Math.min( base + len - 0.1, s + d ) ) ) );
 			return Math.max( 0, Math.min( 9, half - 2 ) );
@@ -134,11 +154,11 @@ function wanted( { track, where: { s }, route } ) {
 }
 
 // Is this the moment for the power-up on top of the stack? Nitro once the tank runs low, a rocket
-// where the road is straight, the magnet at once
+// where the road is straight, the magnet at once. Weapons are up to Race.shoots, on its own a car just gets rid of them
 export function craves( { track, stack, nitro, route, grounded, skid, where: { s } } ) {
 
 	const kind = stack.at( - 1 );
-	if ( kind !== 'rocket' ) return kind === 'magnet' || ( kind === 'nitro' && nitro < 0.25 );
+	if ( kind !== 'rocket' ) return [ 'magnet', 'oil', 'iskandy' ].includes( kind ) || ( kind === 'nitro' && nitro < 0.25 );
 	if ( ! grounded || Math.abs( skid ) > 0.2 ) return false;
 	for ( let d = 0; d < 60; d += 5 ) if ( Math.abs( track.at( track.ahead( s, d, route ) ).k ) > 0.015 ) return false;
 	return true;
@@ -150,17 +170,22 @@ export function craves( { track, stack, nitro, route, grounded, skid, where: { s
 // line: how closely it follows the racing line, 0 to 1. slide: how well it catches the tail,
 // 0 to 1. eager: fires nitro even where the road is not quite straight: clear for reach metres, no bend
 // tighter than bold. brake: how late it brakes. look: how far it looks ahead, in s. cut: see racingLine.
-// turn: how hard it steers. save: how full the tank has to be before it fires.
-export function drive( car, { courage = 10, nitro = true, own = 0, line = 0, slide = 0, eager = false, brake = 14, look = 0.45, reach = 40, bold = 0.035, cut = null, turn = 2.5, save = 0 } = {} ) {
+// turn: how hard it steers. save: how full the tank has to be before it fires. scrub: goes into bends too fast
+// and lets the drift do the braking, the more, the smaller the angle that is enough for it. rescue: catches
+// understeer with nitro, the more, the sooner. Both from 0 (never) to 1
+export function drive( car, { courage = 10, nitro = true, own = 0, line = 0, slide = 0, eager = false, brake = 14, look = 0.45, reach = 40, bold = 0.035, cut = null, turn = 2.5, save = 0, scrub = 0, rescue = 0 } = {} ) {
 
 	const track = car.track, s = wanted( car ), on = ( d ) => track.ahead( s, d, car.route ), S = on( 3 + car.speed * look ), p = track.at( S );
 	const G = weaves( track, S ), w = ( d ) => weave( track, s + d ), best = line && ! G ? racingLine( track, cut ) : null;
 	// Curvature ahead; with gates it includes the weaving
 	const curve = ( d ) => best ? Math.abs( track.at( on( d ) ).k * ( 1 - line ) + best.bend( on( d ) ) * line ) : Math.abs( track.at( on( d ) ).k - ( G ? ( w( d + 6 ) - 2 * w( d ) + w( d - 6 ) ) / 36 : 0 ) );
 	const bend = ( a, b ) => { let k = 0; for ( let d = a; d < b; d += 2 ) k = Math.max( k, curve( d ) ); return k; };
-	const room = Math.max( 0, track.halfAt( S ) - 1.4 ), mine = own + ( best ? best.side( S ) * line : 0 );
-	const o = G ? weave( track, S ) + own * 0.4 : lane( track, S ) || Math.max( best && cut ? Math.min( - room, best.lo( S ) ) : - room, Math.min( best && cut ? Math.max( room, best.hi( S ) ) : room, mine + shy( track, p ) ) );
-	const e = wrap( Math.atan2( p.x - Math.cos( p.yaw ) * o - car.x, p.z + Math.sin( p.yaw ) * o - car.z ) - car.yaw + ( car.grounded ? car.slip * slide : 0 ) );
+	const close = track.halfAt( on( 3 ) ), room = Math.max( 0, Math.min( track.halfAt( S ), close < 3 ? close : 99 ) - 1.4 ), mine = own + ( best ? best.side( S ) * line : 0 );
+	const boat = ferry( car, s, S, nitro );
+	const o = boat ? boat.side : G ? weave( track, S ) + own * 0.4 : lane( track, S ) || Math.max( best && cut ? Math.min( - room, best.lo( S ) ) : - room, Math.min( best && cut ? Math.max( room, best.hi( S ) ) : room, mine + shy( track, p ) ) );
+	const to = Math.atan2( p.x - Math.cos( p.yaw ) * o - car.x, p.z + Math.sin( p.yaw ) * o - car.z ) - car.yaw, e = wrap( to + ( car.grounded ? car.slip * slide : 0 ) );
+	// Sliding wide with the nose already pointing inwards: now the engine pulls it round the bend
+	const wide = wrap( to + car.slip ), pulls = car.grounded && car.slip * wide > 0;
 	const near = bend( 0, 18 );
 	let v = near ? Math.sqrt( courage / near ) + 1 : 99;
 	for ( let d = 18; d < 70; d += 3 ) { const k = curve( d ); if ( k > 0.02 ) v = Math.min( v, Math.sqrt( ( Math.sqrt( courage / k ) + 1 ) ** 2 + brake * ( d - 14 ) ) ); }
@@ -169,6 +194,7 @@ export function drive( car, { courage = 10, nitro = true, own = 0, line = 0, sli
 	const calm = Math.abs( e ) < 0.15 && ! track.features.some( ( f ) => s > f.s0 - 45 && s < f.s1 + 5 );
 	const [ far, limit ] = eager && calm ? [ reach, bold ] : [ 70, 0.02 ];
 	const clear = nitro && bend( 0, far ) < limit && ! track.blocks.some( ( b ) => b.s > s && b.s - s < 70 );
-	return { x: clamp( - e * turn ), z: car.speed > v ? ( car.speed > v + 2 ? - 1 : 0 ) : 1, nitro: clear && ( car.boost || car.nitro > save ) };
+	const slides = scrub && pulls && Math.abs( car.slip ) > 1 - scrub * 0.9, caught = nitro && rescue && pulls && Math.abs( car.slip ) > 0.12 && Math.abs( wide ) > ( 1 - rescue ) * 0.6;
+	return { x: clamp( - e * turn ), z: car.speed > v && ! slides && ! caught ? ( car.speed > v + 2 ? - 1 : 0 ) : 1, nitro: boat ? nitro && ( boat.nitro || ( car.leap && clear ) ) : ( clear || caught ) && ( car.boost || car.nitro > save ) };
 
 }
