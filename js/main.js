@@ -5,6 +5,7 @@ import { TUNING, PRESETS, SLIDERS, setupValues, Suspension } from './setup.js';
 import { buildWorld, Effects, C } from './world.js';
 import { VEHICLES, buildCar, buildGhost, disposeCar } from './cars.js';
 import { Style, STYLE } from './style.js';
+import { Shift, STUNT } from './stunt.js';
 import { buildGarage } from './garage.js';
 import { Input } from './input.js';
 import { Wheel } from './wheel.js';
@@ -26,7 +27,7 @@ import { Rain, RAIN } from './rain.js';
 // The signs in the world are painted once, so the font has to be there first. Starts without it after a second.
 await Promise.race( [ Promise.allSettled( [ 500, 700 ].map( ( w ) => document.fonts.load( `${ w } 18px "Pixelify Sans"` ) ) ), new Promise( ( r ) => setTimeout( r, 1000 ) ) ] );
 
-const PIXEL_ROWS = 400;   // picture height in coarse pixels; smaller = coarser
+const PIXEL_ROWS = 1000;   // picture height in coarse pixels; smaller = coarser
 const $ = ( id ) => document.getElementById( id );
 
 const renderer = new THREE.WebGLRenderer( { antialias: false, canvas: $( 'view' ) } );
@@ -61,6 +62,7 @@ const store = {
 const album = new Album( store );
 const badges = new Badges( store, ( b ) => badgeCase.announce( b ) ), badgeCase = new BadgeCase( badges, Object.fromEntries( Object.entries( VEHICLES ).map( ( [ id, v ] ) => [ id, v.name ] ) ) );
 const lap = {};
+let shift = null;   // the clock of the Gymkhana, see stunt.js
 let best = Infinity, bestSplits = [];
 const fmt = ( t ) => t === null || ! isFinite( t ) ? '–:––.––' : `${ Math.floor( t / 60 ) }:${ ( t % 60 ).toFixed( 2 ).padStart( 5, '0' ) }`;
 const diff = ( d ) => `${ d < 0 ? '–' : '+' }${ Math.abs( d ).toFixed( 2 ) }`;
@@ -68,11 +70,11 @@ const diff = ( d ) => `${ d < 0 ? '–' : '+' }${ Math.abs( d ).toFixed( 2 ) }`;
 let toastTimer = 0;
 function toast( text, time = 1.6 ) { $( 'toast' ).textContent = text; $( 'toast' ).classList.add( 'on' ); toastTimer = time; }
 
-function resetTimer() { Object.assign( lap, { progress: - 6, n: 0, t: 0, last: null, splits: [], done: false, mixed: false } ); tape = []; style.reset(); badges.reset(); hidePhoto(); feedTimer = 0.01; }
+function resetTimer() { Object.assign( lap, { progress: - 6, n: 0, t: 0, last: null, splits: [], done: false, mixed: false } ); tape = []; shift = track.stunt ? new Shift( track ) : null; style.reset(); badges.reset(); hidePhoto(); feedTimer = 0.01; }
 
 function restart() {
 
-	car.placeAt( track.startS - 6 );
+	car.begin();
 	car.nitro = 1;
 	car.empty(); loot.reset(); arms.reset(); delete rider.dizzy;
 	springs.reset();
@@ -109,9 +111,32 @@ function finish() {
 
 }
 
+// Gymkhana: what counts is points, and being back in the garage in time
+function stunts() {
+
+	const now = shift.step( car, STEP );
+	lap.t = track.stunt.time - shift.left;
+	if ( now === 'go' ) { lap.n = 1; lap.mixed = false; style.newLap(); badges.newLap(); car.empty(); toast( 'Show them!' ); }
+	else if ( now === 'warn' ) { toast( `${ STUNT.warn } seconds left\nBack to the garage!`, 2.6 ); sound?.fanfare( 2 ); }
+	else if ( now ) {
+
+		lap.done = true;
+		style.endDonuts();
+		const home = now === 'home', again = `Again: Enter or ${ padButton( 9 ) }`;
+		if ( ! home ) { sound?.crash( 0.5, false ); toast( `Too late, the garage is shut!\n${ thousands( style.points ) } points gone\n${ again }`, 1e9 ); return; }
+		if ( lap.mixed ) { toast( `${ thousands( style.points ) } points\nNot counted: setup changed\n${ again }`, 1e9 ); return; }
+		const points = savePoints(), medal = setup === 'original' && medalFor( style.points );
+		if ( points ) sound?.fanfare( 6 );
+		toast( [ 'Home in time!', points || 'Not a single point?', medal && `${ medal } medal!`, again ].filter( Boolean ).join( '\n' ), 1e9 );
+
+	} else if ( shift.running && shift.left <= 10 && Math.ceil( shift.left ) !== Math.ceil( shift.left + STEP ) ) sound?.tick( 11 - Math.ceil( shift.left ) );
+
+}
+
 function timing( from, to ) {
 
 	if ( lap.done ) return;
+	if ( shift ) { stunts(); return; }
 	let d = to - from;
 	if ( ! track.open && d > track.length / 2 ) d -= track.length;
 	if ( ! track.open && d < - track.length / 2 ) d += track.length;
@@ -148,7 +173,7 @@ let ghost = null, tape = [], ghostOn = store.get( 'ghost' ) !== '0', ghostAt = n
 
 function record() {
 
-	if ( ! lap.n || lap.done ) return;
+	if ( ! lap.n || lap.done || shift ) return;
 	const i = Math.round( lap.t / STEP );
 	if ( i % EVERY === 0 ) tape.push( Math.round( car.x * 100 ), Math.round( car.y * 100 ), Math.round( car.z * 100 ), Math.round( car.yaw * 100 ) );
 
@@ -211,7 +236,9 @@ const setupKey = () => vehicleId === 'buggy' ? 'setup' : 'setup.' + vehicleId;
 
 const MEDALS = [ 'Gold', 'Silver', 'Bronze' ];
 const medalTimes = ( id ) => TRACKS[ id ].medals.map( ( m ) => Math.round( m * VEHICLES[ vehicleId ].par * ( isWet( id ) && TRACKS[ id ].rain !== 'on' ? VEHICLES[ vehicleId ].wetPar : 1 ) * 2 ) / 2 );
-const medalFor = ( time, id = trackId ) => MEDALS[ medalTimes( id ).findIndex( ( m ) => time <= m ) ];
+// Gymkhana: points instead of times, the slower the vehicle the fewer
+const medalPoints = ( id ) => TRACKS[ id ].medals.map( ( m ) => Math.round( m / VEHICLES[ vehicleId ].par / 500 ) * 500 );
+const medalFor = ( v, id = trackId ) => MEDALS[ TRACKS[ id ].stunt ? medalPoints( id ).findIndex( ( m ) => v >= m ) : medalTimes( id ).findIndex( ( m ) => v <= m ) ];
 
 function loadRecords() {
 
@@ -309,8 +336,8 @@ const style = new Style( ( kind, d ) => {
 	badges.event( kind, d );
 	if ( kind === 'award' ) {
 
-		feed( `${ d.name } +${ thousands( d.gain ) }`, [ d.detail, d.combo > 1 && `Combo ×${ d.combo }`, TUNING.nitroTime && `+${ Math.round( d.nitro * 100 ) }% ${ VEHICLES[ vehicleId ].boost || 'Nitro' }` ].filter( Boolean ).join( '   ' ), 1.7, 1, d.name.startsWith( 'Nitro ' ) );
-		sound?.chime( d.combo );
+		feed( `${ d.name } +${ thousands( d.gain ) }`, [ d.detail, d.combo > 1 && `Combo ×${ d.combo }`, TUNING.nitroTime && `+${ Math.round( d.nitro * 100 ) }% ${ VEHICLES[ vehicleId ].boost || 'Nitro' }` ].filter( Boolean ).join( '   ' ), d.big ? 2.6 : 1.7, d.big ? 1.6 : 1, d.big || d.name.startsWith( 'Nitro ' ) );
+		if ( d.big ) sound?.fanfare( 8 ); else sound?.chime( d.combo );
 
 	} else if ( kind === 'drift' ) { if ( feedTimer < 0.9 ) feed( `${ d.boost ? 'Nitro Drift' : 'Drift' } +${ thousands( d.gain ) }`, `${ decimal( d.time ) } s, ${ Math.round( d.deg ) }°${ d.factor >= 1.05 ? `, angle ×${ decimal( d.factor ) }` : '' }`, 0.45, Math.min( 1.6, 1 + d.time * 0.1 ), d.boost ); }
 	else if ( kind === 'driftSecond' ) sound?.tick( d.second );
@@ -328,7 +355,8 @@ const style = new Style( ( kind, d ) => {
 
 		}
 
-	} else if ( kind === 'coin' ) sound?.coin( d.coins );
+	} else if ( kind === 'gatecrash' ) { if ( d.torn ) sound?.boom( 0.7 ); sound?.crash( d.torn ? 1 : 0.4, true ); }
+	else if ( kind === 'coin' ) sound?.coin( d.coins );
 	else if ( kind === 'used' ) { feed( `${ POWERS[ d.kind ] }!`, { nitro: 'Go, go, go!', rocket: `${ LOOT.rocketTime } s of thrust`, magnet: 'Coins come flying', oil: 'Do not go back there', iskandy: 'Nobody to aim at? Fireworks!' }[ d.kind ] ); sound?.fanfare( 4 ); }
 	else if ( kind === 'gate' ) {
 
@@ -431,7 +459,8 @@ function load( id ) {
 	if ( scene ) disposeScene( scene );
 	trackId = id;
 	track = built[ id ];
-	car = new Car( track );
+	car = new Car( track, TUNING, VEHICLES[ vehicleId ].hull );
+	car.begin();
 	springs.reset();
 	scene = new THREE.Scene();
 	world = buildWorld( scene, track );
@@ -503,6 +532,18 @@ function showTracks() {
 		const f = fitted( tr, cv.width, cv.height, 16 );
 		g.clearRect( 0, 0, cv.width, cv.height );
 		drawTrack( g, tr, f, 5 );
+		if ( tr.stunt ) {
+
+			const top = pts ? medalPoints( id ).findLastIndex( ( m ) => pts < m ) : 2;
+			drawStunt( g, tr, f );
+			q( '.facts' ).textContent = `Free roaming, ${ fmt( tr.stunt.time ).slice( 0, 4 ) } min on the clock`;
+			q( '.rec' ).textContent = pts ? `Points record ${ thousands( pts ) }${ setup === 'original' && medalFor( pts, id ) ? ', ' + medalFor( pts, id ) : '' }` : 'No points record yet';
+			q( '.rec' ).dataset.medal = pts && setup === 'original' ? medalFor( pts, id ) || '' : '';
+			q( '.pts' ).textContent = '';
+			q( '.aim' ).textContent = setup !== 'original' ? 'Medals require the Stock setup' : top < 0 ? 'All gold!' : `${ MEDALS[ top ] } from ${ thousands( medalPoints( id )[ top ] ) }`;
+
+		}
+
 		if ( id === menu.pick ) b.scrollIntoView( { block: 'nearest' } );
 
 	}
@@ -721,13 +762,16 @@ function draw( dt, t ) {
 
 }
 
+let wasCarton = 0;
 function afterStep() {
 
 	if ( car.event === 'fall' && ! ( lap.n && ! lap.done ) ) toast( 'You fell off!' );
-	if ( car.event === 'respawn' ) { chase.snap = true; springs.reset(); if ( car.shortcut ) toast( 'No shortcuts!' ); }
+	if ( car.event === 'respawn' ) { chase.snap = true; springs.reset(); }
 	trails( car, model, fx, springs.trailer );
 	rumble.feel( car, model );
 	if ( car.splash ) sound?.splash( Math.min( 1, car.splash / 20 ) );
+	if ( car.touching.carton && ! wasCarton ) sound?.thump( Math.min( 0.5, car.speed / 30 ) );
+	wasCarton = car.touching.carton;
 	if ( car.landed ) { sound?.thump( Math.min( 1, car.landed ) ); }
 
 }
@@ -738,6 +782,7 @@ const map = $( 'map' ), mg = map.getContext( '2d' );
 function fitted( tr, w, h, pad ) {
 
 	const xs = tr.samples.map( ( p ) => p.x ), zs = tr.samples.map( ( p ) => p.z );
+	if ( tr.stunt ) { xs.push( tr.stunt.home.x + 8 ); zs.push( tr.stunt.pitch.yard[ 3 ] ); xs.push( tr.stunt.pitch.yard[ 0 ] ); }
 	const minX = Math.min( ...xs ), maxX = Math.max( ...xs ), minZ = Math.min( ...zs ), maxZ = Math.max( ...zs );
 	const k = Math.min( ( w - pad ) / ( maxX - minX ), ( h - pad ) / ( maxZ - minZ ) );
 	return { k, x: ( x ) => w / 2 - ( x - ( minX + maxX ) / 2 ) * k, y: ( z ) => h / 2 - ( z - ( minZ + maxZ ) / 2 ) * k };
@@ -767,12 +812,24 @@ function drawTrack( g, tr, f, width ) {
 
 	}
 
-	for ( const [ s, color ] of [ [ tr.startS, C.yellow ], ...tr.splits.map( ( s ) => [ s, C.blue ] ), ...( tr.open ? [ [ tr.finishS, C.red ] ] : [] ) ] ) {
+	if ( ! tr.stunt ) for ( const [ s, color ] of [ [ tr.startS, C.yellow ], ...tr.splits.map( ( s ) => [ s, C.blue ] ), ...( tr.open ? [ [ tr.finishS, C.red ] ] : [] ) ] ) {
 
 		const st = tr.at( s );
 		g.fillStyle = color; g.fillRect( f.x( st.x ) - width / 3, f.y( st.z ) - width, width * 0.75, width * 2 );
 
 	}
+
+}
+
+// Garage and bays of the Gymkhana
+function drawStunt( g, { stunt }, f, blink = false ) {
+
+	g.fillStyle = C.yellow; for ( const b of stunt.bays ) g.fillRect( f.x( b.x ) - 1, f.y( b.z ) - 1, 3, 3 );
+	const { yard: [ a, b, c, d ] } = stunt.pitch;
+	g.fillStyle = '#4f9a34'; g.fillRect( f.x( b ), f.y( d ), f.x( a ) - f.x( b ), f.y( c ) - f.y( d ) );
+	const { x, z } = stunt.home, r = blink ? 6 : 4;
+	g.fillStyle = C.night; g.fillRect( f.x( x ) - r - 1, f.y( z ) - r - 1, r * 2 + 2, r * 2 + 2 );
+	g.fillStyle = blink ? C.yellow : C.red; g.fillRect( f.x( x ) - r, f.y( z ) - r, r * 2, r * 2 );
 
 }
 
@@ -790,14 +847,16 @@ function altitude( tr, y ) {
 function hud( dt, controls = { z: 0 } ) {
 
 	const place = track.placeName( car.where.s );
-	$( 'lap' ).textContent = track.open ? `Altitude ${ altitude( track, Math.max( 0, car.y - 0.5 ) ) } m` : `Lap ${ Math.max( 1, lap.n ) }${ place ? ` · ${ place }` : '' }`;
+	$( 'times' ).classList.toggle( 'hurry', !! shift?.running && shift.left <= STUNT.warn && ! lap.done );
+	$( 'lap' ).textContent = shift ? ! lap.n ? 'Off you go' : shift.left <= STUNT.warn ? 'Back to the garage!' : 'Time left' : track.open ? `Altitude ${ altitude( track, Math.max( 0, car.y - 0.5 ) ) } m` : `Lap ${ Math.max( 1, lap.n ) }${ place ? ` · ${ place }` : '' }`;
 	$( 'coins' ).textContent = [ track.gates.length && `Gates ${ style.gateHits }/${ track.gates.length }`, car.coins && `${ car.coins } ${ car.coins === 1 ? 'coin' : 'coins' }` ].filter( Boolean ).join( ' · ' );
 	$( 'power' ).textContent = [ car.rocket && `Rocket ${ Math.ceil( car.rocket ) }`, car.magnet && `Magnet ${ Math.ceil( car.magnet ) }` ].filter( Boolean ).join( '   ' );
 	showStack( $( 'stack' ), car, input.pad ? padButton( 3 ) : 'Q' );
-	if ( place !== wasAt ) { wasAt = place; const B = track.branches[ Math.round( car.where.s / FAR ) - 1 ]; if ( B ) toast( B.name ); }
-	$( 'time' ).textContent = fmt( lap.t );
+	if ( place !== wasAt && ( ! track.stunt || Math.abs( car.where.side ) < car.where.half + 1 ) ) { wasAt = place; const B = track.branches[ Math.round( car.where.s / FAR ) - 1 ]; if ( B ) toast( B.name ); }
+	$( 'time' ).textContent = fmt( shift ? shift.left : lap.t );
+	$( 'last' ).parentNode.hidden = !! shift;
 	$( 'last' ).textContent = fmt( lap.last );
-	$( 'best' ).textContent = fmt( best );
+	$( 'best' ).textContent = shift ? thousands( bestPoints ) : fmt( best );
 	$( 'speed' ).textContent = Math.round( car.speed * 9 );
 	$( 'points' ).textContent = thousands( Math.floor( style.points ) );
 	$( 'combo' ).textContent = style.combo > 1 ? `×${ style.combo }` : '';
@@ -816,6 +875,7 @@ function hud( dt, controls = { z: 0 } ) {
 
 	mg.clearRect( 0, 0, map.width, map.height );
 	drawTrack( mg, track, { x: mx, y: my }, 4 );
+	if ( track.stunt ) drawStunt( mg, track, { x: mx, y: my }, shift?.running && shift.left <= STUNT.warn && performance.now() % 600 < 300 );
 	if ( ghostAt ) { mg.fillStyle = C.blue; mg.fillRect( mx( ghostAt[ 0 ] ) - 3, my( ghostAt[ 1 ] ) - 3, 6, 6 ); }
 	mg.fillStyle = C.night; mg.fillRect( mx( car.x ) - 4, my( car.z ) - 4, 8, 8 );
 	mg.fillStyle = C.red; mg.fillRect( mx( car.x ) - 3, my( car.z ) - 3, 6, 6 );

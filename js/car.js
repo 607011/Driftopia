@@ -7,6 +7,7 @@ import {
 import { offset, WATER } from './track.js';
 import { TUNING, WET, SNOW, OILY } from './setup.js';
 import { LOOT } from './loot.js';
+import { Soccer } from './soccer.js';
 
 const KMH = 92.3;   // displayed km/h per unit of engine power
 
@@ -15,16 +16,15 @@ export const STEP = 1 / 60;
 const WADE = 2.6;       // share of the speed that a river takes per second
 const REVERSE = 0.93;   // drive in reverse gear: about 100 km/h on the flat, less would not make it up the mountains
 const R = 0.5;
+const CARTON = { mass: 6, drag: 0.05, burst: 6, near: 4.5 };   // pizza boxes: kg, m/s that touching one costs per step, m/s from which the wall bursts and how far around the car
 const lerp = ( a, b, t ) => a + ( b - a ) * Math.min( 1, t );
 // Coasting, see step: losses in m/s² (air at 180 km/h), hold: factor on the drive that keeps the car rolling, slack: how far the drive may run ahead in m/s
 export const COAST = { engine: 0.5, air: 0.5, hold: 0.94, slack: 1 };
 
 const clamp = ( v, a, b ) => Math.min( b, Math.max( a, v ) );
 let registered = false;
-// Airfield: m that leaving the road may save, m it may skip at most, seconds on another road until that one counts
-export const CUT = { save: 20, skip: 80, wait: 1 };
 
-export function createPhysics( track, tuning ) {
+export function createPhysics( track, tuning, hull ) {
 
 	if ( ! registered ) { registerAll(); registered = true; }
 
@@ -34,6 +34,9 @@ export function createPhysics( track, tuning ) {
 	const MOVE = addObjectLayer( settings, bpMove ), STATIC = addObjectLayer( settings, bpStatic );
 	enableCollision( settings, MOVE, STATIC );
 	enableCollision( settings, MOVE, MOVE );
+	// Pizza boxes only know each other, what stands around, a floor of their own and the outline of the car
+	const LOOSE = addObjectLayer( settings, bpMove ), SOLID = addObjectLayer( settings, bpStatic ), YARD = addObjectLayer( settings, bpStatic ), SHELL = addObjectLayer( settings, bpMove );
+	for ( const [ a, b ] of [ [ MOVE, SOLID ], [ LOOSE, LOOSE ], [ LOOSE, SOLID ], [ LOOSE, YARD ], [ LOOSE, SHELL ] ] ) enableCollision( settings, a, b );
 	const world = createWorld( settings );
 	const fixed = { motionType: MotionType.STATIC, objectLayer: STATIC };
 
@@ -103,7 +106,7 @@ export function createPhysics( track, tuning ) {
 
 	// Airfield: whatever stands around
 	for ( const o of track.solids ) rails.add( rigidBody.create( world, {
-		...fixed, shape: box.create( { halfExtents: [ o.w / 2, o.h / 2 + 0.5, o.l / 2 ] } ),
+		...fixed, objectLayer: SOLID, shape: box.create( { halfExtents: [ o.w / 2, o.h / 2 + 0.5, o.l / 2 ] } ),
 		position: [ o.x, o.h / 2 - 0.5, o.z ], quaternion: [ 0, Math.sin( o.yaw / 2 ), 0, Math.cos( o.yaw / 2 ) ], friction: 0, restitution: 0.1,
 	} ) );
 
@@ -120,8 +123,25 @@ export function createPhysics( track, tuning ) {
 		...fixed, shape: sphere.create( { radius: A.rock } ), position: [ A.x, A.y + 0.7, A.z ], friction: 0, restitution: 0.2,
 	} ) );
 
-	const touching = { rail: false, block: false, rock: false };
+	// Pizza boxes, pushed around by the outline of the car. Asleep until somebody comes
+	const cartons = ( track.cartons || [] ).map( ( o ) => rigidBody.create( world, {
+		motionType: MotionType.DYNAMIC, objectLayer: LOOSE, shape: box.create( { halfExtents: [ o.w / 2, o.h / 2, o.l / 2 ] } ), mass: CARTON.mass,
+		position: [ o.x, o.y, o.z ], quaternion: [ 0, Math.sin( o.yaw / 2 ), 0, Math.cos( o.yaw / 2 ) ], friction: 0.6, restitution: 0.15, linearDamping: 0.25, angularDamping: 0.6, gravityFactor: 1.5,
+	} ) ), loose = new Set( cartons );
+	let shell = null;
+	if ( cartons.length ) {
+
+		const [ x0, x1, z0, z1 ] = track.def.airfield.fence.map( ( v, i ) => v + ( i % 2 ? 90 : - 90 ) );   // also under the football pitch
+		rigidBody.create( world, { ...fixed, objectLayer: YARD, shape: box.create( { halfExtents: [ ( x1 - x0 ) / 2 + 5, 1, ( z1 - z0 ) / 2 + 5 ] } ), position: [ ( x0 + x1 ) / 2, - 1, ( z0 + z1 ) / 2 ], friction: 0.7, restitution: 0.1 } );
+		shell = rigidBody.create( world, { motionType: MotionType.KINEMATIC, objectLayer: SHELL, shape: box.create( { halfExtents: [ hull.radius * 0.95, 0.45, hull.reach + hull.radius ] } ), position: [ 0, - 500, 0 ], friction: 0.3, restitution: 0.1, allowSleeping: false } );
+
+	}
+
+	const touching = { rail: false, block: false, rock: false, carton: 0, shoved: null };   // shoved: football or a wing of the gate
 	const note = ( a, b ) => {
+
+		if ( a === shell || b === shell ) { const o = a === shell ? b : a; if ( loose.has( o ) ) touching.carton ++; else touching.shoved = o; return; }
+		if ( a !== ball && b !== ball ) return;
 
 		const o = a === ball ? b : a;
 		if ( rails.has( o ) ) touching.rail = true;
@@ -130,21 +150,23 @@ export function createPhysics( track, tuning ) {
 
 	};
 
-	return { world, ball, floor, planks, tall, touching, listener: { onContactAdded: note, onContactPersisted: note } };
+	return { world, ball, floor, planks, tall, touching, cartons, shell, layers: { LOOSE }, listener: { onContactAdded: note, onContactPersisted: note } };
 
 }
 
 export class Car {
 
 	// tuning: driving values; if omitted, the shared ones that the garage adjusts
-	constructor( track, tuning = TUNING ) {
+	constructor( track, tuning = TUNING, hull = { reach: 0.6, radius: 0.65 } ) {
 
 		this.track = track; this.tuning = tuning;
 		this.nitro = 1;   // tank level 0..1
+		this.flown = new Set();   // pizza boxes that have burst apart
 		this.wet = track.def.rain === 'on';   // the pages set it themselves
 		this.empty();
 		this.route = [];   // for computer drivers: which branches to take
-		Object.assign( this, createPhysics( track, tuning ) );
+		Object.assign( this, createPhysics( track, tuning, hull ), { hull } );
+		this.soccer = track.stunt?.pitch ? new Soccer( this, this ) : null;
 		this.placeAt( track.startS - 6 );
 
 	}
@@ -160,6 +182,33 @@ export class Car {
 		for ( const A of this.track.arenas ) if ( A.rock && Math.abs( s - A.s ) < A.rock + 3 ) s = A.s - A.rock - 7;
 		const p = this.track.at( s );
 		[ p.x, p.z ] = offset( p, side );
+		this.put( p, this.track.indexAt( p.s ) );
+
+	}
+
+	// Where a run begins: before the line, or in the garage of the Gymkhana, nose out
+	begin() {
+
+		// The pizza boxes are stacked up again
+		this.flown.clear(); this.soccer?.reset();
+		this.cartons.forEach( ( b, i ) => {
+
+			const o = this.track.cartons[ i ];
+			rigidBody.setTransform( this.world, b, [ o.x, o.y, o.z ], [ 0, Math.sin( o.yaw / 2 ), 0, Math.cos( o.yaw / 2 ) ], true );
+			rigidBody.setLinearVelocity( this.world, b, [ 0, 0, 0 ] ); rigidBody.setAngularVelocity( this.world, b, [ 0, 0, 0 ] );
+
+		} );
+
+		const h = this.track.stunt?.home;
+		if ( ! h ) { this.placeAt( this.track.startS - 6 ); return; }
+		const x = h.x + Math.sin( h.yaw ) * 4, z = h.z + Math.cos( h.yaw ) * 4;
+		this.put( { x, y: 0, z, yaw: h.yaw, s: this.track.ground( x, z ).s } );
+
+	}
+
+	// At rest at p: { x, y, z, yaw, s }
+	put( p, hint ) {
+
 		const pos = [ p.x, p.y + R + 0.05, p.z ];
 		rigidBody.setPosition( this.world, this.ball, pos, true );
 		rigidBody.setLinearVelocity( this.world, this.ball, [ 0, 0, 0 ] );
@@ -167,10 +216,27 @@ export class Car {
 		Object.assign( this, {
 			x: p.x, y: pos[ 1 ], z: p.z, vx: 0, vy: 0, vz: 0, yaw: p.yaw, yawRate: 0,
 			throttle: 0, lag: 0, spool: 0, slip: 0, skid: 0, sideways: 0, speed: 0, airTime: 0, grounded: true, landed: 0, steer: 0,
-			safeS: p.s, away: null, falling: 0, offroad: 0, twirl: null, wade: 0, sunk: false, event: '', boost: false, trail: [], hit: 0,
+			safeS: p.s, falling: 0, offroad: 0, twirl: null, wade: 0, sunk: false, event: '', boost: false, trail: [], hit: 0,
 		} );
-		this.where = this.track.ground( p.x, p.z, this.track.indexAt( p.s ) );
+		if ( this.shell ) rigidBody.setTransform( this.world, this.shell, pos, [ 0, Math.sin( p.yaw / 2 ), 0, Math.cos( p.yaw / 2 ) ], false );   // no pushing on the way
+		this.where = this.track.ground( p.x, p.z, hint );
 		this.prev = { x: this.x, y: this.y, z: this.z, yaw: this.yaw };
+
+	}
+
+	// The first hit makes the wall of pizza boxes fly apart. After that they lie around as what they are
+	burst() {
+
+		this.cartons.forEach( ( b, i ) => {
+
+			const o = this.track.cartons[ i ], [ x, y, z ] = b.position;
+			if ( this.flown.has( i ) || Math.hypot( x - this.x, z - this.z ) > CARTON.near || Math.hypot( x - o.x, z - o.z ) > 1 ) return;
+			this.flown.add( i );
+			const r = ( n ) => { const v = Math.sin( i * 12.9898 + n * 78.233 ) * 43758.5453; return v - Math.floor( v ) - 0.5; };   // scattered, but the same every time
+			rigidBody.setLinearVelocity( this.world, b, [ this.vx * ( 0.7 + 0.6 * r( 1 ) ) + r( 2 ) * 8, 4 + r( 3 ) * 5 + y * 0.4, this.vz * ( 0.7 + 0.6 * r( 4 ) ) + r( 5 ) * 8 ] );
+			rigidBody.setAngularVelocity( this.world, b, [ r( 6 ) * 14, r( 7 ) * 10, r( 8 ) * 14 ] );
+
+		} );
 
 	}
 
@@ -210,30 +276,6 @@ export class Car {
 		this.vy = Math.max( 0, this.vy ) + dvy;
 		this.nudge( 0, 0, this.vx * ( keep - 1 ) + dvx, this.vz * ( keep - 1 ) + dvz );
 		this.trail = [];   // does not count as a crash
-
-	}
-
-	// Airfield: everyone may leave the road, and come back wherever they like. But whoever skips part of the
-	// lap that way goes back to where they left it
-	roam( dt ) {
-
-		const { track } = this, on = ( g ) => Math.abs( g.side ) < g.half + 1, L = track.length;
-		let g = this.where;
-		if ( ! on( g ) ) {
-
-			const a = this.away ??= { s: this.safeS, driven: 0, lost: 0 };
-			a.driven += this.speed * dt;
-			g = track.ground( this.x, this.z );   // the nearest road anywhere
-			a.lost = on( g ) ? a.lost + dt : 0;   // just crossing it does not count
-			if ( a.lost < CUT.wait ) return;
-
-		} else if ( ! this.away ) return;
-
-		const { s, driven } = this.away;
-		let skip = track.progress( g.s ) - track.progress( s );
-		if ( Math.abs( skip ) > L / 2 ) skip -= Math.sign( skip ) * L;
-		if ( skip > CUT.skip || skip - driven > CUT.save ) { this.placeAt( s ); this.event = 'respawn'; this.shortcut = true; return; }
-		this.where = g; this.away = null;
 
 	}
 
@@ -282,7 +324,7 @@ export class Car {
 		this.magnet = Math.max( 0, this.magnet - dt );
 		this.rocket = Math.max( 0, this.rocket - dt );
 		const top = T.topSpeed / KMH * ( 1 + Math.min( LOOT.coinMax, this.coins ) * LOOT.coinSpeed ) * ( this.rocket ? LOOT.rocketSpeed : 1 ), drive = 100 * ( 0.4 * T.grip + 0.1 ) / 1.7 * ( 1 - 4 * dt ) / ( 1 - T.grip * dt );
-		this.event = ''; this.shortcut = false;
+		this.event = '';
 		this.prev = { x: this.x, y: this.y, z: this.z, yaw: this.yaw };
 		this.steer = input.x;
 
@@ -393,12 +435,15 @@ export class Car {
 		this.trail.push( [ this.vx, this.vz ] );
 		if ( this.trail.length > 4 ) this.trail.shift();
 		const [ ox, oz ] = this.trail[ 0 ];
-		this.touching.rail = this.touching.block = this.touching.rock = false;
+		this.touching.rail = this.touching.block = this.touching.rock = false; this.touching.carton = 0; this.touching.shoved = null;
+		if ( this.shell ) rigidBody.moveKinematic( this.shell, [ this.x + this.vx * dt, this.y, this.z + this.vz * dt ], [ 0, Math.sin( this.yaw / 2 ), 0, Math.cos( this.yaw / 2 ) ], dt );
 		updateWorld( this.world, this.listener, dt );
 
 		[ this.x, this.y, this.z ] = this.ball.position;
 		[ this.vx, this.vy, this.vz ] = this.ball.motionProperties.linearVelocity;
 		this.speed = Math.hypot( this.vx, this.vz );
+		if ( this.touching.carton && this.speed > CARTON.burst ) this.burst();
+		if ( this.touching.carton && this.speed > 1 ) { const k = - Math.min( 0.06, this.touching.carton * CARTON.drag / this.speed ); this.nudge( 0, 0, this.vx * k, this.vz * k ); }
 		this.hit = this.touching.rail || this.touching.block || this.touching.rock ? Math.hypot( this.vx - ox, this.vz - oz ) : 0;   // force in m/s
 		this.where = this.track.ground( this.x, this.z, this.where.index );
 
@@ -407,13 +452,16 @@ export class Car {
 		this.airTime = this.grounded ? 0 : this.airTime + dt;
 		this.landed = this.grounded && wasAir > 0.25 ? wasAir : 0;
 
+		this.soccer?.step( dt, this.hull );
+
 		// Angle between heading and direction of travel
 		const f = this.vx * fx + this.vz * fz, r = - this.vx * fz + this.vz * fx;
 		this.slip = this.speed > 3 && f > 0 ? Math.atan2( r, f ) : 0;
 		this.sideways = this.speed > 3 ? Math.abs( Math.atan2( r, f ) ) : 0;   // 0 to π, even when the tail leads
 		this.skid = this.speed > 3 ? Math.atan2( r, Math.abs( f ) ) : 0;   // like slip, but without the jump at 90 degrees
 
-		if ( this.track.def.airfield ) this.roam( dt );
+		// Airfield: everyone may leave the road and come back anywhere, the nearest one counts
+		if ( this.track.def.airfield && Math.abs( this.where.side ) > this.where.half + 1 ) this.where = this.track.ground( this.x, this.z );
 
 		// Fallen off or lost in the terrain: continue at the last safe spot
 		const g = this.where;

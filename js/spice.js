@@ -41,7 +41,7 @@ const steakShape = () => {
 export function burrow( track, car, pos, back ) {
 
 	const B = track.branches[ Math.round( car.where.s / FAR ) - 1 ];
-	if ( ! B?.def.secret ) return;
+	if ( ! B?.def.secret || Math.abs( car.where.side ) > car.where.half + 2 ) return;   // off the road it may just be the nearest one
 	const guess = Math.min( B.base + B.len, Math.max( B.base, car.where.s - back ) ), g = track.locate( pos.x, pos.z, track.indexAt( guess ) ), [ from, to ] = salami( B );
 	const k = Math.min( 1, Math.max( 0, Math.min( g.s - from, to - g.s ) / 10 + 1 ) );
 	if ( ! k ) return;
@@ -58,7 +58,7 @@ export function ducking( track, car, back ) {
 	for ( const l of track.limbo || [] ) {
 
 		const gap = Math.abs( car.where.s - back - l.s );
-		if ( gap < 11 && Math.abs( car.y - l.y ) < 4 ) k = Math.max( k, Math.min( 1, ( 11 - gap ) / 6 ) );
+		if ( gap < 11 && Math.abs( car.y - l.y ) < 4 && Math.abs( car.where.side ) < car.where.half + 3 ) k = Math.max( k, Math.min( 1, ( 11 - gap ) / 6 ) );
 
 	}
 
@@ -211,8 +211,8 @@ export function buildSpice( track, scene, add, scatter, rnd, pixels, lettering )
 		// String of lights inside
 		for ( let s = from + 6; s < to - 4; s += 12 ) { const q = track.at( s ), m = put( new THREE.IcosahedronGeometry( 0.4, 1 ), new THREE.MeshBasicMaterial( { color: [ '#ffe27a', '#ff8a5a', '#a8f07a' ][ ( s / 12 | 0 ) % 3 ] } ), q.x, q.y + 6.3, q.z, scene ); m.castShadow = false; }
 
-		// Boxes: fly when somebody drives through, and stack up again later
-		const gate = track.at( B.base + B.mouth[ 0 ] + 7 ), h = track.halfAt( gate.s ), W = 1.55, cols = Math.ceil( h * 2 / W ), list = [];
+		// Boxes: loose bodies in the physics of the car (cartons in car.js), here they only get their looks
+		const gate = track.at( B.base + B.mouth[ 0 ] + 7 ), h = track.halfAt( gate.s ), { cartons } = track, { w, h: tall, l } = cartons[ 0 ];
 		// A sign that gives nothing away and hides the salami
 		const sign = new THREE.Group(), note = lettering( 256, 80, ( px, c ) => { px( BONE, 0, 0, 256, 80 ); px( CHILLI, 0, 0, 256, 6 ); px( CHILLI, 0, 74, 256, 6 ); c.fillStyle = DARK; c.font = '700 30px "Pixelify Sans", monospace'; c.fillText( 'NOTHING TO SEE HERE', 128, 28, 240 ); c.font = '600 17px "Pixelify Sans", monospace'; c.fillText( 'Just boxes. Please drive on', 128, 57, 230 ); } );
 		box( h * 2 + 2.4, 4, 0.2, 0, 7, 0, '#8a5a34', sign );
@@ -220,24 +220,15 @@ export function buildSpice( track, scene, add, scatter, rnd, pixels, lettering )
 		for ( const x of [ - h - 1, h + 1 ] ) box( 0.3, 9, 0.3, x, 4.4, 0.2, '#6b4326', sign );
 		place( sign, track.at( gate.s + 1.5 ) );
 		const lid = pixels( 16, 16, ( px ) => { px( '#d8b483', 0, 0, 16, 16 ); px( '#c99f69', 0, 7, 16, 2 ); px( CHILLI, 5, 2, 6, 4 ); px( CHILLI, 4, 10, 8, 4 ); } );
-		const m = new THREE.InstancedMesh( new THREE.BoxGeometry( W * 0.97, 0.76, W * 0.9 ), mat( { map: lid } ), cols * 6 ), o = new THREE.Object3D();
+		const m = new THREE.InstancedMesh( new THREE.BoxGeometry( w, tall, l ), mat( { map: lid } ), cartons.length ), o = new THREE.Object3D();
 		m.castShadow = true; m.frustumCulled = false; scene.add( m );
-		for ( let c = 0; c < cols; c ++ ) for ( let r = 0; r < 6; r ++ ) { const [ x, z ] = offset( gate, ( c - ( cols - 1 ) / 2 ) * W + ( r % 2 ) * 0.2 ); list.push( { home: [ x, gate.y + 0.38 + r * 0.78, z ], x, y: 0, z, vx: 0, vy: 0, vz: 0, a: 0, spin: 0, off: 0 } ); }
-		const draw = () => { list.forEach( ( q, i ) => { const [ x, y, z ] = q.off ? [ q.x, q.y, q.z ] : q.home; o.position.set( x, y, z ); o.rotation.set( q.off ? q.a : 0, gate.yaw + ( q.off ? q.a * 0.7 : 0 ), 0 ); o.updateMatrix(); m.setMatrixAt( i, o.matrix ); } ); m.instanceMatrix.needsUpdate = true; };
-		draw();
+		cartons.forEach( ( q, i ) => { o.position.set( q.x, q.y, q.z ); o.rotation.set( 0, q.yaw, 0 ); o.updateMatrix(); m.setMatrixAt( i, o.matrix ); } );
 		movers.push( ( dt, cars ) => {
 
-			let busy = false;
-			for ( const { car } of cars ) if ( ! list[ 0 ].off && Math.abs( car.y - gate.y ) < 3 && Math.hypot( car.x - gate.x, car.z - gate.z ) < h + 1 && Math.abs( ( car.x - gate.x ) * Math.sin( gate.yaw ) + ( car.z - gate.z ) * Math.cos( gate.yaw ) ) < 1.8 )
-				for ( const q of list ) Object.assign( q, { x: q.home[ 0 ], y: q.home[ 1 ], z: q.home[ 2 ], vx: car.vx * ( 0.6 + Math.random() * 0.7 ) + ( Math.random() - 0.5 ) * 9, vz: car.vz * ( 0.6 + Math.random() * 0.7 ) + ( Math.random() - 0.5 ) * 9, vy: 3 + Math.random() * 8, a: 0, spin: ( Math.random() - 0.5 ) * 14, off: 9 } );
-			for ( const q of list ) if ( q.off ) {
-
-				busy = true; q.off = Math.max( 0, q.off - dt );
-				if ( q.y > gate.y + 0.3 || q.vy > 0 ) { q.vy -= 16 * dt; q.x += q.vx * dt; q.y = Math.max( gate.y + 0.3, q.y + q.vy * dt ); q.z += q.vz * dt; q.a += q.spin * dt; }
-
-			}
-
-			if ( busy ) draw();
+			const bodies = cars[ 0 ]?.car.cartons;
+			if ( ! bodies?.length ) return;
+			bodies.forEach( ( b, i ) => { o.position.fromArray( b.position ); o.quaternion.fromArray( b.quaternion ); o.updateMatrix(); m.setMatrixAt( i, o.matrix ); } );
+			m.instanceMatrix.needsUpdate = true;
 
 		} );
 
@@ -258,7 +249,7 @@ export function buildSpice( track, scene, add, scatter, rnd, pixels, lettering )
 
 	} );
 	const flagMat = new THREE.MeshLambertMaterial( { map: steak, side: THREE.DoubleSide, alphaTest: 0.5 } );
-	buildAirfield( track, scene, rnd, pixels, lettering, ( g ) => {
+	const kick = buildAirfield( track, scene, rnd, pixels, lettering, ( g ) => {
 
 		put( new THREE.CylinderGeometry( 0.17, 0.2, 7, 7 ), BONE, 0, 3.3, 0, g );
 		for ( const x of [ - 0.2, 0.2 ] ) put( new THREE.IcosahedronGeometry( 0.32, 1 ), BONE, x, 6.9, 0, g );
@@ -266,6 +257,7 @@ export function buildSpice( track, scene, add, scatter, rnd, pixels, lettering )
 
 	} );
 
+	movers.push( ( dt, cars ) => kick( cars ) );
 	let clock = 0;
 	movers.push( ( dt, cars, still ) => {
 

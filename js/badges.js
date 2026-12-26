@@ -41,7 +41,11 @@ export const BADGES = [
 	{ id: 'nobrake', tone: 'clean', mark: 'GO', name: 'Brakes? What Brakes?', hint: 'A lap or climb without braking' },
 	{ id: 'peak', tone: 'clean', mark: '▲', name: 'Head for Heights', hint: 'Climb Pikes Peak without falling off' },
 	{ id: 'allgates', tone: 'clean', mark: '⚑', name: 'Never Missed a Gate', hint: 'Every gate of the Sugar Slopes in one run' },
-	{ id: 'limbo', tone: 'drift', mark: '⟂', name: 'Limbo Lord', hint: 'Drift sideways under every lorry of the Gymkhana in one lap' },
+	{ id: 'limbo', tone: 'drift', mark: '⟂', name: 'Limbo Lord', hint: 'Drift sideways under every lorry of the Gymkhana in one run' },
+	{ id: 'parkback', tone: 'reverse', mark: 'P', name: 'Valet Service', hint: 'Park in reverse in a marked bay of the Gymkhana, perfect fit' },
+	{ id: 'parkside', tone: 'drift', mark: 'P!', name: 'Parking Is Such Sweet Sorrow', hint: 'Drift sideways into a marked bay of the Gymkhana and stop there' },
+	{ id: 'gatecrash', tone: 'silly', mark: '⚡', name: 'Gatecrasher', hint: 'Tear the gate in the far corner of the airport off its hinges' },
+	{ id: 'goal', tone: 'ring', mark: '⚽', name: 'Top Scorer', hint: 'Score a goal on the football pitch behind the gate' },
 	{ id: 'salami', tone: 'ring', mark: '?!', name: 'Secret Ingredient', hint: 'Found the hollow salami', any: true, secret: true },
 	{ id: 'coins', tone: 'ring', mark: '¢', name: 'Piggy Bank', hint: 'Every coin of the Green Hell in one lap' },
 	{ id: 'forks', tone: 'ring', mark: 'Y', name: 'Pathfinder', hint: 'Drive all three side roads of the Green Hell' },
@@ -140,7 +144,7 @@ export class Badges {
 
 		if ( ! track.branches.length ) return;
 		const side = track.branches[ Math.round( s / FAR ) - 1 ];
-		if ( side?.def.secret ) { if ( ( s - side.base ) / side.len > 0.6 ) this.win( 'salami' ); }
+		if ( side?.def.secret ) { if ( Math.abs( car.where.side ) < car.where.half + 1 && ( s - side.base ) / side.len > 0.6 ) this.win( 'salami' ); }
 		if ( track.def.spice ) return;   // the rest is about the Green Hell
 		// Only in the middle: at the junctions the roads overlap and the car may count as being on either
 		const n = Math.round( s / FAR ) - 1, B = track.branches[ n ];
@@ -167,6 +171,9 @@ export class Badges {
 
 		} else if ( kind === 'coin' || kind === 'power' ) this.picked ++;
 		else if ( kind === 'gate' ) { if ( d.i === d.total - 1 && d.hits === d.total && this.ctx?.track === 'puderpiste' ) this.win( 'allgates' ); }
+		else if ( kind === 'goal' ) this.win( 'goal' );
+		else if ( kind === 'gatecrash' ) { if ( d.torn ) this.win( 'gatecrash' ); }
+		else if ( kind === 'park' ) { if ( d.kind === 'back' && d.fit > 0.7 ) this.win( 'parkback' ); if ( d.kind === 'side' ) this.win( 'parkside' ); }
 		else if ( kind === 'limbo' ) { if ( d.done === d.total ) this.win( 'limbo' ); }
 		else if ( kind === 'trap' ) {
 

@@ -111,7 +111,7 @@ const KNOCK = [ [ 780, 5, 0.8 ], [ 1450, 7, 1 ], [ 2350, 8, 0.8 ], [ 3900, 5, 0.
 
 // Screw-type supercharger, geared to the crankshaft: its lobes mesh this many times per revolution.
 // The rotors are never quite even, hence the detuned pair and the growl at the speed of the shaft
-const SCREW = { mesh: 14.2, shaft: 2.36, tones: [ [ 'sawtooth', 1, 0.3 ], [ 'sawtooth', 1.006, 0.24 ], [ 'triangle', 2.003, 0.4 ], [ 'sine', 3.01, 0.3 ], [ 'sine', 4.02, 0.12 ] ] };
+const SCREW = { from: 1500, full: 2400, mesh: 14.2, shaft: 2.36, tones: [ [ 'sawtooth', 1, 0.3 ], [ 'sawtooth', 1.006, 0.24 ], [ 'triangle', 2.003, 0.4 ], [ 'sine', 3.01, 0.3 ], [ 'sine', 4.02, 0.12 ] ] };
 
 export class Sound {
 
@@ -560,13 +560,14 @@ export class Sound {
 
 	electric( car, gas, v ) {
 
-		const f = 340 + 760 * v ** 0.95 + ( car.grounded ? 0 : gas * 250 );
+		const { tune = 1, calm } = this.spec;   // calm: a road car that hums, insulated
+		const f = ( 340 + 760 * v ** 0.95 + ( car.grounded ? 0 : gas * 250 ) ) * tune;
 		const coil = 2900 + this.load * 450 + Math.min( 1.5, v ) * 1500;
 		for ( const w of this.whine ) if ( w.ratio ) this.set( w.osc.frequency, ( w.coil ? coil : f ) * w.ratio * this.pitch, 0.05 );
-		this.set( this.coilGain.gain, this.spec.level * ( 0.022 + this.load * 0.012 ), 0.08 );
+		this.set( this.coilGain.gain, this.spec.level * ( calm ? 0.004 : 0.022 + this.load * 0.012 ), 0.08 );
 		this.load += ( gas - this.load ) * 0.12;
 		this.set( this.whineAir.frequency, Math.min( 9000, 1800 + f * 3.2 ), 0.08 );
-		this.set( this.whineSoft.frequency, Math.min( 15000, 2600 + f * 6 + this.load * 3500 ), 0.08 );   // brighter under load
+		this.set( this.whineSoft.frequency, Math.min( 15000, calm ? 900 + f * 1.6 + this.load * 2200 : 2600 + f * 6 + this.load * 3500 ), 0.08 );   // brighter under load
 		this.set( this.whineGain.gain, this.spec.level * Math.min( 1, v * 2 ) * ( 0.1 + this.load * 0.13 ), 0.06 );
 
 	}
@@ -600,14 +601,14 @@ export class Sound {
 		// Knocks at idle and even harder under load; coasting burns no fuel and goes quiet
 		if ( S.knock ) this.set( this.knock.gain, S.engine * S.level * S.knock * ( gas < 0.1 && r > 0.25 ? 0.12 : 0.6 + l * 2 ), 0.05 );
 
-		// Supercharger: hums along at idle, screams under load; off the throttle the bypass opens and it is gone
+		// Supercharger: silent at idle, fades in between `from` and `full` rpm, screams under load; off the throttle the bypass opens and it is gone
 		if ( this.screw ) {
 
-			const { tones, bright, air, out } = this.screw, f = this.rpm / 60 * SCREW.mesh * this.pitch;
+			const { tones, bright, air, out } = this.screw, f = this.rpm / 60 * SCREW.mesh * this.pitch, on = clamp( ( this.rpm - SCREW.from ) / ( SCREW.full - SCREW.from ) );
 			for ( const w of tones ) if ( w.ratio ) this.set( w.osc.frequency, f * w.ratio, 0.03 );
 			this.set( air.frequency, Math.min( 9000, f * 2 ), 0.05 );
 			this.set( bright.frequency, 2200 + r * 3500 + l * 4500, 0.05 );
-			this.set( out.gain, S.engine * S.level * S.blower * ( 0.07 + 0.09 * r * r + l * l * ( 0.06 + 0.5 * r ** 1.2 ) ), l > gas + 0.1 ? 0.12 : 0.05 );
+			this.set( out.gain, S.engine * S.level * S.blower * on * ( 0.07 + 0.09 * r * r + l * l * ( 0.06 + 0.5 * r ** 1.2 ) ), l > gas + 0.1 ? 0.12 : 0.05 );
 			if ( gas < 0.1 && before > 0.6 && r > 0.3 && this.overrun <= 0 ) this.burst( this.master, 0.22, 0.16, 3800 );
 
 		}

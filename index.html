@@ -19,7 +19,7 @@ html,body{height:100%}
 body{margin:0;overflow:hidden;background:#5fd6ff;color:var(--white);font:500 18px/1.3 "Pixelify Sans","Courier New",monospace;user-select:none}
 #view{position:fixed;inset:0;width:100%;height:100%;image-rendering:pixelated;display:block}
 .hud{position:fixed;pointer-events:none;text-shadow:2px 0 var(--night),-2px 0 var(--night),0 2px var(--night),0 -2px var(--night),2px 3px var(--night)}
-#times{left:16px;top:12px;font-variant-numeric:tabular-nums}
+#times{left:16px;top:12px;font-variant-numeric:tabular-nums}#times.hurry #lap,#times.hurry #time{color:var(--red,#ff5a6e)}
 #time{font-size:36px;font-weight:700;line-height:1.05;color:var(--yellow)}
 #score{margin-top:10px}#score b{font-size:24px;color:var(--yellow)}#combo{color:#ff8fd0!important;font-size:28px!important}#score div{height:6px;width:150px;margin-top:2px}#comboleft{display:block;height:100%;width:0;background:var(--pink)}
 #feed{left:0;right:0;top:35%;text-align:center;opacity:0;transform:scale(.9);transition:opacity .12s,transform .12s}#feed.on{opacity:1;transform:none}

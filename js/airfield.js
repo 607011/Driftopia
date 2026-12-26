@@ -2,12 +2,14 @@
 // Display only; what stops a car is in PROPS and obstacles in track.js, keep the two in step.
 import * as THREE from 'three';
 import { offset } from './track.js';
+import { STUNT } from './stunt.js';
+import { SOCCER } from './soccer.js';
 
 const mat = ( o ) => new THREE.MeshLambertMaterial( { flatShading: true, ...o } );
 const BONE = '#f6ecd2', CHILLI = '#e0261b', STEEL = '#8d9099', DARK = '#241a1c', RUST = '#a5673f', GLASS = '#33465a', BASIL = '#3f8f35';
 export const APRON = - 0.06;   // m, the roads lie just above it
 
-// flag( g ) hangs the club's flag on a mast g
+// Returns the updater for gate and ball: ( cars ). flag( g ) hangs the club's flag on a mast g
 export function buildAirfield( track, scene, rnd, pixels, lettering, flag ) {
 
 	const { fence: [ x0, x1, z0, z1 ], props } = track.def.airfield, W = x1 - x0, D = z1 - z0, mx = ( x0 + x1 ) / 2, mz = ( z0 + z1 ) / 2;
@@ -52,7 +54,10 @@ export function buildAirfield( track, scene, rnd, pixels, lettering, flag ) {
 	// ---------- Fence: wire mesh, posts leaning outwards at the top with barbed wire ----------
 	const mesh = pixels( 8, 8, ( px, g ) => { g.clearRect( 0, 0, 8, 8 ); for ( let i = 0; i < 8; i ++ ) { px( '#a9adb5', i, i ); px( '#a9adb5', 7 - i, i ); } } );
 	const TALL = 3.4, posts = [];
-	for ( const [ ax, az, bx, bz ] of [ [ x0, z0, x1, z0 ], [ x1, z0, x1, z1 ], [ x1, z1, x0, z1 ], [ x0, z1, x0, z0 ] ] ) {
+	const pitch = track.stunt?.pitch, sides = [ [ x0, z0, x1, z0 ], [ x1, z0, x1, z1 ], [ x0, z1, x0, z0 ] ];
+	if ( pitch ) { const { gate, yard: [ a, b, , d ] } = pitch; sides.push( [ x1, z1, gate.x + gate.width / 2, z1 ], [ gate.x - gate.width / 2, z1, Math.min( a, x0 ), z1 ], [ b, z1, b, d ], [ b, d, a, d ], [ a, d, a, z1 ] ); }
+	else sides.push( [ x1, z1, x0, z1 ] );
+	for ( const [ ax, az, bx, bz ] of sides ) {
 
 		const l = Math.hypot( bx - ax, bz - az ), yaw = Math.atan2( bx - ax, bz - az ), g = new THREE.Group(), tex = mesh.clone();
 		tex.repeat.set( l / 1.3, TALL / 1.3 );
@@ -130,11 +135,130 @@ export function buildAirfield( track, scene, rnd, pixels, lettering, flag ) {
 
 		},
 
+		// The shed that runs begin and end in: open in front, lit, with a workshop inside
+		garage( g ) {
+
+			const N = 12, half = new THREE.CylinderGeometry( 13, 13, 24, N, 1, true, 0, Math.PI ).rotateZ( Math.PI / 2 ).rotateY( Math.PI / 2 ).scale( 1, 0.75, 1 ), roof = tin.clone(), glow = ( color ) => new THREE.MeshBasicMaterial( { color } );
+			roof.repeat.set( 5, 4 );
+			put( half, mat( { map: roof, side: THREE.DoubleSide } ), 0, 0, 0, g );
+			put( new THREE.CircleGeometry( 12.9, N, 0, Math.PI ).scale( 1, 0.75, 1 ), '#74777f', 0, 0, - 11.8, g );
+			// Front with a wide gate
+			const front = new THREE.Shape(), door = new THREE.Path( [ [ - 8.2, 0 ], [ - 8.2, 6.6 ], [ 8.2, 6.6 ], [ 8.2, 0 ] ].map( ( v ) => new THREE.Vector2( ...v ) ) );
+			for ( let i = 0; i <= N; i ++ ) { const a = i / N * Math.PI, x = Math.cos( a ) * 12.9, y = Math.sin( a ) * 9.7 - 0.01; front[ i ? 'lineTo' : 'moveTo' ]( x, y ); }
+			front.holes.push( door );
+			put( new THREE.ShapeGeometry( front ), CHILLI, 0, 0, 11.9, g );
+			for ( const e of [ - 1, 1 ] ) box( 0.5, 6.7, 0.5, e * 8.3, 3.35, 12, '#ffc21f', g );
+			box( 17.1, 0.5, 0.5, 0, 6.8, 12, '#ffc21f', g );
+			const name = lettering( 256, 40, ( px, c ) => { px( DARK, 0, 0, 256, 40 ); c.fillStyle = '#ffc21f'; c.font = '700 29px "Pixelify Sans", monospace'; c.fillText( 'GARAGE DIAVOLA', 128, 21, 246 ); } );
+			const sign = new THREE.Mesh( new THREE.PlaneGeometry( 13, 2 ), new THREE.MeshBasicMaterial( { map: name } ) ); sign.position.set( 0, 8.1, 12.05 ); g.add( sign );
+			// Floor in chequers, lamps, and what a garage needs
+			const tiles = pixels( 16, 16, ( px ) => { for ( let x = 0; x < 2; x ++ ) for ( let z = 0; z < 2; z ++ ) px( ( x + z ) % 2 ? BONE : '#b5402f', x * 8, z * 8, 8, 8 ); } );
+			tiles.repeat.set( 6, 6 );
+			const floor = new THREE.Mesh( new THREE.PlaneGeometry( 25, 23.6 ).rotateX( - Math.PI / 2 ), mat( { map: tiles, emissive: '#ffffff', emissiveMap: tiles, emissiveIntensity: 0.35, flatShading: false } ) ); floor.position.set( 0, 0.05, 0 ); floor.receiveShadow = true; g.add( floor );
+			for ( const z of [ - 7, 0, 7 ] ) for ( const e of [ - 1, 1 ] ) { const m = put( new THREE.BoxGeometry( 0.4, 0.15, 4 ), glow( '#fff1c4' ), e * 5, 7.6, z, g ); m.castShadow = false; }
+			for ( const e of [ - 1, 1 ] ) {
+
+				box( 1.3, 1.6, 5, e * 11, 0.85, - 6, e < 0 ? CHILLI : '#f2b01e', g ); box( 1.4, 0.12, 5.2, e * 11, 1.7, - 6, STEEL, g );
+				for ( let i = 0; i < 4; i ++ ) put( new THREE.TorusGeometry( 0.5, 0.22, 6, 12 ).rotateX( Math.PI / 2 ), DARK, e * 10.7, 0.3 + i * 0.42, 4, g );
+
+			}
+
+			put( new THREE.CylinderGeometry( 0.5, 0.5, 1.4, 9 ), BASIL, 10.6, 0.75, 6.4, g );
+
+		},
+
 		crates( g ) { for ( const [ x, y, z, c, t ] of [ [ 0, 1.5, - 1.8, CHILLI, 0 ], [ 0, 1.5, 1.8, '#f2b01e', 0 ], [ 0.2, 4.5, - 1.2, '#2f7d3a', 0.06 ] ] ) box( 7.4, 2.9, 3, x, y, z, mat( { map: tin, color: c, emissive: c, emissiveIntensity: 0.25 } ), g ).rotation.y = t; },
 
 		stairs( g ) { box( 2.2, 0.7, 6, 0, 0.7, 0, '#f2b01e', g ); for ( let i = 0; i < 9; i ++ ) box( 1.8, 0.16, 0.5, 0, 1.1 + i * 0.32, - 2.4 + i * 0.52, BONE, g ); for ( const e of [ - 1, 1 ] ) { box( 0.1, 0.1, 5.4, e * 0.95, 3.2, - 0.3, STEEL, g ).rotation.x = - 0.55; for ( const z of [ - 2, 2 ] ) put( new THREE.CylinderGeometry( 0.4, 0.4, 0.3, 9 ).rotateZ( Math.PI / 2 ), DARK, e * 1.1, 0.4, z, g ); } },
 
 	};
 	for ( const p of props ) { const g = new THREE.Group(); make[ p.kind ]( g ); g.position.set( p.x, APRON, p.z ); g.rotation.y = p.yaw; scene.add( g ); }
+
+	// ---------- Gymkhana: bays to park in, and faint rings where a donut fits ----------
+	const { stunt } = track;
+	if ( ! stunt ) return () => {};
+	const [ bw, bl ] = STUNT.bay, bay = lettering( 40, 64, ( px, c ) => {
+
+		c.clearRect( 0, 0, 40, 64 );
+		for ( const [ x, y, w, h ] of [ [ 0, 0, 3, 64 ], [ 37, 0, 3, 64 ], [ 0, 61, 40, 3 ] ] ) px( '#ffc21f', x, y, w, h );
+		c.fillStyle = '#ffc21f'; c.font = '700 34px "Pixelify Sans", monospace'; c.fillText( 'P', 20, 33 );
+
+	} ), decal = ( map, opacity = 1 ) => new THREE.MeshLambertMaterial( { map, transparent: true, opacity, depthWrite: false, polygonOffset: true, polygonOffsetFactor: - 2 } );
+	for ( const b of stunt.bays ) flat( bw, bl, b.x, 0.02, b.z, decal( bay ), b.yaw + Math.PI );
+	const chalk = new THREE.MeshBasicMaterial( { color: '#d9d0c0', transparent: true, opacity: 0.32, depthWrite: false } );
+	for ( const r of stunt.rings ) if ( ! r.arena ) for ( let i = 0, n = 18, at = r.inner + ( r.outer - r.inner ) * 0.45; i < n; i ++ ) {
+
+		const m = new THREE.Mesh( new THREE.RingGeometry( at, at + 0.45, 5, 1, i / n * Math.PI * 2, Math.PI / n ).rotateX( - Math.PI / 2 ), chalk );
+		m.position.set( r.x, 0.045, r.z ); scene.add( m );
+
+	}
+
+	if ( ! pitch ) return () => {};
+
+	// ---------- Football pitch behind the gate ----------
+	const [ a, b, c, d ] = pitch.yard, { gate } = pitch, [ wide, tall, deep ] = SOCCER.goal, L = pitch.length, B = pitch.width;
+	const lawn = pixels( 32, 32, ( px ) => { px( '#5a9a3c', 0, 0, 32, 32 ); px( '#4f8b34', 0, 0, 16, 32 ); for ( let i = 0; i < 70; i ++ ) px( [ '#65a846', '#457d2d', '#7a8a3a' ][ i % 3 ], rnd() * 31 | 0, rnd() * 31 | 0, 1, 2 ); } );
+	lawn.repeat.set( ( b - a ) / 9, ( d - c ) / 9 );
+	flat( b - a, d - c, ( a + b ) / 2, APRON + 0.03, ( c + d ) / 2, mat( { map: lawn, flatShading: false } ) );
+	const white = mat( { color: '#f6f3ea', flatShading: false } ), stripe = ( w, l, x, z ) => flat( w, l, pitch.x + x, 0.0, pitch.z + z, white );
+	for ( const e of [ - 1, 1 ] ) {
+
+		stripe( L, 0.35, 0, e * B / 2 ); stripe( 0.35, B, e * L / 2, 0 );
+		stripe( 0.3, wide + 9, e * ( L / 2 - 9 ), 0 ); for ( const k of [ - 1, 1 ] ) stripe( 9, 0.3, e * ( L / 2 - 4.5 ), k * ( wide / 2 + 4.5 ) );
+		stripe( 0.7, 0.7, e * ( L / 2 - 6.5 ), 0 );
+
+	}
+
+	stripe( 0.3, B, 0, 0 ); stripe( 0.9, 0.9, 0, 0 );
+	const ring = new THREE.Mesh( new THREE.RingGeometry( 5.6, 5.9, 28 ).rotateX( - Math.PI / 2 ), white ); ring.position.set( pitch.x, 0.005, pitch.z ); scene.add( ring );
+	// Goals with nets
+	for ( const e of [ - 1, 1 ] ) {
+
+		const g = new THREE.Group(), string = ( w, h, x, y, z, turn, lay = false ) => { const t = mesh.clone(); t.repeat.set( w / 0.7, h / 0.7 ); const m = new THREE.Mesh( new THREE.PlaneGeometry( w, h ), mat( { map: t, side: THREE.DoubleSide, alphaTest: 0.5, color: '#ffffff' } ) ); m.position.set( x, y, z ); m.rotation.set( lay ? Math.PI / 2 : 0, lay ? 0 : turn, 0 ); g.add( m ); };
+		for ( const k of [ - 1, 1 ] ) { put( new THREE.CylinderGeometry( 0.16, 0.16, tall, 8 ), '#ffffff', 0, tall / 2, k * ( wide / 2 + 0.15 ), g ); string( deep, tall, e * deep / 2, tall / 2, k * ( wide / 2 + 0.15 ), 0 ); }
+		put( new THREE.CylinderGeometry( 0.16, 0.16, wide + 0.6, 8 ).rotateX( Math.PI / 2 ), '#ffffff', 0, tall, 0, g );
+		string( wide, tall, e * deep, tall / 2, 0, Math.PI / 2 ); string( deep, wide, e * deep / 2, tall, 0, 0, true );
+		g.position.set( pitch.x + e * L / 2, 0, pitch.z ); scene.add( g );
+
+	}
+
+	// Posts and sign of the gate, its two wings, the ball
+	const portal = new THREE.Group();
+	for ( const e of [ - 1, 1 ] ) box( 0.5, 5.4, 0.5, e * ( gate.width / 2 + 0.3 ), 2.7, 0.3, CHILLI, portal );
+	const club = lettering( 256, 48, ( px, q ) => { px( BONE, 0, 0, 256, 48 ); px( BASIL, 0, 0, 256, 5 ); px( CHILLI, 0, 43, 256, 5 ); q.fillStyle = DARK; q.font = '700 25px "Pixelify Sans", monospace'; q.fillText( 'FC DIAVOLA', 128, 18, 240 ); q.font = '600 14px "Pixelify Sans", monospace'; q.fillText( 'Members only. Please knock', 128, 36, 230 ); } );
+	box( gate.width + 1.1, 2.1, 0.25, 0, 5.4, 0.3, DARK, portal );
+	for ( const e of [ - 1, 1 ] ) { const m = new THREE.Mesh( new THREE.PlaneGeometry( gate.width + 0.8, 1.9 ).rotateY( e < 0 ? Math.PI : 0 ), new THREE.MeshLambertMaterial( { map: club } ) ); m.position.set( 0, 5.4, 0.3 + e * 0.14 ); portal.add( m ); }
+	portal.position.set( gate.x, APRON, gate.z ); scene.add( portal );
+
+	const [ high ] = SOCCER.wing, half = gate.width / 2, wings = [ - 1, 1 ].map( ( side ) => {
+
+		const g = new THREE.Group(), t = mesh.clone(); t.repeat.set( half / 1.1, high / 1.1 );
+		const net = new THREE.Mesh( new THREE.PlaneGeometry( half, high ), mat( { map: t, side: THREE.DoubleSide, alphaTest: 0.5 } ) ); g.add( net );
+		for ( const e of [ - 1, 1 ] ) { box( half - 0.1, 0.16, 0.16, 0, e * ( high / 2 - 0.08 ), 0, '#f2b01e', g ); box( 0.16, high, 0.16, e * ( half / 2 - 0.08 ), 0, 0, '#f2b01e', g ); }
+		box( Math.hypot( half, high ) - 0.4, 0.12, 0.12, 0, 0, 0, '#f2b01e', g ).rotation.z = side * Math.atan2( high, half );
+		if ( side > 0 ) { box( 0.7, 0.8, 0.3, - half / 2, 0, 0, STEEL, g ); }   // the padlock
+		scene.add( g ); return g;
+
+	} );
+	const leather = new THREE.IcosahedronGeometry( SOCCER.ball, 4 ), at = leather.attributes.position, tones = [], v = new THREE.Vector3(), corners = [];
+	{ const q = new THREE.IcosahedronGeometry( 1, 0 ).attributes.position; for ( let i = 0; i < q.count; i ++ ) corners.push( new THREE.Vector3().fromBufferAttribute( q, i ) ); }
+	for ( let i = 0; i < at.count; i += 3 ) { v.set( 0, 0, 0 ); for ( let k = 0; k < 3; k ++ ) v.add( new THREE.Vector3().fromBufferAttribute( at, i + k ) ); v.normalize(); const dark = corners.some( ( q ) => q.dot( v ) > 0.93 ); for ( let k = 0; k < 3; k ++ ) tones.push( ...( dark ? [ 0.03, 0.03, 0.04 ] : [ 1, 1, 1 ] ) ); }
+	leather.setAttribute( 'color', new THREE.Float32BufferAttribute( tones, 3 ) );
+	const ball = new THREE.Mesh( leather, mat( { vertexColors: true, emissive: '#ffffff', emissiveIntensity: 0.08 } ) ); ball.castShadow = true; ball.position.set( pitch.x, SOCCER.ball, pitch.z ); scene.add( ball );
+
+	return ( cars ) => {
+
+		const S = cars[ 0 ]?.car.soccer;
+		if ( ! S ) return;
+		ball.position.fromArray( S.body.position ); ball.quaternion.fromArray( S.body.quaternion );
+		S.wings.forEach( ( w, i ) => {
+
+			const g = wings[ i ];
+			if ( w.body ) { g.position.fromArray( w.body.position ); g.quaternion.fromArray( w.body.quaternion ); return; }
+			g.position.set( w.x - w.side * Math.cos( w.a ) * half / 2, high / 2, w.z + Math.sin( w.a ) * half / 2 ); g.rotation.set( 0, S.yaw( w ), 0 );
+
+		} );
+
+	};
 
 }

@@ -773,6 +773,28 @@ function buildPaint( track, add ) {
 
 }
 
+// A free-standing ramp: the driving surface with its arrows, sides and the high end
+function kicker( { x, z, yaw, width, length, height }, top, side ) {
+
+	const g = new THREE.Group(), w = width / 2 + 0.4;
+	const face = ( points, uv, material ) => {
+
+		const geo = new THREE.BufferGeometry();
+		geo.setAttribute( 'position', new THREE.Float32BufferAttribute( points.flat(), 3 ) ); geo.setAttribute( 'uv', new THREE.Float32BufferAttribute( uv.flat(), 2 ) );
+		geo.setIndex( points.length === 3 ? [ 0, 1, 2 ] : [ 0, 1, 2, 0, 2, 3 ] ); geo.computeVertexNormals();
+		material.side = THREE.DoubleSide;
+		const m = new THREE.Mesh( geo, material ); m.castShadow = m.receiveShadow = true; g.add( m );
+
+	};
+	const n = Math.round( length / 2.6 );
+	face( [ [ - w, 0.02, 0 ], [ w, 0.02, 0 ], [ w, height, length ], [ - w, height, length ] ], [ [ 0, 0 ], [ 1, 0 ], [ 1, n ], [ 0, n ] ], top );
+	for ( const e of [ - w, w ] ) face( [ [ e, - 0.06, 0 ], [ e, - 0.06, length ], [ e, height, length ] ], [ [ 0, 0 ], [ 1, 0 ], [ 1, 1 ] ], side );
+	face( [ [ - w, - 0.06, length ], [ w, - 0.06, length ], [ w, height, length ], [ - w, height, length ] ], [ [ 0, 0 ], [ 1, 0 ], [ 1, 1 ], [ 0, 1 ] ], side );
+	g.position.set( x, 0, z ); g.rotation.y = yaw;
+	return g;
+
+}
+
 export function buildWorld( scene, track ) {
 
 	const C = palette( track ), nature = !! track.def.nature, desert = !! track.def.desert, snow = !! track.def.snow, spice = !! track.def.spice;
@@ -916,7 +938,7 @@ export function buildWorld( scene, track ) {
 	// Finish line and ramp arrows lie just above the road
 	const check = pixels( 20, 4, ( px ) => { for ( let y = 0; y < 4; y ++ ) for ( let x = 0; x < 20; x ++ ) px( ( x + y ) % 2 ? C.white : C.night, x, y ); } );
 	const line = ( s ) => add( ribbon( track, s - 1.2, s + 2.2, 0.6, 0.03, 2 ), mat( { map: check, flatShading: false } ), false );
-	line( Math.floor( track.startS ) );
+	if ( ! track.stunt ) line( Math.floor( track.startS ) );
 	if ( track.open ) line( Math.floor( track.finishS ) );
 	const arrows = pixels( 32, 16, ( px ) => {
 
@@ -925,6 +947,7 @@ export function buildWorld( scene, track ) {
 
 	} );
 	run( arrows, 'y', - RUN.ramp );
+	for ( const k of track.stunt?.kickers || [] ) scene.add( kicker( k, mat( { map: arrows, flatShading: false } ), mat( { color: C.red } ) ) );
 	for ( const f of track.features ) if ( f.type === 'ramp' ) add( ribbon( track, f.s0, f.s1, 0.6, 0.04, 2.6 ), mat( { map: arrows, flatShading: false } ), false );
 
 	if ( snow ) for ( const side of [ - 1, 1 ] ) scene.add( net( track, side, add ) );
@@ -964,7 +987,7 @@ export function buildWorld( scene, track ) {
 
 	};
 
-	arch( track.startS, C.pink, C.yellow );
+	if ( ! track.stunt ) arch( track.startS, C.pink, C.yellow );
 	for ( const s of track.splits ) arch( s, C.blue, C.lime );
 	if ( track.open ) arch( track.finishS, C.red, C.yellow );
 
@@ -1160,6 +1183,8 @@ export function buildWorld( scene, track ) {
 
 			const s = scale[ 0 ] + rnd() * ( scale[ 1 ] - scale[ 0 ] );
 			if ( ! free( x, z, r * s + 1 ) ) continue;
+			const lawn = track.stunt?.pitch.yard;
+			if ( lawn && x > lawn[ 0 ] - r * s - 2 && x < lawn[ 1 ] + r * s + 2 && z > lawn[ 2 ] - r * s - 2 && z < lawn[ 3 ] + r * s + 2 ) continue;
 			if ( yard && x > yard[ 0 ] - r * s - 2 && x < yard[ 1 ] + r * s + 2 && z > yard[ 2 ] - r * s - 2 && z < yard[ 3 ] + r * s + 2 ) continue;
 			let y = - 0.3;
 			if ( hill ) {

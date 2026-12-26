@@ -18,6 +18,8 @@ import { ARMS } from '../js/arms.js';
 import { Loot, LOOT, usePower } from '../js/loot.js';
 import { SPICE, salami } from '../js/spice.js';
 import { hear } from '../js/sound.js';
+import { Shift, seenFrom } from '../js/stunt.js';
+import { SOCCER } from '../js/soccer.js';
 
 const wrap = ( a ) => Math.atan2( Math.sin( a ), Math.cos( a ) );
 const clamp = ( v ) => Math.max( - 1, Math.min( 1, v ) );
@@ -235,6 +237,7 @@ if ( tracks.some( ( [ id ] ) => id === 'gruenehoelle' ) ) for ( const at of [ 4,
 // Forks: a tight pack of four into every fork and every junction, nobody may end up behind the cushion
 for ( const [ id, def ] of tracks ) {
 
+	if ( def.stunt ) continue;   // single player only
 	const track = buildTrack( def );
 	let outside = 0, packs = 0;
 	for ( const B of track.branches ) for ( const end of [ 0, 1 ] ) for ( let n = 0; n < 12; n ++ ) {
@@ -247,7 +250,7 @@ for ( const [ id, def ] of tracks ) {
 	}
 
 	if ( packs ) console.log( `\n${ def.name }: ${ packs } packs through the forks` );
-	check( ! outside || def.airfield, `${ id }: car behind the crash cushion or the rail` );
+	check( ! outside, `${ id }: car behind the crash cushion or the rail` );
 
 }
 
@@ -268,7 +271,7 @@ for ( const yaw of [ 0, 1, 2.5, - 2 ] ) {
 
 // Levels: each one is clearly faster than the one before, on every track. With points and loot, as in a race
 console.log( '\nLevels of the computer drivers, buggy, muscle, gruppeb, formel and grandprix together' );
-for ( const [ id, def ] of tracks ) {
+for ( const [ id, def ] of tracks ) if ( ! def.stunt ) {
 
 	const track = buildTrack( def ), goal = track.open ? track.finishS : track.length + track.startS;
 	const times = LEVELS.map( ( level ) => [ 'buggy', 'muscle', 'gruppeb', 'formel', 'grandprix' ].reduce( ( sum, vid ) => {
@@ -303,10 +306,10 @@ for ( const [ id, def ] of tracks ) {
 // Race: four computer drivers, every vehicle takes part, on the easiest, a middle and the hardest level
 console.log( '\nRaces' );
 const attacks = {};
-for ( const [ id, def ] of tracks ) for ( const level of [ 0, 2, 5, 6 ] ) for ( const field of [ [ 'buggy', 'muscle', 'kart', 'eiswagen' ], [ 'zitrusbus', 'formel', 'kart', 'grandprix' ], [ 'raid', 'gruppeb', 'buggy', 'muscle' ], [ 'sattelzug', 'gliederzug', 'gliederzug', 'kart' ], [ 'pfefferpony', 'rauchlaster', 'nachtschicht', 'formel' ], [ 'ape', 'streife', 'duese', 'elfer' ] ] ) {
+for ( const [ id, def ] of tracks.filter( ( [ , t ] ) => ! t.stunt ) ) for ( const level of [ 0, 2, 5, 6 ] ) for ( const field of [ [ 'buggy', 'muscle', 'kart', 'eiswagen' ], [ 'zitrusbus', 'formel', 'kart', 'grandprix' ], [ 'raid', 'gruppeb', 'buggy', 'muscle' ], [ 'sattelzug', 'gliederzug', 'gliederzug', 'kart' ], [ 'pfefferpony', 'rauchlaster', 'nachtschicht', 'formel' ], [ 'ape', 'streife', 'duese', 'elfer' ], [ 'stromer', 'kirsche', 'ram', 'cabrio' ] ] ) {
 
 	const track = buildTrack( def );
-	let bumps = 0, falls = 0, fights = { ram: 0, off: 0, rail: 0, fall: 0, oil: 0, missile: 0 }, resets = 0, outside = '', leaked = false, seen = [];
+	let bumps = 0, falls = 0, fights = { ram: 0, off: 0, rail: 0, fall: 0, oil: 0, missile: 0 }, resets = 0, outside = '', seen = [];
 	const race = new Race( track, field.map( ( vehicle ) => ( { vehicle, human: false } ) ), ( kind, r, d ) => {
 
 		if ( kind === 'bump' ) bumps += 0.5;
@@ -328,9 +331,6 @@ for ( const [ id, def ] of tracks ) for ( const level of [ 0, 2, 5, 6 ] ) for ( 
 			const over = track.open ? 0 : Math.abs( car.where.side ) - car.where.half;
 			car.out = over > slack( track, car, 0.2 ) ? ( car.out || 0 ) + 1 : 0;
 			if ( over > 0.6 || car.out > 10 ) outside ||= `${ over.toFixed( 2 ) } m at ${ car.where.s.toFixed( 0 ) }, ${ race.time.toFixed( 1 ) } s`;
-			const B = track.branches[ Math.round( car.where.s / FAR ) - 1 ], u = B?.def.secret ? car.where.s - B.base : 0;
-			const [ in0, in1 ] = B ? def.airfield ? salami( B ).map( ( s ) => s - B.base ) : [ B.mouth[ 0 ], B.len - B.mouth[ 1 ] ] : [];
-			if ( u > in0 && u < in1 ) leaked = true;   // being shoved into the mouth is fine
 			if ( ! Number.isFinite( car.x + car.y + car.z ) ) throw new Error( 'Position is not a number' );
 
 		}
@@ -343,12 +343,11 @@ for ( const [ id, def ] of tracks ) for ( const level of [ 0, 2, 5, 6 ] ) for ( 
 	check( order.every( ( r, i ) => r.place === i + 1 && ( ! i || r.time >= order[ i - 1 ].time ) ), `Race on ${ id }: placing is wrong` );
 	check( seen.join() === '3,2,1,0', `Wrong countdown: ${ seen }` );
 	if ( id === 'knallbonbon' ) check( fights.oil + fights.missile > 0, `Race on ${ id }: no weapons used, ${ JSON.stringify( fights ) }` );
-	check( ! leaked, `Race on ${ id }: a computer driver gave the secret away` );
-	check( ! outside || def.airfield, `Race on ${ id }: car pushed through the guard rail, ${ outside }` );
+	check( ! outside, `Race on ${ id }: car pushed through the guard rail, ${ outside }` );
 
 }
 
-check( ! attacks[ 0 ] && attacks[ 2 ] && attacks[ 5 ] && attacks[ 6 ], `Computer drivers: wrong temper, ${ JSON.stringify( attacks ) }` );
+check( tracks.every( ( [ , t ] ) => t.stunt ) || ! attacks[ 0 ] && attacks[ 2 ] && attacks[ 5 ] && attacks[ 6 ], `Computer drivers: wrong temper, ${ JSON.stringify( attacks ) }` );
 
 // Slalom: gates count once, on their line and between their poles; a miss starts the row afresh
 for ( const [ id, def ] of tracks ) if ( def.gates ) {
@@ -363,8 +362,10 @@ for ( const [ id, def ] of tracks ) if ( def.gates ) {
 	} );
 	const pass = ( g, side ) => { for ( const d of [ - 0.4, 0.2, - 0.3, 0.3 ] ) { car.where = { ...car.where, s: g.s + d, side, road: true }; style.slalom( car ); } };
 	G.forEach( ( g, i ) => pass( g, g.side + ( i === miss ? g.half + 0.2 : i % 2 ? g.half - 0.1 : 0 ) ) );
-	check( seen.length === G.length && style.gateHits === G.length - 1, `${ id }: ${ style.gateHits } of ${ seen.length } gates counted` );
-	check( seen[ miss - 1 ].gain === STYLE.gatePoints * miss * ( miss > STYLE.gateCombo ? 2 : 1 ) && ! seen[ miss ].hit && ! seen[ miss ].gain && seen[ miss + 1 ].row === 1, `${ id }: gates earn the wrong points: ${ seen.slice( miss - 1, miss + 2 ).map( ( d ) => d.gain ) }` );
+	// Against the clock every gate counts, in any order, and none can be missed
+	if ( def.stunt ) { check( seen.length === G.length - 1 && seen.every( ( d ) => d.hit ), `${ id }: ${ seen.length } of ${ G.length - 1 } gates counted` ); pass( G[ miss ], G[ miss ].side ); check( seen.length === G.length, `${ id }: no second try at a gate` ); }
+	else check( seen.length === G.length && style.gateHits === G.length - 1, `${ id }: ${ style.gateHits } of ${ seen.length } gates counted` );
+	if ( ! def.stunt ) check( seen[ miss - 1 ].gain === STYLE.gatePoints * miss * ( miss > STYLE.gateCombo ? 2 : 1 ) && ! seen[ miss ].hit && ! seen[ miss ].gain && seen[ miss + 1 ].row === 1, `${ id }: gates earn the wrong points: ${ seen.slice( miss - 1, miss + 2 ).map( ( d ) => d.gain ) }` );
 	style.newLap();
 	check( ! style.gateLog.length && ! style.gateHits, `${ id }: gates are not cleared` );
 
@@ -435,7 +436,7 @@ for ( const [ id, t ] of tracks ) if ( t.rain ) {
 function badgeRun( id, vehicle, control, { over = {}, custom = false, at = null, time = 600, laps = 1, back = false, route = [] } = {} ) {
 
 	const track = buildTrack( TRACKS[ id ] ), data = {}, store = { get: ( k ) => data[ k ] ?? null, set: ( k, v ) => { data[ k ] = v; } };
-	const car = Object.assign( new Car( track, { ...setupValues( VEHICLES[ vehicle ].set, 'original' ), ...over } ), { route } ), badges = new Badges( store ), loot = new Loot( track );
+	const car = Object.assign( new Car( track, { ...setupValues( VEHICLES[ vehicle ].set, 'original' ), ...over }, VEHICLES[ vehicle ].hull ), { route } ), badges = new Badges( store ), loot = new Loot( track );
 	const style = new Style( ( kind, d ) => badges.event( kind, d ) );
 	badges.ctx = { vehicle, custom, track: id };
 	const goal = track.open ? track.finishS - track.startS : track.length;
@@ -453,7 +454,7 @@ function badgeRun( id, vehicle, control, { over = {}, custom = false, at = null,
 		let d = now - last;
 		if ( ! track.open && Math.abs( d ) > track.length / 2 ) d -= Math.sign( d ) * track.length;
 		progress += d; last = now;
-		if ( progress >= n * goal ) { if ( n ) badges.lap( car ); else badges.start( car ); n ++; style.newLap(); badges.newLap(); car.empty(); }
+		if ( progress >= n * goal ) { if ( track.stunt ) ; else if ( n ) badges.lap( car ); else badges.start( car ); n ++; style.newLap(); badges.newLap(); car.empty(); }
 
 	}
 
@@ -541,12 +542,31 @@ const runs = {
 		has( badgeRun( 'gymkhana', 'pfefferpony', ( c ) => flick( c, c.where.s < 500 ), { laps: 2 } ), [], [ 'limbo' ] );
 		has( badgeRun( 'gymkhana', 'buggy', ( c ) => drive( c ), { route: [ true ] } ), [ 'salami' ], [ 'limbo', 'coins', 'forks' ] );
 
-		// Every lorry pays once per lap, by the angle, and only for going sideways
+		// Every lorry pays by the angle, only for going sideways, and less every time
 		const track = buildTrack( TRACKS.gymkhana ), got = [], style = new Style( ( kind, d ) => { if ( kind === 'limbo' ) got.push( d.deg ); } );
-		const pass = ( skid, scraping = false ) => { for ( const d of [ - 0.4, 0.2, - 0.3, 0.3 ] ) style.limbo( { track, speed: 20, skid, where: { road: true, s: track.limbo[ 1 ].s + d } }, scraping ); };
+		const pass = ( skid, scraping = false ) => { for ( const d of [ - 0.4, 0.2, - 0.3, 0.3 ] ) style.limbo( { track, speed: 20, skid, where: { road: true, side: 0, s: track.limbo[ 1 ].s + d } }, scraping ); };
 		pass( 0.2 ); pass( 0.8, true ); check( ! got.length, 'Limbo pays for driving straight or scraping' );
 		pass( - 0.8 ); pass( 0.8 ); check( got.join() === '46', `Limbo pays wrongly: ${ got }` );
-		style.newLap(); pass( 1.2 ); check( got.length === 2 && got[ 1 ] === 69, `Limbo is not cleared: ${ got }` );
+		const first = style.points; style.limbo( { track, speed: 20, skid: 0.8, where: { road: true, side: 0, s: track.limbo[ 1 ].s + 12 } }, false ); style.combo = 1; pass( 0.8 );
+		check( got.length === 2 && style.points - first < first * 0.6, `Limbo again: ${ got }, ${ style.points - first } points after ${ first }` );
+
+		// Parking in reverse and sideways, the gate, a goal
+		const { bays, pitch } = track.stunt, o = { at: 100, time: 12 }, from = ( car, x, z, yaw ) => car.put( { x, y: 0, z, yaw, s: car.where.s } ), all = [ 'parkback', 'parkside', 'gatecrash', 'goal' ], but = ( id ) => all.filter( ( a ) => a !== id );
+		const tail = ( c, t ) => { if ( ! t ) from( c, bays[ 1 ].x, bays[ 1 ].z + 14, bays[ 1 ].yaw ); return { x: 0, z: c.z - bays[ 1 ].z > 4.2 ? - 0.6 : 0, nitro: false }; };
+		has( badgeRun( 'gymkhana', 'kart', tail, o ), [ 'parkback' ], but( 'parkback' ) );
+		has( badgeRun( 'gymkhana', 'kart', tail, { ...o, custom: true } ), [], all );
+		// First on open ground to see how far the slide goes, then the same into the bay
+		let end = [ 0, 0 ], bay = bays[ 6 ];
+		const slide = ( c, t ) => { if ( ! t ) { from( c, bay.x - end[ 0 ], bay.z - end[ 1 ] - 30, 0 ); c.slid = false; } if ( c.speed > 9 ) c.slid = true; return ! c.slid ? { x: 0, z: 1, nitro: false } : Math.abs( c.yaw ) < 1.2 ? { x: 1, z: 0.6, nitro: false } : { x: 0, z: 0, nitro: false }; };
+		badgeRun( 'gymkhana', 'kart', ( c, t ) => { const i = slide( c, t ); if ( t > 11.9 ) end = [ c.x - bay.x, c.z - bay.z + 0 ]; return i; }, o );
+		has( badgeRun( 'gymkhana', 'kart', slide, o ), [ 'parkside' ], but( 'parkside' ) );
+		const crash = ( z ) => ( c, t ) => { if ( ! t ) from( c, pitch.gate.x, pitch.gate.z - 60, 0 ); return { x: 0, z: c.z > pitch.gate.z + 8 ? - ( c.speed > 1 ) : c.speed > z ? 0 : 1, nitro: false }; };
+		has( badgeRun( 'gymkhana', 'buggy', crash( 99 ), o ), [ 'gatecrash' ], but( 'gatecrash' ) );
+		has( badgeRun( 'gymkhana', 'buggy', crash( 9 ), o ), [], all );
+		const aside = ( c, t ) => { const B = c.track.branches[ 0 ], p = c.track.at( B.base + B.len * 0.8 ), [ x, z ] = offset( p, 16 ); if ( ! t ) from( c, x, z, p.yaw ); return { x: 0, z: 0, nitro: false }; };
+		has( badgeRun( 'gymkhana', 'buggy', aside, { ...o, time: 1 } ), [], [ 'salami' ] );   // beside it is not in it
+		const shoot = ( c, t ) => { if ( ! t ) from( c, pitch.x + 8, pitch.z, - Math.PI / 2 ); const [ bx, , bz ] = c.soccer.body.position, e = wrap( Math.atan2( bx - 1 - c.x, bz + ( bz - pitch.z ) * 0.5 - c.z ) - c.yaw ); return { x: clamp( - e * 2.5 ), z: c.x < pitch.x - 24 ? - ( c.speed > 1 ) : c.speed > 13 ? 0 : 1, nitro: false }; };
+		has( badgeRun( 'gymkhana', 'buggy', shoot, o ), [ 'goal' ], but( 'goal' ) );
 
 	},
 	kringelschule: () => {
@@ -907,30 +927,27 @@ for ( const [ id, def ] of tracks ) for ( const w of def.widths || [] ) if ( w.w
 
 }
 
-// Airfield: off the road without a bump, the fence holds, and skipping part of the lap does not pay
-for ( const [ id, def ] of tracks ) if ( def.airfield ) {
+// The abandoned airport of the Gymkhana: free roaming, garage, clock, bays, rings, pizza boxes, gate and football
+for ( const [ id, def ] of tracks ) if ( def.stunt ) {
 
-	const track = buildTrack( def ), [ x0, x1, z0, z1 ] = def.airfield.fence;
-	for ( const o of track.solids ) for ( const p of track.samples ) {
+	const track = buildTrack( def ), [ x0, x1, z0, z1 ] = def.airfield.fence, { home, bays, rings, kickers, pitch } = track.stunt;
+	const room = ( x, z ) => Math.min( ...track.solids.map( ( o ) => { const [ u, v ] = seenFrom( o, x, z ); return Math.hypot( Math.max( 0, Math.abs( u ) - o.w / 2 ), Math.max( 0, Math.abs( v ) - o.l / 2 ) ); } ) );
+	for ( const p of track.samples ) if ( ! p.sec ) check( room( p.x, p.z ) > p.h - 0.01, `${ id }: something solid on the road at ${ p.s.toFixed( 0 ) }` );
+	bays.forEach( ( b, i ) => check( room( b.x, b.z ) > 3, `${ id }: bay ${ i } is blocked` ) );
+	rings.forEach( ( r, i ) => { for ( let a = 0; a < 6.3; a += 0.3 ) for ( const d of [ 0.45, 0.7 ] ) { const far = r.inner + ( r.outer - r.inner ) * d; check( room( r.x + Math.sin( a ) * far, r.z + Math.cos( a ) * far ) > 1.3, `${ id }: no way around ring ${ i } at ${ a.toFixed( 1 ) }` ); } } );
 
-		const dx = p.x - o.x, dz = p.z - o.z, u = Math.max( 0, Math.abs( dz * Math.sin( o.yaw ) - dx * Math.cos( o.yaw ) ) - o.w / 2 ), v = Math.max( 0, Math.abs( dx * Math.sin( o.yaw ) + dz * Math.cos( o.yaw ) ) - o.l / 2 );
-		check( Math.hypot( u, v ) > p.h - 0.01 || p.sec, `${ id }: something solid on the road at ${ p.s.toFixed( 0 ) }` );
+	const make = ( vid = 'buggy' ) => { const c = new Car( track, setupValues( VEHICLES[ vid ].set, 'original' ), VEHICLES[ vid ].hull ); c.begin(); return c; };
+	// Drives to one point after the other. each( car ) after every step
+	const go = ( car, points, more = {}, each = () => {} ) => {
 
-	}
-
-	// Drives to one point after the other
-	const go = ( car, points, more = {} ) => {
-
-		const out = { hit: 0, cuts: 0, far: - Infinity, way: 0 };
+		const out = { hit: 0, far: - Infinity, jump: 0 };
 		for ( const [ x, z ] of points ) for ( let t = 0; t < 20 && Math.hypot( x - car.x, z - car.z ) > 5; t += STEP ) {
 
-			const from = track.progress( car.where.s ), at = [ car.x, car.z ];
+			const at = [ car.x, car.z ];
 			car.step( { x: clamp( - 2.5 * wrap( Math.atan2( x - car.x, z - car.z ) - car.yaw ) ), z: 1, nitro: false, ...more } );
-			let d = track.progress( car.where.s ) - from;
-			if ( Math.abs( d ) > track.length / 2 ) d -= Math.sign( d ) * track.length;
-			out.way += d; out.hit = Math.max( out.hit, car.hit );
+			each( car );
+			out.hit = Math.max( out.hit, car.hit ); out.jump = Math.max( out.jump, Math.hypot( car.x - at[ 0 ], car.z - at[ 1 ] ) );
 			out.far = Math.max( out.far, x0 - car.x, car.x - x1, z0 - car.z, car.z - z1 );
-			if ( car.shortcut ) { out.cuts ++; out.back = Math.hypot( car.x - at[ 0 ], car.z - at[ 1 ] ); return out; }
 
 		}
 
@@ -938,18 +955,108 @@ for ( const [ id, def ] of tracks ) if ( def.airfield ) {
 
 	};
 
-	const start = track.at( track.startS ), car = () => { const c = new Car( track, setupValues( {}, 'original' ) ); c.placeAt( track.startS + 10 ); return c; };
-	const place = ( ds, side ) => offset( track.at( track.startS + ds ), side );
-	const trip = go( car(), [ place( 30, 18 ), place( 40, 18 ), place( 62, 0 ) ] );
-	check( trip.hit < 1 && ! trip.cuts && trip.way > 40 && trip.way < 65, `${ id }: a trip beside the road, impact ${ trip.hit.toFixed( 1 ) }, ${ trip.cuts } resets, ${ trip.way.toFixed( 0 ) } m counted` );
-	const far = track.at( track.startS + 330 ), later = track.at( track.startS + 390 ), cut = go( car(), [ place( 30, - 20 ), [ far.x, far.z ], [ later.x, later.z ] ] );
-	check( cut.cuts === 1 && cut.way < 60, `${ id }: shortcut not noticed, ${ cut.way.toFixed( 0 ) } m counted` );
+	// Anywhere goes, nobody is put back; the fence holds
+	const start = track.at( track.startS ), far = track.at( track.startS + 330 ), c0 = make();
+	c0.placeAt( track.startS + 10 );
+	const cut = go( c0, [ offset( track.at( track.startS + 30 ), - 20 ), [ far.x, far.z ] ] );
+	check( cut.jump < 1 && Math.hypot( c0.x - far.x, c0.z - far.z ) < 6, `${ id }: no free roaming, jumped ${ cut.jump.toFixed( 1 ) } m` );
 	for ( const [ x, z ] of [ [ x0 - 90, start.z - 40 ], [ x1 + 90, 20 ], [ start.x + 90, z0 - 90 ], [ start.x + 60, z1 + 90 ] ] ) for ( const vid of [ 'buggy', 'grandprix' ] ) {
 
-		const c = new Car( track, setupValues( VEHICLES[ vid ].set, 'original' ) ), end = go( c, [ [ x, z ] ], { nitro: true } );
-		check( end.far < 0, `${ id }: ${ vid } gets ${ end.far.toFixed( 1 ) } m through the fence` );
+		const c = make( vid ); c.placeAt( track.startS + 10 );
+		check( go( c, [ [ x, z ] ], { nitro: true } ).far < 0, `${ id }: ${ vid } gets through the fence` );
 
 	}
+
+	// Out of the garage and back in: the clock starts at the gate, warns once, and wants you home
+	const shift = ( back, time ) => {
+
+		const c = make(), S = new Shift( track ), said = [], tick = ( car ) => { const w = S.step( car, STEP ); if ( w ) said.push( w ); };
+		for ( let i = 0; i < 120; i ++ ) { c.step( { x: 0, z: 0 } ); tick( c ); }
+		check( ! said.length && S.left === track.stunt.time, `${ id }: the clock runs in the garage` );
+		const out = go( c, [ [ home.x - 45, home.z ] ], {}, tick );
+		check( out.hit < 1 && said.join() === 'go', `${ id }: leaving the garage, impact ${ out.hit.toFixed( 1 ) }, ${ said }` );
+		if ( time ) S.left = time;
+		if ( back ) { c.put( { x: home.x - 40, y: 0, z: home.z, yaw: home.yaw + Math.PI, s: c.where.s } ); go( c, [ [ home.x - 2, home.z ] ], { z: 0.4 }, tick ); }
+		for ( let i = 0; i < 40 / STEP && ! S.done; i ++ ) { c.step( { x: 0, z: c.speed > 0.4 && back ? - 1 : 0 } ); tick( c ); }
+		return said.join();
+
+	};
+	check( shift( true ) === 'go,home', `${ id }: coming home early: ${ shift( true ) }` );
+	check( shift( false, 31 ) === 'go,warn,late', `${ id }: staying away: ${ shift( false, 31 ) }` );
+
+	// The free-standing ramps throw every vehicle into the air
+	for ( const vid in VEHICLES ) for ( const k of kickers ) {
+
+		const c = make( vid ); let air = 0;
+		c.put( { x: k.x - Math.sin( k.yaw ) * 45, y: 0, z: k.z - Math.cos( k.yaw ) * 45, yaw: k.yaw, s: c.where.s } );
+		for ( let t = 0; t < 7; t += STEP ) { c.step( { x: 0, z: 1 } ); air = Math.max( air, c.airTime ); }
+		check( air > 0.35, `${ id }: ${ vid } does not take off from the ramp, ${ air.toFixed( 2 ) } s` );
+
+	}
+
+	// A second helping pays less
+	const stale = ( n ) => { const s = new Style( () => {} ), c = make(); let v; for ( let i = 0; i < n; i ++ ) v = s.fade( c, 'x' ); return v; };
+	check( stale( 1 ) === 1 && stale( 2 ) === 0.5 && Math.abs( stale( 3 ) - 1 / 3 ) < 1e-9, `${ id }: repeating a stunt does not wear off` );
+
+	// Pizza boxes: burst on the first hit, stay solid after that, and are stacked up again for the next run
+	const B = track.branches.find( ( b ) => b.def.secret ), wall = B.base + B.mouth[ 0 ] + 7, p = make( 'muscle' ), moved = ( from ) => p.cartons.filter( ( b, i ) => Math.hypot( b.position[ 0 ] - from[ i ][ 0 ], b.position[ 2 ] - from[ i ][ 1 ] ) > 0.5 ).length, spots = () => p.cartons.map( ( b ) => [ b.position[ 0 ], b.position[ 2 ] ] );
+	const stack = spots();
+	for ( let i = 0; i < 120; i ++ ) p.step( { x: 0, z: 0 } );
+	check( ! moved( stack ), `${ id }: the pizza boxes do not stand still` );
+	p.placeAt( wall - 25 ); for ( let i = 0; i < 300; i ++ ) p.step( { x: 0, z: p.where.s < wall + 15 ? 1 : - 1 } );
+	check( moved( stack ) > p.cartons.length / 2 && p.cartons.every( ( b ) => b.position[ 1 ] > 0.2 ), `${ id }: only ${ moved( stack ) } pizza boxes fly` );
+	const lying = spots(), one = p.cartons.map( ( b ) => b.position ).filter( ( q ) => q[ 1 ] < 0.9 && room( q[ 0 ], q[ 2 ] ) > 9 )[ 0 ];
+	if ( check( one, `${ id }: no pizza box in the open` ), one ) { p.put( { x: one[ 0 ] - 7, y: 0, z: one[ 2 ], yaw: Math.PI / 2, s: p.where.s } ); for ( let i = 0; i < 90; i ++ ) p.step( { x: 0, z: 1 } ); check( moved( lying ) > 0, `${ id }: pizza boxes are not solid any more` ); }
+	p.begin(); check( ! moved( stack ), `${ id }: pizza boxes are not stacked up again` );
+
+	// Gate: pushed open when slow, torn off when fast, for every vehicle; the points for a trip straight there
+	for ( const vid in VEHICLES ) for ( const fast of [ false, true ] ) {
+
+		const c = make( vid ), feats = [], ram = ( car ) => feats.push( ...car.soccer.feats.map( ( f ) => ( { ...f } ) ) );
+		c.put( { x: pitch.gate.x + 1, y: 0, z: pitch.gate.z - ( fast ? 60 : 8 ), yaw: 0, s: c.where.s } );
+		for ( let t = 0; t < 7 && c.z < pitch.gate.z + 8; t += STEP ) { c.step( { x: 0, z: fast || c.speed < 8 ? 1 : 0, nitro: fast } ); ram( c ); }
+		check( feats.length === 1 && feats[ 0 ].torn === fast && c.z > pitch.gate.z + 7, `${ id }: ${ vid } at the gate, ${ fast ? 'fast' : 'slow' }: ${ JSON.stringify( feats ) }, ${ ( c.z - pitch.gate.z ).toFixed( 1 ) } m behind it` );
+		c.begin(); check( ! c.soccer.opened && c.soccer.wings.every( ( w ) => ! w.body && ! w.a ), `${ id }: the gate is not hung up again` );
+
+	}
+
+	check( SOCCER.points.torn + SOCCER.points.goal > def.medals[ 1 ], `${ id }: gate and goal alone are not worth the trip` );
+
+	// On the pitch the nearest road is the salami: the camera must not end up in there
+	{ const c = make(), camera = new PerspectiveCamera( 60, 1.5, 0.1, 900 ), chase = new Chase( camera ); c.put( { x: pitch.x, y: 0, z: pitch.z, yaw: 0, s: c.where.s } ); chase.follow( c, { x: c.x, y: 0, z: c.z, yaw: 0 }, { spin: 0, orbit: 0 }, 0, STEP ); const d = Math.hypot( camera.position.x - c.x, camera.position.z - c.z ); check( d < 9, `${ id }: camera ${ d.toFixed( 0 ) } m away on the football pitch` ); }
+
+	// What a goal pays: pushed over the line, shot from afar, and off the flank in a drift
+	{
+
+		// All from the kick-off spot; the shots are one hit at speed, nose or flank first
+		const shoot = ( how, speed ) => {
+
+			const c = make(), got = [], st = new Style( ( k, d ) => { if ( k === 'goal' ) got.push( { ...d } ); } ), { body } = c.soccer;
+			c.put( { x: pitch.x + ( how === 'side' ? 1.4 : 4 ), y: 0, z: pitch.z, yaw: how === 'side' ? 0 : - Math.PI / 2, s: c.where.s } );
+			c.nudge( 0, 0, - speed, 0 );
+			for ( let t = 0, hit = false; t < 9 && ! got.length; t += STEP ) {
+
+				const [ x, , z ] = body.position, e = wrap( Math.atan2( x - 1 - c.x, z + ( z - pitch.z ) * 0.5 - c.z ) - c.yaw );
+				c.step( how === 'push' ? { x: clamp( - e * 2.5 ), z: c.speed > 13 ? 0 : 1 } : { x: 0, z: hit && how === 'nose' && c.speed > 1 ? - 1 : 0 } );
+				hit ||= c.touching.shoved === body; st.step( c, 0, STEP );
+
+			}
+			return { ...got[ 0 ], points: st.points };
+
+		};
+		const push = shoot( 'push', 0 ), shot = shoot( 'nose', 22 ), side = shoot( 'side', 16 );
+		console.log( `  Goals: pushed ${ push.points } (${ push.roll?.toFixed( 0 ) } m), shot ${ shot.points } (${ shot.roll?.toFixed( 0 ) } m), off the flank ${ side.points } (${ side.roll?.toFixed( 0 ) } m)` );
+		check( push.roll < 5 && ! push.flank && shot.roll > 10 && ! shot.flank && shot.points > push.points * 1.3, `${ id }: a shot from afar pays no more than a push` );
+		check( side.flank && side.points > shot.points * 1.8, `${ id }: a goal off the flank pays no more than one with the nose` );
+
+	}
+
+	// Football: off the pitch it comes back to the spot
+	const kick = make(), ball = kick.soccer.body, out = [];
+	ball.position[ 0 ] = pitch.x; kick.soccer.physics = kick;
+	kick.put( { x: pitch.x, y: 0, z: pitch.z - 6, yaw: 0, s: kick.where.s } );
+	for ( let t = 0; t < 14 && ! out.length; t += STEP ) { kick.step( { x: 0, z: kick.z < pitch.z + 6 ? 1 : - ( kick.speed > 1 ) } ); out.push( ...kick.soccer.feats.map( ( f ) => f.kind ) ); }
+	check( out.join() === 'out' && Math.hypot( ball.position[ 0 ] - pitch.x, ball.position[ 2 ] - pitch.z ) < 0.1, `${ id }: ball off the pitch: ${ out }, ${ ball.position.map( ( v ) => v.toFixed( 1 ) ) }` );
 
 }
 

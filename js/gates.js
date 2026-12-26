@@ -52,7 +52,7 @@ export class GateView {
 	update( dt, cars, log = this.seen ) {
 
 		if ( ! this.poles ) return;
-		if ( log.length !== this.seen.length ) this.paint( log );
+		if ( log.length !== this.seen.length || log.some( ( v, i ) => v !== this.seen[ i ] ) ) this.paint( log );
 		this.t += dt;
 		const { o } = this;
 		this.poles.forEach( ( p, i ) => {

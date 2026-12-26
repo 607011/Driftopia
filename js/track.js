@@ -49,11 +49,16 @@
 // spice:   true = hot and savoury world instead of candy (spice.js).
 // airfield: an abandoned airport all around, flat tarmac without guard rails: only painted strips, and a
 //          fence far out. { fence: [ x0, x1, z0, z1 ], props: [ { kind, x, z, yaw } ] }, kinds in PROPS.
+// stunt:   points against the clock instead of laps, see stunt.js: { time (s), home (the garage), bays (to park in),
+//          kickers (ramps anywhere on the tarmac: x, z, yaw, width, length, height), rings (to drive donuts around), pitch (football, soccer.js) }
 // limbo:   lorries parked across the road ({ leg, at, cargo }); drifting underneath earns points (style.js).
 // secret (in branches): no sign, not on the map, boxes hide the entrance; computer drivers stay away.
 // widths:  sections with a different width, length = length including soft transitions.
 // chicanes: count blocks alternating from left and right, gap = clear passage.
 // Width that lets one car through at a time: two of the smallest do not fit side by side
+import { seenFrom } from './stunt.js';
+import { SOCCER } from './soccer.js';
+
 export const SQUEEZE = 2;
 
 // Water: level of the surface, how deep the road runs through a river, where the bottom of a lake is, and
@@ -665,18 +670,30 @@ export const TRACKS = {
 	},
 	gymkhana: {
 		name: 'Gymkhana Diavola',
-		text: 'Abandoned airport, no guard rails: drift under parked lorries, donuts on a giant pizza. Psst, there is a secret',
+		text: 'No laps, just showing off: drifts, donuts, jumps and fancy parking all over an abandoned airport. Be back in the garage when the time is up. Psst, there is a secret',
 		spice: true,
-		rev: 2,
+		rev: 3,
+		stunt: {
+			time: 150,
+			home: { x: 168, z: 48, yaw: - Math.PI / 2 },
+			bays: [
+				{ x: - 30, z: - 32, yaw: 0 }, { x: - 27, z: - 32, yaw: 0 }, { x: - 24, z: - 32, yaw: 0 },   // terminal
+				{ x: 22, z: 252, yaw: Math.PI }, { x: 25, z: 252, yaw: Math.PI }, { x: 104, z: 262, yaw: Math.PI / 2 },
+				{ x: - 168, z: 96, yaw: Math.PI / 2 }, { x: - 168, z: 60, yaw: 0 }, { x: 172, z: 128, yaw: - Math.PI / 2 },
+			],
+			kickers: [ { x: - 20, z: 32, yaw: - Math.PI / 2, width: 7, length: 12, height: 2 }, { x: 30, z: 45, yaw: Math.PI / 2, width: 7, length: 12, height: 2 } ],   // on the runway, one each way
+			pitch: { x: - 236, z: 312, length: 56, width: 36, yard: [ - 271, - 201, 272, 336 ], gate: { x: - 236, z: 272, width: 10 } },   // football behind the fence, the gate is part of it. See soccer.js
+			rings: [ { x: 92, z: 101, inner: 5, outer: 17 } ],   // the tower; those around the axles of the lorries are added
+		},
 		airfield: { fence: [ - 262, 196, - 76, 272 ], props: [
 			{ kind: 'plane', x: - 72, z: 104, yaw: 0.6 }, { kind: 'plane', x: - 4, z: 122, yaw: - 0.5 }, { kind: 'plane', x: - 196, z: 228, yaw: 2.2 },
-			{ kind: 'tower', x: 92, z: 101, yaw: 0 }, { kind: 'terminal', x: - 10, z: - 46, yaw: 0 }, { kind: 'shed', x: 168, z: 96, yaw: - Math.PI / 2 }, { kind: 'shed', x: 168, z: 48, yaw: - Math.PI / 2 },
+			{ kind: 'tower', x: 92, z: 101, yaw: 0 }, { kind: 'terminal', x: - 10, z: - 46, yaw: 0 }, { kind: 'shed', x: 168, z: 96, yaw: - Math.PI / 2 }, { kind: 'garage', x: 168, z: 48, yaw: - Math.PI / 2 },
 			{ kind: 'crates', x: 66, z: - 44, yaw: 0.2 }, { kind: 'crates', x: - 96, z: - 48, yaw: - 0.3 }, { kind: 'crates', x: 58, z: 250, yaw: 0.1 }, { kind: 'stairs', x: - 48, z: 84, yaw: 0.6 },
 		] },
-		medals: [ 60, 66, 76 ],
+		medals: [ 300000, 140000, 50000 ],   // points
 		width: 13,
 		start: { leg: 0, at: 0.4 },
-		traps: [ { leg: 0, at: 0.88 } ],
+		traps: [ { leg: 0, at: 0.88 }, { leg: 4, at: 0.8 }, { leg: 7, at: 0.72 } ],
 		corners: [
 			[ 120, 0, 15 ],
 			[ 120, 70, 15 ],
@@ -897,10 +914,24 @@ export function buildTrack( def ) {
 
 	const main = buildCourse( def );
 	const track = def.branches?.length ? withBranches( main, def ) : main;
+	if ( def.stunt ) track.stunt = { ...def.stunt, rings: [ ...def.stunt.rings, ...track.limbo.map( axles ), ...track.arenas.map( ( a ) => ( { x: a.x, z: a.z, inner: a.rock, outer: a.outer, arena: true } ) ) ] };
 	track.solids = def.airfield ? obstacles( track ) : [];
+	track.cartons = track.branches.filter( ( B ) => B.def.secret ).flatMap( ( B ) => cartons( track, B ) );
 	return track;
 
 }
+
+// The wall of pizza boxes that hides the salami: { x, y, z, yaw, w, h, l }. Loose bodies, see car.js
+function cartons( track, B ) {
+
+	const gate = track.at( B.base + B.mouth[ 0 ] + 7 ), h = track.halfAt( gate.s ), W = 1.55, cols = Math.ceil( h * 2 / W ), out = [];
+	for ( let c = 0; c < cols; c ++ ) for ( let r = 0; r < 6; r ++ ) { const [ x, z ] = offset( gate, ( c - ( cols - 1 ) / 2 ) * W + ( r % 2 ) * 0.2 ); out.push( { x, y: gate.y + 0.38 + r * 0.77, z, yaw: gate.yaw, w: W * 0.97, h: 0.76, l: W * 0.9 } ); }
+	return out;
+
+}
+
+// The rear axles of a parked lorry: a ring to drive around them
+const axles = ( l, n ) => { const yaw = l.yaw + ( n % 2 ? 1 : - 1 ) * Math.PI / 2, d = - l.h - 2.8; return { x: l.x + Math.sin( yaw ) * d, z: l.z + Math.cos( yaw ) * d, inner: 1.9, outer: 12 }; };
 
 // Where the hollow salami begins and ends
 export const salami = ( B ) => [ B.base + B.mouth[ 0 ] + 34, B.base + B.len - B.mouth[ 1 ] - 34 ];
@@ -911,6 +942,7 @@ export const PROPS = {
 	tower: [ [ 0, 0, 7, 7 ] ],
 	terminal: [ [ 0, 0, 84, 15 ] ],
 	shed: [ [ 0, 0, 26, 24 ] ],
+	garage: [ [ - 12.6, 0, 0.8, 24 ], [ 12.6, 0, 0.8, 24 ], [ 0, - 12, 26, 0.8 ], [ - 10.6, 12, 4.8, 0.5 ], [ 10.6, 12, 4.8, 0.5 ] ],   // open in front
 	crates: [ [ 0, 0, 7.6, 7 ] ],
 	stairs: [ [ 0, 0, 2.6, 6.4 ] ],
 };
@@ -919,10 +951,27 @@ export const PROPS = {
 // salami, and the small things beside the road
 function obstacles( track ) {
 
-	const { fence: [ x0, x1, z0, z1 ], props } = track.def.airfield, out = [];
+	const { def } = track, { fence: [ x0, x1, z0, z1 ], props } = def.airfield, out = [];
 	const put = ( p, yaw, x, z, w, l, h = 14 ) => out.push( { x: p.x - Math.cos( yaw ) * x + Math.sin( yaw ) * z, z: p.z + Math.sin( yaw ) * x + Math.cos( yaw ) * z, yaw, w, l, h } );
 	const mid = { x: ( x0 + x1 ) / 2, z: ( z0 + z1 ) / 2 }, W = x1 - x0, D = z1 - z0;
-	for ( const e of [ - 1, 1 ] ) { put( mid, 0, e * ( W / 2 + 1 ), 0, 2, D + 4, 40 ); put( mid, 0, 0, e * ( D / 2 + 1 ), W + 4, 2, 40 ); }
+	const slab = ( ax, bx, az, bz ) => put( { x: ( ax + bx ) / 2, z: ( az + bz ) / 2 }, 0, 0, 0, bx - ax, bz - az, 40 ), { pitch } = def.stunt || {};
+	for ( const e of [ - 1, 1 ] ) { put( mid, 0, e * ( W / 2 + 1 ), 0, 2, D + 4, 40 ); if ( e < 0 || ! pitch ) put( mid, 0, 0, e * ( D / 2 + 1 ), W + 4, 2, 40 ); }
+	if ( pitch ) {
+
+		// A gap for the gate, the fence around the pitch, and the goals: sides and net
+		const { gate, yard: [ a, b, , d ], x, z, length } = pitch, [ wide, , deep ] = SOCCER.goal;
+		slab( Math.min( x0 - 2, a ), gate.x - gate.width / 2, z1, z1 + 0.6 ); slab( gate.x + gate.width / 2, x1 + 2, z1, z1 + 0.6 );
+		slab( a - 2, a, z1, d + 2 ); slab( b, b + 2, z1, d + 2 ); slab( a - 2, b + 2, d, d + 2 );
+		for ( const e of [ - 1, 1 ] ) {
+
+			const line = x + e * length / 2, back = line + e * deep;
+			for ( const k of [ - 1, 1 ] ) slab( Math.min( line, back ), Math.max( line, back ), z + k * ( wide / 2 + 0.15 ) - 0.15, z + k * ( wide / 2 + 0.15 ) + 0.15 );
+			slab( Math.min( back, back + e * 0.3 ), Math.max( back, back + e * 0.3 ), z - wide / 2 - 0.3, z + wide / 2 + 0.3 );
+
+		}
+
+	}
+
 	for ( const p of props ) for ( const [ x, z, w, l ] of PROPS[ p.kind ] ) put( p, p.yaw, x, z, w, l );
 	// Lorries: wheels at one end, tractor at the other, see spice.js
 	track.limbo.forEach( ( l, n ) => { const yaw = l.yaw + ( n % 2 ? 1 : - 1 ) * Math.PI / 2; put( l, yaw, 0, - l.h - 2.8, 2.7, 2.6 ); put( l, yaw, 0, l.h + 5.4, 2.7, 7 ); } );
@@ -942,8 +991,16 @@ function obstacles( track ) {
 
 	}
 
+	// Kickers: the same, with a wall at the high end
+	for ( const k of def.stunt?.kickers || [] ) {
+
+		for ( const e of [ - 1, 1 ] ) for ( let i = 1; i < 6; i ++ ) put( k, k.yaw, e * ( k.width / 2 + 0.55 ), ( i + 0.5 ) / 6 * k.length, 0.3, k.length / 6, i / 6 * k.height );
+		put( k, k.yaw, 0, k.length - 0.35, k.width + 1, 0.5, k.height - 0.35 );
+
+	}
+
 	const post = ( s, side, w ) => { const p = track.at( s ); put( p, p.yaw, side, 0, w, w ); };
-	for ( const e of [ - 1, 1 ] ) post( track.startS, e * ( track.halfAt( track.startS ) + ARCH ), 0.9 );
+	if ( ! def.stunt ) for ( const e of [ - 1, 1 ] ) post( track.startS, e * ( track.halfAt( track.startS ) + ARCH ), 0.9 );
 	for ( const t of track.traps ) post( t.s + 7.5, track.halfAt( t.s + 7.5 ) + 1.5, 0.9 );
 	return out;
 
@@ -1530,7 +1587,13 @@ function buildCourse( def ) {
 		g.roadY = g.y; g.roadYaw = g.yaw;
 		if ( lakes.length && lakeAt( g.s, g.side ) ) return Object.assign( g, { road: false, lake: true, y: WATER.bottom, slope: 0 } );
 		if ( Math.abs( g.side ) <= g.half + 0.4 ) return g;
-		if ( def.airfield ) return Object.assign( g, { y: 0, roadY: 0, slope: 0 } );   // tarmac all around, also beside a ramp
+		if ( def.airfield ) {
+
+			// Tarmac all around, also beside a ramp; on it the kickers
+			for ( const k of def.stunt?.kickers || [] ) { const [ u, v ] = seenFrom( k, x, z ); if ( Math.abs( u ) < k.width / 2 + 0.4 && v > 0 && v < k.length ) return Object.assign( g, { y: v / k.length * k.height, roadY: 0, yaw: k.yaw, slope: k.height / k.length, kicker: k } ); }
+			return Object.assign( g, { y: 0, roadY: 0, slope: 0 } );
+
+		}
 		if ( ! def.mountain ) return g;
 		const e = 0.3, y = terrain( x, z )[ 0 ];
 		const gx = ( terrain( x + e, z )[ 0 ] - terrain( x - e, z )[ 0 ] ) / ( 2 * e ), gz = ( terrain( x, z + e )[ 0 ] - terrain( x, z - e )[ 0 ] ) / ( 2 * e );

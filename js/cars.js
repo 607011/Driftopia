@@ -120,24 +120,24 @@ export const VEHICLES = {
 		sound: { type: 'turbine', level: 2 },
 	},
 	elfer: {
-		name: 'Sour Lime GT', text: 'A flat six behind the rear axle, a wing like a park bench, and so sour it makes your eyes water. Sticks like chewing gum and howls to nine thousand revs.', par: 0.9, wetPar: 1.05,
+		name: 'Sour Lime GT', text: 'A flat six behind the rear axle, a wing like a park bench, and so sour it makes your eyes water. Sticks like chewing gum, howls to nine thousand revs and keeps on pulling when others have run out of puff.', par: 0.89, wetPar: 1.05,
 		hull: { reach: 0.6, radius: 0.64, mass: 1 },
 		stats: [ 0.88, 0.8, 0.82, 0.45 ],
-		set: { topSpeed: 240, accel: 2.3, grip: 6, friction: 3, downforce: 15, steer: 2.8, steerResponse: 7.5, brakeForce: 12, offroad: 2.4, nitroTime: 2, nitroPush: 10, springRate: 5, springDamping: 0.7 },
+		set: { topSpeed: 270, accel: 2.05, grip: 6, friction: 3, downforce: 15, steer: 2.8, steerResponse: 7.5, brakeForce: 12, offroad: 2.4, nitroTime: 2, nitroPush: 10, springRate: 5, springDamping: 0.7 },
 		sound: { type: 'flat6', idle: 1200, redline: 9200, gears: [ 0.3, 0.5, 0.72, 0.95, 1.2, 1.5 ], tone: 2.1, pops: 1.8, level: 0.75 },
 	},
 	nachtschicht: {
-		name: 'Grape Nightshift', text: 'Built to race for 24 hours without a nap: endless bonnet, thundering V8 up front, wing out the back. Heavier than the Sour Lime GT, faster on the straights, and it growls in its sleep.', par: 0.91, wetPar: 1.05,
+		name: 'Grape Nightshift', text: 'Built to race for 24 hours without a nap: endless bonnet, thundering V8 up front, wing out the back. Heavier than the Sour Lime GT, pulls like a freight train, and it growls in its sleep.', par: 0.91, wetPar: 1.05,
 		hull: { reach: 0.72, radius: 0.65, mass: 1.15 },
 		stats: [ 0.92, 0.76, 0.76, 0.5 ],
 		set: { topSpeed: 250, accel: 2.15, grip: 5.5, friction: 3, downforce: 14, steer: 2.75, steerResponse: 6.8, brakeForce: 11.5, offroad: 2.2, nitroTime: 2.3, nitroPush: 10.5, springRate: 4.6, springDamping: 0.65 },
 		sound: { type: 'v8', idle: 850, redline: 7200, gears: [ 0.28, 0.48, 0.7, 0.94, 1.2, 1.5 ], tone: 1.35, pops: 2.4, level: 0.85 },
 	},
 	familie: {
-		name: "Blueberry S'Max", text: 'The family van, metallic blue, 136 horses that purr so softly you forget they drink diesel. Takes its time getting there, then runs a stubborn 210. Seven seats, isofix, and a big tank of AdBlue that was never meant for this.', par: 1, wetPar: 1.14, boost: 'AdBlue',
+		name: "Blueberry S'Max", text: 'The family van, metallic blue, 136 horses that purr so softly you forget they drink diesel. Takes its time getting there, then runs a stubborn 210. Seven seats, isofix, and a big tank of AdBlue that was never meant for this.', par: 1.02, wetPar: 1.14, boost: 'AdBlue',
 		hull: { reach: 0.72, radius: 0.64, mass: 1.45 },
 		stats: [ 0.75, 0.28, 0.5, 0.72 ],
-		set: { topSpeed: 218, accel: 0.95, grip: 5, steer: 2.6, steerResponse: 4.6, brakeForce: 7, nitroTime: 5, nitroRefill: 20, nitroDrift: 6.5, nitroPush: 8.5, springRate: 1.7, springDamping: 0.26 },
+		set: { topSpeed: 236, accel: 0.6, grip: 5, steer: 2.7, steerResponse: 4.6, brakeForce: 7, nitroTime: 5, nitroRefill: 20, nitroDrift: 6.5, nitroPush: 8.5, springRate: 1.7, springDamping: 0.26 },
 		sound: { type: 'four', idle: 750, redline: 4600, gears: [ 0.17, 0.32, 0.5, 0.7, 0.9, 1.15 ], tone: 0.8, pops: 0, level: 0.48, revs: 5, shift: 0.22 },
 	},
 	ram: {
@@ -153,6 +153,20 @@ export const VEHICLES = {
 		stats: [ 0.72, 0.4, 0.42, 0.66 ],
 		set: { topSpeed: 208, accel: 1.2, grip: 4.4, steer: 2.6, steerResponse: 4.2, brakeForce: 6, nitroTime: 4, nitroRefill: 18, nitroDrift: 5.8, nitroPush: 9, springRate: 1.15, springDamping: 0.2 },
 		sound: { type: 'six', idle: 650, redline: 5400, gears: [ 0.32, 0.58, 0.9, 1.4 ], tone: 0.95, pops: 0, level: 0.8, shift: 0.24, revs: 6.5, kickdown: true },
+	},
+	kirsche: {
+		name: 'Cherry Zoom-5', text: 'A compact SUV in a red so deep you could fall in. 184 diesel horses that sing like petrol ones, a touch keener than the family van, with a touch less AdBlue. Colleagues turn their heads.', par: 1.01, wetPar: 1.13, boost: 'AdBlue',
+		hull: { reach: 0.68, radius: 0.64, mass: 1.45 },
+		stats: [ 0.77, 0.34, 0.5, 0.64 ],
+		set: { topSpeed: 240, accel: 0.7, grip: 5, steer: 2.7, steerResponse: 4.6, brakeForce: 7, nitroTime: 4.2, nitroRefill: 20, nitroDrift: 6.5, nitroPush: 8.5, springRate: 1.7, springDamping: 0.26 },
+		sound: { type: 'four', idle: 800, redline: 5600, gears: [ 0.19, 0.36, 0.56, 0.78, 1.0, 1.25 ], tone: 0.95, pops: 0, level: 0.55, revs: 6.5, shift: 0.18 },
+	},
+	stromer: {
+		name: 'Meringue S', text: 'Snow white, whisper quiet and 1,020 horses strong. From zero to a hundred before you have finished your sentence, if only the two tonnes of batteries did not want to go straight on in every corner.', par: 0.9, wetPar: 1.08, boost: 'Ludicrous',
+		hull: { reach: 0.8, radius: 0.65, mass: 1.9 },
+		stats: [ 0.86, 0.95, 0.55, 0.45 ],
+		set: { topSpeed: 252, accel: 2.4, torque: 30, grip: 5, steer: 2.6, steerResponse: 5, brakeForce: 7.5, downforce: 4, nitroTime: 2, nitroPush: 9, nitroRefill: 14, springRate: 2.6, springDamping: 0.4 },
+		sound: { type: 'electric', level: 0.55, tune: 0.62, calm: true },
 	},
 };
 
@@ -244,10 +258,10 @@ function kit() {
 
 	};
 
-	// lift: 0 to the rear, up to a quarter turn = straight up
+	// x > 0: one on either side, otherwise a single one. lift: 0 to the rear, up to a quarter turn = straight up
 	const jets = ( x, y, z, size = 1, outer = '#ff3fd0', inner = '#6ff0ff', lift = 0 ) => {
 
-		for ( const side of x ? [ - 1, 1 ] : [ 1 ] ) {
+		for ( const side of x > 0 ? [ - 1, 1 ] : [ 1 ] ) {
 
 			const f = new THREE.Group();
 			for ( const [ rad, len, col ] of [ [ 0.17, 1.1, outer ], [ 0.1, 0.75, inner ] ] ) add( new THREE.ConeGeometry( rad * size, len * size, 6 ).rotateX( - Math.PI / 2 ).translate( 0, 0, - len * size / 2 ), col, 0, 0, 0, f, true ).castShadow = false;
@@ -1266,6 +1280,180 @@ const BODIES = {
 
 		}
 		jets( 0.33, 0.255, - 1.42, 0.9, '#2f7bff', '#d6f3ff' );
+
+	},
+	kirsche( { box, add, ball, axle, jets, lamp, wheels, gloss, shell, strip, plate } ) {
+
+		const b = '#a3061f', shine = '#f03a4a', d = '#15161b', clad = '#26272d', glass = '#2f3b4c', dark = '#181d27', chrome = '#d9dee8', light = '#eef6ff', red = '#e0182f';
+		// A tall two-box body with a long bonnet. Sections as in familie
+		const sections = [
+			[ 1.32, 0.34, 0.29, 0.44, 0.33, 0.46, 0.55, 0.42, 0.645, 0.36, 0.685, 0.28, 0.705, 0, 0.715 ],
+			[ 1.19, 0.53, 0.26, 0.575, 0.33, 0.58, 0.6, 0.535, 0.7, 0.47, 0.75, 0.37, 0.77, 0, 0.785 ],
+			[ 0.92, 0.585, 0.25, 0.61, 0.33, 0.615, 0.64, 0.575, 0.775, 0.52, 0.81, 0.42, 0.825, 0, 0.84 ],
+			[ 0.6, 0.585, 0.25, 0.605, 0.33, 0.605, 0.655, 0.57, 0.815, 0.545, 0.84, 0.48, 0.86, 0, 0.885 ],
+			[ 0.44, 0.585, 0.25, 0.605, 0.33, 0.605, 0.66, 0.57, 0.83, 0.55, 0.86, 0.485, 0.935, 0, 0.97 ],
+			[ 0.0, 0.585, 0.25, 0.605, 0.33, 0.605, 0.675, 0.57, 0.85, 0.48, 1.1, 0.42, 1.16, 0, 1.195 ],
+			[ - 0.34, 0.585, 0.25, 0.605, 0.33, 0.605, 0.69, 0.57, 0.865, 0.47, 1.135, 0.41, 1.2, 0, 1.235 ],
+			[ - 0.74, 0.585, 0.25, 0.61, 0.33, 0.61, 0.705, 0.57, 0.89, 0.465, 1.115, 0.4, 1.18, 0, 1.215 ],
+			[ - 0.98, 0.585, 0.26, 0.61, 0.33, 0.605, 0.71, 0.555, 0.935, 0.47, 1.06, 0.39, 1.145, 0, 1.175 ],
+			[ - 1.19, 0.565, 0.27, 0.595, 0.33, 0.59, 0.7, 0.535, 0.87, 0.465, 0.93, 0.39, 0.965, 0, 0.98 ],
+			[ - 1.28, 0.54, 0.29, 0.575, 0.33, 0.57, 0.69, 0.515, 0.83, 0.46, 0.86, 0.39, 0.875, 0, 0.88 ],
+			[ - 1.34, 0.48, 0.31, 0.52, 0.33, 0.515, 0.67, 0.47, 0.785, 0.42, 0.805, 0.35, 0.815, 0, 0.82 ],
+		];
+		const ribs = shell( sections, ( i, j ) => {
+
+			if ( j === 0 ) return clad;                                                      // unpainted plastic all round the bottom
+			if ( j === 3 && i > 3 && i < 8 ) return i > 5 ? dark : glass;                    // side windows
+			if ( j === 5 && ( i === 3 || i === 4 ) ) return glass;                           // windscreen
+			if ( j > 3 && i === 8 ) return j > 4 ? glass : d;                                // rear window between black cheeks
+			if ( j === 2 && i === 0 ) return dark;                                           // narrow eyes
+			if ( j === 2 && i === 10 ) return [ red, dark ];                                 // rear lights, round the corner
+			return b;
+
+		}, b, shine, 22 );
+		const mix = ( i, j, t ) => ribs[ i ][ j ].map( ( v, k ) => v + ( ribs[ i + 1 ][ j ][ k ] - v ) * t );
+		for ( let i = 4; i < 8; i ++ ) { strip( ribs[ i ][ 3 ], ribs[ i + 1 ][ 3 ], 0.018, chrome ); strip( ribs[ i ][ 4 ], ribs[ i + 1 ][ 4 ], 0.016, d ); }
+		for ( const [ i, t, wide ] of [ [ 5, 0.5, 0.05 ], [ 7, 0.05, 0.04 ] ] ) strip( mix( i, 3, t ), mix( i, 4, t ), wide, d, - 0.006 );
+		strip( ribs[ 8 ][ 3 ], ribs[ 8 ][ 4 ], 0.036, chrome, - 0.006 );                       // the chrome hook at the last pillar
+		// Eyes with a band of light, underlined by the chrome wing that comes out of the grille
+		strip( mix( 0, 3, 0.05 ), mix( 0, 3, 0.95 ), 0.016, light, 0.006 );
+		strip( ribs[ 0 ][ 2 ], mix( 0, 2, 0.9 ), 0.02, chrome, 0.006 );
+		for ( const s of [ - 1, 1 ] ) {
+
+			for ( const z of [ 0.82, - 0.74 ] ) {
+
+				add( new THREE.CylinderGeometry( 0.315, 0.315, 0.05, 14, 1, false, 0, Math.PI ).rotateZ( Math.PI / 2 ), d, s * 0.59, 0.28, z );
+				add( new THREE.TorusGeometry( 0.325, 0.034, 4, 12, Math.PI ).rotateY( Math.PI / 2 ), clad, s * 0.6, 0.28, z );   // black arches
+
+			}
+
+			for ( const z of [ 0.06, - 0.46 ] ) gloss( box( 0.03, 0.03, 0.13, s * 0.607, 0.735, z, b ), shine );
+			box( 0.11, 0.05, 0.06, s * 0.62, 0.865, 0.38, d );
+			gloss( box( 0.13, 0.1, 0.1, s * 0.675, 0.92, 0.37, b ), shine );
+			ball( 0.03, s * 0.515, 0.615, 1.252, '#ffffff' );
+			const slit = box( 0.17, 0.035, 0.02, s * 0.508, 0.395, 1.262, d ); slit.rotation.y = s * 0.8; ball( 0.016, s * 0.55, 0.395, 1.23, light );
+			// Rear lights: round on the outside, running to a point towards the middle, a chrome line on top
+			lamp( 0.1, 0.075, s * 0.415, 0.735, - 1.345 );
+			plate( [ [ s * 0.37, 0.69 ], [ s * 0.37, 0.78 ], [ s * 0.19, 0.78 ] ], - 1.352, dark );
+			plate( [ [ s * 0.37, 0.712 ], [ s * 0.37, 0.765 ], [ s * 0.25, 0.765 ] ], - 1.364, red );
+			box( 0.26, 0.012, 0.02, s * 0.345, 0.782, - 1.352, chrome );
+			add( new THREE.TorusGeometry( 0.034, 0.009, 4, 10 ), '#ff8f98', s * 0.415, 0.735, - 1.378 );
+			box( 0.12, 0.03, 0.02, s * 0.41, 0.36, - 1.345, red );
+
+		}
+
+		add( new THREE.CylinderGeometry( 0.042, 0.042, 0.09, 10 ).rotateX( Math.PI / 2 ), chrome, - 0.36, 0.3, - 1.35 );   // a single exhaust, on the right
+		add( new THREE.CylinderGeometry( 0.03, 0.03, 0.094, 10 ).rotateX( Math.PI / 2 ), d, - 0.36, 0.3, - 1.352 );
+
+		// The face: a big shield of a grille, held by a chrome wing
+		const bowl = ( out, low ) => Array.from( { length: 11 }, ( _, i ) => { const u = i / 5 - 1; return [ u * out, low + 0.15 * Math.abs( u ) ** 2.4 ]; } );
+		plate( [ ...bowl( 0.45, 0.405 ), ...bowl( 0.385, 0.435 ).reverse() ], 1.326, chrome, 0.022 );
+		plate( [ ...bowl( 0.39, 0.43 ), [ 0.35, 0.655 ], [ 0, 0.672 ], [ - 0.35, 0.655 ] ], 1.322, d );
+		for ( let y = 0; y < 5; y ++ ) for ( let x = - 6; x <= 6; x ++ ) { const px = ( x + ( y % 2 ) / 2 ) * 0.05, py = 0.475 + y * 0.037; if ( Math.abs( px ) < 0.33 && py > 0.45 + 0.15 * ( Math.abs( px ) / 0.39 ) ** 2.4 ) box( 0.02, 0.008, 0.01, px, py, 1.336, '#4a4f5b' ); }   // mesh
+		plate( [ [ - 0.33, 0.39 ], [ 0.33, 0.39 ], [ 0.27, 0.3 ], [ - 0.27, 0.3 ] ], 1.322, d );
+		for ( const [ y, z ] of [ [ 0.35, 1.35 ], [ 0.6, - 1.352 ] ] ) { box( 0.32, 0.07, 0.012, 0, y, z, '#ffffff' ); box( 0.03, 0.07, 0.014, Math.sign( z ) * 0.145, y, z, '#2b62d9' ); for ( const x of [ - 0.09, - 0.045, 0.015, 0.06, 0.105 ] ) box( 0.028, 0.038, 0.016, x * Math.sign( z ), y, z, d ); }
+		// Badge front and rear: two cherries on one stalk
+		for ( const [ y, z ] of [ [ 0.575, 1.35 ], [ 0.745, - 1.352 ] ] ) { add( new THREE.CylinderGeometry( 0.055, 0.055, 0.014, 12 ).rotateX( Math.PI / 2 ), chrome, 0, y, z ); for ( const x of [ - 0.02, 0.02 ] ) ball( 0.02, x, y - 0.012, z + Math.sign( z ) * 0.012, red ); box( 0.008, 0.035, 0.01, 0, y + 0.018, z + Math.sign( z ) * 0.012, '#3f8a2f' ); }
+		// The tail: roof spoiler with the third brake light, black apron
+		gloss( box( 0.78, 0.03, 0.17, 0, 1.15, - 1.075, b ), shine ).rotation.x = - 0.16;
+		lamp( 0.16, 0.012, 0, 1.115, - 1.158 );
+		plate( [ [ - 0.47, 0.29 ], [ - 0.45, 0.335 ], [ 0.45, 0.335 ], [ 0.47, 0.29 ] ], - 1.35, d );
+		const wiper = box( 0.24, 0.014, 0.014, 0.07, 1.0, - 1.185, d ); wiper.rotation.z = 0.12;
+		box( 0.02, 0.05, 0.1, 0, 1.225, - 0.82, b );
+		box( 1.02, 0.08, 2.2, 0, 0.29, 0, d );
+		axle( 0.82, 0.515, 0.27, 0.2, d, '#8d939f', true );
+		axle( - 0.74, 0.515, 0.27, 0.2, d, '#8d939f' );
+		// Alloys with ten narrow spokes
+		for ( const { w: tyre } of wheels ) {
+
+			tyre.children[ 0 ].scale.set( 1.02, 0.36, 0.36 );
+			add( new THREE.CylinderGeometry( 0.205, 0.205, 0.206, 14 ).rotateZ( Math.PI / 2 ), '#2b2e36', 0, 0, 0, tyre );
+			for ( let i = 0; i < 5; i ++ ) for ( const side of [ - 0.3, 0.3 ] ) { const a = i / 5 * Math.PI * 2 + side, m = box( 0.222, 0.185, 0.03, 0, Math.cos( a ) * 0.115, Math.sin( a ) * 0.115, '#c4c9d3', tyre ); m.rotation.x = a - side * 0.6; }
+
+		}
+		jets( - 0.36, 0.3, - 1.4, 0.9, '#2f7bff', '#d6f3ff' );
+
+	},
+	stromer( { box, add, ball, axle, jets, lamp, wheels, gloss, shell, strip, plate } ) {
+
+		const b = '#f7f9fd', d = '#101218', glass = '#2c3a4d', dark = '#161c27', light = '#eaf6ff', red = '#d3142c', grey = '#4a4e58';
+		// A long, low fastback. Sections as in familie
+		const sections = [
+			[ 1.45, 0.34, 0.24, 0.44, 0.33, 0.45, 0.43, 0.39, 0.515, 0.33, 0.54, 0.24, 0.555, 0, 0.565 ],
+			[ 1.31, 0.53, 0.2, 0.57, 0.33, 0.57, 0.47, 0.51, 0.59, 0.43, 0.63, 0.32, 0.645, 0, 0.655 ],
+			[ 1.0, 0.585, 0.18, 0.615, 0.33, 0.615, 0.53, 0.57, 0.67, 0.5, 0.705, 0.38, 0.71, 0, 0.72 ],
+			[ 0.72, 0.58, 0.18, 0.605, 0.33, 0.605, 0.55, 0.565, 0.7, 0.53, 0.73, 0.44, 0.75, 0, 0.77 ],
+			[ 0.54, 0.58, 0.18, 0.605, 0.33, 0.605, 0.555, 0.565, 0.715, 0.545, 0.745, 0.47, 0.84, 0, 0.87 ],
+			[ 0.1, 0.58, 0.18, 0.605, 0.33, 0.605, 0.565, 0.565, 0.735, 0.455, 0.965, 0.38, 1.02, 0, 1.05 ],
+			[ - 0.18, 0.58, 0.18, 0.605, 0.33, 0.605, 0.575, 0.565, 0.75, 0.445, 0.995, 0.37, 1.055, 0, 1.085 ],
+			[ - 0.52, 0.58, 0.18, 0.605, 0.33, 0.61, 0.59, 0.57, 0.765, 0.44, 0.985, 0.37, 1.04, 0, 1.07 ],
+			[ - 0.9, 0.585, 0.18, 0.615, 0.34, 0.62, 0.6, 0.575, 0.795, 0.465, 0.89, 0.38, 0.955, 0, 0.985 ],
+			[ - 1.24, 0.56, 0.21, 0.605, 0.36, 0.605, 0.61, 0.55, 0.79, 0.475, 0.825, 0.38, 0.84, 0, 0.85 ],
+			[ - 1.38, 0.54, 0.25, 0.575, 0.37, 0.57, 0.59, 0.515, 0.765, 0.46, 0.795, 0.38, 0.805, 0, 0.81 ],
+			[ - 1.46, 0.48, 0.29, 0.52, 0.38, 0.51, 0.57, 0.465, 0.71, 0.42, 0.73, 0.35, 0.74, 0, 0.745 ],
+		];
+		const ribs = shell( sections, ( i, j ) => {
+
+			if ( j === 3 && i > 3 && i < 8 ) return i > 5 ? dark : glass;                    // side windows
+			if ( j === 5 && ( i === 3 || i === 4 ) ) return glass;                           // windscreen
+			if ( j === 5 && i > 4 && i < 9 ) return i > 6 ? glass : dark;                    // glass roof, running on into the tailgate
+			if ( j === 2 && i < 2 ) return i ? [ b, b ] : dark;                               // slim headlights round the corner
+			if ( j === 2 && i > 9 ) return [ red, dark ];                                    // rear lights, round the corner
+			return b;
+
+		}, b, '#cfe0ff', 26 );
+		const mix = ( i, j, t ) => ribs[ i ][ j ].map( ( v, k ) => v + ( ribs[ i + 1 ][ j ][ k ] - v ) * t );
+		for ( let i = 4; i < 8; i ++ ) for ( const j of [ 3, 4 ] ) strip( ribs[ i ][ j ], ribs[ i + 1 ][ j ], 0.016, d );   // black trim round the windows
+		strip( mix( 5, 3, 0.85 ), mix( 5, 4, 0.85 ), 0.05, d, - 0.006 ); strip( mix( 7, 3, 0.35 ), mix( 7, 4, 0.35 ), 0.03, d, - 0.006 );
+		strip( ribs[ 0 ][ 3 ], ribs[ 1 ][ 3 ], 0.022, light, 0.006 ); strip( ribs[ 0 ][ 2 ], ribs[ 0 ][ 3 ], 0.02, light, 0.006 );   // their band of light
+		strip( [ 0.59, 0.19, 0.62 ], [ 0.59, 0.19, - 0.55 ], 0.035, d );                      // black sills
+		for ( const s of [ - 1, 1 ] ) {
+
+			for ( const z of [ 0.92, - 0.86 ] ) {
+
+				add( new THREE.CylinderGeometry( 0.3, 0.3, 0.05, 14, 1, false, 0, Math.PI ).rotateZ( Math.PI / 2 ), d, s * 0.595, 0.265, z );
+				gloss( add( new THREE.TorusGeometry( 0.31, 0.018, 4, 12, Math.PI ).rotateY( Math.PI / 2 ), b, s * 0.61, 0.265, z ), '#cfe0ff', 26 );
+
+			}
+
+			for ( const z of [ 0.0, - 0.5 ] ) box( 0.02, 0.022, 0.13, s * 0.608, 0.625, z, d );   // flush handles
+			box( 0.02, 0.03, 0.11, s * 0.612, 0.545, 0.57, d );                                  // the camera behind the front wheel
+			box( 0.1, 0.025, 0.05, s * 0.6, 0.755, 0.47, d );
+			gloss( box( 0.13, 0.085, 0.1, s * 0.675, 0.795, 0.455, b ) );
+			// Corner intakes with a slim light above
+			const side = box( 0.15, 0.1, 0.03, s * 0.508, 0.345, 1.378, d ); side.rotation.y = s * 0.82;
+			const day = box( 0.15, 0.018, 0.035, s * 0.512, 0.402, 1.382, light, undefined, true ); day.rotation.y = s * 0.82;
+			ball( 0.026, s * 0.485, 0.5, 1.375, '#ffffff' );
+			lamp( 0.2, 0.075, s * 0.35, 0.655, - 1.465 );
+			box( 0.14, 0.022, 0.02, s * 0.34, 0.4, - 1.462, red );                               // reflectors
+
+		}
+
+		// The face: no grille, only a thin black line that dips in the middle, plate, wide lower intake with a lip
+		plate( [ [ - 0.27, 0.535 ], [ 0.27, 0.535 ], [ 0.2, 0.515 ], [ 0.055, 0.512 ], [ 0, 0.462 ], [ - 0.055, 0.512 ], [ - 0.2, 0.515 ] ], 1.452, d );
+		plate( [ [ - 0.33, 0.335 ], [ 0.33, 0.335 ], [ 0.27, 0.25 ], [ - 0.27, 0.25 ] ], 1.452, d );
+		for ( const y of [ 0.277, 0.305 ] ) box( 0.5, 0.007, 0.01, 0, y, 1.468, '#4d525c' );
+		box( 0.9, 0.022, 0.12, 0, 0.222, 1.4, d );
+		for ( const [ y, z ] of [ [ 0.395, 1.47 ], [ 0.62, - 1.478 ] ] ) { box( 0.32, 0.07, 0.012, 0, y, z, '#ffffff' ); box( 0.03, 0.07, 0.014, Math.sign( z ) * 0.145, y, z, '#2b62d9' ); for ( const x of [ - 0.09, - 0.045, 0.015, 0.06, 0.105 ] ) box( 0.028, 0.038, 0.016, x * Math.sign( z ), y, z, d ); }
+		ball( 0.03, 0, 0.6, 1.4, '#ffd7ec', 0.8 );                                              // badge: a dab of meringue
+		// The tail: black bar between the lights, lip spoiler, diffuser
+		box( 0.5, 0.03, 0.02, 0, 0.7, - 1.462, d );
+		box( 0.86, 0.018, 0.09, 0, 0.822, - 1.4, d ).rotation.x = 0.16;
+		plate( [ [ - 0.45, 0.25 ], [ - 0.4, 0.375 ], [ 0.4, 0.375 ], [ 0.45, 0.25 ] ], - 1.474, d );
+		for ( const x of [ - 0.24, - 0.08, 0.08, 0.24 ] ) box( 0.014, 0.09, 0.05, x, 0.285, - 1.475, grey );
+		lamp( 0.2, 0.012, 0, 0.79, - 1.44 );
+		box( 1.02, 0.08, 2.4, 0, 0.24, 0, d );
+		axle( 0.92, 0.52, 0.255, 0.2, d, grey, true );
+		axle( - 0.86, 0.52, 0.255, 0.2, d, grey );
+		// Dark turbine wheels, seven swept blades
+		for ( const { w: tyre } of wheels ) {
+
+			tyre.children[ 0 ].scale.set( 1.03, 0.3, 0.3 );
+			add( new THREE.CylinderGeometry( 0.205, 0.205, 0.206, 14 ).rotateZ( Math.PI / 2 ), '#23262d', 0, 0, 0, tyre );
+			for ( let i = 0; i < 7; i ++ ) { const a = i / 7 * Math.PI * 2, m = box( 0.22, 0.17, 0.04, 0, Math.cos( a ) * 0.115, Math.sin( a ) * 0.115, '#6a707c', tyre ); m.rotation.x = a + 0.38; }
+
+		}
+		jets( 0.3, 0.29, - 1.5, 0.8, '#8fe3ff', '#ffffff' );
 
 	},
 	nachtschicht( { box, axle, jets, lamp, slab, wheels, add } ) {

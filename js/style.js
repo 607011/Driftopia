@@ -3,6 +3,8 @@
 
 import { LOOT, POWERS } from './loot.js';
 import { FAR } from './track.js';
+import { Fade, Parking, STUNT } from './stunt.js';
+import { SOCCER } from './soccer.js';
 
 export const STYLE = {
 	minAir: 0.45,       // seconds of air time from which a jump counts
@@ -47,12 +49,14 @@ const JUMPS = [ [ 1.5, 'Moon Flight' ], [ 1.15, 'Giant Leap' ], [ 0.8, 'Big Jump
 const DRIFTS = [ [ 6, 'Endless Drift' ], [ 4.5, 'Sugar Slingshot' ], [ 3.5, 'Powerslide' ], [ 2.5, 'Juicy Drift' ], [ 0, 'Drift' ] ];
 const round = ( v ) => Math.round( v / 10 ) * 10;
 
+const OPEN = { x: 0, z: 0, rock: 0, outer: 0 };
+
 export class Style {
 
-	// on( kind, data ): 'award' | 'drift' | 'driftSecond' | 'rush' | 'rushEnd' | 'trap' | 'lost' | 'cost' | 'scrape' | 'donut' | 'donutEnd' | 'gate' | 'limbo'
+	// on( kind, data ): 'award' | 'drift' | 'driftSecond' | 'rush' | 'rushEnd' | 'trap' | 'lost' | 'cost' | 'scrape' | 'donut' | 'donutEnd' | 'gate' | 'limbo' | 'park' | 'goal' | 'gatecrash'
 	constructor( on ) { this.on = on; this.reset(); }
 
-	reset() { Object.assign( this, { points: 0, combo: 1, timer: 0, rush: 0, rushPoints: 0, rushTop: 0, best: - Infinity, traps: new Set(), takeoff: null, drift: 0, driftBoost: 0, driftWide: 0, driftTop: 0, gap: 0, scrape: 0, scraped: 0, clean: 0, shock: 0, impact: null, spin: 0, donuts: 0, donutSum: 0, orbit: 0, orbitSlide: 0, orbitWide: 0, orbitHot: 0, orbitBack: 0, spinPath: 0, spinHot: 0, spinBack: 0, whirl: 0, angle: 0, spinGap: 0, place: null, placeBest: new Map(), donutClock: STYLE.donutTime, lastYaw: null, sliding: false } ); this.clearGates(); }
+	reset() { Object.assign( this, { points: 0, combo: 1, timer: 0, rush: 0, rushPoints: 0, rushTop: 0, best: - Infinity, traps: new Set(), takeoff: null, drift: 0, driftBoost: 0, driftWide: 0, driftTop: 0, gap: 0, scrape: 0, scraped: 0, clean: 0, shock: 0, impact: null, spin: 0, donuts: 0, donutSum: 0, orbit: 0, orbitSlide: 0, orbitWide: 0, orbitHot: 0, orbitBack: 0, spinPath: 0, spinHot: 0, spinBack: 0, whirl: 0, angle: 0, spinGap: 0, place: null, placeBest: new Map(), fades: new Fade(), parking: new Parking(), donutClock: STYLE.donutTime, lastYaw: null, sliding: false } ); this.clearGates(); }
 
 	award( name, base, nitro, car, detail, chain = true ) {
 
@@ -134,20 +138,34 @@ export class Style {
 
 	}
 
+	// Where points go against the clock (stunt.js), a feat pays less and less at the same place
+	fade( car, key ) { return car.track.stunt ? this.fades.next( key ) : 1; }
+
+	// The ring to drive a donut around, or on open tarmac just a spot to spin on
+	ring( car ) {
+
+		const near = car.track.stunt.rings.find( ( r ) => Math.hypot( car.x - r.x, car.z - r.z ) < r.outer );
+		return near ? near.place ??= { ...near, rock: near.inner } : OPEN;
+
+	}
+
 	// Donuts on the donut area. Two kinds: spin (the car turns once around itself)
 	// and rock donut (once around the rock while drifting). The nth in a row
 	// earns 2n-1 shares, so the total grows with n². The tighter, the more (donutTight). The clock only runs while spinning.
 	donut( car, dt, scraping ) {
 
-		const a = this.place = car.track.arenas.find( ( p ) => car.where.s > p.s0 && car.where.s < p.s1 ) || this.place;
+		const free = !! car.track.stunt, was = this.place;
+		const a = this.place = free ? this.ring( car ) : car.track.arenas.find( ( p ) => car.where.s > p.s0 && car.where.s < p.s1 ) || this.place;
 		if ( ! a ) return;
+		this.free = free;
+		if ( free && a !== was ) this.orbit = this.orbitSlide = this.orbitWide = this.orbitHot = this.orbitBack = 0;
 		this.practice = !! car.track.def.practice;
 		const wrap = ( v ) => Math.atan2( Math.sin( v ), Math.cos( v ) ), full = Math.PI * 2;
 		const dx = car.x - a.x, dz = car.z - a.z, angle = Math.atan2( dx, dz );
-		const turn = this.lastYaw === null ? 0 : car.yaw - this.lastYaw, along = this.lastYaw === null ? 0 : wrap( angle - this.angle );
+		const turn = this.lastYaw === null ? 0 : car.yaw - this.lastYaw, along = this.lastYaw === null || ( free && a !== was ) ? 0 : wrap( angle - this.angle );
 		this.lastYaw = car.yaw; this.angle = angle;
 
-		const ready = car.where.road && car.where.s > a.s0 && car.where.s < a.s1 && car.grounded && ! scraping && car.speed > 2 && this.donutClock > 0;
+		const ready = car.where.road && ( free || car.where.s > a.s0 && car.where.s < a.s1 ) && car.grounded && ! scraping && car.speed > 2 && this.donutClock > 0;
 		const spinning = ready && Math.abs( turn ) / dt > STYLE.donutRate * ( car.throttle < 0 ? STYLE.donutBack : 1 );
 		const orbiting = ready && a.rock > 0 && Math.hypot( dx, dz ) < a.outer - 1 && Math.abs( along ) / dt > STYLE.orbitRate;
 		const dir = this.whirl || ( spinning ? Math.sign( turn ) : orbiting ? Math.sign( along ) : 0 );
@@ -197,7 +215,7 @@ export class Style {
 
 		const tight = 1 + ( STYLE.donutTight - 1 ) * Math.min( 1, Math.max( 0, ( far - radius ) / ( far - near ) ) );
 		const boost = 1 + ( STYLE.donutNitro - 1 ) * hot;
-		const n = ++ this.donuts, gain = round( STYLE.donutPoints * ( 2 * n - 1 ) * ( rock ? STYLE.donutRock : 1 ) * tight * boost ) * this.combo;
+		const n = ++ this.donuts, gain = round( STYLE.donutPoints * ( this.free ? this.fades.next( this.place ) : 2 * n - 1 ) * ( rock ? STYLE.donutRock : 1 ) * tight * boost ) * this.combo;
 		this.points += gain; this.donutSum += gain;
 		car.nitro = Math.min( 1, car.nitro + 0.05 );
 		this.on( 'donut', { n, gain, rock, radius, tight, hot, back, boost, clock: this.donutClock } );
@@ -214,29 +232,30 @@ export class Style {
 			this.placeBest.set( this.place, Math.max( top, this.donutSum ) );
 			this.donutClock = STYLE.donutTime;
 
-		}
+		} else if ( this.free ) this.donutClock = STYLE.donutTime;
 
 		this.spin = this.spinPath = this.spinHot = this.spinBack = this.orbit = this.orbitSlide = this.orbitWide = this.orbitHot = this.orbitBack = this.donuts = this.donutSum = this.spinGap = this.whirl = 0;
 
 	}
 
 	// Circuit: every lap counts for itself
-	newLap() { this.points = 0; this.traps.clear(); this.placeBest.clear(); this.clearGates(); }
+	newLap() { this.points = 0; this.fades = new Fade(); this.traps.clear(); this.placeBest.clear(); this.clearGates(); }
 
 	// gateLog[ i ]: whether gate i was hit, one entry for each one behind the car
-	clearGates() { this.limboDone = new Set(); this.limboFrom = null; this.gateLog = []; this.gateRow = this.gateHits = 0; this.gateFrom = null; }
+	clearGates() { this.limboDone = new Set(); this.limboLast = - 1; this.limboFrom = null; this.gateLog = []; this.gateRow = this.gateHits = 0; this.gateFrom = null; }
 
-	// Parked lorries: once per lap each, for going under them sideways
+	// Parked lorries: for going under them sideways, in either direction. Again only after coming out properly
 	limbo( car, scraping ) {
 
-		const L = car.track.limbo, { s } = car.where, from = this.limboFrom;
+		const L = car.track.limbo, { s, side } = car.where, from = this.limboFrom;
 		if ( ! L?.length ) return;
 		this.limboFrom = s;
-		const i = from === null ? - 1 : L.findIndex( ( l ) => from < l.s && s >= l.s && s - from < 6 );
-		if ( i < 0 || this.limboDone.has( i ) || scraping || ! car.where.road || car.speed < STYLE.driftSpeed || Math.abs( car.skid ) < STYLE.limboSlip ) return;
-		this.limboDone.add( i );
+		if ( this.limboLast >= 0 && Math.abs( s - L[ this.limboLast ].s ) > 8 ) this.limboLast = - 1;
+		const i = from === null ? - 1 : L.findIndex( ( l ) => ( from < l.s ) !== ( s < l.s ) && Math.abs( s - from ) < 6 && Math.abs( side ) < l.h + 1 );
+		if ( i < 0 || i === this.limboLast || scraping || ! car.where.road || car.speed < STYLE.driftSpeed || Math.abs( car.skid ) < STYLE.limboSlip ) return;
+		this.limboDone.add( i ); this.limboLast = i;
 		const deg = Math.round( Math.abs( car.skid ) * 180 / Math.PI );
-		this.award( 'Limbo Drift', STYLE.limboPoints * deg, 0.15, car, `${ deg }° under the lorry, ${ this.limboDone.size } of ${ L.length }` );
+		this.award( 'Limbo Drift', STYLE.limboPoints * deg * this.fade( car, 'limbo' + i ), 0.15, car, `${ deg }° under the lorry, ${ this.limboDone.size } of ${ L.length }` );
 		this.on( 'limbo', { i, deg, done: this.limboDone.size, total: L.length } );
 
 	}
@@ -247,22 +266,78 @@ export class Style {
 		const G = car.track.gates, { s, side } = car.where, from = this.gateFrom;
 		if ( ! G?.length || s >= FAR ) return;   // not on a side road
 		this.gateFrom = s;
+		// Against the clock there is no order to keep and none to miss
+		if ( car.track.stunt ) {
+
+			G.forEach( ( g, i ) => { if ( ! this.gateLog[ i ] && from !== null && ( from < g.s ) !== ( s < g.s ) && Math.abs( s - from ) < 6 && Math.abs( side - g.side ) < g.half ) { this.gateLog[ i ] = true; this.passGate( car, i ); } } );
+			return;
+
+		}
+
 		while ( this.gateLog.length < G.length && s >= G[ this.gateLog.length ].s ) {
 
 			const i = this.gateLog.length, g = G[ i ], hit = from !== null && from < g.s && s - from < 6 && car.where.road && Math.abs( side - g.side ) < g.half;
 			this.gateLog.push( hit );
-			let gain = 0;
-			if ( hit ) {
+			this.passGate( car, i, hit );
 
-				this.gateHits ++; this.gateRow ++;
-				gain = STYLE.gatePoints * Math.min( STYLE.gateMax, this.gateRow ) * this.combo;
-				this.points += gain;
-				car.nitro = Math.min( 1, car.nitro + STYLE.gateNitro );
-				if ( this.gateRow % STYLE.gateCombo === 0 ) { this.combo = Math.min( STYLE.comboMax, this.combo + 1 ); this.timer = STYLE.comboTime; }
-				else if ( this.combo > 1 ) this.timer = Math.max( this.timer, STYLE.comboTime * 0.5 );
+		}
 
-			} else this.gateRow = 0;
-			this.on( 'gate', { i, hit, gain, row: this.gateRow, hits: this.gateHits, total: G.length, combo: this.combo } );
+	}
+
+	passGate( car, i, hit = true ) {
+
+		let gain = 0;
+		if ( hit ) {
+
+			this.gateHits ++; this.gateRow ++;
+			gain = STYLE.gatePoints * Math.min( STYLE.gateMax, this.gateRow ) * this.combo;
+			this.points += gain;
+			car.nitro = Math.min( 1, car.nitro + STYLE.gateNitro );
+			if ( this.gateRow % STYLE.gateCombo === 0 ) { this.combo = Math.min( STYLE.comboMax, this.combo + 1 ); this.timer = STYLE.comboTime; }
+			else if ( this.combo > 1 ) this.timer = Math.max( this.timer, STYLE.comboTime * 0.5 );
+
+		} else this.gateRow = 0;
+		this.on( 'gate', { i, hit, gain, row: this.gateRow, hits: this.gateHits, total: car.track.gates.length, combo: this.combo } );
+
+	}
+
+	// Reverse or sideways into a marked bay (stunt.js)
+	park( car, dt ) {
+
+		const p = this.parking.step( car, dt );
+		if ( ! p ) return;
+		const share = this.fade( car, `park${ p.i }${ p.kind }` );
+		this.award( STUNT.names[ p.kind ], STUNT.points[ p.kind ] * ( 0.5 + 0.5 * p.fit ) * share, p.kind === 'nose' ? 0 : 0.4, car, p.fit > 0.7 ? 'Perfect fit!' : p.fit > 0.35 ? 'Neatly done' : 'Only just in', p.kind !== 'nose' );
+		this.on( 'park', { ...p, share } );
+
+	}
+
+	// Fixed points for the really big things, whatever the combo
+	jackpot( name, points, car, detail ) {
+
+		const gain = round( points );
+		this.points += gain; car.nitro = 1;
+		this.combo = Math.min( STYLE.comboMax, this.combo + 1 ); this.timer = STYLE.comboTime;
+		this.on( 'award', { name, gain, combo: 1, nitro: 1, detail, big: true } );
+
+	}
+
+	// Gate and football, see soccer.js
+	play( car ) {
+
+		const P = SOCCER.points;
+		for ( const f of car.soccer.feats ) {
+
+			if ( f.kind === 'out' ) continue;
+			if ( f.kind === 'goal' ) {
+
+				// The further it rolled on its own, the better, and best of all off the flank in a drift
+				const shot = f.roll > 3 ? `from ${ Math.round( f.roll ) } m` : 'pushed over the line';
+				this.jackpot( f.flank ? 'SIDEWAYS GOOOAL!' : 'GOOOAL!', P.goal * ( f.flank ? SOCCER.flank[ 0 ] : 1 ) * ( 1 + f.roll / SOCCER.roll ) * this.fade( car, 'goal' ), car, `${ f.flank ? 'Off the flank, ' : '' }${ shot }${ f.n > 1 ? `, number ${ f.n }` : '' }` );
+
+			} else if ( f.torn ) this.jackpot( 'Gatecrasher!', P.torn, car, 'Right off its hinges' );
+			else this.award( 'Knock Knock', P.open, 0.1, car, 'Next time, do not brake' );
+			this.on( f.kind === 'goal' ? 'goal' : 'gatecrash', f );
 
 		}
 
@@ -285,7 +360,7 @@ export class Style {
 	// progress: distance driven; rewards are only given on new ground, not for resetting
 	step( car, progress, dt ) {
 
-		const ratio = car.speed * KMH / car.tuning.topSpeed, fresh = progress > this.best;
+		const ratio = car.speed * KMH / car.tuning.topSpeed, fresh = progress > this.best || !! car.track.stunt;   // against the clock all ground is good ground
 		if ( car.event ) this.lastYaw = null;
 		this.sliding = false;
 		if ( car.event === 'fall' ) { this.lose(); if ( this.pushed ) this.pay( car.sunk ? 'Pushed into the lake!' : 'Shoved over the edge!', 0 ); else if ( car.sunk ) this.pay( 'Splash!', this.points * STYLE.fallCost, 'Towing costs' ); else this.pay( 'You fell off!', this.points * STYLE.fallCost, 'Recovery costs' ); return; }   // pushed: by a rival, see fight.js
@@ -295,6 +370,8 @@ export class Style {
 		this.slalom( car );
 		if ( car.twirl ) { this.lastYaw = null; return; }   // spun by oil or a missile: no feat of the driver
 		this.limbo( car, scraping );
+		if ( car.track.stunt ) this.park( car, dt );
+		if ( car.soccer ) this.play( car );
 
 		// Jump: only counts after a clean landing on the road
 		if ( ! car.grounded && ! this.takeoff ) this.takeoff = { x: car.x, z: car.z, fresh };
@@ -305,7 +382,7 @@ export class Style {
 			if ( air >= STYLE.minAir && t.fresh && car.where.road && ! car.falling ) {
 
 				const far = Math.hypot( car.x - t.x, car.z - t.z );
-				this.award( JUMPS.find( ( j ) => air >= j[ 0 ] )[ 1 ], 250 * air ** 1.6, Math.min( 0.4, 0.22 * air ), car, `${ air.toFixed( 1 ) } s, ${ Math.round( far ) } m far` );
+				this.award( JUMPS.find( ( j ) => air >= j[ 0 ] )[ 1 ], 250 * air ** 1.6 * this.fade( car, `jump${ Math.round( t.x / 30 ) },${ Math.round( t.z / 30 ) }` ), Math.min( 0.4, 0.22 * air ), car, `${ air.toFixed( 1 ) } s, ${ Math.round( far ) } m far` );
 
 			}
 
@@ -358,12 +435,13 @@ export class Style {
 
 		// Speed camera: once per run or lap
 		const traps = car.track.traps, s = car.where.s;
-		for ( let i = 0; i < traps.length; i ++ ) if ( car.where.road && ! this.traps.has( i ) && s >= traps[ i ].s && s < traps[ i ].s + 6 ) {
+		if ( car.track.stunt ) for ( const i of this.traps ) if ( Math.abs( s - traps[ i ].s ) > 40 ) this.traps.delete( i );   // again from the next visit
+		for ( let i = 0; i < traps.length; i ++ ) if ( car.where.road && Math.abs( car.where.side ) < car.where.half + 2 && ! this.traps.has( i ) && s >= traps[ i ].s && s < traps[ i ].s + 6 ) {
 
 			this.traps.add( i );
 			const kmh = Math.round( car.speed * KMH );
 			this.on( 'trap', { i, kmh, back: car.throttle < 0 && car.sideways > 2.6, air: car.airTime > 0.2 } );   // back: in reverse gear, not just spinning. air: a real jump, not just a hop
-			if ( ratio > 0.7 ) this.award( 'Flashed!', 100 + Math.max( 0, ratio - 0.8 ) * 1000, 0.08, car, `${ kmh } km/h` );
+			if ( ratio > 0.7 ) this.award( 'Flashed!', ( 100 + Math.max( 0, ratio - 0.8 ) * 1000 ) * this.fade( car, 'trap' + i ), 0.08, car, `${ kmh } km/h` );
 
 		}
 

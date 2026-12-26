@@ -20,7 +20,7 @@ import { Sound, SOUND, hear, crowd } from './sound.js';
 
 const $ = ( id ) => document.getElementById( id );
 const COLORS = [ C.pink, C.blue, C.lime, C.orange ], SEATS = 4;
-const cars = Object.keys( VEHICLES ), tracks = Object.keys( TRACKS );
+const cars = Object.keys( VEHICLES ), tracks = Object.keys( TRACKS ).filter( ( id ) => ! TRACKS[ id ].stunt );
 const turn = ( list, now, by ) => list[ ( list.indexOf( now ) + by + list.length ) % list.length ];
 const label = ( who ) => who === null ? 'Computer' : who === 'keys' ? 'Keyboard' : `Gamepad ${ who + 1 }`;
 
@@ -59,7 +59,7 @@ export class Versus {
 
 		const rest = cars.filter( ( id ) => id !== vehicle ).sort( () => Math.random() - 0.5 );
 		this.seats = [ vehicle, ...rest ].slice( 0, SEATS ).map( ( id ) => ( { vehicle: id, who: null } ) );
-		this.trackId = trackId;
+		this.trackId = tracks.includes( trackId ) ? trackId : tracks[ 0 ];   // the Gymkhana is for one
 		this.lobby();
 
 	}
@@ -451,7 +451,7 @@ export class Versus {
 			if ( race.wait ) continue;
 			for ( const r of race.racers ) {
 
-				if ( r.car.event === 'respawn' ) { this.jump( r ); if ( r.car.shortcut && r.human ) this.say( r, 'No shortcuts!' ); }
+				if ( r.car.event === 'respawn' ) this.jump( r );
 				trails( r.car, r.model, fx, r.springs.trailer );
 				if ( r.human ) r.rumble.feel( r.car, r.model );
 				if ( r.car.splash ) ( r.sound || r.rival )?.splash( Math.min( 1, r.car.splash / 20 ) );
