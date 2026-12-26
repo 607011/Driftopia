@@ -53,6 +53,9 @@
 // stunt:   points against the clock instead of laps, see stunt.js: { time (s), home (the garage), bays (to park in),
 //          kickers (ramps anywhere on the tarmac: x, z, yaw, width, length, height), rings (to drive donuts around), pitch (football, soccer.js) }
 // limbo:   lorries parked across the road ({ leg, at, cargo }); drifting underneath earns points (style.js).
+// decks:   roads that float above the course, most without rails (decks.js): { name, corners, width, features, rails: leg from
+//          which it has some, bank: { most, from, to, ease } leans it to the right, secret: not on the map }. Corners as on an open track; it begins and ends in the air or on the road.
+// pads:    sherbet strips that shove cars forwards (dash.js): { leg or deck + leg, at, count, spacing, side, swing, width, length, pace, hot, coins }.
 // secret (in branches): no sign, not on the map, boxes hide the entrance; computer drivers stay away.
 // widths:  sections with a different width, length = length including soft transitions.
 // chicanes: count blocks alternating from left and right, gap = clear passage.
@@ -60,6 +63,8 @@
 import { seenFrom } from './stunt.js';
 import { Wild, WILD } from './wild.js';
 import { SOCCER } from './soccer.js';
+import { withDecks } from './decks.js';
+import { placePads } from './dash.js';
 
 export const SQUEEZE = 2;
 
@@ -728,6 +733,63 @@ export const TRACKS = {
 			{ branch: 0, at: 0.8, kind: 'rocket' },
 		],
 	},
+	brausewirbel: {
+		name: 'Fizzy Twister',
+		text: 'Test lab for sherbet strips: they shove, they pay in coins, and one of them leads up a spiral without rails. Rumour has it that nitro takes you even further',
+		medals: [ 48, 53, 61 ],
+		width: 12,
+		start: { leg: 0, at: 0.696 },
+		traps: [ { leg: 1, at: 0.8 } ],
+		corners: [
+			[ 215, 0, 20 ],
+			[ 215, 130, 20 ],
+			[ - 230, 130, 20 ],
+			[ - 230, 0, 20 ],
+		],
+		widths: [
+			{ leg: 0, at: 0.849, width: 26, length: 118, ease: 22 },    // room for the jump beside the road
+			{ leg: 2, at: 0.407, width: 94, length: 176, ease: 34 },   // the squares below the spirals
+			{ leg: 0, at: 0.2025, width: 98, length: 160, ease: 34 },
+		],
+		features: [ { type: 'ramp', leg: 3, at: 0.62, height: 1.6, length: 12 } ],
+		decks: [
+			{ name: 'Take-Off', secret: true, width: 5, corners: [ [ 92, - 9, 0 ], [ 124, - 9, 0 ] ], features: [ { type: 'ramp', leg: 1, at: 0.999, height: 3.6, length: 18 } ] },
+			{ name: 'Cloud Nine', secret: true, width: 9, rails: 0, corners: [ [ 164, - 9, 0, 4.6 ], [ 255, - 9, 22, 6 ], [ 255, 130, 22, 6 ], [ 172, 130, 0, 5 ] ] },
+			{ name: 'Sherbet Spiral', width: 7, rails: 11, corners: [
+				[ 98, 137, 0, 0 ], [ 66, 157, 42, 0 ],
+				[ 3, 157, 27, 4.4 ], [ 3, 103, 27, 6.4 ], [ 57, 103, 27, 8.4 ], [ 57, 157, 27, 10.4 ],     // 8 m per level
+				[ 3, 157, 27, 12.4 ], [ 3, 103, 27, 14.4 ], [ 57, 103, 27, 16.4 ], [ 57, 157, 27, 18.4 ],
+				[ 3, 157, 27, 19.6 ], [ 3, 0, 20, 6 ], [ 44, 0, 0, 4.6 ],
+			] },
+			{ name: 'Wall of Wobble', width: 9, bank: { most: 1.2, from: 62, to: 470, ease: 42 }, corners: [
+				[ - 198, - 7, 0, 0 ], [ - 164, - 28, 42, 0 ],
+				[ - 100, - 28, 28, 7.5 ], [ - 100, 28, 28, 10 ], [ - 156, 28, 28, 12.5 ], [ - 156, - 28, 28, 15 ],     // 10 m per level, leaning inwards
+				[ - 100, - 28, 28, 17.5 ], [ - 100, 28, 28, 20.5 ], [ - 156, 28, 28, 24 ], [ - 156, - 28, 28, 27.5 ],
+				[ - 82, - 28, 40, 25.5 ], [ - 50, 0, 40, 14 ], [ - 14, 0, 0, 5 ],
+			] },
+		],
+		pads: [
+			{ leg: 1, at: 0.4, count: 3, spacing: 16, swing: 2.4 },
+			{ leg: 2, at: 0.099 },
+			{ leg: 3, at: 0.32 },
+			{ deck: 0, leg: 1, at: 0.24, width: 4.2, length: 9, hot: 41, coins: 3 },
+			{ deck: 1, leg: 2, at: 0.3, count: 3, spacing: 26, swing: 1.4, coins: 3 },
+			{ deck: 2, s: 56, width: 4, pace: 18 },                                                               // up the wedge
+			{ deck: 2, s: 278, count: 13, spacing: 27, swing: 0.8, width: 2.8, length: 5, pace: 17, hot: 24 },    // round and round: nitro is too much of a good thing
+			{ deck: 2, s: 500, count: 2, spacing: 44, pace: 30 },
+			{ deck: 2, s: 604, coins: 3 },
+			{ deck: 3, s: 58, width: 4.5, pace: 17, hot: 22 },
+			{ deck: 3, s: 259, count: 9, spacing: 27, side: - 1.3, swing: 0.9, length: 7, pace: 25, hot: 32 },   // high up on the wall, where only speed keeps a car
+		],
+		loot: [
+			{ deck: 1, at: 0.42, kind: 'rocket' },
+			{ deck: 1, at: 0.7, kind: 'coin', count: 14, spacing: 4, swing: 2.4 },
+			{ deck: 2, at: 0.745, kind: 'nitro' },                       // for those who made it to the top
+			{ deck: 2, at: 0.86, kind: 'coin', count: 10, spacing: 4 },
+			{ deck: 3, at: 0.8, kind: 'rocket' },
+			{ deck: 3, at: 0.9, kind: 'coin', count: 14, spacing: 4, swing: 2 },
+		],
+	},
 	kringelschule: {
 		name: 'Donut School',
 		text: 'Short practice lap with three donut areas: small, medium, huge',
@@ -921,9 +983,10 @@ export const FAR = 1e5;
 export function buildTrack( def ) {
 
 	const main = buildCourse( def );
-	const track = def.branches?.length ? withBranches( main, def ) : main;
+	const track = def.branches?.length ? withBranches( main, def ) : def.decks ? withDecks( main, buildCourse ) : main;
+	track.pads = placePads( track );
 	if ( def.stunt ) track.stunt = { ...def.stunt, rings: [ ...def.stunt.rings, ...track.limbo.map( axles ), ...track.arenas.map( ( a ) => ( { x: a.x, z: a.z, inner: a.rock, outer: a.outer, arena: true } ) ) ] };
-	track.solids = def.airfield ? obstacles( track ) : [];
+	track.solids = def.airfield ? obstacles( track ) : track.wedges || [];
 	track.cartons = track.branches.filter( ( B ) => B.def.secret ).flatMap( ( B ) => cartons( track, B ) );
 	return track;
 

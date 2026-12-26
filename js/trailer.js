@@ -65,6 +65,13 @@ export class Trailer {
 		this.at = p; this.v = v;
 		const pull = clamp( ( ( v[ 0 ] - old[ 0 ] ) * nx + ( v[ 1 ] - old[ 1 ] ) * nz ) / dt, 60 );
 		this.slide = v[ 0 ] * nx + v[ 1 ] * nz - length * this.rate;   // of the trailer's wheels
+		if ( track?.decks ) {   // below or above? It stays on the deck of its tractor, however far it swings out
+
+			const { deck, index } = car.where;
+			this.index = deck === undefined ? track.level( this.x, this.z, this.y, this.index ) : track.samples[ this.index ]?.sec === deck + 1 ? this.index : index;
+
+		}
+
 		const air = track && this.y - track.ground( this.x, this.z, this.index ).y > 0.15;
 		const grip = air ? 0 : TRAILER.grip * ( car.wet || track?.def.snow ? TRAILER.slick : 1 );
 		this.rate = clamp( this.rate + ( pull + clamp( this.slide * TRAILER.hold, grip ) ) / length * dt, 8 );

@@ -95,6 +95,7 @@ export function racingLine( track, cut = null ) {
 			if ( ! loop && ( i < 3 || i > n - 4 ) ) return 0;
 			if ( track.noses.some( ( q ) => Math.hypot( q.x - p.x, q.z - p.z ) < 40 && Math.abs( q.y - p.y ) < 5 ) ) return 0;
 			if ( track.lakes?.some( ( w ) => s > w.s0 - 45 && s < w.s1 + 10 ) || track.blocks.some( ( b ) => Math.abs( b.s - s ) < 30 ) || track.arenas.some( ( A ) => Math.abs( A.s - s ) < A.rock + 26 ) ) return 0;
+			if ( track.wedges?.some( ( w ) => Math.hypot( w.x - p.x, w.z - p.z ) < 14 ) ) return 0;   // the foot of a deck
 			let half = 99;   // narrowest spot nearby
 			for ( const d of [ - gap, 0, gap ] ) half = Math.min( half, track.halfAt( loop ? ( s + d + len ) % len : Math.max( base, Math.min( base + len - 0.1, s + d ) ) ) );
 			return Math.max( 0, Math.min( 9, half - 2 ) );

@@ -53,7 +53,7 @@ export function wobble( model, o ) {
 // Fit the model between two physics steps (t = 0..1). Returns position and heading
 export function pose( car, model, springs, dt, t, snap ) {
 
-	const p = car.prev, x = p.x + ( car.x - p.x ) * t, y = p.y + ( car.y - p.y ) * t - 0.5, z = p.z + ( car.z - p.z ) * t;
+	const p = car.prev, x = p.x + ( car.x - p.x ) * t, y = p.y + ( car.y - p.y ) * t - 0.5 - ( car.grounded ? car.lifted : 0 ), z = p.z + ( car.z - p.z ) * t;
 	const yaw = p.yaw + ( car.yaw - p.yaw ) * t, w = car.where;
 
 	// Tilt: like the road when on the ground, along the flight path in the air
@@ -127,7 +127,7 @@ export class Chase {
 		}
 
 		const wide = camera.aspect < 1 ? 14 : 0;
-		this.fov += ( 56 + wide + pace * 14 + flare * 13 - this.fov ) * ease( 4, dt );
+		this.fov += ( 56 + wide + pace * 14 + ( flare + ( car.dash ? 0.9 : 0 ) ) * 13 - this.fov ) * ease( 4, dt );
 		camera.fov = this.fov; camera.updateProjectionMatrix();
 		this.snap = false;
 
@@ -152,6 +152,7 @@ export function trails( car, model, fx, trailer ) {
 
 		if ( car.track.def.snow && car.grounded && Math.random() < car.speed * 0.012 ) fx.puff( x, g.y, z, 0.5 );   // powder
 		if ( car.boost && ! model.electric && Math.random() < 0.5 ) fx.puff( x - sin * 1.2, car.y - 0.35, z - cos * 1.2, 0.5 );
+		if ( car.dash && car.grounded ) for ( let i = 0; i < 2; i ++ ) fx.puff( x, g.y, z, 1.1 );   // sherbet
 		if ( car.landed ) for ( let i = 0; i < 10; i ++ ) fx.puff( x, g.y, z, 1 );
 
 	}

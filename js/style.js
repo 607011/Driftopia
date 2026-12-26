@@ -5,6 +5,7 @@ import { LOOT, POWERS } from './loot.js';
 import { FAR } from './track.js';
 import { Fade, Parking, STUNT } from './stunt.js';
 import { SOCCER } from './soccer.js';
+import { DASH } from './dash.js';
 
 export const STYLE = {
 	minAir: 0.45,       // seconds of air time from which a jump counts
@@ -53,7 +54,7 @@ const OPEN = { x: 0, z: 0, rock: 0, outer: 0 };
 
 export class Style {
 
-	// on( kind, data ): 'award' | 'drift' | 'driftSecond' | 'rush' | 'rushEnd' | 'trap' | 'lost' | 'cost' | 'scrape' | 'donut' | 'donutEnd' | 'gate' | 'limbo' | 'park' | 'goal' | 'gatecrash'
+	// on( kind, data ): 'award' | 'drift' | 'driftSecond' | 'rush' | 'rushEnd' | 'trap' | 'lost' | 'cost' | 'scrape' | 'donut' | 'donutEnd' | 'gate' | 'limbo' | 'park' | 'goal' | 'gatecrash' | 'dash'
 	constructor( on ) { this.on = on; this.reset(); }
 
 	reset() { Object.assign( this, { points: 0, combo: 1, timer: 0, rush: 0, rushPoints: 0, rushTop: 0, best: - Infinity, traps: new Set(), takeoff: null, drift: 0, driftBoost: 0, driftWide: 0, driftTop: 0, gap: 0, scrape: 0, scraped: 0, clean: 0, shock: 0, impact: null, spin: 0, donuts: 0, donutSum: 0, orbit: 0, orbitSlide: 0, orbitWide: 0, orbitHot: 0, orbitBack: 0, spinPath: 0, spinHot: 0, spinBack: 0, whirl: 0, angle: 0, spinGap: 0, place: null, placeBest: new Map(), fades: new Fade(), parking: new Parking(), donutClock: STYLE.donutTime, lastYaw: null, sliding: false } ); this.clearGates(); }
@@ -312,6 +313,16 @@ export class Style {
 
 	}
 
+	// Sherbet strips: a little for each, much more for crossing one sideways
+	shove( car ) {
+
+		const deg = Math.round( Math.abs( car.skid ) * 180 / Math.PI ), wide = Math.abs( car.skid ) > DASH.slip, hot = car.dash?.pace >= DASH.hot;
+		if ( wide ) this.award( 'Sherbet Slide', DASH.points + DASH.drift * deg, 0.08, car, `${ deg }° across the strip` );
+		else { this.points += DASH.points * this.combo; if ( this.combo > 1 ) this.timer = Math.max( this.timer, STYLE.comboTime * 0.5 ); }
+		this.on( 'dash', { wide, hot, gain: DASH.points * this.combo } );
+
+	}
+
 	// Fixed points for the really big things, whatever the combo
 	jackpot( name, points, car, detail ) {
 
@@ -370,6 +381,7 @@ export class Style {
 		this.slalom( car );
 		if ( car.twirl ) { this.lastYaw = null; return; }   // spun by oil or a missile: no feat of the driver
 		this.limbo( car, scraping );
+		if ( car.dashed && fresh ) this.shove( car );
 		if ( car.track.stunt ) this.park( car, dt );
 		if ( car.soccer ) this.play( car );
 

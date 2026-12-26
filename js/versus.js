@@ -396,6 +396,7 @@ export class Versus {
 		const n = ( v ) => Math.round( v ).toLocaleString( 'en-GB' ), note = ( text, bad ) => { r.small = { text, bad, time: 1.6 }; };
 		if ( kind === 'award' ) { note( `${ d.name } +${ n( d.gain ) }` ); r.sound?.chime( d.combo ); }
 		else if ( kind === 'coin' ) r.sound?.coin( d.coins );
+		else if ( kind === 'dash' ) r.sound?.fizz( d.hot );
 		else if ( kind === 'used' ) { note( `${ POWERS[ d.kind ] }!` ); r.sound?.fanfare( 4 ); }
 		else if ( kind === 'gate' ) { if ( d.hit ) { note( `Gate${ d.row > 1 ? ' ×' + d.row : '!' } +${ n( d.gain ) }` ); r.sound?.tick( d.row ); } else note( 'Missed a gate!', true ); }
 		else if ( kind === 'donut' ) { note( `${ d.hot >= 0.5 ? 'Nitro ' : d.back >= 0.95 ? 'Reverse ' : '' }Donut ×${ d.n } +${ n( d.gain ) }` ); r.sound?.fanfare( d.n ); }

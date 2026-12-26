@@ -2,6 +2,8 @@
 // stack in the car, and usePower sets off the one on top. The rules come without graphics, so that the test driver can check them.
 import * as THREE from 'three';
 import { offset } from './track.js';
+import { padCoins } from './dash.js';
+import { rise } from './decks.js';
 
 export const LOOT = {
 	reach: 2,          // m around the car in which it picks things up
@@ -22,19 +24,19 @@ const PEACE = { oil: 'nitro', iskandy: 'rocket' };   // instead of weapons in ra
 // Rows from the track data become single items with a position
 export function placeLoot( track ) {
 
-	return ( track.def.loot || [] ).flatMap( ( l ) => {
+	return [ ...( track.def.loot || [] ).flatMap( ( l ) => {
 
-		const B = l.branch === undefined ? null : track.branches[ l.branch ], n = l.count || 1;
+		const B = l.deck !== undefined ? track.decks[ l.deck ] : l.branch === undefined ? null : track.branches[ l.branch ], n = l.count || 1;
 		const mid = B ? B.base + B.len * l.at : track.onLeg( l );
 		return Array.from( { length: n }, ( _, i ) => {
 
 			const s = mid + ( i - ( n - 1 ) / 2 ) * ( l.spacing || 5 ), p = track.at( s );
-			const [ x, z ] = offset( p, ( l.side || 0 ) + Math.sin( i / Math.max( 1, n - 1 ) * Math.PI * 2 ) * ( l.swing || 0 ) );
-			return { kind: l.kind, s, x, y: p.y + 0.95 + ( l.lift || 0 ), z, gone: 0 };
+			const d = ( l.side || 0 ) + Math.sin( i / Math.max( 1, n - 1 ) * Math.PI * 2 ) * ( l.swing || 0 ), [ x, z ] = offset( p, d );
+			return { kind: l.kind, s, x, y: rise( p, d ) + 0.95 + ( l.lift || 0 ), z, gone: 0 };
 
 		} );
 
-	} );
+	} ), ...padCoins( track ) ];
 
 }
 

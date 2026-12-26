@@ -2,6 +2,8 @@
 // All textures are painted in code as small pixel images.
 import * as THREE from 'three';
 import { offset, FAR, EDGE, ARCH, SQUEEZE } from './track.js';
+import { DECK, rise } from './decks.js';
+import { DashView } from './dash.js';
 import { WILD } from './wild.js';
 import { buildSpice } from './spice.js';
 import { buildWater } from './water.js';
@@ -103,7 +105,7 @@ export function ribbon( track, from, to, inset, lift, vLen ) {
 		for ( const [ d, u ] of [ [ inset - p.h, 0 ], [ p.h - inset, 1 ] ] ) {
 
 			const [ x, z ] = offset( p, d );
-			pos.push( x, p.y + lift, z );
+			pos.push( x, rise( p, d ) + lift, z );
 			uv.push( u, ( p.s - from ) / vLen );
 
 		}
@@ -384,6 +386,64 @@ function buildBridges( track, add ) {
 		add( new THREE.CylinderGeometry( 0.95, 0.95, 0.4, 8 ), mat( { color: C.yellow } ) ).position.set( x, FLOOR + h - 0.2, z );
 
 	}
+
+}
+
+// Decks: a ribbon of sherbet with a slab below, held up by nothing but cotton candy. Their low ends stand on the ground
+function buildDecks( track, add, rnd, C ) {
+
+	const S = track.samples, { quad, cake, finish } = cakeMaker( [ C.pink, C.white, '#1fe0ff', C.yellow ] ), pink = new THREE.Color( '#ff8fd0' ), white = new THREE.Color( C.white );
+	// Big squares get a plain surface, the centre line would zigzag there
+	const plain = pixels( 64, 32, ( px ) => { px( C.road, 0, 0, 64, 32 ); for ( let i = 0; i < 46; i ++ ) px( i % 2 ? C.roadDark : C.roadLight, rnd() * 62 | 0, rnd() * 30 | 0, 1, 2 ); } );
+	let from = null;
+	for ( let i = 0; i < track.decks[ 0 ].i0; i ++ ) {
+
+		const wide = S[ i ].h > track.half * 1.5;
+		if ( wide && from === null ) from = S[ i ].s;
+		if ( ! wide && from !== null ) { add( ribbon( track, from, S[ i ].s, 1.2, 0.02, 12 ), mat( { map: plain, flatShading: false } ), false ); from = null; }
+
+	}
+
+	const puffs = [];
+	for ( const D of track.decks ) {
+
+		const cloudy = D.def.rails === 0, [ a, b ] = cloudy ? [ '#fff6fb', '#ffd9ee' ] : [ '#c9a0ff', '#b98af5' ];
+		const top = pixels( 32, 32, ( px ) => { px( a, 0, 0, 32, 32 ); for ( let i = 0; i < 34; i ++ ) px( b, rnd() * 30 | 0, rnd() * 30 | 0, 3, 2 ); for ( let y = 0; y < 32; y += 8 ) for ( const x of [ 0, 30 ] ) { px( C.white, x, y, 2, 4 ); px( C.red, x, y + 4, 2, 4 ); } } );
+		add( ribbon( track, D.base, D.base + D.len, 0, 0.045, D.len / Math.round( D.len / 6 ) ), mat( { map: top, flatShading: false } ), false );
+		for ( let i = D.i0; i < D.i1; i ++ ) {
+
+			const p = S[ i ], q = S[ i + 1 ], l = offset( p, - p.h ), r = offset( p, p.h ), low = p.y < DECK.solid;
+			const lift = ( e, side, d = 0 ) => rise( e, side * e.h ) - d;
+			if ( i === D.i0 || i === D.i1 - 1 ) { const y = ( side ) => low ? FLOOR : lift( p, side, DECK.thick ); quad( [ l[ 0 ], y( - 1 ), l[ 1 ] ], [ r[ 0 ], y( 1 ), r[ 1 ] ], [ l[ 0 ], lift( p, - 1 ), l[ 1 ] ], [ r[ 0 ], lift( p, 1 ), r[ 1 ] ], pink ); }
+			if ( i === D.i1 - 1 ) break;
+			const m = offset( q, - q.h ), n = offset( q, q.h );
+			if ( low ) { cake( l, p.y, m, q.y ); cake( r, p.y, n, q.y ); if ( q.y >= DECK.solid ) cake( m, q.y, n, q.y ); continue; }
+			const T = DECK.thick;
+			quad( [ l[ 0 ], lift( p, - 1, T ), l[ 1 ] ], [ m[ 0 ], lift( q, - 1, T ), m[ 1 ] ], [ r[ 0 ], lift( p, 1, T ), r[ 1 ] ], [ n[ 0 ], lift( q, 1, T ), n[ 1 ] ], white );
+			for ( const [ v, w, e ] of [ [ l, m, - 1 ], [ r, n, 1 ] ] ) quad( [ v[ 0 ], lift( p, e, T ), v[ 1 ] ], [ w[ 0 ], lift( q, e, T ), w[ 1 ] ], [ v[ 0 ], lift( p, e ), v[ 1 ] ], [ w[ 0 ], lift( q, e ), w[ 1 ] ], pink );
+
+		}
+
+		// Nothing hangs down so far that a car below could seem to touch it
+		for ( let u = 1; u < D.len; u += cloudy ? 3.2 : 9 ) {
+
+			const p = track.at( D.base + u ), h = track.halfAt( p.s );
+			for ( const side of [ - 1, 1 ] ) {
+
+				const size = ( cloudy ? 1.3 : 0.7 ) + rnd() * 0.7, d = side * ( h + ( cloudy ? 1.3 : 0.1 ) ), [ x, z ] = offset( p, d ), y = rise( p, d );
+				if ( y > DECK.solid + 1 ) puffs.push( [ x, y - ( cloudy ? 0.1 : 0.7 ), z, size, cloudy && rnd() < 0.4 ] );
+
+			}
+
+		}
+
+	}
+
+	finish( add );
+	const m = new THREE.InstancedMesh( new THREE.IcosahedronGeometry( 1, 1 ), mat( {} ), puffs.length ), o = new THREE.Object3D();
+	puffs.forEach( ( [ x, y, z, r, tint ], i ) => { o.position.set( x, y, z ); o.scale.set( r, r * 0.7, r ); o.updateMatrix(); m.setMatrixAt( i, o.matrix ); m.setColorAt( i, new THREE.Color( tint ? C.cloud : '#ffffff' ) ); } );
+	m.castShadow = true; m.frustumCulled = false;
+	return m;
 
 }
 
@@ -947,6 +1007,7 @@ export function buildWorld( scene, track ) {
 		buildGarage( track, add );
 
 	} else lay( 0, L, roadTex );
+	if ( track.decks ) scene.add( buildDecks( track, add, rnd, C ) );
 
 	if ( track.bridges.length ) buildBridges( track, add );
 
@@ -956,6 +1017,8 @@ export function buildWorld( scene, track ) {
 	let clock = 0;
 	const float = track.def.water ? buildWater( track, scene, { add, mat, pixels, run, rnd, C }, box3, land ) : null;
 	if ( track.water.length ) for ( const side of [ - 1, 1 ] ) scene.add( skirt( track, side ) );
+
+	if ( track.pads.length ) new DashView( scene, track, { pixels, mat, glow, run } );
 
 	// Finish line and ramp arrows lie just above the road
 	const check = pixels( 20, 4, ( px ) => { for ( let y = 0; y < 4; y ++ ) for ( let x = 0; x < 20; x ++ ) px( ( x + y ) % 2 ? C.white : C.night, x, y ); } );
@@ -1016,7 +1079,7 @@ export function buildWorld( scene, track ) {
 
 	// Marshmallow posts mark edges without a guard rail
 	const edge = [];
-	track.samples.forEach( ( p, i ) => { if ( i % 5 === 0 && ! track.def.airfield ) for ( const side of [ - 1, 1 ] ) if ( ! track.hasWall( p, side ) && ! p.gap ) edge.push( [ ...offset( p, side * ( p.h + 0.35 ) ), p.y ] ); } );
+	track.samples.forEach( ( p, i ) => { if ( i % 5 === 0 && ! track.def.airfield ) for ( const side of [ - 1, 1 ] ) if ( ! track.hasWall( p, side ) && ! p.gap && ! ( p.sec && track.decks && p.y < 0.7 ) ) edge.push( [ ...offset( p, side * ( p.h + 0.35 ) ), rise( p, side * ( p.h + 0.35 ) ) ] ); } );
 	if ( edge.length ) {
 
 		const m = new THREE.InstancedMesh( nature ? new THREE.CylinderGeometry( 0.09, 0.09, 1.1, 5 ) : new THREE.CylinderGeometry( 0.24, 0.24, 0.6, 7 ), mat( {} ), edge.length ), o = new THREE.Object3D();

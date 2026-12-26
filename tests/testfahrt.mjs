@@ -138,11 +138,19 @@ for ( const [ id, def ] of tracks ) {
 	console.log( `\n${ def.name }: ${ Math.round( track.length ) } m` );
 
 	let gap = Infinity;
-	for ( const a of track.samples ) for ( const b of track.samples ) {
+	const lanes = track.decks ? track.samples.filter( ( p ) => ! p.sec ) : track.samples;   // decks may well float above the road
+	for ( const a of lanes ) for ( const b of lanes ) {
 
 		let d = Math.abs( track.progress( a.s ) - track.progress( b.s ) );
 		if ( ! track.open ) d = Math.min( d, track.length - d );
-		if ( d > Math.max( 45, a.h + b.h + 5 ) && Math.abs( a.y - b.y ) < 5.5 ) gap = Math.min( gap, Math.hypot( a.x - b.x, a.z - b.z ) - a.h - b.h );
+		if ( d > Math.max( 45, a.h + b.h + 5 ) && Math.abs( a.y - b.y ) < 5.5 ) {
+
+			// Around the squares below the decks a circle as wide as the road would be too much, there it is from edge to edge
+			const edge = ( p, e ) => [ p.x - Math.cos( p.yaw ) * p.h * e, p.z + Math.sin( p.yaw ) * p.h * e ];
+			const apart = ( e, f ) => { const [ x, z ] = edge( a, e ), [ u, v ] = edge( b, f ); return Math.hypot( x - u, z - v ); };
+			gap = Math.min( gap, track.decks ? Math.min( apart( 1, 1 ), apart( 1, - 1 ), apart( - 1, 1 ), apart( - 1, - 1 ) ) : Math.hypot( a.x - b.x, a.z - b.z ) - a.h - b.h );
+
+		}
 
 	}
 
@@ -401,7 +409,10 @@ for ( const [ id, def ] of tracks.filter( ( [ , t ] ) => ! t.stunt ) ) for ( con
 			attacks[ level ] = ( attacks[ level ] || 0 ) + race.racers.filter( ( r ) => r.ram ).length;
 			// Through the rail means far out or out for a while. A few centimetres for a moment are fine, as when
 			// changing roads at a junction
-			const over = track.open ? 0 : Math.abs( car.where.side ) - car.where.half;
+			// With decks a car may fly over the rail, then it has fallen off and is put back
+			const beyond = Math.abs( car.where.side ) - car.where.half;
+			car.flew = !! track.decks && beyond > 0 && ( car.flew || track.clears( car.y - 0.5, car.where ) );
+			const over = track.open || car.flew ? 0 : beyond;
 			car.out = over > slack( track, car, 0.2 ) ? ( car.out || 0 ) + 1 : 0;
 			if ( over > 0.6 || car.out > 10 ) outside ||= `${ over.toFixed( 2 ) } m at ${ car.where.s.toFixed( 0 ) }, ${ race.time.toFixed( 1 ) } s`;
 			if ( ! Number.isFinite( car.x + car.y + car.z ) ) throw new Error( 'Position is not a number' );
@@ -1130,6 +1141,98 @@ for ( const [ id, def ] of tracks ) if ( def.stunt ) {
 	kick.put( { x: pitch.x, y: 0, z: pitch.z - 6, yaw: 0, s: kick.where.s } );
 	for ( let t = 0; t < 14 && ! out.length; t += STEP ) { kick.step( { x: 0, z: kick.z < pitch.z + 6 ? 1 : - ( kick.speed > 1 ) } ); out.push( ...kick.soccer.feats.map( ( f ) => f.kind ) ); }
 	check( out.join() === 'out' && Math.hypot( ball.position[ 0 ] - pitch.x, ball.position[ 2 ] - pitch.z ) < 0.1, `${ id }: ball off the pitch: ${ out }, ${ ball.position.map( ( v ) => v.toFixed( 1 ) ) }` );
+
+}
+
+// Sherbet strips and decks: the jump to the secret deck needs nitro whatever the car, the spiral can be driven
+// to the top, and whoever slips off it lands on the road below
+if ( tracks.some( ( [ id ] ) => id === 'brausewirbel' ) ) {
+
+	const track = buildTrack( TRACKS.brausewirbel ), [ ramp, cloud, spiral, wall ] = track.decks, from = track.onLeg( { leg: 0, at: 0.728 } );
+	const make = ( vid, s, side = 0 ) => { const c = new Car( track, setupValues( VEHICLES[ vid ].set, 'original' ) ); c.placeAt( s, side ); return c; };
+	const aim = ( c, x, z ) => clamp( - 3 * wrap( Math.atan2( x - c.x, z - c.z ) - c.yaw + c.slip * 0.3 ) );
+	check( track.pads.every( ( p ) => Math.abs( p.side ) + p.width / 2 < track.halfAt( p.s ) + 0.01 ), 'Strips: one sticks out over the edge' );
+	check( new Loot( track ).items.filter( ( q ) => track.pads.some( ( p ) => Math.abs( p.s - q.s ) < p.length / 2 ) && q.kind === 'coin' ).length >= track.pads.length * 2, 'Strips: coins are missing' );
+	for ( const vid of Object.keys( VEHICLES ) ) for ( const hot of [ false, true ] ) {
+
+		if ( ! VEHICLES[ vid ].set.nitroTime && VEHICLES[ vid ].set.nitroTime !== undefined ) continue;   // no tank, needs a rocket
+		const car = make( vid, from, - 9 );
+		let lip = false, on = null, end = false;
+		car.nitro = 1;
+		for ( let t = 0; t < 40 && ! end; t += STEP ) {
+
+			const p = car.where.deck === cloud.n && track.at( track.ahead( car.where.s, 3 + car.speed * 0.45 ) );
+			car.step( { x: p ? aim( car, p.x, p.z ) : aim( car, car.x + 10, - 9 ), z: p && car.speed > 19 ? - 1 : 1, nitro: hot && car.where.deck === ramp.n } );
+			lip ||= car.where.deck === ramp.n && car.dash;
+			if ( lip && on === null && car.landed ) on = car.where.deck ?? ( car.where.road ? 'road' : 'out' );
+			end = car.event === 'fall' || ( on !== null && car.grounded && car.where.deck === undefined );
+
+		}
+
+		check( on === ( hot ? cloud.n : 'road' ) && ! car.falling && car.where.road, `${ vid }: ${ hot ? 'with' : 'without' } nitro the jump ends on ${ on }${ car.falling ? ', and then beside the road' : '' }` );
+
+	}
+
+	for ( const [ vid, pace ] of [ [ 'buggy', 15 ], [ 'ape', 17 ], [ 'kirsche', 15 ], [ 'elfer', 17 ], [ 'gliederzug', 15 ] ] ) {
+
+		const car = make( vid, spiral.a - 40 ), springs = new Suspension( VEHICLES[ vid ].trailer );
+		let far = 0, strips = 0, time = 0;
+		for ( ; time < 70 && ! car.falling && ! ( far && car.where.deck === undefined && car.grounded ); time += STEP ) {
+
+			const p = track.at( track.ahead( car.where.s, 2.5 + car.speed * 0.32, [ false, false, true ] ) ), high = car.where.s - spiral.base > spiral.wall;
+			car.step( { x: aim( car, p.x, p.z ), z: high || car.speed < pace ? 1 : car.speed > pace + 2 ? - 1 : 0, nitro: false } );
+			springs.step( car, STEP );
+			if ( car.dashed ) strips ++;
+			if ( car.where.deck === spiral.n ) { far = Math.max( far, car.where.s - spiral.base ); if ( springs.trailer?.at ) check( springs.trailer.y > car.y - 4, `${ vid }: the trailer hangs through the spiral` ); }
+
+		}
+
+		check( far > spiral.len - 45 && strips > 5 && car.where.road && ! car.falling && track.progress( car.where.s ) < track.startS, `Spiral, ${ vid }: only ${ far.toFixed() } of ${ spiral.len.toFixed() } m, ${ strips } strips` );
+
+	}
+
+	// Slipping off half way up
+	for ( const u of [ 130, 200, 270 ] ) {
+
+		const car = make( 'buggy', spiral.base + u ), high = car.y;
+		for ( let t = 0; t < 8 && ! ( car.where.deck === undefined && car.grounded ); t += STEP ) car.step( { x: 0, z: 1, nitro: false } );
+		check( car.where.deck === undefined && car.where.road && car.y < 1 && high > 5, `Spiral: slipping off at ${ u } m ends at ${ car.x.toFixed() }, ${ car.y.toFixed( 1 ) }, ${ car.z.toFixed() }` );
+
+	}
+
+	// The banked spiral: hit the foot at a moderate pace, then flat out to the top with every vehicle, high up on the wall, without losing the surface for a single step
+	for ( const vid of Object.keys( VEHICLES ) ) {
+
+		const car = make( vid, wall.a - 30 );
+		let far = 0, high = 0, lost = 0, strips = 0;   // at the very foot road and deck are level, that does not count
+		for ( let t = 0; t < 70 && ! car.falling && ! ( far > 60 && car.where.deck === undefined && car.grounded && car.y < 1 ); t += STEP ) {
+
+			const p = track.at( track.ahead( car.where.s, 2.5 + car.speed * 0.32, [ false, false, false, true ] ) );
+			const up = car.where.deck === wall.n && car.where.s - wall.base > 75;
+			car.step( { x: aim( car, p.x, p.z ), z: up || car.speed < 18 ? 1 : car.speed > 20 ? - 1 : 0, nitro: false } );
+			if ( car.dashed ) strips ++;
+			if ( car.where.deck === wall.n ) { far = Math.max( far, car.where.s - wall.base ); high = Math.max( high, car.where.bank || 0 ); } else if ( far > 60 && far < wall.len - 8 ) lost ++;
+
+		}
+
+		check( far > wall.len - 8 && high > 1.1 && ! lost && strips > 3 && car.where.road && ! car.falling, `Wall, ${ vid }: ${ far.toFixed() } of ${ wall.len.toFixed() } m, ${ strips } strips, off it for ${ lost } steps` );
+
+	}
+
+	// From the side the foot of the spiral is solid, and against the arrows a strip does nothing
+	for ( const D of [ spiral, wall ] ) for ( const from of [ - 1, 1 ] ) {
+
+		const foot = track.wedges.find( ( w ) => w.h > 2 && track.samples.slice( D.i0, D.i1 ).some( ( p ) => p.y < 4 && Math.hypot( p.x - w.x, p.z - w.z ) < 0.8 ) );
+		const ram = make( 'buggy', 100 ), nx = Math.cos( foot.yaw ) * from, nz = - Math.sin( foot.yaw ) * from, x = foot.x + nx * 11, z = foot.z + nz * 11;
+		let near = 99;
+		ram.put( { x, y: 0, z, yaw: Math.atan2( - nx, - nz ), s: 0 }, track.locate( x, z ).index );
+		for ( let t = 0; t < 3; t += STEP ) { ram.step( { x: 0, z: 1, nitro: false } ); near = Math.min( near, ( ram.x - foot.x ) * nx + ( ram.z - foot.z ) * nz ); }
+		check( near > foot.w / 2 && near < 9 && ram.y < 1, `${ D.name }: drove into its foot, to ${ near.toFixed( 1 ) } m from the middle` );
+
+	}
+
+	const pad = track.pads[ 0 ], [ along, against ] = [ 0, Math.PI ].map( ( turn ) => { const c = make( 'ape', pad.s, pad.side ); c.yaw += turn; let top = 0; for ( let t = 0; t < 0.7; t += STEP ) { c.step( { x: 0, z: 1, nitro: false } ); top = Math.max( top, c.speed ); } return top; } );
+	check( along > 15 && against < 8, `Strip: ${ along.toFixed( 1 ) } m/s with the arrows, ${ against.toFixed( 1 ) } against them` );
 
 }
 

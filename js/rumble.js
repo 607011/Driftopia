@@ -56,6 +56,7 @@ export class Rumble {
 
 		if ( ! car.grounded || car.falling || car.speed < 1 ) return;
 		const pace = 0.35 + 0.65 * Math.min( 1, car.speed / RUMBLE.full );
+		if ( car.dash ) { this.heavy = Math.max( this.heavy, 0.7 * car.dash.left ); this.light = Math.max( this.light, 0.8 * car.dash.left ); }   // sherbet strip
 		const hit = under( car, wheels );
 		if ( ! hit ) return;
 		this.heavy = Math.max( this.heavy, RUMBLE[ hit ][ 0 ] * pace );

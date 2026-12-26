@@ -360,6 +360,7 @@ const style = new Style( ( kind, d ) => {
 
 	} else if ( kind === 'gatecrash' ) { if ( d.torn ) sound?.boom( 0.7 ); sound?.crash( d.torn ? 1 : 0.4, true ); }
 	else if ( kind === 'coin' ) sound?.coin( d.coins );
+	else if ( kind === 'dash' ) { sound?.fizz( d.hot ); if ( ! d.wide && feedTimer < 0.9 ) feed( d.hot ? 'MEGA SHERBET!' : 'Sherbet!', `+${ d.gain }`, 0.7 ); }
 	else if ( kind === 'used' ) { feed( `${ POWERS[ d.kind ] }!`, { nitro: 'Go, go, go!', rocket: `${ LOOT.rocketTime } s of thrust`, magnet: 'Coins come flying', oil: 'Do not go back there', iskandy: 'Nobody to aim at? Fireworks!' }[ d.kind ] ); sound?.fanfare( 4 ); }
 	else if ( kind === 'gate' ) {
 
@@ -826,7 +827,7 @@ function drawTrack( g, tr, f, width ) {
 	for ( const [ w, color ] of [ [ width + 3, C.night ], [ width, C.white ] ] ) {
 
 		g.beginPath();
-		tr.sections.forEach( ( [ a, b ], n ) => { if ( n && tr.branches[ n - 1 ].def.secret ) return; for ( let i = a; i < b; i ++ ) { const p = tr.samples[ i ]; g[ i === a ? 'moveTo' : 'lineTo' ]( f.x( p.x ), f.y( p.z ) ); } if ( ! n && ! tr.open ) g.closePath(); } );
+		tr.sections.forEach( ( [ a, b ], n ) => { if ( n && ( tr.decks || tr.branches )[ n - 1 ].def.secret ) return; for ( let i = a; i < b; i ++ ) { const p = tr.samples[ i ]; g[ i === a ? 'moveTo' : 'lineTo' ]( f.x( p.x ), f.y( p.z ) ); } if ( ! n && ! tr.open ) g.closePath(); } );
 		g.lineWidth = w; g.strokeStyle = color; g.lineJoin = 'round'; g.stroke();
 
 	}
@@ -880,7 +881,7 @@ function hud( dt, controls = { z: 0 } ) {
 	$( 'coins' ).textContent = [ track.gates.length && `Gates ${ style.gateHits }/${ track.gates.length }`, car.coins && `${ car.coins } ${ car.coins === 1 ? 'coin' : 'coins' }` ].filter( Boolean ).join( ' · ' );
 	$( 'power' ).textContent = [ car.rocket && `Rocket ${ Math.ceil( car.rocket ) }`, car.magnet && `Magnet ${ Math.ceil( car.magnet ) }` ].filter( Boolean ).join( '   ' );
 	showStack( $( 'stack' ), car, input.pad ? padButton( 3 ) : 'Q' );
-	if ( place !== wasAt && ( ! track.stunt || Math.abs( car.where.side ) < car.where.half + 1 ) ) { wasAt = place; const B = track.branches[ Math.round( car.where.s / FAR ) - 1 ]; if ( B ) toast( B.name ); }
+	if ( place !== wasAt && ( ! track.stunt || Math.abs( car.where.side ) < car.where.half + 1 ) ) { wasAt = place; const B = ( track.decks || track.branches )[ Math.round( car.where.s / FAR ) - 1 ]; if ( B ) toast( B.name ); }
 	$( 'time' ).textContent = fmt( shift ? shift.left : lap.t );
 	$( 'last' ).parentNode.hidden = !! shift;
 	$( 'last' ).textContent = fmt( lap.last );

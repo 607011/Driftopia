@@ -526,6 +526,7 @@ export class Sound {
 
 	// Weapons (arms.js): something wet, a missile taking off, the alarm of whoever it is after, and the bang
 	splat() { this.burst( this.master, 0.5, 0.12, 700 ); this.burst( this.master, 0.35, 0.3, 380, 0.07 ); this.slide( 'sine', 420, 90, 0.22, 0.22 ); }
+	fizz( hot ) { this.burst( this.master, hot ? 0.5 : 0.35, hot ? 0.9 : 0.6, 5200 ); this.slide( 'sawtooth', 180, hot ? 1500 : 900, hot ? 0.55 : 0.4, 0.09 ); this.slide( 'square', 700, hot ? 2400 : 1600, 0.25, 0.05, 0.05 ); }   // sherbet strip
 	launch() { this.burst( this.master, 0.6, 1.1, 1500 ); this.burst( this.master, 0.4, 1.4, 420, 0.1 ); this.slide( 'sawtooth', 110, 700, 1.1, 0.07 ); }
 	alarm( last ) { for ( let i = 0; i < ( last ? 5 : 3 ); i ++ ) this.slide( 'square', last ? 1250 : 880, last ? 1250 : 700, last ? 0.07 : 0.16, 0.11, i * ( last ? 0.12 : 0.24 ) ); }
 	boom( power ) { this.burst( this.master, 1.1 * power, 0.9, 520 ); this.burst( this.master, 0.7 * power, 0.25, 3000 ); this.slide( 'sine', 95, 26, 0.8, 0.8 * power ); }
