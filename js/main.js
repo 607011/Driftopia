@@ -19,6 +19,7 @@ import { Loot, LootView, LOOT, POWERS, showStack, usePower } from './loot.js';
 import { GateView } from './gates.js';
 import { Rumble } from './rumble.js';
 import { Badges, BadgeCase } from './badges.js';
+import { Settings } from './settings.js';
 import { Versus } from './versus.js';
 import { padButton, showKeys } from './pads.js';
 import { Night, NIGHT } from './night.js';
@@ -27,8 +28,12 @@ import { Rain, RAIN } from './rain.js';
 // The signs in the world are painted once, so the font has to be there first. Starts without it after a second.
 await Promise.race( [ Promise.allSettled( [ 500, 700 ].map( ( w ) => document.fonts.load( `${ w } 18px "Pixelify Sans"` ) ) ), new Promise( ( r ) => setTimeout( r, 1000 ) ) ] );
 
-const PIXEL_ROWS = 320;   // picture height in coarse pixels; smaller = coarser
+const PIXEL_ROWS = { min: 256, max: 1536, step: 64, usual: 320 };   // picture height in coarse pixels; smaller = coarser
 const $ = ( id ) => document.getElementById( id );
+const store = {
+	get( k ) { try { return localStorage.getItem( 'zuckerpiste.' + k ); } catch { return null; } },
+	set( k, v ) { try { localStorage.setItem( 'zuckerpiste.' + k, v ); return true; } catch { return false; /* playable without storage */ } },
+};
 
 const renderer = new THREE.WebGLRenderer( { antialias: false, canvas: $( 'view' ) } );
 renderer.shadowMap.enabled = true;
@@ -39,10 +44,12 @@ const garage = buildGarage();
 let vehicleId, model, ghostCar;
 let trackId, track, car, scene, world, fx, night, rain, loot, lootView, arms, armsView, rider, gateView, wasAt = '';
 
-let rows = PIXEL_ROWS;
+// pixels: chosen in the settings. least: the split screen needs some more
+let pixels = Math.min( PIXEL_ROWS.max, Math.max( PIXEL_ROWS.min, parseInt( store.get( 'rows' ) ) || PIXEL_ROWS.usual ) ), least = 0;
+const finest = () => Math.round( Math.min( innerWidth, innerHeight ) * Math.max( 1, devicePixelRatio ) );   // what the screen can show
 function resize() {
 
-	const w = innerWidth, h = innerHeight, k = Math.max( 1, Math.min( w, h ) / rows );
+	const w = innerWidth, h = innerHeight, k = Math.min( w, h ) / Math.min( finest(), Math.max( pixels, least ) );
 	renderer.setPixelRatio( 1 );
 	renderer.setSize( Math.round( w / k ), Math.round( h / k ), false );
 	camera.aspect = w / h;
@@ -55,10 +62,6 @@ resize();
 
 // ---------- Timing ----------
 // Circuit: count laps. Hill climb: one run with split times.
-const store = {
-	get( k ) { try { return localStorage.getItem( 'zuckerpiste.' + k ); } catch { return null; } },
-	set( k, v ) { try { localStorage.setItem( 'zuckerpiste.' + k, v ); return true; } catch { return false; /* playable without storage */ } },
-};
 const album = new Album( store );
 const badges = new Badges( store, ( b ) => badgeCase.announce( b ) ), badgeCase = new BadgeCase( badges, Object.fromEntries( Object.entries( VEHICLES ).map( ( [ id, v ] ) => [ id, v.name ] ) ) );
 const lap = {};
@@ -220,14 +223,14 @@ function toggleGhost() { ghostOn = ! ghostOn; store.set( 'ghost', ghostOn ? '1' 
 // ---------- Garage ----------
 // Every preset has its own best times and its own ghost, and so does 'eigen' (custom).
 let setup = 'original';
-// Night drives also have their own, on tracks with night: true. With 'on' it is night there unless
-// switched off, which is remembered per track
-const weather = ( kind, id, wanted ) => TRACKS[ id ][ kind ] === 'on' ? store.get( `${ kind }.${ id }` ) !== '0' : wanted && !! TRACKS[ id ][ kind ];
+// Night drives also have their own. The switch counts for all tracks but those with night: 'on', where it is
+// night unless switched off, which is remembered per track
+const weather = ( kind, id, wanted ) => TRACKS[ id ][ kind ] === 'on' ? store.get( `${ kind }.${ id }` ) !== '0' : wanted;
 let dark = store.get( 'night' ) === '1';
 const isNight = ( id ) => weather( 'night', id, dark );
 // The same for the rain. Both go together
 let pouring = store.get( 'rain' ) === '1';
-const isWet = ( id ) => weather( 'rain', id, pouring );
+const isWet = ( id ) => !! TRACKS[ id ].rain && weather( 'rain', id, pouring );   // only with rain: true or 'on'
 // Coasting, a prototype: off the throttle the car rolls on, so corners need the brake
 let coasting = store.get( 'coast' ) === '1';
 // Key for best time, splits and ghost: track, vehicle, setup, night, rain, coasting
@@ -553,7 +556,7 @@ function showTracks() {
 
 function showNight() {
 
-	$( 'nightbtn' ).hidden = menu.page !== 'track' || ! TRACKS[ menu.pick ].night;
+	$( 'nightbtn' ).hidden = menu.page !== 'track';
 	$( 'nightbtn' ).textContent = isNight( menu.pick ) ? 'Night: on' : 'Night: off';
 	$( 'nightbtn' ).setAttribute( 'aria-pressed', String( isNight( menu.pick ) ) );
 	$( 'rainbtn' ).hidden = menu.page !== 'track' || ! TRACKS[ menu.pick ].rain;
@@ -573,12 +576,14 @@ function toggleRain() {
 
 function toggleNight() {
 
-	if ( menu.page !== 'track' || ! TRACKS[ menu.pick ].night ) return;
+	if ( menu.page !== 'track' ) return;
 	if ( TRACKS[ menu.pick ].night === 'on' ) store.set( `night.${ menu.pick }`, isNight( menu.pick ) ? '0' : '1' );
-	else { dark = ! dark; store.set( 'night', dark ? '1' : '0' ); }
+	else setNight( ! dark );
 	showTracks();
 
 }
+
+function setNight( on ) { dark = on; store.set( 'night', on ? '1' : '0' ); }
 
 function openMenu( page = 'car' ) {
 
@@ -591,7 +596,7 @@ function openMenu( page = 'car' ) {
 	$( 'carpage' ).hidden = page !== 'car';
 	$( 'trackpage' ).hidden = page !== 'track';
 	album.show( - 1 );
-	badgeCase.show( false );
+	badgeCase.show( false ); settings.show( false );
 	$( 'badgecount' ).textContent = badgeCase.tally();
 	$( 'step' ).textContent = page === 'car' ? 'Choose your vehicle' : `Choose your track for: ${ VEHICLES[ vehicleId ].name }`;
 	$( 'go' ).textContent = page === 'car' ? 'Continue' : 'Go!';
@@ -641,6 +646,7 @@ function toggleHelp() { $( 'help' ).hidden = ! $( 'help' ).hidden; }
 function nav( dir ) {
 
 	if ( versus.mode ) { versus.act( 'keys', dir ); return; }
+	if ( settings.open ) { settings.nav( dir ); return; }
 	if ( badgeCase.open ) {
 
 		if ( dir === 'up' || dir === 'left' ) badgeCase.scroll( - 1 );
@@ -652,6 +658,7 @@ function nav( dir ) {
 
 	if ( dir === 'level' || dir === 'fight' ) return;   // only in the lobby
 	if ( dir === 'versus' ) openVersus();
+	else if ( dir === 'settings' ) settings.show( true );
 	else if ( dir === 'badges' ) { if ( menu.page === 'car' ) { $( 'help' ).hidden = true; badgeCase.show( true ); } else toggleRain(); }
 	else if ( dir === 'rain' ) toggleRain();
 	else if ( dir === 'ok' ) goOn();
@@ -677,6 +684,8 @@ press( 'back', () => menu.page === 'car' ? toggleHelp() : goBack() );
 press( 'badgesbtn', () => nav( 'badges' ) );
 press( 'badgesclose', () => badgeCase.show( false ) );
 press( 'versusbtn', openVersus );
+press( 'setbtn', () => settings.show( true ) );
+press( 'setclose', () => settings.show( false ) );
 press( 'nightbtn', toggleNight );
 press( 'rainbtn', toggleRain );
 press( 'menubtn', () => openMenu() );
@@ -708,6 +717,22 @@ $( 'wheelbtn' ).addEventListener( 'click', () => { input.wheel.connect(); $( 'wh
 // Browsers only allow sound after a click or key press, a gamepad does not count.
 let sound = null, muted = false;
 muted = store.get( 'muted' ) === '1';
+// Volume in percent, 100 is SOUND.volume. Squared, because that is how ears count
+const LOUDEST = SOUND.volume;
+let volume = Math.min( 100, Math.max( 0, parseInt( store.get( 'volume' ) ?? 100 ) || 0 ) );
+SOUND.volume = LOUDEST * ( volume / 100 ) ** 2;
+
+function setVolume( v ) {
+
+	volume = v;
+	store.set( 'volume', v );
+	SOUND.volume = LOUDEST * ( v / 100 ) ** 2;
+	if ( muted && v ) toggleMute(); else sound?.setMuted( muted );
+	if ( performance.now() - chimed > 150 ) { chimed = performance.now(); sound?.chime( 2 ); }   // to hear what you get
+
+}
+
+let chimed = 0;
 
 function showMute() {
 
@@ -889,14 +914,24 @@ function hud( dt, controls = { z: 0 } ) {
 const versus = new Versus( {
 	renderer, input, built, fmt, drawTrack, fitted, dispose: disposeScene, backdrop: showroom,
 	sound: () => sound, muted: () => muted,
-	setRows( n = PIXEL_ROWS ) { rows = n; resize(); },
+	setRows( n = 0 ) { least = n; resize(); },
 	leave() { openMenu(); },
-	// Only where they belong to the track: on the others the computer has not learnt to drive in the wet
-	isNight: ( id ) => TRACKS[ id ].night === 'on' && isNight( id ), isWet: ( id ) => TRACKS[ id ].rain === 'on' && isWet( id ),
+	// Rain only where it belongs to the track: on the others the computer has not learnt to drive in the wet
+	isNight, isWet: ( id ) => TRACKS[ id ].rain === 'on' && isWet( id ),
 	keep: ( vehicle, shot ) => album.add( vehicle, shot ),
 	level: parseInt( store.get( 'level' ) ), setLevel( n ) { store.set( 'level', n ); },
 	fight: store.get( 'fight' ) !== 'off', setFight( on ) { store.set( 'fight', on ? 'on' : 'off' ); },
 } );
+
+// ---------- Settings ----------
+const settings = new Settings( [
+	{ id: 'opt-night', name: 'Night mode', get: () => dark, set: setNight,
+		hint: () => `All tracks in the dark, with best times of their own. ${ ids.filter( ( id ) => TRACKS[ id ].night === 'on' ).map( ( id ) => TRACKS[ id ].name ).join( ', ' ) } has its own switch` },
+	{ id: 'opt-fight', name: 'Fight mode', hint: 'Multiplayer: points for ramming, plus oil and missiles', get: () => versus.fight, set( on ) { versus.fight = on; store.set( 'fight', on ? 'on' : 'off' ); } },
+	{ id: 'opt-rows', name: 'Resolution', ...PIXEL_ROWS, show: ( v ) => `${ v } rows`, get: () => pixels, set( v ) { pixels = v; store.set( 'rows', v ); resize(); },
+		hint: () => `Few are chunky, many are smooth but hard work. ${ finest() < PIXEL_ROWS.max ? `This window can show ${ finest() }` : '' }` },
+	{ id: 'opt-volume', name: 'Volume', hint: 'Engines, tyres and everything else', min: 0, max: 100, step: 5, show: ( v ) => `${ v } %`, get: () => volume, set: setVolume },
+], ( on ) => { if ( on ) { $( 'help' ).hidden = true; album.show( - 1 ); } else if ( menu.page === 'track' ) showTracks(); } );
 
 function openVersus() {
 

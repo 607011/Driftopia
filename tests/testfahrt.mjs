@@ -379,7 +379,7 @@ for ( const [ id, def ] of tracks ) if ( ! def.stunt ) {
 // Race: four computer drivers, every vehicle takes part, on the easiest, a middle and the hardest level
 console.log( '\nRaces' );
 const attacks = {};
-for ( const [ id, def ] of tracks.filter( ( [ , t ] ) => ! t.stunt ) ) for ( const level of [ 0, 2, 5, 6 ] ) for ( const field of [ [ 'buggy', 'muscle', 'kart', 'eiswagen' ], [ 'zitrusbus', 'formel', 'kart', 'grandprix' ], [ 'raid', 'gruppeb', 'buggy', 'muscle' ], [ 'sattelzug', 'gliederzug', 'gliederzug', 'kart' ], [ 'pfefferpony', 'rauchlaster', 'nachtschicht', 'formel' ], [ 'ape', 'streife', 'duese', 'elfer' ], [ 'stromer', 'kirsche', 'ram', 'cabrio' ] ] ) {
+for ( const [ id, def ] of tracks.filter( ( [ , t ] ) => ! t.stunt ) ) for ( const level of [ 0, 2, 5, 6 ] ) for ( const field of [ [ 'buggy', 'muscle', 'kart', 'eiswagen' ], [ 'zitrusbus', 'formel', 'kart', 'grandprix' ], [ 'raid', 'gruppeb', 'buggy', 'muscle' ], [ 'sattelzug', 'gliederzug', 'gliederzug', 'kart' ], [ 'pfefferpony', 'rauchlaster', 'nachtschicht', 'formel' ], [ 'ape', 'streife', 'duese', 'elfer' ], [ 'stromer', 'kirsche', 'ram', 'cabrio' ], [ 'pappe', 'marmelade', 'familie', 'kirsche' ] ] ) {
 
 	const track = buildTrack( def );
 	let bumps = 0, falls = 0, fights = { ram: 0, off: 0, rail: 0, fall: 0, oil: 0, missile: 0 }, resets = 0, outside = '', seen = [];
@@ -774,7 +774,7 @@ new Rumble().send( null ); new Rumble().send( {} );   // no gamepad, no motor
 	check( flips >= 5, `Aerial does not swing on: ${ flips }` );
 	run( 8, 0, 0 ); check( whip().distanceTo( still ) < 0.02, 'Aerial does not come to rest' );
 	for ( const [ ax, az ] of [ [ 30, 0 ], [ - 30, 0 ], [ 0, 30 ], [ 0, - 30 ], [ 30, 30 ] ] ) for ( let i = 0; i < 20; i ++ ) { run( 0.1, ax, az ); check( whip().y > still.y - 0.9, 'Aerial bends into the bodywork' ); }
-	for ( const id in VEHICLES ) check( buildCar( id ).whip.length === ( { raid: 8, ram: 16 }[ id ] || 0 ), `${ id }: wrong number of aerials` );
+	for ( const id in VEHICLES ) check( buildCar( id ).whip.length === ( { raid: 8, ram: 16, marmelade: 8 }[ id ] || 0 ), `${ id }: wrong number of aerials` );
 	sp.reset(); car.vx = car.vz = 0; run( 0.6, - 8, 0 );
 
 	wobble( bus, null ); check( ! lemon.rotation.z, 'Lemon does not stand still on the turntable' );

@@ -22,12 +22,13 @@
 | `js/cars.js` | Vehicles: driving values, sound, medal factor, bodywork (rounded ones with `shell` over cross-sections, as in `familie` and `cabrio`), brake lights |
 | `js/style.js` | Sugar points: drifts, jumps, speed rush, speed cameras, combo, penalties |
 | `js/world.js` | Visible world: track, terrain, landscape, speed cameras, particles |
-| `js/night.js` | Night drive (tracks with `night: true`; in multiplayer only with `night: 'on'`, one beam per car there): moonlight, headlights, glowing parts; values in `NIGHT`, also via `game.NIGHT` in the console |
+| `js/night.js` | Night drive (all tracks, by the night mode in the settings; `night: 'on'` has a switch of its own per track; one beam per car in multiplayer; unlit things far away need `userData.far` to be dimmed): moonlight, headlights, glowing parts; values in `NIGHT`, also via `game.NIGHT` in the console |
 | `js/rain.js` | Rain (tracks with `rain: true`; in multiplayer only with `rain: 'on'`; goes with the night): sky, drops, wet road, spray; values in `RAIN`. Its effect on the car is `WET` in `setup.js`, switched on with `car.wet`; medal times are scaled by `wetPar` in `cars.js` |
 | `js/water.js` | Rivers and lakes on screen (tracks with `water`): ground with the beds dug into it, one surface, piers, buoys, rubber ducks |
 | `js/spice.js` | Everything hot and savoury on tracks with `spice: true`: parked lorries (values in `SPICE`, their bed rises for tall vehicles, `ducking` lowers the chase camera, `burrow` keeps it inside the salami), hangar with pizza, the secret tunnel behind its pizza boxes, flags, landscape. Points for drifting under lorries are `limbo` in `style.js` |
 | `js/wild.js` | The open desert beyond the rails (tracks with `returns`): sand, ramps back onto the road, solid outsides; values in `WILD`. Without graphics |
 | `js/airfield.js` | The abandoned airport around the Gymkhana (`airfield` in the track data): tarmac, runway, planes, buildings, fence. Display only; what stops a car is in `PROPS` and `obstacles` in `track.js`, keep the two in step |
+| `js/settings.js` | Settings dialog on the start screen (`Settings`): switches and sliders for mouse, keyboard and gamepad; the rows are listed in `main.js` (`settings`): night (`night`), fight mode (`fight`), picture rows (`rows`, `PIXEL_ROWS`), volume (`volume` in percent, squared onto `SOUND.volume`) |
 | `js/garage.js` | Turntable on the start screen |
 | `js/sound.js` | All sounds, fully synthetic |
 | `js/view.js` | The car on screen: pose, marks, chase camera; for single player and multiplayer |
@@ -92,6 +93,7 @@ For the fight track (`knallbonbon`): `widths` with `width: SQUEEZE` let one car 
 - **Trailer** (`sattelzug`, `gliederzug`): its group is a child of the tractor's `root`, but turned by `Trailer.pose` in world space. Ghosts do not record it, `showGhost` works it out from the tractor's course. Its wheels are marked `towed` and do not belong to `feet`.
 - **Diesel** (`zitrusbus`, `sattelzug`, `gliederzug`; `familie` and `kirsche` purr quietly on purpose): the firing loop has a second channel with the blows of the knock, so both stay in step at any engine speed. They ring fixed resonances (`KNOCK` in `sound.js`); `knock` is the volume, `revs` how fast the engine revs up, `shift` the length of a gear change.
 - **Supercharger** (`ram`): `blower` in the sound of a vehicle is the volume of its whine (`SCREW` in `sound.js`). It is geared to the crankshaft, so it follows engine speed and gear changes, and screams only under load. Silent below `from` (1500 rpm), so never heard at idle.
+- **Two-stroke** (`pappe`): fires four times per loop cycle, uneven in strength; `stutter` in the sound is how much of a beat goes missing when there is no load.
 - **Electric** (`formel`, `stromer`): `tune` in the sound is the pitch, `calm` makes it the insulated hum of a road car, without coil whine.
 - **Kickdown** (`cabrio`): `kickdown` in the sound replaces the hiss of the nitro by a gear down and higher revs.
 - **Jet engine** (`duese`): `thrust` in `setup.js` pushes the body directly, also in the air; `car.spool` is the engine speed (0 to 1) and drives sound (`turbine`), flame and `fans`.
@@ -105,10 +107,10 @@ For the fight track (`knallbonbon`): `widths` with `width: SQUEEZE` let one car 
 
 ## Ideas for later
 
-Random track generator, track editor, lollipop debt account for the photo album, a switch for the pixel size ("Pixels: chunky / fine / smooth", remembered; today `PIXEL_ROWS` in `main.js` and 440 for four panes in `versus.js`; beyond CSS pixels it needs `devicePixelRatio`, and smooth may want antialiasing).
+Random track generator, track editor, lollipop debt account for the photo album, antialiasing for high resolutions (the slider is in the settings; four panes get at least 440 rows, see `versus.js`).
 
 A real city rebuilt as a track, with red lights: running one earns a lot of points (like the speed cameras, rules in `style.js`). Streets could come from OpenStreetMap, as `tools/osm2track.mjs` does for the Nordschleife. Open: which city.
 
-Selectable time of day: the choice sets brightness and the position of the sun (and with it colour of the light, shadows and sky). Today there is only day or night per track (`night.js`); how the two fit together, and whether every track gets it, is open.
+Selectable time of day: the choice sets brightness and the position of the sun (and with it colour of the light, shadows and sky). Today there is only day or night (`night.js`, a switch in the settings for all tracks); how the two fit together is open.
 
 A setting for how hard the car slows down when the throttle is released ("easy / medium / hard"). Easy (as ever, the default) and hard (realistic) exist as a prototype: button in the garage (`coasting` in `main.js`, `car.coast`, values in `COAST` in `car.js`), single player only, times under the suffix `.coast`. Still open: medium, multiplayer, a place in the menu, medal times. Computer drivers, tests and `js/trained.js` do without it.

@@ -144,7 +144,7 @@ export const VEHICLES = {
 		name: 'Hellcandy Ram', text: 'A full-size pickup with 700 horses of supercharged V8. That scream is not the tyres, it is the blower. The bed is empty, nothing would stay in it anyway.', par: 0.94, wetPar: 1.12,
 		hull: { reach: 0.85, radius: 0.7, mass: 2.1 },
 		stats: [ 0.8, 0.9, 0.38, 0.62 ],
-		set: { topSpeed: 222, accel: 2.3, torque: 15, grip: 4, steer: 2.85, steerResponse: 5.2, brakeForce: 8, offroad: 0.5, nitroTime: 3, nitroPush: 12, nitroDrift: 3.6, springRate: 1.7, springDamping: 0.25 },
+		set: { topSpeed: 222, accel: 2.3, torque: 15, grip: 4, steer: 2.85, steerResponse: 5.2, brakeForce: 8, offroad: 0.5, nitroTime: 3, nitroPush: 12, nitroDrift: 3.6, springRate: 1.7, springDamping: 0.25, travel: 0.4 },
 		sound: { type: 'v8', idle: 650, redline: 6200, gears: [ 0.2, 0.34, 0.5, 0.68, 0.88, 1.1, 1.4 ], tone: 0.78, pops: 2.2, level: 0.95, shift: 0.12, blower: 1 },
 	},
 	cabrio: {
@@ -160,6 +160,20 @@ export const VEHICLES = {
 		stats: [ 0.77, 0.34, 0.5, 0.64 ],
 		set: { topSpeed: 240, accel: 0.7, grip: 5, steer: 2.7, steerResponse: 4.6, brakeForce: 7, nitroTime: 4.2, nitroRefill: 20, nitroDrift: 6.5, nitroPush: 8.5, springRate: 1.7, springDamping: 0.26 },
 		sound: { type: 'four', idle: 800, redline: 5600, gears: [ 0.19, 0.36, 0.56, 0.78, 1.0, 1.25 ], tone: 0.95, pops: 0, level: 0.55, revs: 6.5, shift: 0.18 },
+	},
+	marmelade: {
+		name: 'Marmalada 1600', text: 'Burnt orange marmalade on wheels, chrome included. 75 horses, rear-wheel drive and a tail with a mind of its own. Built for roads that are not there.', par: 1.08, wetPar: 1.2, boost: 'Choke',
+		hull: { reach: 0.68, radius: 0.6, mass: 1.05 },
+		stats: [ 0.42, 0.34, 0.4, 0.7 ],
+		set: { topSpeed: 176, accel: 0.85, grip: 4.6, steer: 2.9, steerResponse: 5, brakeForce: 6, offroad: 0.8, hillDrag: 0.8, nitroTime: 4.5, nitroRefill: 17, nitroDrift: 4.5, nitroPush: 8, springRate: 1.5, springDamping: 0.2 },
+		sound: { type: 'carb', idle: 850, redline: 5800, gears: [ 0.26, 0.46, 0.72, 1.05 ], tone: 1.15, pops: 0.35, level: 0.72, revs: 7, shift: 0.24 },
+	},
+	pappe: {
+		name: 'Trabonbon 601', text: 'Two cylinders, two strokes, 26 horses and a body of pressed wafer. The waiting list was thirteen years, the lap takes about as long. But hear it sing!', par: 1.21, wetPar: 1.29, boost: 'Extra oil',
+		hull: { reach: 0.52, radius: 0.55, mass: 0.65 },
+		stats: [ 0.2, 0.24, 0.72, 0.8 ],
+		set: { topSpeed: 124, accel: 1.1, grip: 6.8, steer: 2.8, steerResponse: 5.5, brakeForce: 6, offroad: 0.9, hillDrag: 0.8, nitroTime: 5, nitroRefill: 15, nitroPush: 6, springRate: 1.8, springDamping: 0.22 },
+		sound: { type: 'twostroke', idle: 900, redline: 4600, gears: [ 0.17, 0.32, 0.53, 0.8 ], tone: 2, pops: 0, level: 0.95, revs: 8, shift: 0.22, stutter: 0.7 },
 	},
 	stromer: {
 		name: 'Meringue S', text: 'Snow white, whisper quiet and 1,020 horses strong. From zero to a hundred before you have finished your sentence, if only the two tonnes of batteries did not want to go straight on in every corner.', par: 0.9, wetPar: 1.08, boost: 'Ludicrous',
@@ -1162,6 +1176,7 @@ const BODIES = {
 
 			paint( box( 0.1, 0.32, 1.06, s * 0.6, 0.82, - 1.02, c ) );
 			box( 0.11, 0.025, 1.08, s * 0.6, 0.985, - 1.03, d );                         // bed rail
+			paint( slab( 0.16, [ [ - 0.52, 0.67 ], [ - 0.6, 0.88 ], [ - 0.74, 0.97 ], [ - 1.26, 0.97 ], [ - 1.4, 0.88 ], [ - 1.48, 0.67 ] ], c, s * 0.49 ) );   // wheel housings, as high as the springs dive (travel)
 			paint( slab( 0.05, [ [ 0.78, 0.97 ], [ 0.68, 0.97 ], [ 0.3, 1.41 ], [ 0.42, 1.41 ] ], c, s * 0.555 ) );
 			for ( const [ z, l ] of [ [ 0.1, 0.07 ], [ - 0.42, 0.12 ] ] ) paint( box( 0.05, 0.42, l, s * 0.555, 1.18, z, c ) );
 			paint( box( 0.16, 0.15, 0.1, s * 0.74, 1.08, 0.58, c ) );                    // towing mirrors
@@ -1372,6 +1387,173 @@ const BODIES = {
 
 		}
 		jets( - 0.36, 0.3, - 1.4, 0.9, '#2f7bff', '#d6f3ff' );
+
+	},
+	// Straight lines, four round eyes and all the chrome the plan allowed for
+	marmelade( { box, add, ball, axle, jets, lamp, wheels, gloss, shell, strip, plate, aerial } ) {
+
+		const b = '#a5331a', shine = '#ff8a55', d = '#17151a', glass = '#33404a', dark = '#20262e', chrome = '#dfe3ea', light = '#fff8dc', amber = '#ff9416', w = '#ffffff';
+		// Sections as in familie
+		const sections = [
+			[ 1.24, 0.5, 0.32, 0.53, 0.42, 0.535, 0.56, 0.52, 0.67, 0.48, 0.7, 0.3, 0.705, 0, 0.71 ],
+			[ 1.18, 0.52, 0.28, 0.55, 0.4, 0.555, 0.58, 0.54, 0.695, 0.5, 0.725, 0.32, 0.73, 0, 0.735 ],
+			[ 0.8, 0.53, 0.24, 0.56, 0.38, 0.565, 0.59, 0.545, 0.705, 0.51, 0.735, 0.34, 0.74, 0, 0.75 ],
+			[ 0.5, 0.53, 0.24, 0.56, 0.38, 0.565, 0.59, 0.545, 0.71, 0.515, 0.74, 0.46, 0.75, 0, 0.765 ],
+			[ 0.42, 0.53, 0.24, 0.56, 0.38, 0.565, 0.59, 0.545, 0.71, 0.515, 0.75, 0.46, 0.8, 0, 0.815 ],
+			[ 0.16, 0.53, 0.24, 0.56, 0.38, 0.565, 0.59, 0.545, 0.715, 0.46, 1.03, 0.415, 1.07, 0, 1.095 ],
+			[ - 0.2, 0.53, 0.24, 0.56, 0.38, 0.565, 0.59, 0.545, 0.715, 0.46, 1.045, 0.41, 1.085, 0, 1.11 ],
+			[ - 0.52, 0.53, 0.24, 0.56, 0.38, 0.565, 0.59, 0.545, 0.715, 0.46, 1.03, 0.41, 1.075, 0, 1.1 ],
+			[ - 0.76, 0.53, 0.24, 0.56, 0.38, 0.565, 0.59, 0.545, 0.715, 0.5, 0.765, 0.43, 0.785, 0, 0.8 ],
+			[ - 0.84, 0.53, 0.24, 0.56, 0.38, 0.565, 0.59, 0.545, 0.715, 0.51, 0.735, 0.4, 0.74, 0, 0.745 ],
+			[ - 1.2, 0.52, 0.28, 0.55, 0.4, 0.555, 0.58, 0.54, 0.7, 0.5, 0.72, 0.4, 0.725, 0, 0.73 ],
+			[ - 1.24, 0.5, 0.32, 0.53, 0.42, 0.535, 0.56, 0.52, 0.67, 0.48, 0.69, 0.38, 0.695, 0, 0.7 ],
+		];
+		const ribs = shell( sections, ( i, j ) => {
+
+			if ( j === 3 && i > 3 && i < 7 ) return i > 5 ? dark : glass;                    // side windows
+			if ( j === 5 && i === 4 ) return glass;                                          // windscreen
+			if ( j === 5 && i === 7 ) return dark;                                           // rear window
+			return b;
+
+		}, b, shine, 20 );
+		const mix = ( i, j, t ) => ribs[ i ][ j ].map( ( v, k ) => v + ( ribs[ i + 1 ][ j ][ k ] - v ) * t );
+		for ( let i = 4; i < 7; i ++ ) for ( const j of [ 3, 4 ] ) strip( ribs[ i ][ j ], ribs[ i + 1 ][ j ], 0.016, chrome );
+		strip( ribs[ 4 ][ 5 ], ribs[ 5 ][ 5 ], 0.018, chrome );
+		for ( const [ i, t, color, wide ] of [ [ 4, 0.62, d, 0.018 ], [ 5, 0.95, b, 0.05 ], [ 6, 0.62, d, 0.018 ], [ 6, 1, chrome, 0.016 ] ] ) strip( mix( i, 3, t ), mix( i, 4, t ), wide, color, - 0.002 );
+		strip( [ 0.56, 0.6, 1.0 ], [ 0.56, 0.6, - 1.17 ], 0.018, d, 0.008 ); strip( [ 0.56, 0.609, 1.0 ], [ 0.56, 0.609, - 1.17 ], 0.008, chrome, 0.014 );   // trim along the flanks
+		strip( [ 0.545, 0.275, 0.48 ], [ 0.545, 0.275, - 0.44 ], 0.022, chrome );
+		for ( const s of [ - 1, 1 ] ) {
+
+			for ( const z of [ 0.78, - 0.76 ] ) {
+
+				add( new THREE.CylinderGeometry( 0.285, 0.285, 0.04, 14, 1, false, 0, Math.PI ).rotateZ( Math.PI / 2 ), d, s * 0.55, 0.255, z );
+				add( new THREE.TorusGeometry( 0.29, 0.012, 4, 12, Math.PI ).rotateY( Math.PI / 2 ), chrome, s * 0.565, 0.255, z );
+
+			}
+
+			for ( const z of [ - 0.06, - 0.42 ] ) box( 0.03, 0.03, 0.11, s * 0.565, 0.665, z, chrome );   // handles
+			for ( const z of [ 0.4, - 0.13, - 0.5 ] ) box( 0.008, 0.36, 0.012, s * 0.564, 0.5, z, '#7e2811' );   // door gaps
+			box( 0.02, 0.035, 0.09, s * 0.562, 0.555, 1.06, amber );                                       // side markers
+			box( 0.02, 0.1, 0.09, s * 0.525, 0.79, - 0.64, d );                                            // vent in the rear pillar
+			box( 0.08, 0.02, 0.02, s * 0.56, 0.77, 0.36, chrome ); box( 0.11, 0.075, 0.05, s * 0.62, 0.815, 0.36, chrome );
+			for ( const x of [ 0.265, 0.415 ] ) {   // four eyes
+
+				add( new THREE.CylinderGeometry( 0.066, 0.066, 0.04, 12 ).rotateX( Math.PI / 2 ), chrome, s * x, 0.585, 1.262 );
+				add( new THREE.CylinderGeometry( 0.055, 0.055, 0.045, 12 ).rotateX( Math.PI / 2 ), light, s * x, 0.585, 1.266 );
+
+			}
+
+			box( 0.1, 0.05, 0.03, s * 0.44, 0.455, 1.25, amber ); box( 0.05, 0.05, 0.032, s * 0.365, 0.455, 1.25, w );
+			lamp( 0.2, 0.09, s * 0.37, 0.59, - 1.255 ); box( 0.07, 0.09, 0.02, s * 0.45, 0.59, - 1.284, amber );
+			for ( const z of [ 1.31, - 1.31 ] ) { box( 0.055, 0.12, 0.06, s * 0.26, 0.375, z, d ); box( 0.1, 0.085, 0.14, s * 0.54, 0.375, z * 0.955, d ); }   // rubber on the bumpers
+			box( 0.2, 0.012, 0.03, s * 0.2, 0.75, 0.62, d );                                               // vents in the bonnet
+			const wiper = box( 0.26, 0.012, 0.012, s * 0.02 + 0.15, 0.835, 0.415, d ); wiper.rotation.z = - 0.14; wiper.position.x = s * 0.2;
+
+		}
+
+		// The face: black panel in a chrome frame, fine slats, a badge
+		box( 1, 0.19, 0.02, 0, 0.585, 1.243, chrome ); box( 0.97, 0.162, 0.02, 0, 0.585, 1.249, d );
+		for ( let i = 0; i < 6; i ++ ) box( 0.36, 0.008, 0.01, 0, 0.525 + i * 0.024, 1.264, '#aeb4be' );
+		box( 0.014, 0.16, 0.014, 0, 0.585, 1.268, chrome ); box( 0.05, 0.07, 0.02, 0, 0.6, 1.272, '#d2222d' ); ball( 0.016, 0, 0.6, 1.284, '#ffb52e' );   // badge: a pot of marmalade, in Moscow red
+		for ( const s of [ - 1, 1 ] ) box( 0.24, 0.02, 0.012, s * 0.15, 0.462, 1.246, d );
+		box( 0.02, 0.012, 0.6, 0, 0.752, 0.88, '#8f2d12' );
+		for ( const z of [ 1.285, - 1.285 ] ) box( 1.06, 0.06, 0.05, 0, 0.375, z, chrome );
+		for ( const [ y, z ] of [ [ 0.375, 1.325 ], [ 0.49, - 1.26 ] ] ) { box( 0.34, 0.075, 0.012, 0, y, z, w ); box( 0.03, 0.075, 0.014, Math.sign( z ) * 0.155, y, z, '#2b62d9' ); for ( const x of [ - 0.1, - 0.055, 0.005, 0.05, 0.095 ] ) box( 0.028, 0.042, 0.016, x * Math.sign( z ), y, z, d ); }
+		box( 0.42, 0.012, 0.02, 0, 0.66, - 1.252, chrome );
+		box( 0.96, 0.08, 2.2, 0, 0.26, 0, d );
+		aerial( 0.95, - 0.47, 0.72, - 0.9, d, chrome, 0.7 );
+		axle( 0.78, 0.5, 0.25, 0.17, d, chrome, true );
+		axle( - 0.76, 0.5, 0.25, 0.17, d, chrome );
+		// White steel rims with chrome caps
+		for ( const { w: tyre } of wheels ) {
+
+			tyre.children[ 0 ].visible = false;
+			add( new THREE.CylinderGeometry( 0.17, 0.17, 0.176, 14 ).rotateZ( Math.PI / 2 ), '#f6f5f0', 0, 0, 0, tyre );
+			add( new THREE.CylinderGeometry( 0.115, 0.115, 0.19, 12 ).rotateZ( Math.PI / 2 ), '#55585f', 0, 0, 0, tyre );
+			add( new THREE.CylinderGeometry( 0.08, 0.1, 0.2, 6 ).rotateZ( Math.PI / 2 ), chrome, 0, 0, 0, tyre );
+
+		}
+		add( new THREE.CylinderGeometry( 0.028, 0.028, 0.1, 8 ).rotateX( Math.PI / 2 ), '#8d929c', - 0.33, 0.25, - 1.26 );
+		jets( - 0.33, 0.25, - 1.32, 0.85, '#ff7a1f', '#ffe08a' );
+
+	},
+	// The wafer box: round eyes, tailfins and a smile
+	pappe( { box, add, ball, axle, jets, lamp, wheels, gloss, shell, strip, plate } ) {
+
+		const b = '#e2d6b2', shine = '#ffffff', shade = '#bdb08a', d = '#1b1a1c', glass = '#46565c', dark = '#2c363b', chrome = '#cfd4da', light = '#fff9e2', amber = '#f2691c';
+		const sections = [
+			[ 1.0, 0.46, 0.3, 0.5, 0.38, 0.505, 0.52, 0.485, 0.655, 0.44, 0.675, 0.32, 0.66, 0, 0.665 ],
+			[ 0.92, 0.48, 0.25, 0.52, 0.36, 0.525, 0.53, 0.505, 0.675, 0.46, 0.695, 0.34, 0.69, 0, 0.705 ],
+			[ 0.62, 0.49, 0.22, 0.525, 0.35, 0.53, 0.55, 0.51, 0.695, 0.465, 0.715, 0.36, 0.72, 0, 0.75 ],
+			[ 0.42, 0.49, 0.22, 0.525, 0.35, 0.53, 0.56, 0.51, 0.705, 0.475, 0.73, 0.42, 0.74, 0, 0.775 ],
+			[ 0.36, 0.49, 0.22, 0.525, 0.35, 0.53, 0.56, 0.51, 0.71, 0.475, 0.74, 0.42, 0.775, 0, 0.815 ],
+			[ 0.14, 0.49, 0.22, 0.525, 0.35, 0.53, 0.56, 0.51, 0.715, 0.435, 1.03, 0.385, 1.07, 0, 1.105 ],
+			[ - 0.2, 0.49, 0.22, 0.525, 0.35, 0.53, 0.56, 0.51, 0.715, 0.435, 1.05, 0.38, 1.095, 0, 1.13 ],
+			[ - 0.58, 0.49, 0.22, 0.525, 0.35, 0.53, 0.56, 0.51, 0.715, 0.435, 1.03, 0.38, 1.08, 0, 1.11 ],
+			[ - 0.78, 0.49, 0.22, 0.525, 0.35, 0.53, 0.56, 0.51, 0.715, 0.47, 0.76, 0.4, 0.785, 0, 0.8 ],
+			[ - 0.83, 0.49, 0.22, 0.525, 0.35, 0.53, 0.56, 0.51, 0.72, 0.475, 0.735, 0.38, 0.72, 0, 0.73 ],
+			[ - 1.02, 0.48, 0.27, 0.515, 0.37, 0.52, 0.55, 0.505, 0.72, 0.475, 0.735, 0.38, 0.685, 0, 0.695 ],
+			[ - 1.05, 0.46, 0.3, 0.5, 0.38, 0.505, 0.54, 0.495, 0.7, 0.465, 0.715, 0.37, 0.665, 0, 0.675 ],
+		];
+		const ribs = shell( sections, ( i, j ) => {
+
+			if ( j === 3 && i > 3 && i < 7 ) return i > 5 ? dark : glass;
+			if ( j === 5 && i === 4 ) return glass;
+			if ( j === 5 && i === 7 ) return dark;
+			return b;
+
+		}, b, shine, 26 );
+		const mix = ( i, j, t ) => ribs[ i ][ j ].map( ( v, k ) => v + ( ribs[ i + 1 ][ j ][ k ] - v ) * t );
+		for ( let i = 1; i < 10; i ++ ) strip( ribs[ i ][ 3 ], ribs[ i + 1 ][ 3 ], 0.014, chrome );   // one long line from lamp to fin
+		for ( const j of [ 4, 5 ] ) strip( ribs[ 4 ][ j ], ribs[ 5 ][ j ], j > 4 ? 0.016 : 0.04, j > 4 ? d : b );
+		for ( const [ i, t, wide ] of [ [ 5, 0.85, 0.06 ], [ 6, 1, 0.05 ] ] ) strip( mix( i, 3, t ), mix( i, 4, t ), wide, b, - 0.006 );
+		for ( let i = 5; i < 7; i ++ ) strip( ribs[ i ][ 4 ], ribs[ i + 1 ][ 4 ], 0.02, shade );        // gutter
+		for ( const s of [ - 1, 1 ] ) {
+
+			for ( const z of [ 0.62, - 0.62 ] ) {
+
+				add( new THREE.CylinderGeometry( 0.26, 0.26, 0.04, 14, 1, false, 0, Math.PI ).rotateZ( Math.PI / 2 ), d, s * 0.515, 0.245, z );
+				gloss( add( new THREE.TorusGeometry( 0.27, 0.022, 4, 12, Math.PI ).rotateY( Math.PI / 2 ), b, s * 0.525, 0.245, z ), shine );
+
+			}
+
+			// Lamps like eyes on stalks, in pots of their own
+			gloss( add( new THREE.CylinderGeometry( 0.115, 0.1, 0.16, 14 ).rotateX( Math.PI / 2 ), b, s * 0.415, 0.6, 0.99 ), shine );
+			add( new THREE.CylinderGeometry( 0.092, 0.092, 0.02, 14 ).rotateX( Math.PI / 2 ), chrome, s * 0.415, 0.6, 1.072 );
+			ball( 0.082, s * 0.415, 0.6, 1.05, light );
+			box( 0.11, 0.055, 0.04, s * 0.42, 0.435, 1.0, amber );
+			box( 0.03, 0.025, 0.1, s * 0.535, 0.655, - 0.05, d );                                         // one door each, one handle each
+			for ( const z of [ 0.36, - 0.16 ] ) box( 0.008, 0.38, 0.012, s * 0.53, 0.5, z, shade );
+			box( 0.07, 0.02, 0.02, s * 0.52, 0.765, 0.3, d ); box( 0.1, 0.075, 0.04, s * 0.575, 0.795, 0.3, d );
+			lamp( 0.075, 0.13, s * 0.415, 0.57, - 1.06 ); box( 0.075, 0.045, 0.02, s * 0.415, 0.66, - 1.075, amber );
+			for ( const z of [ 1.05, - 1.09 ] ) box( 0.09, 0.09, 0.12, s * 0.485, 0.345, z * 0.985, d );   // rubber corners
+			const wiper = box( 0.24, 0.012, 0.012, s * 0.18, 0.835, 0.352, d ); wiper.rotation.z = - 0.16;
+
+		}
+
+		// The smile: a silver grille of little slots in its own frame
+		plate( [ [ - 0.29, 0.61 ], [ 0.29, 0.61 ], [ 0.26, 0.44 ], [ - 0.26, 0.44 ] ], 1.0, shade );
+		plate( [ [ - 0.27, 0.592 ], [ 0.27, 0.592 ], [ 0.242, 0.458 ], [ - 0.242, 0.458 ] ], 1.01, '#4a4d52' );
+		for ( let i = 0; i < 6; i ++ ) box( 0.52 - ( 5 - i ) * 0.008, 0.012, 0.012, 0, 0.467 + i * 0.0235, 1.026, '#e4e7ea' );
+		for ( let i = - 6; i <= 6; i ++ ) box( 0.008, 0.128, 0.012, i * 0.037, 0.525, 1.024, '#c6cacf' );
+		add( new THREE.CylinderGeometry( 0.034, 0.034, 0.012, 12 ).rotateX( Math.PI / 2 - 0.3 ), chrome, 0, 0.69, 0.965 ); ball( 0.018, 0, 0.693, 0.975, '#ff5fa2' );   // badge: a bonbon
+		gloss( box( 0.9, 0.075, 0.07, 0, 0.35, 1.04, b ), shine ); gloss( box( 0.9, 0.075, 0.07, 0, 0.35, - 1.08, b ), shine );
+		box( 0.8, 0.05, 0.05, 0, 0.295, 1.02, d );
+		for ( const [ y, z ] of [ [ 0.36, 1.082 ], [ 0.53, - 1.066 ] ] ) { box( 0.3, 0.07, 0.012, 0, y, z, '#ffffff' ); for ( const x of [ - 0.105, - 0.065, - 0.01, 0.03, 0.07, 0.11 ] ) box( 0.026, 0.042, 0.016, x * Math.sign( z ), y, z, d ); }
+		box( 0.88, 0.08, 1.9, 0, 0.24, 0, d );
+		axle( 0.62, 0.47, 0.235, 0.15, d, chrome, true );
+		axle( - 0.62, 0.47, 0.235, 0.15, d, chrome );
+		// Plain silver steel wheels, black hub
+		for ( const { w: tyre } of wheels ) {
+
+			tyre.children[ 0 ].visible = false;
+			add( new THREE.CylinderGeometry( 0.155, 0.155, 0.156, 14 ).rotateZ( Math.PI / 2 ), '#c3c8ce', 0, 0, 0, tyre );
+			for ( let i = 0; i < 8; i ++ ) { const a = i / 8 * Math.PI * 2; box( 0.162, 0.03, 0.03, 0, Math.cos( a ) * 0.115, Math.sin( a ) * 0.115, '#5a5e65', tyre ).rotation.x = a; }
+			add( new THREE.CylinderGeometry( 0.045, 0.05, 0.19, 8 ).rotateZ( Math.PI / 2 ), d, 0, 0, 0, tyre );
+
+		}
+		add( new THREE.CylinderGeometry( 0.024, 0.024, 0.1, 8 ).rotateX( Math.PI / 2 ), '#7d7f85', - 0.28, 0.23, - 1.08 );
+		jets( - 0.28, 0.23, - 1.12, 0.8, '#8fa6d8', '#f1f5ff' );   // blue haze, of course
 
 	},
 	stromer( { box, add, ball, axle, jets, lamp, wheels, gloss, shell, strip, plate } ) {

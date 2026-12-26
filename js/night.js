@@ -1,5 +1,5 @@
 // Night: faint moonlight, headlights, and a few things that glow by themselves.
-// Laid over a finished world; the day is not touched. In multiplayer only on tracks with night: 'on'.
+// Laid over a finished world; the day is not touched.
 import * as THREE from 'three';
 import { pixels } from './world.js';
 
@@ -18,7 +18,7 @@ const LAMPS = {
 	eiswagen: [ 1, 0.56, 70 ], zitrusbus: [ 1.25, 0.66, 75 ], formel: [ 1.35, 0.34, 120 ],
 	grandprix: [ 1.5, 0.34, 135 ], raid: [ 1.35, 0.6, 90 ], gruppeb: [ 1.5, 0.5, 110 ],
 	pfefferpony: [ 1.4, 0.48, 100 ], rauchlaster: [ 1.4, 0.54, 95 ],
-	elfer: [ 1.45, 0.44, 115 ], nachtschicht: [ 1.6, 0.46, 125 ], familie: [ 1.2, 0.52, 90 ], stromer: [ 1.4, 0.5, 110 ], kirsche: [ 1.25, 0.52, 95 ], ram: [ 1.45, 0.52, 100 ], cabrio: [ 1.1, 0.54, 85 ], duese: [ 1.2, 0.5, 90 ], ape: [ 0.8, 0.6, 55 ], streife: [ 1.3, 0.52, 95 ],
+	elfer: [ 1.45, 0.44, 115 ], nachtschicht: [ 1.6, 0.46, 125 ], familie: [ 1.2, 0.52, 90 ], stromer: [ 1.4, 0.5, 110 ], kirsche: [ 1.25, 0.52, 95 ], marmelade: [ 1.05, 0.54, 80 ], pappe: [ 0.8, 0.58, 60 ], ram: [ 1.45, 0.52, 100 ], cabrio: [ 1.1, 0.54, 85 ], duese: [ 1.2, 0.5, 90 ], ape: [ 0.8, 0.6, 55 ], streife: [ 1.3, 0.52, 95 ],
 	sattelzug: [ 1.35, 0.64, 80 ], gliederzug: [ 1.35, 0.64, 80 ],
 };
 
@@ -58,6 +58,7 @@ export class Night {
 		const done = new Set();
 		scene.traverse( ( { material: m } ) => {
 
+			if ( m?.userData.far ) m.color.set( '#1a2140' );   // snow caps in the moonlight
 			if ( ! m?.userData.glow || done.has( m ) ) return;
 			done.add( m );
 			m.emissive.set( '#ffffff' ); if ( m.map ) m.emissiveMap = m.map; else m.emissive.copy( m.color );

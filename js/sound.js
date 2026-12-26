@@ -52,6 +52,11 @@ const FIRING = {
 	// Big straight six: even firing, but no two cylinders are equally strong, which gives the slow
 	// throbbing. knock: the hard combustion rattles the block, see knocking
 	diesel: { fires: [ 1, 0.7, 0.86, 0.62, 0.94, 0.74 ].map( ( loud, i ) => [ i / 6, loud ] ), decay: 17, jitter: 0.006, wild: 0.22, knock: true },
+	// Two-stroke twin: both cylinders fire on every turn, so four times where a four-stroke fires twice. Short,
+	// bright and never twice the same. The third blow is the weakest, that is the ring-a-ding
+	twostroke: { fires: [ [ 0, 1 ], [ 0.262, 0.62 ], [ 0.5, 0.88 ], [ 0.748, 0.5 ] ], decay: 30, jitter: 0.016, wild: 0.6 },
+	// Straight four with a carburettor and a thin exhaust: a bit rough, one cylinder always sulks
+	carb: { fires: [ 1, 0.72, 0.94, 0.6 ].map( ( loud, i ) => [ i / 4, loud ] ), decay: 20, jitter: 0.006, wild: 0.26 },
 	// Modern straight four, well wrapped up: even and soft
 	four: { fires: [ 1, 0.93, 0.98, 0.9 ].map( ( loud, i ) => [ i / 4, loud ] ), decay: 15, jitter: 0.002, wild: 0.08 },
 };
@@ -596,7 +601,7 @@ export class Sound {
 		this.set( this.drive.gain, 0.7 + l * 0.6 + r * 0.2 );
 		this.set( this.exhaust.frequency, S.tone * ( 55 + r * 38 ) );
 		this.set( this.muffler.frequency, Math.min( 9000, S.tone * ( 650 + r * 650 + l * ( 750 + r * 1100 ) ) ) );
-		this.set( this.engineGain.gain, S.engine * S.level * ( 0.3 + l * 0.3 + r * 0.1 ) * ( 1 + kick * 0.25 ) );
+		this.set( this.engineGain.gain, S.engine * S.level * ( 0.3 + l * 0.3 + r * 0.1 ) * ( 1 + kick * 0.25 ) * this.stutter( dt, l ), S.stutter ? 0.012 : undefined );
 
 		// Knocks at idle and even harder under load; coasting burns no fuel and goes quiet
 		if ( S.knock ) this.set( this.knock.gain, S.engine * S.level * S.knock * ( gas < 0.1 && r > 0.25 ? 0.12 : 0.6 + l * 2 ), 0.05 );
@@ -623,6 +628,15 @@ export class Sound {
 			if ( Math.random() < dt * 24 ) this.burst( this.exhaust, S.pops * ( 1 + Math.random() * 2 ), 0.05 + Math.random() * 0.06, 350 + Math.random() * 700 );
 
 		}
+
+	}
+
+	// Two-stroke without load: too little fresh gas gets in, so it skips a beat every now and then. 1 = fires
+	stutter( dt, load ) {
+
+		if ( ! this.spec.stutter ) return 1;
+		if ( ( this.skip = ( this.skip || 0 ) - dt ) < - 0.05 && load < 0.25 && Math.random() < dt * 16 ) this.skip = 0.03 + Math.random() * 0.06;
+		return this.skip > 0 ? 1 - this.spec.stutter : 1;
 
 	}
 

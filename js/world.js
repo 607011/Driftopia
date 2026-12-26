@@ -655,6 +655,7 @@ function buildWilderness( track, scene, add, scatter, rnd, bark ) {
 	g.setAttribute( 'position', new THREE.Float32BufferAttribute( pos, 3 ) );
 	g.setAttribute( 'color', new THREE.Float32BufferAttribute( col, 3 ) );
 	const ridge = new THREE.Mesh( g, new THREE.MeshBasicMaterial( { vertexColors: true, side: THREE.DoubleSide, fog: false } ) );
+	ridge.material.userData.far = true;   // unlit, so the night has to dim it
 	ridge.frustumCulled = false;
 	scene.add( ridge );
 	return ridge;
@@ -725,6 +726,7 @@ function buildForest( track, scene, add, scatter, rnd, bark ) {
 	g.setAttribute( 'position', new THREE.Float32BufferAttribute( pos, 3 ) );
 	g.setAttribute( 'color', new THREE.Float32BufferAttribute( col, 3 ) );
 	const ridge = new THREE.Mesh( g, new THREE.MeshBasicMaterial( { vertexColors: true, side: THREE.DoubleSide, fog: false } ) );
+	ridge.material.userData.far = true;   // unlit, so the night has to dim it
 	ridge.frustumCulled = false;
 	scene.add( ridge );
 	return ridge;

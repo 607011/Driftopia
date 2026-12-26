@@ -39,7 +39,7 @@
 // forest:  true = broadleaf trees and lush green, together with nature.
 // pretzel: [ x, z ] of a giant pretzel as a landmark.
 // nature:  true = firs, rock and snow instead of the candy world.
-// night:   true = can be driven at night (see night.js), 'on' = is night unless switched off, in multiplayer too.
+// night:   'on' = is night unless switched off there. The others go by the night mode in the settings (night.js).
 // snow:    true = ski piste: slippery (SNOW in setup.js), candy winter, safety nets instead of rails.
 // gates:   slalom gates worth points (style.js): { from, to, count, swing, width } spreads count gates between
 //          two places ({ leg, at } or { s }), alternately swing metres right and left of the middle.
@@ -97,7 +97,7 @@ export const TRACKS = {
 	eisgipfel: {
 		name: 'Ice Peak',
 		text: 'Hill climb with sheer drops, dips and chicanes',
-		night: true, rain: true,
+		rain: true,
 		medals: [ 148, 165, 195 ],
 		rev: 5,   // increase when the track changes: old best times are then void
 		open: true,
