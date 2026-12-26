@@ -1,5 +1,5 @@
 // Rain: grey sky, drops, splashes and a wet road. Laid over a finished world like night.js, and
-// goes together with it. Single player only so far. What it does to the car: WET in setup.js.
+// goes together with it. In multiplayer only on tracks with rain: 'on'. What it does to the car: WET in setup.js.
 import * as THREE from 'three';
 import { pixels, ribbon } from './world.js';
 import { offset } from './track.js';
@@ -38,7 +38,7 @@ function cloudySky( [ top, mid, low ], haze ) {
 
 export class Rain {
 
-	constructor( scene, world, track, fx, night ) {
+	constructor( scene, world, track, fx, night, cars = 1 ) {
 
 		Object.assign( this, { track, due: 0, sprayDue: 0, i: 0 } );
 		const { sun, hemi, dome } = world, [ clouds, haze ] = night ? [ DARK, DARKHAZE ] : [ CLOUDS, HAZE ];
@@ -74,19 +74,21 @@ export class Rain {
 		scene.add( this.lines );
 
 		// Splashes on the road
-		this.splash = new THREE.InstancedMesh( new THREE.BoxGeometry( 0.16, 0.1, 0.16 ), new THREE.MeshLambertMaterial( { color: '#e6edff' } ), 60 );
+		this.splash = new THREE.InstancedMesh( new THREE.BoxGeometry( 0.16, 0.1, 0.16 ), new THREE.MeshLambertMaterial( { color: '#e6edff' } ), 60 * cars );
 		this.splash.frustumCulled = false;
-		this.p = Array.from( { length: 60 }, () => ( { life: 0 } ) );
+		this.p = Array.from( { length: 60 * cars }, () => ( { life: 0 } ) );
 		this.o = new THREE.Object3D();
 		scene.add( this.splash );
 		this.t = 0;
 
 	}
 
-	update( car, camera, dt ) {
+	update( car, camera, dt ) { this.tick( [ car ], dt ); this.fall( car, camera ); }
+
+	// The drops as this camera sees them, once per pane
+	fall( car, camera ) {
 
 		const { pos: { array: a }, drops } = this, [ w, h, d ] = RAIN.box, [ wx, wz ] = RAIN.wind, c = camera.position;
-		this.t += dt;
 		drops.forEach( ( [ x, y, z, k ], i ) => {
 
 			// World-fixed position, wrapped into the box around the camera
@@ -99,11 +101,17 @@ export class Rain {
 		} );
 		this.pos.needsUpdate = true;
 
+	}
+
+	// Everything on the road
+	tick( cars, dt ) {
+
+		this.t += dt;
 		const { track, o } = this;
-		for ( this.due += dt * RAIN.splashes; this.due >= 1; this.due -- ) {
+		for ( const car of cars ) for ( this.due += dt * RAIN.splashes; this.due >= 1; this.due -- ) {
 
 			const s = track.ahead( car.where.s, Math.random() * 34 - 6, car.route ), p = track.at( s ), [ x, z ] = offset( p, ( Math.random() * 2 - 1 ) * ( track.halfAt( s ) - 0.4 ) );
-			this.p[ this.i ++ % 60 ] = { x, y: p.y + 0.06, z, life: 1 };
+			this.p[ this.i ++ % this.p.length ] = { x, y: p.y + 0.06, z, life: 1 };
 
 		}
 
@@ -117,8 +125,7 @@ export class Rain {
 		this.splash.instanceMatrix.needsUpdate = true;
 
 		// Spray behind the rear wheels
-		if ( ! car.grounded || car.speed < 6 ) return;
-		for ( this.sprayDue += dt * RAIN.spray * Math.min( 1.5, car.speed / 20 ); this.sprayDue >= 1; this.sprayDue -- ) {
+		for ( const car of cars ) if ( car.grounded && car.speed > 6 ) for ( this.sprayDue += dt * RAIN.spray * Math.min( 1.5, car.speed / 20 ); this.sprayDue >= 1; this.sprayDue -- ) {
 
 			const side = Math.random() < 0.5 ? - 0.5 : 0.5, sin = Math.sin( car.yaw ), cos = Math.cos( car.yaw );
 			this.fx.puff( car.x - sin * 0.9 - cos * side, car.y - 0.5, car.z - cos * 0.9 + sin * side, 0.7 );

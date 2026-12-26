@@ -39,11 +39,10 @@ export function wobble( model, o ) {
 		if ( ! i ) g.scale.set( 1 - q * 0.5, 1 + q, 1 - q * 0.5 );
 
 	} );
-	// Aerial: every link bends a little, the upper ones also with the lash
-	const n = model.whip.length;
-	model.whip.forEach( ( g, i ) => {
+	// Aerials: every link bends a little, the upper ones also with the lash
+	model.whip.forEach( ( g ) => {
 
-		const bend = ( k ) => o ? o.whip[ k ] / n + o.lash[ k ] * 2 * i / ( n * ( n - 1 ) ) : 0;
+		const { i, links: n, sway } = g.userData, bend = ( k ) => o ? sway * ( o.whip[ k ] / n + o.lash[ k ] * 2 * i / ( n * ( n - 1 ) ) ) : 0;
 		g.rotation.set( bend( 0 ), 0, bend( 1 ) );
 
 	} );

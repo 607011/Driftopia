@@ -15,8 +15,13 @@ export const STEP = 1 / 60;
 const REVERSE = 0.93;   // drive in reverse gear: about 100 km/h on the flat, less would not make it up the mountains
 const R = 0.5;
 const lerp = ( a, b, t ) => a + ( b - a ) * Math.min( 1, t );
+// Coasting, see step: losses in m/s² (air at 180 km/h), hold: factor on the drive that keeps the car rolling, slack: how far the drive may run ahead in m/s
+export const COAST = { engine: 0.5, air: 0.5, hold: 0.94, slack: 1 };
+
 const clamp = ( v, a, b ) => Math.min( b, Math.max( a, v ) );
 let registered = false;
+// Airfield: m that leaving the road may save, m it may skip at most, seconds on another road until that one counts
+export const CUT = { save: 20, skip: 80, wait: 1 };
 
 export function createPhysics( track, tuning ) {
 
@@ -95,6 +100,12 @@ export function createPhysics( track, tuning ) {
 		friction: 0, restitution: 0.2,
 	} ) );
 
+	// Airfield: whatever stands around
+	for ( const o of track.solids ) rails.add( rigidBody.create( world, {
+		...fixed, shape: box.create( { halfExtents: [ o.w / 2, o.h / 2 + 0.5, o.l / 2 ] } ),
+		position: [ o.x, o.h / 2 - 0.5, o.z ], quaternion: [ 0, Math.sin( o.yaw / 2 ), 0, Math.cos( o.yaw / 2 ) ], friction: 0, restitution: 0.1,
+	} ) );
+
 	const ball = rigidBody.create( world, {
 		shape: sphere.create( { radius: R } ), motionType: MotionType.DYNAMIC, objectLayer: MOVE,
 		position: [ 0, R, 0 ], mass: 1000, friction: tuning.friction, restitution: 0.1,
@@ -129,7 +140,7 @@ export class Car {
 
 		this.track = track; this.tuning = tuning;
 		this.nitro = 1;   // tank level 0..1
-		this.wet = false;
+		this.wet = track.def.rain === 'on';   // the pages set it themselves
 		this.empty();
 		this.route = [];   // for computer drivers: which branches to take
 		Object.assign( this, createPhysics( track, tuning ) );
@@ -155,7 +166,7 @@ export class Car {
 		Object.assign( this, {
 			x: p.x, y: pos[ 1 ], z: p.z, vx: 0, vy: 0, vz: 0, yaw: p.yaw, yawRate: 0,
 			throttle: 0, lag: 0, spool: 0, slip: 0, skid: 0, sideways: 0, speed: 0, airTime: 0, grounded: true, landed: 0, steer: 0,
-			safeS: p.s, falling: 0, offroad: 0, event: '', boost: false, trail: [], hit: 0,
+			safeS: p.s, away: null, falling: 0, offroad: 0, event: '', boost: false, trail: [], hit: 0,
 		} );
 		this.where = this.track.ground( p.x, p.z, this.track.indexAt( p.s ) );
 		this.prev = { x: this.x, y: this.y, z: this.z, yaw: this.yaw };
@@ -182,6 +193,30 @@ export class Car {
 		rigidBody.setAngularVelocity( this.world, this.ball, [ w[ 0 ] + dvz / R, w[ 1 ], w[ 2 ] - dvx / R ] );
 		for ( const v of this.trail ) { v[ 0 ] += dvx; v[ 1 ] += dvz; }   // does not count as hitting the rail
 		this.speed = Math.hypot( this.vx, this.vz );
+
+	}
+
+	// Airfield: everyone may leave the road, and come back wherever they like. But whoever skips part of the
+	// lap that way goes back to where they left it
+	roam( dt ) {
+
+		const { track } = this, on = ( g ) => Math.abs( g.side ) < g.half + 1, L = track.length;
+		let g = this.where;
+		if ( ! on( g ) ) {
+
+			const a = this.away ??= { s: this.safeS, driven: 0, lost: 0 };
+			a.driven += this.speed * dt;
+			g = track.ground( this.x, this.z );   // the nearest road anywhere
+			a.lost = on( g ) ? a.lost + dt : 0;   // just crossing it does not count
+			if ( a.lost < CUT.wait ) return;
+
+		} else if ( ! this.away ) return;
+
+		const { s, driven } = this.away;
+		let skip = track.progress( g.s ) - track.progress( s );
+		if ( Math.abs( skip ) > L / 2 ) skip -= Math.sign( skip ) * L;
+		if ( skip > CUT.skip || skip - driven > CUT.save ) { this.placeAt( s ); this.event = 'respawn'; this.shortcut = true; return; }
+		this.where = g; this.away = null;
 
 	}
 
@@ -226,7 +261,7 @@ export class Car {
 		this.magnet = Math.max( 0, this.magnet - dt );
 		this.rocket = Math.max( 0, this.rocket - dt );
 		const top = T.topSpeed / KMH * ( 1 + Math.min( LOOT.coinMax, this.coins ) * LOOT.coinSpeed ) * ( this.rocket ? LOOT.rocketSpeed : 1 ), drive = 100 * ( 0.4 * T.grip + 0.1 ) / 1.7 * ( 1 - 4 * dt ) / ( 1 - T.grip * dt );
-		this.event = '';
+		this.event = ''; this.shortcut = false;
 		this.prev = { x: this.x, y: this.y, z: this.z, yaw: this.yaw };
 		this.steer = input.x;
 
@@ -242,12 +277,23 @@ export class Car {
 		this.yawRate = lerp( this.yawRate, - input.x * bite * T.steer * dir, dt * T.steerResponse );
 		this.yaw += this.yawRate * dt;
 
-		if ( input.z < 0 && this.throttle > 0.01 ) this.throttle = lerp( this.throttle, 0, dt * ( T.accel + ( T.brake - T.accel ) * - input.z ) );
+		// Coasting (prototype, single player): off the throttle the car rolls on and only loses a little speed.
+		// The drive has to follow the speed for that, otherwise the damping of the ball brakes hard
+		const goal = input.z * top, rolls = this.coast && ! this.boost && ! this.rocket && this.throttle > 0.01 && input.z >= 0 && goal < this.throttle;
+		if ( rolls ) {
+
+			const unit = 9 / KMH, ahead = Math.max( 0, this.vx * Math.sin( this.yaw ) + this.vz * Math.cos( this.yaw ) ) * COAST.hold;
+			if ( ! this.rolling ) this.throttle = Math.max( goal, ahead * unit );
+			const loss = COAST.engine + COAST.air * ( this.speed / 20 ) ** 2 + ( this.where.road ? T.offroad * this.track.looseAt( this.where.s ) : T.offroad ) * this.speed;
+			this.throttle = Math.max( goal, Math.min( this.throttle, ( ahead + COAST.slack ) * unit ) - loss * unit * dt );
+
+		} else if ( input.z < 0 && this.throttle > 0.01 ) this.throttle = lerp( this.throttle, 0, dt * ( T.accel + ( T.brake - T.accel ) * - input.z ) );
 		// Reverse gear at full strength only once the car stands or rolls backwards. While it still
 		// slides forwards this is part of the brakes and stays gentle.
 		else if ( input.z < 0 ) this.throttle = lerp( this.throttle, input.z * ( this.speed < 3 || this.sideways > 2.6 ? REVERSE : 0.5 ), dt * 2 );
 		else this.throttle = lerp( this.throttle, input.z * top * ( this.boost ? T.nitroSpeed : 1 ), dt * T.accel * ( this.boost || this.rocket ? 3 : 1 ) );
-		this.throttle *= 1 - ( this.where.road ? 0.1 + T.offroad * this.track.looseAt( this.where.s ) : T.offroad ) * dt;   // sluggish off the road
+		if ( ! rolls ) this.throttle *= 1 - ( this.where.road ? 0.1 + T.offroad * this.track.looseAt( this.where.s ) : T.offroad ) * dt;   // sluggish off the road
+		this.rolling = rolls;
 		this.lag = lerp( this.lag, this.throttle * ( 1 + 0.25 * Math.abs( this.throttle ) ), dt );
 
 		// Drive: angular momentum around the ball's lateral axis
@@ -334,6 +380,8 @@ export class Car {
 		this.slip = this.speed > 3 && f > 0 ? Math.atan2( r, f ) : 0;
 		this.sideways = this.speed > 3 ? Math.abs( Math.atan2( r, f ) ) : 0;   // 0 to π, even when the tail leads
 		this.skid = this.speed > 3 ? Math.atan2( r, Math.abs( f ) ) : 0;   // like slip, but without the jump at 90 degrees
+
+		if ( this.track.def.airfield ) this.roam( dt );
 
 		// Fallen off or lost in the terrain: continue at the last safe spot
 		const g = this.where;

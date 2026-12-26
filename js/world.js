@@ -1,7 +1,7 @@
 // Everything visible: track, candy landscape, car, sugar dust.
 // All textures are painted in code as small pixel images.
 import * as THREE from 'three';
-import { offset, FAR, EDGE } from './track.js';
+import { offset, FAR, EDGE, ARCH } from './track.js';
 import { buildSpice } from './spice.js';
 
 export const C = {
@@ -129,16 +129,16 @@ function follower( track, i ) {
 // Edges for tracks with forks: kerbs in corners, a white line elsewhere, nothing in the mouths
 function edges( track ) {
 
-	const pos = [], col = [], tones = Object.fromEntries( Object.entries( { red: '#d23a2e', white: '#eeeeea', dirt: '#6b5234' } ).map( ( [ k, v ] ) => [ k, new THREE.Color( v ) ] ) );
+	const pos = [], col = [], tones = Object.fromEntries( Object.entries( { red: '#d23a2e', white: '#eeeeea', dirt: '#6b5234', yellow: '#ffc21f' } ).map( ( [ k, v ] ) => [ k, new THREE.Color( v ) ] ) );
 	track.samples.forEach( ( p, i ) => {
 
 		const q = follower( track, i );
 		if ( ! q ) return;
 		for ( const side of [ - 1, 1 ] ) {
 
-			if ( ! track.hasWall( p, side ) || ! track.hasWall( q, side ) ) continue;
-			const kerb = Math.abs( p.k ) > EDGE.bend, tone = track.looseAt( p.s ) ? tones.dirt : kerb && Math.floor( p.s / 2 ) % 2 ? tones.red : tones.white;
-			const [ m, n ] = kerb ? [ 0, EDGE.kerb ] : EDGE.line, put = ( r, d ) => { const [ x, z ] = offset( r, side * ( r.h - d ) ); return [ x, r.y + 0.035, z ]; };
+			if ( ! track.edged( p, side ) || ! track.edged( q, side ) ) continue;
+			const kerb = Math.abs( p.k ) > EDGE.bend, tone = track.looseAt( p.s ) ? tones.dirt : kerb && Math.floor( p.s / 2 ) % 2 ? tones.red : track.def.airfield && ! kerb ? tones.yellow : tones.white;
+			const [ m, n ] = kerb ? [ 0, EDGE.kerb ] : track.def.airfield ? [ 0, EDGE.line[ 1 ] ] : EDGE.line, put = ( r, d ) => { const [ x, z ] = offset( r, side * ( r.h - d ) ); return [ x, r.y + 0.035, z ]; };
 			const a = put( p, m ), b = put( p, n ), c = put( q, m ), d = put( q, n );
 			for ( const v of side > 0 ? [ a, c, b, b, c, d ] : [ a, b, c, b, d, c ] ) { pos.push( ...v ); col.push( tone.r, tone.g, tone.b ); }
 
@@ -219,7 +219,7 @@ function net( track, side, add ) {
 }
 
 // Vertical sides of the road, so that hills and ramps do not look hollow
-function skirt( track, side ) {
+function skirt( track, side, color = palette( track ).roadDark ) {
 
 	const pos = [], idx = [], S = track.samples;
 	S.forEach( ( p, i ) => {
@@ -232,7 +232,7 @@ function skirt( track, side ) {
 	const g = new THREE.BufferGeometry();
 	g.setAttribute( 'position', new THREE.Float32BufferAttribute( pos, 3 ) );
 	g.setIndex( idx );
-	return new THREE.Mesh( g, mat( { color: palette( track ).roadDark, side: THREE.DoubleSide } ) );
+	return new THREE.Mesh( g, mat( { color, side: THREE.DoubleSide } ) );
 
 }
 
@@ -344,12 +344,12 @@ function cakeMaker( colors ) {
 
 }
 
-// Elevated road: embankment of cake layers, with the bridge on candy canes in between
-function buildBridge( track, add ) {
+// Elevated road: embankment of cake layers, with the bridges on candy canes in between
+function buildBridges( track, add ) {
 
-	const { s0, s1 } = track.bridge, THICK = 0.75;
+	const THICK = 0.75;
 	const { quad, cake, tones, finish } = cakeMaker( [ '#e39a4e', C.white, '#ffc36e', C.pink ] );
-	const S = track.samples, over = ( s ) => s > s0 && s < s1, rim = ( p, side ) => offset( p, side * ( p.h + 0.55 ) );
+	const S = track.samples, over = ( s ) => track.bridges.some( ( b ) => s > b.s0 && s < b.s1 ), rim = ( p, side ) => offset( p, side * ( p.h + 0.55 ) );
 	S.forEach( ( p, i ) => {
 
 		const q = S[ ( i + 1 ) % S.length ], onBridge = over( p.s ) && over( q.s );
@@ -373,11 +373,10 @@ function buildBridge( track, add ) {
 	// Pillars wherever there is no road below
 	const cane = pixels( 8, 8, ( px ) => { px( C.white, 0, 0, 8, 8 ); for ( let i = 0; i < 8; i ++ ) for ( let k = 0; k < 4; k ++ ) px( C.red, ( i + k ) % 8, i ); } );
 	cane.repeat.set( 2, 4 );
-	const mid = ( s0 + s1 ) / 2;
-	for ( let s = s0 + 3; s < s1; s += ( s1 - s0 - 6 ) / 6 ) for ( const side of [ - 1, 1 ] ) {
+	for ( const { s0, s1 } of track.bridges ) for ( let s = s0 + 3; s < s1; s += ( s1 - s0 - 6 ) / 6 ) for ( const side of [ - 1, 1 ] ) {
 
 		const p = track.at( s ), [ x, z ] = offset( p, side * ( track.halfAt( s ) - 0.4 ) );
-		if ( S.some( ( q ) => Math.abs( q.s - mid ) > s1 - s0 && Math.hypot( q.x - x, q.z - z ) < q.h + 1.6 ) ) continue;
+		if ( S.some( ( q ) => Math.abs( q.s - ( s0 + s1 ) / 2 ) > s1 - s0 && Math.hypot( q.x - x, q.z - z ) < q.h + 1.6 ) ) continue;
 		const h = p.y - THICK - FLOOR;
 		add( new THREE.CylinderGeometry( 0.55, 0.55, h, 8 ), mat( { map: cane } ) ).position.set( x, FLOOR + h / 2, z );
 		add( new THREE.CylinderGeometry( 0.95, 0.95, 0.4, 8 ), mat( { color: C.yellow } ) ).position.set( x, FLOOR + h - 0.2, z );
@@ -877,6 +876,7 @@ export function buildWorld( scene, track ) {
 		lay( 0, L, plain( C.road, C.roadDark, C.roadLight ) );
 		for ( const B of track.branches ) add( ribbon( track, B.base, B.base + B.len, 0, - 0.03, B.len / Math.round( B.len / 8 ) ), mat( { map: B.sand ? plain( '#8a6b45', '#7a5c3a', '#9b7c54' ) : plain( C.road, C.roadDark, C.roadLight ), flatShading: false } ), false );
 		scene.add( edges( track ) );
+		if ( track.def.airfield ) for ( const side of [ - 1, 1 ] ) scene.add( skirt( track, side, C.red ) );   // for the ramp
 		buildForks( track, scene, add );
 		buildPaint( track, add );
 
@@ -897,7 +897,7 @@ export function buildWorld( scene, track ) {
 
 	} else lay( 0, L, roadTex );
 
-	if ( track.bridge ) buildBridge( track, add );
+	if ( track.bridges.length ) buildBridges( track, add );
 
 	// Arrows that run the way they point. They move by whole pixels of their picture, to match the coarse look
 	const running = [], still = matchMedia( '(prefers-reduced-motion: reduce)' ).matches;
@@ -928,7 +928,8 @@ export function buildWorld( scene, track ) {
 	const arch = ( s, color, knobColor ) => {
 
 		const gate = track.at( s ), h = track.halfAt( s ), g = new THREE.Group();
-		for ( const x of [ - h - 1.2, h + 1.2 ] ) {
+		const out = h + ( track.def.airfield ? ARCH : 1.2 );
+		for ( const x of [ - out, out ] ) {
 
 			const post = new THREE.Mesh( new THREE.CylinderGeometry( 0.45, 0.45, 8, 8 ), mat( { map: nature ? bark : stripes } ) );
 			post.position.set( x, 2.7, 0 );
@@ -939,7 +940,7 @@ export function buildWorld( scene, track ) {
 
 		}
 
-		const banner = new THREE.Mesh( new THREE.BoxGeometry( h * 2 + 2.4, 1.6, 0.4 ), glow( 0.6, { map: pixels( 48, 8, ( px ) => {
+		const banner = new THREE.Mesh( new THREE.BoxGeometry( out * 2, 1.6, 0.4 ), glow( 0.6, { map: pixels( 48, 8, ( px ) => {
 
 			px( color, 0, 0, 48, 8 );
 			for ( let x = 0; x < 48; x ++ ) for ( const y of [ 0, 1, 6, 7 ] ) px( ( x + y ) % 2 ? C.white : C.night, x, y );
@@ -960,7 +961,7 @@ export function buildWorld( scene, track ) {
 
 	// Marshmallow posts mark edges without a guard rail
 	const edge = [];
-	track.samples.forEach( ( p, i ) => { if ( i % 5 === 0 ) for ( const side of [ - 1, 1 ] ) if ( ! track.hasWall( p, side ) && ! p.gap ) edge.push( [ ...offset( p, side * ( p.h + 0.35 ) ), p.y ] ); } );
+	track.samples.forEach( ( p, i ) => { if ( i % 5 === 0 && ! track.def.airfield ) for ( const side of [ - 1, 1 ] ) if ( ! track.hasWall( p, side ) && ! p.gap ) edge.push( [ ...offset( p, side * ( p.h + 0.35 ) ), p.y ] ); } );
 	if ( edge.length ) {
 
 		const m = new THREE.InstancedMesh( nature ? new THREE.CylinderGeometry( 0.09, 0.09, 1.1, 5 ) : new THREE.CylinderGeometry( 0.24, 0.24, 0.6, 7 ), mat( {} ), edge.length ), o = new THREE.Object3D();
@@ -990,6 +991,7 @@ export function buildWorld( scene, track ) {
 		const m = add( boardGeo, boards[ right ] );
 		m.position.set( x, p.y + 1.3, z );
 		m.rotation.y = p.yaw + Math.PI - right * 0.75;
+		if ( track.def.airfield && ! track.hasWall( p, 1 ) ) { m.rotation.set( - Math.PI / 2, m.rotation.y, 0, 'YXZ' ); m.position.y = - 0.06; m.scale.set( 1.5, 1.5, 1 ); }   // flat on the ground, to be driven over
 
 	}
 
@@ -1112,7 +1114,10 @@ export function buildWorld( scene, track ) {
 	if ( track.def.pretzel ) { const [ x, z ] = track.def.pretzel; scene.add( buildPretzel( add, rnd, x, z ) ); spots.push( [ x, z, 14 ] ); }
 	if ( track.def.castle ) spots.push( [ ...track.def.castle, 34 ] );
 	const free = ( x, z, r ) => track.samples.every( ( p, i ) => i % 3 || ( p.x - x ) ** 2 + ( p.z - z ) ** 2 > ( p.h + r + roomy ) ** 2 ) && spots.every( ( q ) => ( q[ 0 ] - x ) ** 2 + ( q[ 1 ] - z ) ** 2 > ( q[ 2 ] + r ) ** 2 );
+	const yard = track.def.airfield?.fence;   // nothing grows within
 	const scatter = ( n, r, margin, parts, colors, scale, tilt = 0, zone = [ - 9, 999 ] ) => {
+
+		if ( yard ) margin += 62;
 
 		const at = [];
 		if ( follow ) n = Math.round( n * track.length / 1200 );
@@ -1129,6 +1134,7 @@ export function buildWorld( scene, track ) {
 
 			const s = scale[ 0 ] + rnd() * ( scale[ 1 ] - scale[ 0 ] );
 			if ( ! free( x, z, r * s + 1 ) ) continue;
+			if ( yard && x > yard[ 0 ] - r * s - 2 && x < yard[ 1 ] + r * s + 2 && z > yard[ 2 ] - r * s - 2 && z < yard[ 3 ] + r * s + 2 ) continue;
 			let y = - 0.3;
 			if ( hill ) {
 

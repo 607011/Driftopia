@@ -361,7 +361,7 @@ export class Style {
 
 			this.traps.add( i );
 			const kmh = Math.round( car.speed * KMH );
-			this.on( 'trap', { i, kmh, back: car.throttle < 0 && car.sideways > 2.6 } );   // back: in reverse gear, not just spinning
+			this.on( 'trap', { i, kmh, back: car.throttle < 0 && car.sideways > 2.6, air: car.airTime > 0.2 } );   // back: in reverse gear, not just spinning. air: a real jump, not just a hop
 			if ( ratio > 0.7 ) this.award( 'Flashed!', 100 + Math.max( 0, ratio - 0.8 ) * 1000, 0.08, car, `${ kmh } km/h` );
 
 		}

@@ -43,11 +43,17 @@ const FIRING = {
 	v8: { fires: [ 0, 1, 1, 0, 1, 0, 0, 1 ].map( ( bank, i ) => [ i / 8 + bank * 0.055, bank ? 0.34 : 1 ] ), decay: 34, jitter: 0.012, wild: 0.5 },
 	five: { fires: [ 0, 1, 2, 3, 4 ].map( ( i ) => [ i / 5 + [ 0, 0.012, - 0.01, 0.016, 0 ][ i ], [ 1, 0.6, 0.85, 0.5, 0.75 ][ i ] ] ), decay: 26, jitter: 0.007, wild: 0.3 },
 	v10: { fires: [ 0, 1, 2, 3, 4, 5, 6, 7, 8, 9 ].map( ( i ) => [ i / 10, i % 2 ? 0.72 : 1 ] ), decay: 46, jitter: 0.003, wild: 0.14 },
+	// Flat six: even firing, one bank a touch louder, which gives the hoarse edge to the howl
+	flat6: { fires: [ 0, 1, 2, 3, 4, 5 ].map( ( i ) => [ i / 6 + ( i % 2 ) * 0.008, i % 2 ? 0.66 : 1 ] ), decay: 32, jitter: 0.004, wild: 0.2 },
+	// Old straight six: perfectly even and soft, a hum rather than a bark
+	six: { fires: [ 1, 0.92, 0.97, 0.9, 1, 0.94 ].map( ( loud, i ) => [ i / 6, loud ] ), decay: 22, jitter: 0.003, wild: 0.12 },
 	kart: { fires: [ [ 0, 1 ], [ 0.5, 0.9 ] ], decay: 9, jitter: 0.004, wild: 0.16 },
 	putt: { fires: [ [ 0, 1 ], [ 0.25, 0.55 ], [ 0.5, 0.85 ], [ 0.75, 0.6 ] ], decay: 24, jitter: 0.01, wild: 0.35 },
 	// Big straight six: even firing, but no two cylinders are equally strong, which gives the slow
 	// throbbing. knock: the hard combustion rattles the block, see knocking
 	diesel: { fires: [ 1, 0.7, 0.86, 0.62, 0.94, 0.74 ].map( ( loud, i ) => [ i / 6, loud ] ), decay: 17, jitter: 0.006, wild: 0.22, knock: true },
+	// Small straight four, common rail: tight and even, more of a rattle than a throb
+	diesel4: { fires: [ 1, 0.78, 0.92, 0.72 ].map( ( loud, i ) => [ i / 4, loud ] ), decay: 20, jitter: 0.004, wild: 0.16, knock: true },
 };
 
 function firingLoop( ctx, { fires, decay, jitter, wild, knock } ) {
@@ -102,6 +108,10 @@ function knocking( d, t0, amp, cycle ) {
 
 // Resonances of block, head and valve cover: [ Hz, Q, level ]
 const KNOCK = [ [ 780, 5, 0.8 ], [ 1450, 7, 1 ], [ 2350, 8, 0.8 ], [ 3900, 5, 0.4 ] ];
+
+// Screw-type supercharger, geared to the crankshaft: its lobes mesh this many times per revolution.
+// The rotors are never quite even, hence the detuned pair and the growl at the speed of the shaft
+const SCREW = { mesh: 14.2, shaft: 2.36, tones: [ [ 'sawtooth', 1, 0.3 ], [ 'sawtooth', 1.006, 0.24 ], [ 'triangle', 2.003, 0.4 ], [ 'sine', 3.01, 0.3 ], [ 'sine', 4.02, 0.12 ] ] };
 
 export class Sound {
 
@@ -182,6 +192,7 @@ export class Sound {
 		this.rpm = spec.idle || 0; this.gear = 0; this.load = 0; this.overrun = 0; this.step = 0; this.next = 0;
 		this.engine?.stop(); this.engine = null;
 		this.whine?.forEach( ( w ) => w.osc.stop() ); this.whine = null;
+		this.screw?.tones.forEach( ( w ) => w.osc.stop() ); this.screw?.out.disconnect(); this.screw = null;
 		this.set( this.engineGain.gain, 0, 0.01 ); this.set( this.knock.gain, 0, 0.01 );
 
 		if ( spec.type === 'turbine' ) {
@@ -256,6 +267,25 @@ export class Sound {
 		} else this.engine.connect( this.drive );
 		this.body[ 0 ].frequency.value = 128 * spec.tone;
 		this.body[ 1 ].frequency.value = 340 * spec.tone;
+		if ( spec.blower ) this.screw = this.supercharger();
+
+	}
+
+	// tones -> growl of the shaft -> bite -> filters; air rushing through it on top
+	supercharger() {
+
+		const c = this.ctx, node = ( type, f, q ) => { const b = c.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q; return b; }, gain = ( v ) => { const g = c.createGain(); g.gain.value = v; return g; };
+		const sum = gain( 0.85 ), depth = gain( 0.22 ), bite = c.createWaveShaper(), ring = node( 'peaking', 2400, 1.4 ), bright = node( 'lowpass', 3000, 0.6 ), out = gain( 0 ), air = node( 'bandpass', 1500, 2.5 );
+		bite.curve = Float32Array.from( { length: 513 }, ( _, i ) => Math.tanh( ( i / 256 - 1 ) * 1.8 ) * 0.7 ); bite.oversample = '4x';
+		ring.gain.value = 8;
+		sum.connect( bite ).connect( ring ).connect( node( 'highpass', 260, 0.7 ) ).connect( bright ).connect( out ).connect( this.master );
+		depth.connect( sum.gain );
+		const tone = ( type, ratio, level, to ) => { const osc = c.createOscillator(), g = gain( level ); osc.type = type; osc.frequency.value = 100 * ratio; osc.connect( g ).connect( to ); osc.start(); return { osc, ratio }; };
+		const tones = SCREW.tones.map( ( [ type, ratio, level ] ) => tone( type, ratio, level, sum ) );
+		tones.push( tone( 'triangle', SCREW.shaft / SCREW.mesh, 1, depth ) );
+		const rush = this.loop( this.noise ); rush.connect( air ).connect( gain( 0.5 ) ).connect( bright );
+		tones.push( { osc: rush } );
+		return { tones, bright, air, out };
 
 	}
 
@@ -548,6 +578,18 @@ export class Sound {
 
 		// Knocks at idle and even harder under load; coasting burns no fuel and goes quiet
 		if ( S.knock ) this.set( this.knock.gain, S.engine * S.level * S.knock * ( gas < 0.1 && r > 0.25 ? 0.12 : 0.6 + l * 2 ), 0.05 );
+
+		// Supercharger: hums along at idle, screams under load; off the throttle the bypass opens and it is gone
+		if ( this.screw ) {
+
+			const { tones, bright, air, out } = this.screw, f = this.rpm / 60 * SCREW.mesh * this.pitch;
+			for ( const w of tones ) if ( w.ratio ) this.set( w.osc.frequency, f * w.ratio, 0.03 );
+			this.set( air.frequency, Math.min( 9000, f * 2 ), 0.05 );
+			this.set( bright.frequency, 2200 + r * 3500 + l * 4500, 0.05 );
+			this.set( out.gain, S.engine * S.level * S.blower * ( 0.07 + 0.09 * r * r + l * l * ( 0.06 + 0.5 * r ** 1.2 ) ), l > gas + 0.1 ? 0.12 : 0.05 );
+			if ( gas < 0.1 && before > 0.6 && r > 0.3 && this.overrun <= 0 ) this.burst( this.master, 0.22, 0.16, 3800 );
+
+		}
 
 		// Overrun burble: irregular backfires after lifting off the throttle
 		if ( S.turbo && gas < 0.1 && before > 0.6 && r > 0.3 && this.overrun <= 0 ) { this.burst( this.master, 0.3, 0.22, 5200 ); this.burst( this.master, 0.16, 0.12, 3000, 0.1 ); }   // wastegate

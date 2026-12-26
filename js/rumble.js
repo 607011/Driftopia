@@ -17,7 +17,7 @@ export function edgeAt( track, g, side, tyre = 0.12 ) {
 	if ( ! g.road || d < - 1 ) return '';
 	if ( track.branches.length ) {
 
-		if ( ! track.hasWall( g, Math.sign( side ) ) ) return '';   // mouth of a fork
+		if ( ! track.edged( g, Math.sign( side ) ) ) return '';   // mouth of a fork
 		if ( Math.abs( track.at( g.s ).k ) > EDGE.bend ) return d - tyre < EDGE.kerb ? track.looseAt( g.s ) ? 'strip' : 'kerb' : '';
 		return d - tyre < EDGE.line[ 1 ] ? 'strip' : '';   // the line and everything beyond it
 
@@ -31,24 +31,32 @@ export function edgeAt( track, g, side, tyre = 0.12 ) {
 
 }
 
+// What the wheels are running over; tx, tz: half the track width and wheelbase. A kerb beats a strip
+export function under( car, { tx, tz } ) {
+
+	const g = car.where, turn = car.yaw - ( g.roadYaw ?? g.yaw );
+	let hit = '';
+	for ( const x of [ - tx, tx ] ) for ( const z of [ - tz, tz ] ) {
+
+		const e = edgeAt( car.track, g, g.side + Math.cos( turn ) * x - Math.sin( turn ) * z );
+		if ( e === 'kerb' || ! hit ) hit = e || hit;
+
+	}
+
+	return hit;
+
+}
+
 export class Rumble {
 
 	constructor() { this.heavy = this.light = this.last = 0; }
 
 	// Every physics step: a fast car may cross the strip between two frames
-	feel( car, { tx, tz } ) {
+	feel( car, wheels ) {
 
-		const g = car.where;
 		if ( ! car.grounded || car.falling || car.speed < 1 ) return;
-		const turn = car.yaw - ( g.roadYaw ?? g.yaw ), pace = 0.35 + 0.65 * Math.min( 1, car.speed / RUMBLE.full );
-		let hit = '';
-		for ( const x of [ - tx, tx ] ) for ( const z of [ - tz, tz ] ) {
-
-			const e = edgeAt( car.track, g, g.side + Math.cos( turn ) * x - Math.sin( turn ) * z );
-			if ( e === 'kerb' || ! hit ) hit = e || hit;
-
-		}
-
+		const pace = 0.35 + 0.65 * Math.min( 1, car.speed / RUMBLE.full );
+		const hit = under( car, wheels );
 		if ( ! hit ) return;
 		this.heavy = Math.max( this.heavy, RUMBLE[ hit ][ 0 ] * pace );
 		this.light = Math.max( this.light, RUMBLE[ hit ][ 1 ] * pace );

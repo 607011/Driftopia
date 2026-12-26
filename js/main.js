@@ -24,7 +24,7 @@ import { Rain, RAIN } from './rain.js';
 // The signs in the world are painted once, so the font has to be there first. Starts without it after a second.
 await Promise.race( [ Promise.allSettled( [ 500, 700 ].map( ( w ) => document.fonts.load( `${ w } 18px "Pixelify Sans"` ) ) ), new Promise( ( r ) => setTimeout( r, 1000 ) ) ] );
 
-const PIXEL_ROWS = 270;   // picture height in coarse pixels; smaller = coarser
+const PIXEL_ROWS = 400;   // picture height in coarse pixels; smaller = coarser
 const $ = ( id ) => document.getElementById( id );
 
 const renderer = new THREE.WebGLRenderer( { antialias: false, canvas: $( 'view' ) } );
@@ -193,18 +193,22 @@ function toggleGhost() { ghostOn = ! ghostOn; store.set( 'ghost', ghostOn ? '1' 
 // ---------- Garage ----------
 // Every preset has its own best times and its own ghost, and so does 'eigen' (custom).
 let setup = 'original';
-// Night drives also have their own. A prototype: only on tracks with night: true
+// Night drives also have their own, on tracks with night: true. With 'on' it is night there unless
+// switched off, which is remembered per track
+const weather = ( kind, id, wanted ) => TRACKS[ id ][ kind ] === 'on' ? store.get( `${ kind }.${ id }` ) !== '0' : wanted && !! TRACKS[ id ][ kind ];
 let dark = store.get( 'night' ) === '1';
-const isNight = ( id ) => dark && !! TRACKS[ id ].night;
-// And so does the rain, on tracks with rain: true. Both go together
+const isNight = ( id ) => weather( 'night', id, dark );
+// The same for the rain. Both go together
 let pouring = store.get( 'rain' ) === '1';
-const isWet = ( id ) => pouring && !! TRACKS[ id ].rain;
-// Key for best time, splits and ghost: track, vehicle, setup, night, rain
-const recordKey = ( kind, id = trackId, tune = setup ) => `${ kind }.${ id }.${ TRACKS[ id ].rev || 1 }${ vehicleId === 'buggy' ? '' : '.' + vehicleId }${ tune === 'original' ? '' : '.' + tune }${ isNight( id ) ? '.night' : '' }${ isWet( id ) ? '.rain' : '' }`;
+const isWet = ( id ) => weather( 'rain', id, pouring );
+// Coasting, a prototype: off the throttle the car rolls on, so corners need the brake
+let coasting = store.get( 'coast' ) === '1';
+// Key for best time, splits and ghost: track, vehicle, setup, night, rain, coasting
+const recordKey = ( kind, id = trackId, tune = setup ) => `${ kind }.${ id }.${ TRACKS[ id ].rev || 1 }${ vehicleId === 'buggy' ? '' : '.' + vehicleId }${ tune === 'original' ? '' : '.' + tune }${ isNight( id ) ? '.night' : '' }${ isWet( id ) ? '.rain' : '' }${ coasting ? '.coast' : '' }`;
 const setupKey = () => vehicleId === 'buggy' ? 'setup' : 'setup.' + vehicleId;
 
 const MEDALS = [ 'Gold', 'Silver', 'Bronze' ];
-const medalTimes = ( id ) => TRACKS[ id ].medals.map( ( m ) => Math.round( m * VEHICLES[ vehicleId ].par * ( isWet( id ) ? VEHICLES[ vehicleId ].wetPar : 1 ) * 2 ) / 2 );
+const medalTimes = ( id ) => TRACKS[ id ].medals.map( ( m ) => Math.round( m * VEHICLES[ vehicleId ].par * ( isWet( id ) && TRACKS[ id ].rain !== 'on' ? VEHICLES[ vehicleId ].wetPar : 1 ) * 2 ) / 2 );
 const medalFor = ( time, id = trackId ) => MEDALS[ medalTimes( id ).findIndex( ( m ) => time <= m ) ];
 
 function loadRecords() {
@@ -255,6 +259,19 @@ for ( const [ key ] of SLIDERS ) {
 	s.addEventListener( 'pointerup', () => s.blur() );   // the arrow keys belong to the car again
 
 }
+
+const showCoast = () => { $( 'coastbtn' ).textContent = `Off the throttle: ${ coasting ? 'rolls on (hard)' : 'slows down (easy)' }`; $( 'coastbtn' ).setAttribute( 'aria-pressed', String( coasting ) ); };
+$( 'coastbtn' ).addEventListener( 'click', () => {
+
+	if ( track && lap.n && ! lap.done ) lap.mixed = true;
+	coasting = ! coasting;
+	store.set( 'coast', coasting ? '1' : '0' );
+	if ( car ) car.coast = coasting;
+	if ( track ) loadRecords();
+	showCoast(); $( 'coastbtn' ).blur();
+
+} );
+showCoast();
 
 function toggleShop() { $( 'shop' ).hidden = ! $( 'shop' ).hidden; $( 'help' ).hidden = true; }
 $( 'shopbtn' ).addEventListener( 'click', () => { toggleShop(); $( 'shopbtn' ).blur(); } );
@@ -417,11 +434,12 @@ function load( id ) {
 	scene = new THREE.Scene();
 	world = buildWorld( scene, track );
 	scene.add( model.root, ghostCar.root );
-	night = isNight( id ) ? new Night( scene, world, model, vehicleId ) : null;
+	night = isNight( id ) ? new Night( scene, world, [ { model, vehicle: vehicleId } ] ) : null;
 	fx = new Effects( scene, track );
 	if ( night ) fx.marks.material.color.multiplyScalar( 0.12 );   // marks are unlit and would glow
 	rain = isWet( id ) ? new Rain( scene, world, track, fx, !! night ) : null;
 	car.wet = !! rain;
+	car.coast = coasting;
 	loadRecords();
 	store.set( 'track', id );
 	loot = new Loot( track ); lootView = new LootView( scene, loot ); gateView = new GateView( scene, track ); wasAt = '';
@@ -482,19 +500,19 @@ function showTracks() {
 function showNight() {
 
 	$( 'nightbtn' ).hidden = menu.page !== 'track' || ! TRACKS[ menu.pick ].night;
-	$( 'nightbtn' ).textContent = dark ? 'Night: on' : 'Night: off';
-	$( 'nightbtn' ).setAttribute( 'aria-pressed', String( dark ) );
+	$( 'nightbtn' ).textContent = isNight( menu.pick ) ? 'Night: on' : 'Night: off';
+	$( 'nightbtn' ).setAttribute( 'aria-pressed', String( isNight( menu.pick ) ) );
 	$( 'rainbtn' ).hidden = menu.page !== 'track' || ! TRACKS[ menu.pick ].rain;
-	$( 'rainbtn' ).textContent = pouring ? 'Rain: on' : 'Rain: off';
-	$( 'rainbtn' ).setAttribute( 'aria-pressed', String( pouring ) );
+	$( 'rainbtn' ).textContent = isWet( menu.pick ) ? 'Rain: on' : 'Rain: off';
+	$( 'rainbtn' ).setAttribute( 'aria-pressed', String( isWet( menu.pick ) ) );
 
 }
 
 function toggleRain() {
 
 	if ( menu.page !== 'track' || ! TRACKS[ menu.pick ].rain ) return;
-	pouring = ! pouring;
-	store.set( 'rain', pouring ? '1' : '0' );
+	if ( TRACKS[ menu.pick ].rain === 'on' ) store.set( `rain.${ menu.pick }`, isWet( menu.pick ) ? '0' : '1' );
+	else { pouring = ! pouring; store.set( 'rain', pouring ? '1' : '0' ); }
 	showTracks();
 
 }
@@ -502,8 +520,8 @@ function toggleRain() {
 function toggleNight() {
 
 	if ( menu.page !== 'track' || ! TRACKS[ menu.pick ].night ) return;
-	dark = ! dark;
-	store.set( 'night', dark ? '1' : '0' );
+	if ( TRACKS[ menu.pick ].night === 'on' ) store.set( `night.${ menu.pick }`, isNight( menu.pick ) ? '0' : '1' );
+	else { dark = ! dark; store.set( 'night', dark ? '1' : '0' ); }
 	showTracks();
 
 }
@@ -683,7 +701,7 @@ function draw( dt, t ) {
 	fx.update( dt );
 	lootView.update( dt );
 	gateView.update( dt, [ car ], style.gateLog );
-	night?.update( car, dt );
+	night?.update( [ car ], dt );
 	rain?.update( car, camera, dt );
 	sound?.rain( rain ? 1 : 0 );
 	if ( photoDue ) takePhoto();
@@ -694,7 +712,7 @@ function draw( dt, t ) {
 function afterStep() {
 
 	if ( car.event === 'fall' && ! ( lap.n && ! lap.done ) ) toast( 'You fell off!' );
-	if ( car.event === 'respawn' ) { chase.snap = true; springs.reset(); }
+	if ( car.event === 'respawn' ) { chase.snap = true; springs.reset(); if ( car.shortcut ) toast( 'No shortcuts!' ); }
 	trails( car, model, fx, springs.trailer );
 	rumble.feel( car, model );
 	if ( car.landed ) { sound?.thump( Math.min( 1, car.landed ) ); }
@@ -723,11 +741,11 @@ function drawTrack( g, tr, f, width ) {
 
 	}
 
-	// Draw the bridge once more on top, to show which road goes over
-	if ( tr.bridge ) for ( const [ w, color ] of [ [ width + 5, C.night ], [ width, C.white ] ] ) {
+	// Draw the bridges once more on top, to show which road goes over
+	for ( const { s0, s1 } of tr.bridges ) for ( const [ w, color ] of [ [ width + 5, C.night ], [ width, C.white ] ] ) {
 
 		g.beginPath();
-		tr.samples.filter( ( p ) => p.s > tr.bridge.s0 + 10 && p.s < tr.bridge.s1 - 10 ).forEach( ( p ) => g.lineTo( f.x( p.x ), f.y( p.z ) ) );
+		tr.samples.filter( ( p ) => p.s > s0 + 10 && p.s < s1 - 10 ).forEach( ( p ) => g.lineTo( f.x( p.x ), f.y( p.z ) ) );
 		g.lineWidth = w; g.strokeStyle = color; g.stroke();
 
 	}
@@ -793,6 +811,8 @@ const versus = new Versus( {
 	sound: () => sound, muted: () => muted,
 	setRows( n = PIXEL_ROWS ) { rows = n; resize(); },
 	leave() { openMenu(); },
+	// Only where they belong to the track: on the others the computer has not learnt to drive in the wet
+	isNight: ( id ) => TRACKS[ id ].night === 'on' && isNight( id ), isWet: ( id ) => TRACKS[ id ].rain === 'on' && isWet( id ),
 	keep: ( vehicle, shot ) => album.add( vehicle, shot ),
 	level: parseInt( store.get( 'level' ) ), setLevel( n ) { store.set( 'level', n ); },
 	fight: store.get( 'fight' ) !== 'off', setFight( on ) { store.set( 'fight', on ? 'on' : 'off' ); },

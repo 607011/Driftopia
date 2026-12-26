@@ -74,7 +74,7 @@ export const SLIDERS = [
 export const WOBBLE = {
 	cone: { rate: 1.5, damping: 0.13, lean: 0.03, limit: 0.44 },    // lean: rad per m/s² when held steadily
 	scoop: { rate: 2.3, damping: 0.12, lean: 0.006, limit: 0.26, lag: 0.5 },   // lag: how much it resists the cone's swing
-	whip: { rate: 1.35, damping: 0.07, lean: 0.06, limit: 1.1 },   // the Dune Praline's aerial: total bend from foot to tip
+	whip: { rate: 1.35, damping: 0.07, lean: 0.06, limit: 1.1 },   // the aerials of Dune Praline and Hellcandy Ram: total bend from foot to tip
 	lash: { rate: 3.1, damping: 0.09, lean: 0, limit: 0.8, lag: 0.35 },   // its upper half trails behind
 	squash: { rate: 2.6, damping: 0.16, lean: 0.006, limit: 0.24 }, // stretch and squash, as a share of the height
 };

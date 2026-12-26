@@ -34,7 +34,7 @@ export function manner( track, vehicle, level ) {
 	const best = level.trained && TRAINED[ Object.keys( TRACKS ).find( ( id ) => TRACKS[ id ] === track.def ) ]?.[ vehicle ];
 	if ( ! best ) return level;
 	const how = nerves( best ), t = level.trained, mix = ( a, b ) => a + ( b - a ) * t;
-	return t === 1 ? how : { ...how, courage: mix( level.courage, how.courage ), look: mix( 0.45, how.look ), slide: mix( level.slide, how.slide ), reach: mix( 40, how.reach ), bold: mix( 0.035, how.bold ), brake: mix( 14, how.brake ), cut: { pull: how.cut.pull * t, verge: how.cut.verge * t } };
+	return t === 1 ? how : { ...how, courage: mix( level.courage, how.courage ), look: mix( 0.45, how.look ), slide: mix( level.slide, how.slide ), reach: mix( 40, how.reach ), bold: mix( 0.035, how.bold ), brake: mix( 14, how.brake ), turn: mix( 2.5, how.turn ), save: how.save * t, cut: { pull: how.cut.pull * t, verge: how.cut.verge * t } };
 
 }
 
@@ -170,7 +170,7 @@ export class Race {
 
 		const { car } = r, { wait } = this.level, { line, cut } = r.how, humans = this.racers.filter( ( q ) => q.human && ! q.done );
 		const lead = humans.length ? r.progress - Math.max( ...humans.map( ( q ) => q.progress ) ) : 0;
-		const courage = r.courage * ( 1 - clamp( lead / 200, - 0.25, wait ) );
+		const courage = r.courage * ( this.level.trained ? 1 : 1 - clamp( lead / 200, - 0.25, wait ) );   // trained: already at its best
 
 		// Dodging: the target is a place on the road, so the racing line has to be taken off
 		const base = r.own + ( line && ! weaves( this.track, car.where.s ) ? racingLine( this.track, cut ).side( car.where.s ) * line : 0 );

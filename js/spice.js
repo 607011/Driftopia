@@ -1,13 +1,15 @@
 // The hot and savoury world of the Gymkhana: parked lorries to drift under, a hangar with a giant
 // pizza, chillies, T-bone flags and the secret salami. Display only; the rules are in style.js.
 import * as THREE from 'three';
-import { FAR, offset } from './track.js';
+import { FAR, offset, salami } from './track.js';
+import { buildAirfield } from './airfield.js';
+export { salami };
 
 export const SPICE = {
 	deck: 1.95,      // m, height of a parked lorry's bed above the road. Fits everything without a load
 	room: 0.35,      // m of air left above tall vehicles, for which the bed rises
 	near: 45,        // m from which it rises for them
-	tall: { ape: 1.6, duese: 1.7, eiswagen: 2.95, zitrusbus: 2.6, sattelzug: 2.45, gliederzug: 2.45 },   // vehicles that need it, m
+	tall: { ape: 1.6, duese: 1.7, eiswagen: 2.95, zitrusbus: 2.6, sattelzug: 2.45, gliederzug: 2.45, ram: 2.7 },   // vehicles that need it, m
 	eye: 1.35,       // m, height of the camera while it follows underneath
 	tube: 6.1, squash: 0.92, axis: 1.3,   // the hollow salami: inner radius in m, height to width, height of its middle above the road
 	lens: 4.5,       // m around the middle within which the camera stays in there
@@ -33,9 +35,6 @@ const steakShape = () => {
 	return s;
 
 };
-
-// Where the hollow salami begins and ends
-export const salami = ( B ) => [ B.base + B.mouth[ 0 ] + 34, B.base + B.len - B.mouth[ 1 ] - 34 ];
 
 // Keeps the chase camera inside the hollow salami, however long the vehicle and tight the bend. The mouths
 // draw it in gently. back: how far behind the car it is
@@ -259,18 +258,13 @@ export function buildSpice( track, scene, add, scatter, rnd, pixels, lettering )
 
 	} );
 	const flagMat = new THREE.MeshLambertMaterial( { map: steak, side: THREE.DoubleSide, alphaTest: 0.5 } );
-	let last = - 99, n = 0;
-	for ( const p of track.samples ) {
+	buildAirfield( track, scene, rnd, pixels, lettering, ( g ) => {
 
-		if ( p.sec || p.s - last < 34 || p.gap || track.arenas.some( ( A ) => p.s > A.s0 - 14 && p.s < A.s1 + 14 ) || track.limbo.some( ( l ) => Math.abs( l.s - p.s ) < 9 ) || track.noses.some( ( q ) => Math.hypot( q.x - p.x, q.z - p.z ) < 18 ) || Math.abs( p.s - track.startS ) < 8 ) continue;
-		last = p.s;
-		const g = new THREE.Group(), side = n ++ % 2 ? 1 : - 1;
 		put( new THREE.CylinderGeometry( 0.17, 0.2, 7, 7 ), BONE, 0, 3.3, 0, g );
-		for ( const x of [ - 0.2, 0.2 ] ) for ( const y of [ 6.9, 0 ] ) put( new THREE.IcosahedronGeometry( 0.32, 1 ), BONE, x, y, 0, g );
+		for ( const x of [ - 0.2, 0.2 ] ) put( new THREE.IcosahedronGeometry( 0.32, 1 ), BONE, x, 6.9, 0, g );
 		const f = new THREE.Mesh( cloth, flagMat ); f.position.set( 0.1, 5.1, 0 ); f.castShadow = true; g.add( f );
-		place( g, p, side * ( p.h + 2.6 ), side > 0 ? Math.PI : 0 );
 
-	}
+	} );
 
 	let clock = 0;
 	movers.push( ( dt, cars, still ) => {
@@ -286,7 +280,7 @@ export function buildSpice( track, scene, add, scatter, rnd, pixels, lettering )
 	// ---------- Landscape ----------
 	const tint = ( geo ) => ( { geo, material: mat( { side: THREE.DoubleSide } ), tint: true } ), fixed = ( geo, color ) => ( { geo, material: mat( { color, side: THREE.DoubleSide } ) } );
 	const reds = [ CHILLI, '#ff5a1f', '#c21b14', '#f2b01e', '#4f9a34' ];
-	// Slices of pizza as mountains on the horizon
+	// All of it outside the fence. Slices of pizza as mountains on the horizon
 	const tip = new THREE.Shape( [ [ - 8, 0 ], [ 8, 0 ], [ 0, 20 ] ].map( ( v ) => new THREE.Vector2( ...v ) ) ), wedge = new THREE.ExtrudeGeometry( tip, { depth: 2.4, bevelEnabled: false } ).translate( 0, 0, - 1.2 );
 	const rounds = [ [ - 3, 3.6, 1.8 ], [ 2.8, 4.4, 1.9 ], [ - 0.9, 8.6, 1.8 ], [ 0.9, 13, 1.3 ] ].map( ( [ x, y, r ] ) => fixed( new THREE.CylinderGeometry( r, r, 2.9, 10 ).rotateX( Math.PI / 2 ).translate( x, y, 0 ), MEAT ) );
 	scatter( 16, 9, 95, [ tint( wedge ), ...rounds, fixed( new THREE.CylinderGeometry( 1.7, 1.7, 17.5, 8 ).rotateZ( Math.PI / 2 ).translate( 0, 0.9, 0 ), CRUST ) ], [ '#ffb52e', '#ffa51f', '#ffc23f' ], [ 1.2, 2.4 ] );

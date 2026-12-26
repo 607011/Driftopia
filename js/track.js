@@ -18,7 +18,7 @@
 //          rock = radius of the rock in the middle, outer = outer radius of the donut,
 //          ease = length of the transitions, icing = colour of the icing.
 // bridge:  section you can drive under; its height comes from the corners. The rest
-//          of the elevated road stands on an embankment. Only without mountain.
+//          of the elevated road stands on an embankment. Only without mountain. Several as a list.
 // heights: extra heights in the middle of a straight: { leg, at, y }.
 // garage:  car park spiral with a run-up: elevated from one place to another ({ from, to }),
 //          x, z, r = axis and radius of the spiral. Rails reach high up, for long jumps.
@@ -34,15 +34,17 @@
 // forest:  true = broadleaf trees and lush green, together with nature.
 // pretzel: [ x, z ] of a giant pretzel as a landmark.
 // nature:  true = firs, rock and snow instead of the candy world.
-// night:   true = can be driven at night (prototype, see night.js).
+// night:   true = can be driven at night (see night.js), 'on' = is night unless switched off, in multiplayer too.
 // snow:    true = ski piste: slippery (SNOW in setup.js), candy winter, safety nets instead of rails.
 // gates:   slalom gates worth points (style.js): { from, to, count, swing, width } spreads count gates between
 //          two places ({ leg, at } or { s }), alternately swing metres right and left of the middle.
 // lift:    [ x, z, x, z ] chairlift from the valley to the top, together with snow.
-// rain:    true = can be driven in the rain (prototype, see rain.js).
+// rain:    the same for rain (see rain.js).
 // practice: practice track. The donut clock restarts with every series, but only the
 //          best series per area and lap counts.
 // spice:   true = hot and savoury world instead of candy (spice.js).
+// airfield: an abandoned airport all around, flat tarmac without guard rails: only painted strips, and a
+//          fence far out. { fence: [ x0, x1, z0, z1 ], props: [ { kind, x, z, yaw } ] }, kinds in PROPS.
 // limbo:   lorries parked across the road ({ leg, at, cargo }); drifting underneath earns points (style.js).
 // secret (in branches): no sign, not on the map, boxes hide the entrance; computer drivers stay away.
 // widths:  sections with a different width, length = length including soft transitions.
@@ -652,8 +654,14 @@ export const TRACKS = {
 	},
 	gymkhana: {
 		name: 'Gymkhana Diavola',
-		text: 'Hot stuff: drift under parked lorries, donuts on a giant pizza. Psst, there is a secret',
+		text: 'Abandoned airport, no guard rails: drift under parked lorries, donuts on a giant pizza. Psst, there is a secret',
 		spice: true,
+		rev: 2,
+		airfield: { fence: [ - 262, 196, - 76, 272 ], props: [
+			{ kind: 'plane', x: - 72, z: 104, yaw: 0.6 }, { kind: 'plane', x: - 4, z: 122, yaw: - 0.5 }, { kind: 'plane', x: - 196, z: 228, yaw: 2.2 },
+			{ kind: 'tower', x: 92, z: 101, yaw: 0 }, { kind: 'terminal', x: - 10, z: - 46, yaw: 0 }, { kind: 'shed', x: 168, z: 96, yaw: - Math.PI / 2 }, { kind: 'shed', x: 168, z: 48, yaw: - Math.PI / 2 },
+			{ kind: 'crates', x: 66, z: - 44, yaw: 0.2 }, { kind: 'crates', x: - 96, z: - 48, yaw: - 0.3 }, { kind: 'crates', x: 58, z: 250, yaw: 0.1 }, { kind: 'stairs', x: - 48, z: 84, yaw: 0.6 },
+		] },
 		medals: [ 60, 66, 76 ],
 		width: 13,
 		start: { leg: 0, at: 0.4 },
@@ -703,6 +711,67 @@ export const TRACKS = {
 			{ leg: 2, at: 0.5, width: 47, length: 74, rock: 5.5, outer: 21, ease: 18, icing: 'blue' },
 		],
 	},
+	karamellgewitter: {
+		name: 'Toffee Thunder',
+		text: 'A stormy night in the desert: three bridges, hairpins, one enormous sweeper, and oncoming traffic just across the rail',
+		medals: [ 153, 166, 190 ],
+		laps: 2,
+		desert: true,
+		night: 'on',
+		rain: 'on',
+		width: 11,
+		start: { leg: 1, at: 0.24 },
+		traps: [ { leg: 1, at: 0.8 }, { leg: 16, at: 0.6 } ],
+		corners: [
+			[ - 152, 0, 13, 0 ],
+			[ 150, 0, 8, 0 ],          // the two straights and the hairpin between them
+			[ 150, 16, 8, 0 ],
+			[ - 172, 16, 18, 0 ],
+			[ - 172, 104, 42, 1 ],
+			[ - 100, 104, 9, 2 ],      // zigzag up to the first bridge
+			[ - 118, 58, 9, 4 ],
+			[ - 60, 82, 12, 6.6 ],
+			[ - 60, - 74, 16, 1.5 ],   // over both straights, turn round, and back over them
+			[ - 20, - 74, 16, 1.5 ],
+			[ - 20, 62, 11, 5 ],
+			[ 16, 62, 14, 3 ],          // slalom of tight ones
+			[ 22, 112, 9, 2 ],
+			[ 52, 56, 7, 1 ],
+			[ 78, 128, 14, 0 ],
+			[ 236, 128, 92, 0 ],       // the big sweeper, right round the hairpin
+			[ 236, - 76, 92, 0 ],
+			[ 32, - 76, 14, 0 ],       // loop with the third bridge
+			[ 32, - 128, 14, 1.5 ],
+			[ 84, - 128, 14, 4 ],
+			[ 84, - 36, 9, 6.6 ],
+			[ 8, - 36, 12, 3 ],
+			[ 8, - 118, 24, 0 ],
+			[ - 50, - 108, 45, 0 ],     // long S-bends home
+			[ - 100, - 142, 40, 0 ],
+			[ - 152, - 108, 24, 0 ],
+		],
+		heights: [ { leg: 8, at: 0.25, y: 7.4 }, { leg: 8, at: 0.62, y: 7.4 }, { leg: 10, at: 0.42, y: 7.4 }, { leg: 10, at: 0.82, y: 7.4 }, { leg: 20, at: 0.4, y: 7.3 }, { leg: 20, at: 0.8, y: 7.3 } ],
+		bridge: [ { leg: 8, at: 0.45, length: 46 }, { leg: 10, at: 0.631, length: 46 }, { leg: 20, at: 0.555, length: 30 } ],
+		widths: [ { s: 1305, width: 14.5, length: 210, ease: 22 } ],   // the tightest two: room for trailers to swing
+		features: [
+			{ type: 'ramp', leg: 1, at: 0.56, height: 1.5, length: 11 },
+			{ type: 'hill', leg: 3, at: 0.28, height: 1.2, length: 16, count: 3, spacing: 18 },
+			{ type: 'ramp', leg: 15, at: 0.5, height: 1.5, length: 11 },   // off into the sweeper
+			{ type: 'hill', leg: 25, at: 0.5, height: 1, length: 14 },
+		],
+		loot: [
+			{ leg: 1, at: 0.36, kind: 'coin', count: 7, swing: 2.6 },
+			{ leg: 3, at: 0.08, kind: 'nitro' },
+			{ leg: 3, at: 0.6, kind: 'coin', count: 7, swing: 2.6 },
+			{ leg: 9, at: 0.5, kind: 'magnet' },
+			{ leg: 13, at: 0.5, kind: 'coin', count: 5, swing: 1 },
+			{ leg: 16, at: 0.5, kind: 'rocket' },
+			{ s: 1560, kind: 'coin', count: 8, spacing: 6, swing: 3 },   // in the sweeper
+			{ s: 1722, kind: 'coin', count: 8, spacing: 6, swing: 3 },
+			{ leg: 20, at: 0.555, kind: 'nitro' },     // on top of the third bridge
+			{ leg: 24, at: 0.4, kind: 'coin', count: 5, swing: 1.6 },
+		],
+	},
 };
 
 const STEP = 1;
@@ -718,9 +787,60 @@ export const FAR = 1e5;
 export function buildTrack( def ) {
 
 	const main = buildCourse( def );
-	return def.branches?.length ? withBranches( main, def ) : main;
+	const track = def.branches?.length ? withBranches( main, def ) : main;
+	track.solids = def.airfield ? obstacles( track ) : [];
+	return track;
 
 }
+
+// Where the hollow salami begins and ends
+export const salami = ( B ) => [ B.base + B.mouth[ 0 ] + 34, B.base + B.len - B.mouth[ 1 ] - 34 ];
+
+// What stands around on an airfield: boxes that stop a car, [ x, z, width, length ] seen from the middle
+export const PROPS = {
+	plane: [ [ 0, 0, 3.4, 27 ] ],       // the wings are high enough to drive under
+	tower: [ [ 0, 0, 7, 7 ] ],
+	terminal: [ [ 0, 0, 84, 15 ] ],
+	shed: [ [ 0, 0, 26, 24 ] ],
+	crates: [ [ 0, 0, 7.6, 7 ] ],
+	stairs: [ [ 0, 0, 2.6, 6.4 ] ],
+};
+
+// Everything solid on an airfield, as upright boxes { x, z, yaw, w, l, h }: fence, props, lorries, hangar,
+// salami, and the small things beside the road
+function obstacles( track ) {
+
+	const { fence: [ x0, x1, z0, z1 ], props } = track.def.airfield, out = [];
+	const put = ( p, yaw, x, z, w, l, h = 14 ) => out.push( { x: p.x - Math.cos( yaw ) * x + Math.sin( yaw ) * z, z: p.z + Math.sin( yaw ) * x + Math.cos( yaw ) * z, yaw, w, l, h } );
+	const mid = { x: ( x0 + x1 ) / 2, z: ( z0 + z1 ) / 2 }, W = x1 - x0, D = z1 - z0;
+	for ( const e of [ - 1, 1 ] ) { put( mid, 0, e * ( W / 2 + 1 ), 0, 2, D + 4, 40 ); put( mid, 0, 0, e * ( D / 2 + 1 ), W + 4, 2, 40 ); }
+	for ( const p of props ) for ( const [ x, z, w, l ] of PROPS[ p.kind ] ) put( p, p.yaw, x, z, w, l );
+	// Lorries: wheels at one end, tractor at the other, see spice.js
+	track.limbo.forEach( ( l, n ) => { const yaw = l.yaw + ( n % 2 ? 1 : - 1 ) * Math.PI / 2; put( l, yaw, 0, - l.h - 2.8, 2.7, 2.6 ); put( l, yaw, 0, l.h + 5.4, 2.7, 7 ); } );
+	for ( const A of track.arenas ) for ( const e of [ - 1, 1 ] ) put( A, track.at( A.s ).yaw, e * ( track.halfAt( A.s ) + 3.5 ), 0, 0.6, A.s1 - A.s0 - 4 );
+	for ( const B of track.branches ) if ( B.def.secret ) {
+
+		const [ from, to ] = salami( B ), n = Math.ceil( ( to - from ) / 5 );
+		for ( let i = 0; i < n; i ++ ) { const p = track.at( from + ( i + 0.5 ) * ( to - from ) / n ); for ( const e of [ - 1, 1 ] ) put( p, p.yaw, e * 6.3, 0, 0.5, ( to - from ) / n + 0.8 ); }
+
+	}
+
+	// Ramps: open at the sides, so nobody pops up onto them from beside. Behind them pizza boxes
+	for ( const f of track.features ) if ( f.type === 'ramp' ) for ( const e of [ - 1, 1 ] ) {
+
+		for ( let i = 1; i < 6; i ++ ) { const s = f.s0 + ( i + 0.5 ) / 6 * ( f.s1 - f.s0 ), p = track.at( s ); put( p, p.yaw, e * ( track.halfAt( s ) + 0.25 ), 0, 0.3, ( f.s1 - f.s0 ) / 6, track.heightAt( s - ( f.s1 - f.s0 ) / 12 ) - 0.1 ); }
+		const p = track.at( f.s1 + 9 ); put( p, p.yaw, e * ( track.halfAt( f.s1 ) + 2.2 ), 0, 2.2, 14.2 );
+
+	}
+
+	const post = ( s, side, w ) => { const p = track.at( s ); put( p, p.yaw, side, 0, w, w ); };
+	for ( const e of [ - 1, 1 ] ) post( track.startS, e * ( track.halfAt( track.startS ) + ARCH ), 0.9 );
+	for ( const t of track.traps ) post( t.s + 7.5, track.halfAt( t.s + 7.5 ) + 1.5, 0.9 );
+	return out;
+
+}
+
+export const ARCH = 2.2;   // m from the edge to the posts of the start arch on an airfield
 
 // Attaches the branches: every function of the track then also understands their s and samples.
 function withBranches( main, def ) {
@@ -934,7 +1054,10 @@ function withBranches( main, def ) {
 	const sections = [ [ 0, count ], ...branches.map( ( B ) => [ B.i0, B.i1 ] ) ];
 	// terrain and ground work on these samples too
 	const land = main.landscape( { samples, count, locate, baseAt } );
-	return { ...main, ...land, samples, sections, branches, noses, features, at, heightAt, slopeAt, baseAt, halfAt, looseAt, progress, ahead, placeName, locate, indexAt, hasWall: ( p, side ) => ! p.gap?.[ side ] };
+	// edged: is the edge marked here? On an airfield that is paint, walls are only in the salami
+	const edged = ( p, side ) => ! p.gap?.[ side ], tubes = def.airfield ? branches.filter( ( B ) => B.def.secret ).map( salami ) : null;
+	const hasWall = tubes ? ( p ) => tubes.some( ( [ a, b ] ) => p.s > a && p.s < b ) : edged;
+	return { ...main, ...land, samples, sections, branches, noses: def.airfield ? [] : noses, features, at, heightAt, slopeAt, baseAt, halfAt, looseAt, progress, ahead, placeName, locate, indexAt, hasWall, edged };
 
 }
 
@@ -1238,7 +1361,9 @@ function buildCourse( def ) {
 
 		const g = locate( x, z, hint );
 		g.roadY = g.y; g.roadYaw = g.yaw;
-		if ( ! def.mountain || Math.abs( g.side ) <= g.half + 0.4 ) return g;
+		if ( Math.abs( g.side ) <= g.half + 0.4 ) return g;
+		if ( def.airfield ) return Object.assign( g, { y: 0, roadY: 0, slope: 0 } );   // tarmac all around, also beside a ramp
+		if ( ! def.mountain ) return g;
 		const e = 0.3, y = terrain( x, z )[ 0 ];
 		const gx = ( terrain( x + e, z )[ 0 ] - terrain( x - e, z )[ 0 ] ) / ( 2 * e ), gz = ( terrain( x, z + e )[ 0 ] - terrain( x, z - e )[ 0 ] ) / ( 2 * e );
 		return Object.assign( g, { road: false, y, yaw: Math.atan2( gx, gz ), slope: Math.min( 4, Math.hypot( gx, gz ) ) } );
@@ -1259,7 +1384,7 @@ function buildCourse( def ) {
 
 	} );
 
-	const bridge = def.bridge ? { s0: onLeg( def.bridge ) - def.bridge.length / 2, s1: onLeg( def.bridge ) + def.bridge.length / 2 } : null;
+	const bridges = [ def.bridge || [] ].flat().map( ( b ) => { const c = onLeg( b ); return { s0: c - b.length / 2, s1: c + b.length / 2 }; } );
 
 	const garage = def.garage ? { ...def.garage, s0: onLeg( def.garage.from ), s1: onLeg( def.garage.to ) } : null;
 	if ( garage ) garage.paved = samples.find( ( p ) => p.s >= garage.s0 - 60 ).s;   // on a sample, so that the surfaces meet
@@ -1302,7 +1427,7 @@ function buildCourse( def ) {
 
 	return {
 		def, open, name: def.name, half, length, samples, sections: [ [ 0, samples.length ] ], branches: [], noses: [], onLeg, slopeAt, baseAt, landscape,
-		placeName: () => '', progress: ( s ) => s, ahead: ( s, d ) => s + d, features, at, heightAt, locate, indexAt, ground, terrain, hasWall, halfAt, blocks, gates, limbo, traps, arenas, bridge, garage, looseAt,
+		placeName: () => '', progress: ( s ) => s, ahead: ( s, d ) => s + d, features, at, heightAt, locate, indexAt, ground, terrain, hasWall, halfAt, blocks, gates, limbo, traps, arenas, bridges, garage, looseAt,
 		startS: onLeg( def.start ), finishS, splits: ( def.splits || [] ).map( onLeg ),
 	};
 

@@ -84,7 +84,7 @@ export function racingLine( track, cut = null ) {
 		const [ lo, hi ] = [ - 1, 1 ].map( ( side ) => Float64Array.from( room, ( r, i ) => {
 
 			const s = base + i * gap;
-			if ( ! cut || ! r || track.features.some( ( f ) => s > f.s0 - 12 && s < f.s1 + 12 ) ) return side * r;
+			if ( ! cut || ! r || track.features.some( ( f ) => s > f.s0 - 12 && s < f.s1 + 12 ) || track.limbo.some( ( l ) => Math.abs( l.s - s ) < 14 ) ) return side * r;
 			let free = 12;
 			for ( const d of [ - gap, 0, gap ] ) { const q = track.at( loop ? ( s + d + len ) % len : Math.max( base, Math.min( base + len - 0.1, s + d ) ) ); free = Math.min( free, track.halfAt( q.s ) + ( track.hasWall( q, side ) ? - RAIL : cut.verge ) ); }
 			return side * Math.max( 0, free );
@@ -124,11 +124,12 @@ export function racingLine( track, cut = null ) {
 }
 
 // Where the roads of a fork still overlap, a slow car may count as being on the one it does not want.
-// It then goes on as if on the main road, instead of giving in
+// It then goes on as if on the main road, instead of giving in. On an airfield nothing stops it from being
+// shoved further, so there it turns back up to the salami
 function wanted( { track, where: { s }, route } ) {
 
 	const B = s >= FAR && track.branches[ Math.round( s / FAR ) - 1 ];
-	return B && route && ! route[ B.n ] && s - B.base < B.mouth[ 0 ] - 8 ? B.a + s - B.base : s;
+	return B && route && ! route[ B.n ] && s - B.base < B.mouth[ 0 ] + ( track.def.airfield ? 34 : - 8 ) ? B.a + s - B.base : s;
 
 }
 
@@ -149,7 +150,8 @@ export function craves( { track, stack, nitro, route, grounded, skid, where: { s
 // line: how closely it follows the racing line, 0 to 1. slide: how well it catches the tail,
 // 0 to 1. eager: fires nitro even where the road is not quite straight: clear for reach metres, no bend
 // tighter than bold. brake: how late it brakes. look: how far it looks ahead, in s. cut: see racingLine.
-export function drive( car, { courage = 10, nitro = true, own = 0, line = 0, slide = 0, eager = false, brake = 14, look = 0.45, reach = 40, bold = 0.035, cut = null } = {} ) {
+// turn: how hard it steers. save: how full the tank has to be before it fires.
+export function drive( car, { courage = 10, nitro = true, own = 0, line = 0, slide = 0, eager = false, brake = 14, look = 0.45, reach = 40, bold = 0.035, cut = null, turn = 2.5, save = 0 } = {} ) {
 
 	const track = car.track, s = wanted( car ), on = ( d ) => track.ahead( s, d, car.route ), S = on( 3 + car.speed * look ), p = track.at( S );
 	const G = weaves( track, S ), w = ( d ) => weave( track, s + d ), best = line && ! G ? racingLine( track, cut ) : null;
@@ -167,6 +169,6 @@ export function drive( car, { courage = 10, nitro = true, own = 0, line = 0, sli
 	const calm = Math.abs( e ) < 0.15 && ! track.features.some( ( f ) => s > f.s0 - 45 && s < f.s1 + 5 );
 	const [ far, limit ] = eager && calm ? [ reach, bold ] : [ 70, 0.02 ];
 	const clear = nitro && bend( 0, far ) < limit && ! track.blocks.some( ( b ) => b.s > s && b.s - s < 70 );
-	return { x: clamp( - e * 2.5 ), z: car.speed > v ? ( car.speed > v + 2 ? - 1 : 0 ) : 1, nitro: clear };
+	return { x: clamp( - e * turn ), z: car.speed > v ? ( car.speed > v + 2 ? - 1 : 0 ) : 1, nitro: clear && ( car.boost || car.nitro > save ) };
 
 }

@@ -12,6 +12,8 @@ import { GateView } from './gates.js';
 import { Rumble } from './rumble.js';
 import { Chase, pose, trails } from './view.js';
 import { Photo } from './photo.js';
+import { Night } from './night.js';
+import { Rain } from './rain.js';
 import { padControls } from './input.js';
 import { Sound, SOUND, hear, crowd } from './sound.js';
 
@@ -30,7 +32,7 @@ const LAYOUTS = {
 
 export class Versus {
 
-	// host: what main.js provides (renderer, input, built, fmt, drawTrack, fitted, setRows, dispose, backdrop, sound, muted, leave, keep, level, setLevel, fight, setFight)
+	// host: what main.js provides (renderer, input, built, fmt, drawTrack, fitted, setRows, dispose, backdrop, sound, muted, leave, isNight, isWet, keep, level, setLevel, fight, setFight)
 	constructor( host ) {
 
 		Object.assign( this, { host, mode: '', held: {}, seats: [], sounds: [], rivals: [], race: null, level: LEVELS[ host.level ] ? host.level : LEVEL, fight: host.fight } );
@@ -97,7 +99,7 @@ export class Versus {
 
 		} );
 		const n = this.humans().length;
-		$( 'vstrack' ).textContent = `Track: ${ TRACKS[ this.trackId ].name }`;
+		$( 'vstrack' ).textContent = `Track: ${ TRACKS[ this.trackId ].name }${ [ this.host.isNight( this.trackId ) && ', night', this.host.isWet( this.trackId ) && ', rain' ].filter( Boolean ).join( '' ) }`;
 		$( 'vslevel' ).textContent = `Computer: ${ LEVELS[ this.level ].name } ${ this.level + 1 }/${ LEVELS.length }`;
 		$( 'vsfight' ).textContent = `Fight: ${ this.fight ? 'on' : 'off' }`;
 		$( 'vshint' ).textContent = n ? `Press ${ padButton( 0 ) } or Enter to go. ▲ ▼ changes the track.${ n < SEATS ? ' The computer drives the free seats.' : '' }` : `To join, press ${ padButton( 9 ) } on the gamepad or Enter on the keyboard.`;
@@ -238,7 +240,7 @@ export class Versus {
 		this.lootView = new LootView( this.scene, this.race.loot ); this.gateView = new GateView( this.scene, this.race.track );
 		for ( const r of this.race.racers ) {
 
-			r.model = buildCar( r.vehicle );
+			r.model = buildCar( r.vehicle ); r.car.wet = host.isWet( this.trackId );
 			r.chase = new Chase( new THREE.PerspectiveCamera( 60, 1, 0.1, 900 ) );
 			r.rumble = new Rumble();
 			r.snap = true; r.big = r.small = null;
@@ -248,6 +250,9 @@ export class Versus {
 
 		}
 
+		this.night = host.isNight( this.trackId ) ? new Night( this.scene, this.world, this.race.racers ) : null;
+		if ( this.night ) this.fx.marks.material.color.multiplyScalar( 0.12 );   // like in main.js
+		this.rain = host.isWet( this.trackId ) ? new Rain( this.scene, this.world, this.track, this.fx, !! this.night, SEATS ) : null;
 		const map = $( 'vsmap' );
 		this.fit = host.fitted( this.track, map.width, map.height, 12 );
 		this.arrange();
@@ -259,7 +264,8 @@ export class Versus {
 		if ( ! this.race ) return;
 		this.race = null;
 		this.host.dispose( this.scene );
-		this.scene = null;
+		this.scene = this.night = this.rain = null;
+		this.sounds.forEach( ( s ) => s.rain( 0 ) );
 		for ( const s of [ ...this.sounds, ...this.rivals ] ) s.setMuted( true );
 		this.host.sound()?.setMuted( this.host.muted() );
 		this.host.setRows();
@@ -373,7 +379,7 @@ export class Versus {
 		else if ( kind === 'trap' && r.human ) {
 
 			if ( this.flash > 0 ) this.world.flash( this.flashAt, false );   // two cameras at once
-			this.world.flash( d.i, true ); this.flash = 0.14; this.flashAt = d.i;
+			this.world.flash( d.i, true ); this.flash = 0.14; this.flashAt = d.i; this.night?.flash();
 			r.shot = d;
 			r.sound?.shutter();
 
@@ -420,7 +426,7 @@ export class Versus {
 			if ( race.wait ) continue;
 			for ( const r of race.racers ) {
 
-				if ( r.car.event === 'respawn' ) this.jump( r );
+				if ( r.car.event === 'respawn' ) { this.jump( r ); if ( r.car.shortcut && r.human ) this.say( r, 'No shortcuts!' ); }
 				trails( r.car, r.model, fx, r.springs.trailer );
 				if ( r.human ) r.rumble.feel( r.car, r.model );
 				if ( r.car.landed ) r.sound?.thump( Math.min( 1, r.car.landed ) );
@@ -465,6 +471,9 @@ export class Versus {
 		fx.update( dt );
 		this.lootView.update( dt ); this.gateView.update( dt, race.racers.map( ( r ) => r.car ) );
 		world.update( dt, race.racers );
+		const all = race.racers.map( ( r ) => r.car );
+		this.night?.update( all, dt ); this.rain?.tick( all, dt );
+		race.racers.find( ( r ) => r.sound )?.sound.rain( this.rain ? 1 : 0 );   // heard once is enough
 
 		// Photos first, the panes then draw over the corner used for them
 		for ( const { r, photo } of this.views ) {
@@ -486,6 +495,7 @@ export class Versus {
 			cam.aspect = innerWidth * bw / ( innerHeight * bh );
 			r.chase.follow( r.car, r.at, r.style, r.model.flare, dt );
 			world.follow( r.at.x, r.at.y, r.at.z );
+			this.rain?.fall( r.car, cam );
 			r.tag.visible = false;
 			renderer.setViewport( x, size.y - top - h, w, h ); renderer.setScissor( x, size.y - top - h, w, h );
 			renderer.render( scene, cam );

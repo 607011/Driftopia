@@ -1,5 +1,5 @@
 // Night: faint moonlight, headlights, and a few things that glow by themselves.
-// Laid over a finished world; the day is not touched. Single player only so far.
+// Laid over a finished world; the day is not touched. In multiplayer only on tracks with night: 'on'.
 import * as THREE from 'three';
 import { pixels } from './world.js';
 
@@ -18,7 +18,7 @@ const LAMPS = {
 	eiswagen: [ 1, 0.56, 70 ], zitrusbus: [ 1.25, 0.66, 75 ], formel: [ 1.35, 0.34, 120 ],
 	grandprix: [ 1.5, 0.34, 135 ], raid: [ 1.35, 0.6, 90 ], gruppeb: [ 1.5, 0.5, 110 ],
 	pfefferpony: [ 1.4, 0.48, 100 ], rauchlaster: [ 1.4, 0.54, 95 ],
-	duese: [ 1.2, 0.5, 90 ], ape: [ 0.8, 0.6, 55 ], streife: [ 1.3, 0.52, 95 ],
+	elfer: [ 1.45, 0.44, 115 ], nachtschicht: [ 1.6, 0.46, 125 ], familie: [ 1.2, 0.52, 90 ], ram: [ 1.45, 0.52, 100 ], cabrio: [ 1.1, 0.54, 85 ], duese: [ 1.2, 0.5, 90 ], ape: [ 0.8, 0.6, 55 ], streife: [ 1.3, 0.52, 95 ],
 	sattelzug: [ 1.35, 0.64, 80 ], gliederzug: [ 1.35, 0.64, 80 ],
 };
 
@@ -37,9 +37,10 @@ function starrySky() {
 
 export class Night {
 
-	constructor( scene, world, model, vehicle ) {
+	// cars: [ { model, vehicle } ]. A single car gets two beams, several get one each: lights are expensive
+	constructor( scene, world, cars ) {
 
-		this.world = world; this.model = model; this.white = 0;
+		this.world = world; this.white = 0;
 		const { sun, hemi, dome } = world;
 		sun.color.set( '#9db8ff' ); sun.intensity = NIGHT.moon;
 		hemi.color.set( '#7f98ff' ); hemi.groundColor.set( '#3a2c78' );
@@ -64,49 +65,59 @@ export class Night {
 			m.needsUpdate = true;
 
 		} );
-		model.root.traverse( ( { material: m } ) => { if ( m?.emissive && m.color.getHexString() === 'fffbd0' ) m.emissive.copy( m.color ); } );
+		this.nitro = new THREE.Color( '#ff6fe0' ); this.stop = new THREE.Color( '#ff1a2e' );
+		this.rigs = cars.map( ( { model, vehicle } ) => {
 
-		// The beams start higher up and further back than the lamps: at lamp height they would only graze the road
-		const [ power, angle, reach ] = LAMPS[ vehicle ];
-		this.power = power * 80; this.reach = reach; this.angle = angle;
-		this.beams = [ - 1, 1 ].map( ( side ) => {
+			model.root.traverse( ( { material: m } ) => { if ( m?.emissive && m.color.getHexString() === 'fffbd0' ) m.emissive.copy( m.color ); } );
 
-			const l = new THREE.SpotLight( '#fff0c4', this.power, reach, angle, 0.8, 0.85 );
-			l.userData.side = side;
-			scene.add( l, l.target );
-			return l;
+			// The beams start higher up and further back than the lamps: at lamp height they would only graze the road
+			const [ power, angle, reach ] = LAMPS[ vehicle ], sides = cars.length > 1 ? [ 0 ] : [ - 1, 1 ], full = power * 80 * ( cars.length > 1 ? 1.7 : 1 );
+			const beams = sides.map( ( side ) => {
+
+				const l = new THREE.SpotLight( '#fff0c4', full, reach, angle, 0.8, 0.85 );
+				l.userData.side = side;
+				scene.add( l, l.target );
+				return l;
+
+			} );
+			// One light at the rear for nitro and brakes; always present, because switching lights on and off recompiles all materials
+			const rear = new THREE.PointLight( '#ff3fd0', 0, 26, 1.2 );
+			scene.add( rear );
+			return { model, beams, rear, full, reach };
 
 		} );
-		// One light at the rear for nitro and brakes; always present, because switching lights on and off recompiles all materials
-		this.rear = new THREE.PointLight( '#ff3fd0', 0, 26, 1.2 );
-		scene.add( this.rear );
-		this.nitro = new THREE.Color( '#ff6fe0' ); this.stop = new THREE.Color( '#ff1a2e' );
-		this.update( { skid: 0 }, 0 );
+		this.update( cars.map( () => ( { skid: 0 } ) ), 0 );
 
 	}
 
-	update( car, dt ) {
+	// cars in the same order as for the constructor
+	update( cars, dt ) {
 
-		const { root, flare = 0 } = this.model, m = root.matrixWorld, lean = Math.max( - 1, Math.min( 1, car.skid ) ) * NIGHT.lean;
+		this.rigs.forEach( ( rig, i ) => this.shine( rig, cars[ i ] ) );
+		this.white = Math.max( 0, this.white - dt * NIGHT.flash * Math.max( 0.15, this.white ) );
+		this.world.hemi.intensity = NIGHT.sky + this.white * 3;
+
+	}
+
+	shine( { model, beams, rear, full, reach }, car ) {
+
+		const { root, flare = 0 } = model, m = root.matrixWorld, lean = Math.max( - 1, Math.min( 1, car.skid ) ) * NIGHT.lean;
 		root.updateMatrixWorld();
-		for ( const l of this.beams ) {
+		for ( const l of beams ) {
 
 			const { side } = l.userData, a = side * 0.1 - lean;
 			l.position.set( side * 0.45, 2.5, 0.3 ).applyMatrix4( m );
 			l.target.position.set( side * 0.45 + Math.sin( a ) * 20, 0.6, 0.3 + Math.cos( a ) * 20 ).applyMatrix4( m );
-			l.intensity = this.power * ( 1 + flare * 0.4 );   // nitro is the high beam
-			l.distance = this.reach * ( 1 + flare * 0.5 );
+			l.intensity = full * ( 1 + flare * 0.4 );   // nitro is the high beam
+			l.distance = reach * ( 1 + flare * 0.5 );
 
 		}
 
-		let tow = this.model.trailer;
+		let tow = model.trailer;
 		while ( tow?.next ) tow = tow.next;
-		this.rear.position.set( 0, 1.3, tow ? - 4.6 : - 2.4 ).applyMatrix4( tow ? tow.group.matrixWorld : m );
-		this.rear.color.copy( flare > 0.05 ? this.nitro : this.stop );
-		this.rear.intensity = flare > 0.05 ? flare * ( 20 + Math.random() * 8 ) : car.braking ? 7 : 0;
-
-		this.white = Math.max( 0, this.white - dt * NIGHT.flash * Math.max( 0.15, this.white ) );
-		this.world.hemi.intensity = NIGHT.sky + this.white * 3;
+		rear.position.set( 0, 1.3, tow ? - 4.6 : - 2.4 ).applyMatrix4( tow ? tow.group.matrixWorld : m );
+		rear.color.copy( flare > 0.05 ? this.nitro : this.stop );
+		rear.intensity = flare > 0.05 ? flare * ( 20 + Math.random() * 8 ) : car.braking ? 7 : 0;
 
 	}
 
