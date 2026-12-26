@@ -499,8 +499,8 @@ for ( const [ id, t ] of tracks ) if ( t.rain ) {
 
 	}
 
-	// Longer braking distance
-	const stop = ( wet ) => { const c = new Car( track ); c.wet = wet; for ( let i = 0; i < 150; i ++ ) c.step( { x: 0, z: 1 } ); const s = c.where.s; while ( c.speed > 1 && ! c.event ) c.step( { x: 0, z: - 1 } ); return c.where.s - s; };
+	// Longer braking distance. Always the buggy: faster ones brake across a crest, partly in the air
+	const stop = ( wet ) => { const c = new Car( track, setupValues( VEHICLES.buggy.set, 'original' ) ); c.wet = wet; for ( let i = 0; i < 150; i ++ ) c.step( { x: 0, z: 1 } ); const s = c.where.s; while ( c.speed > 1 && ! c.event ) c.step( { x: 0, z: - 1 } ); return c.where.s - s; };
 	check( stop( true ) > stop( false ) * 1.1, `Braking in the rain: ${ stop( true ).toFixed( 1 ) } m, dry ${ stop( false ).toFixed( 1 ) } m` );
 
 }
