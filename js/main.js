@@ -27,7 +27,7 @@ import { Rain, RAIN } from './rain.js';
 // The signs in the world are painted once, so the font has to be there first. Starts without it after a second.
 await Promise.race( [ Promise.allSettled( [ 500, 700 ].map( ( w ) => document.fonts.load( `${ w } 18px "Pixelify Sans"` ) ) ), new Promise( ( r ) => setTimeout( r, 1000 ) ) ] );
 
-const PIXEL_ROWS = 1000;   // picture height in coarse pixels; smaller = coarser
+const PIXEL_ROWS = 320;   // picture height in coarse pixels; smaller = coarser
 const $ = ( id ) => document.getElementById( id );
 
 const renderer = new THREE.WebGLRenderer( { antialias: false, canvas: $( 'view' ) } );
@@ -460,6 +460,7 @@ function load( id ) {
 	trackId = id;
 	track = built[ id ];
 	car = new Car( track, TUNING, VEHICLES[ vehicleId ].hull );
+	car.free = true;
 	car.begin();
 	springs.reset();
 	scene = new THREE.Scene();
@@ -766,6 +767,8 @@ let wasCarton = 0;
 function afterStep() {
 
 	if ( car.event === 'fall' && ! ( lap.n && ! lap.done ) ) toast( 'You fell off!' );
+	if ( car.event === 'astray' ) toast( 'Lost! Find a ramp' );
+	if ( car.cut ) toast( 'No shortcuts!' );
 	if ( car.event === 'respawn' ) { chase.snap = true; springs.reset(); }
 	trails( car, model, fx, springs.trailer );
 	rumble.feel( car, model );

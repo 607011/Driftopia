@@ -234,6 +234,79 @@ if ( tracks.some( ( [ id ] ) => id === 'gruenehoelle' ) ) for ( const at of [ 4,
 
 }
 
+// Open desert: rails only as high as they look, solid from outside, and every ramp brings everybody back
+if ( tracks.some( ( [ id ] ) => id === 'karamellduenen' ) ) {
+
+	const track = buildTrack( TRACKS.karamellduenen ), { wild } = track;
+	const make = ( vid ) => Object.assign( new Car( track, setupValues( VEHICLES[ vid ].set, 'original' ), VEHICLES[ vid ].hull ), { free: true } );
+	const strand = ( car, x, z, yaw, left ) => { car.put( { x, y: - 0.3, z, yaw, s: left }, 0 ); car.astray = true; car.left = left; car.where = track.ground( x, z, 0, 2 ); };
+	const aim = ( car, x, z ) => clamp( - wrap( Math.atan2( x - car.x, z - car.z ) - car.yaw ) * 2 );
+
+	wild.ramps.forEach( ( k, i ) => {
+
+		const sin = Math.sin( k.yaw ), cos = Math.cos( k.yaw ), fails = [];
+		for ( const vid of Object.keys( VEHICLES ) ) {
+
+			const back = [ false, true ].some( ( nitro ) => [ 8, 15, 28 ].some( ( run ) => {
+
+				const car = make( vid );
+				strand( car, k.x - sin * run, k.z - cos * run, k.yaw, ( k.s - 40 + track.length ) % track.length );
+				for ( let t = 0; t < 9; t += STEP ) { car.step( { x: aim( car, k.x + sin * 40, k.z + cos * 40 ), z: 1, nitro } ); if ( ! car.astray && car.grounded ) return ! car.cut; }
+				return false;
+
+			} ) );
+			if ( ! back ) fails.push( vid );
+
+		}
+
+		check( ! fails.length, `Desert: ramp ${ i } does not bring back ${ fails }` );
+
+	} );
+
+	// Against the rail from outside, then hops of all heights from inside
+	let rammed = 0, through = 0;
+	for ( let s = 5; s < track.length; s += 23 ) for ( const side of [ - 1, 1 ] ) for ( const speed of [ 10, 30, 45 ] ) {
+
+		const p = track.at( s ), [ x, z ] = offset( p, side * ( track.halfAt( s ) + 5 ) ), g = wild.ground( x, z ), yaw = p.yaw + side * 1.1;
+		if ( wild.closed( p ) || Math.abs( g.side ) < g.half + 1.2 || Math.hypot( x - wild.block.x, z - wild.block.z ) < wild.block.r + 1 || wild.ramps.some( ( k ) => Math.hypot( k.x - x, k.z - z ) < 18 ) ) continue;
+		const car = make( 'buggy' ); rammed ++;
+		strand( car, x, z, yaw, s ); car.nudge( 0, 0, Math.sin( yaw ) * speed, Math.cos( yaw ) * speed );
+		for ( let t = 0; t < 2 && car.astray; t += STEP ) car.step( { x: 0, z: 1 } );
+		if ( ! car.astray ) through ++;
+
+	}
+
+	check( rammed > 100 && ! through, `Desert: ${ through } of ${ rammed } cars break through the rail from outside` );
+	const hop = ( up, free ) => { const car = make( 'buggy' ); car.free = free; car.placeAt( 800 ); const { yaw } = car; car.nudge( 0, 0, Math.sin( yaw ) * 20 - Math.cos( yaw ) * 9, Math.cos( yaw ) * 20 + Math.sin( yaw ) * 9 ); car.hurl( 0, up, 0, 1 ); let out = false; for ( let t = 0; t < 1.5; t += STEP ) { car.step( { x: 0, z: 0 } ); out ||= car.astray; } return out; };
+	check( ! hop( 0, true ) && ! hop( 3, true ) && hop( 7, true ) && ! hop( 7, false ), 'Desert: the rail is not as high as it looks' );
+
+	// Fast over the bump right before the last corner: over the rail and out into the desert. Slower ones stay
+	const leap = ( kmh ) => Object.keys( VEHICLES ).filter( ( vid ) => {
+
+		const car = make( vid );
+		car.placeAt( 1155 ); const { yaw } = car; car.nudge( 0, 0, Math.sin( yaw ) * kmh / 9, Math.cos( yaw ) * kmh / 9 ); car.throttle = kmh / 92.3;
+		for ( let t = 0; t < 4; t += STEP ) { car.step( { x: clamp( - wrap( yaw - car.yaw ) * 2 ), z: 1, nitro: kmh > 220 } ); if ( car.astray && car.grounded ) return true; }
+		return false;
+
+	} );
+	const fast = leap( 260 ), slow = leap( 160 );
+	console.log( `\nCaramel Dunes: ${ rammed } cars against the rail from outside, over the last bump into the desert: ${ fast.length } at 260 km/h, ${ slow.length } at 160` );
+	check( fast.length > 12 && ! slow.length, `Desert, last bump: ${ fast } fly over the rail at 260, ${ slow } at 160` );
+
+	// A shortcut across the sand is sent back to where it left the road, and nobody is lost for good
+	const cheat = make( 'buggy' ), k = wild.ramps.find( ( r ) => r.s > 700 && r.s < 800 );
+	cheat.placeAt( 100 ); strand( cheat, k.x - Math.sin( k.yaw ) * 15, k.z - Math.cos( k.yaw ) * 15, k.yaw, 500 ); cheat.safeS = 480;
+	let cut = false;
+	for ( let t = 0; t < 6 && ! cut; t += STEP ) { cheat.step( { x: 0, z: 1 } ); cut = cheat.cut; }
+	check( cut && cheat.event === 'respawn' && Math.abs( cheat.where.s - 480 ) < 1, 'Desert: a shortcut counts' );
+	const lost = make( 'buggy' );
+	strand( lost, - 165 - 230, - 40, - Math.PI / 2, 720 );
+	let home = false;
+	for ( let t = 0; t < 20 && ! home; t += STEP ) { lost.step( { x: 0, z: 1 } ); home = lost.event === 'respawn'; }
+	check( home && ! lost.astray, 'Desert: no way back from far out' );
+
+}
+
 // Forks: a tight pack of four into every fork and every junction, nobody may end up behind the cushion
 for ( const [ id, def ] of tracks ) {
 

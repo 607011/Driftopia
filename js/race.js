@@ -56,6 +56,7 @@ export class Race {
 
 			const v = VEHICLES[ vehicle ], car = new Car( track, setupValues( v.set, 'original' ) );
 			const tail = v.trailer?.tail || 0, row = GRID[ i ][ 0 ] + ( tail && Math.max( 0, tail - ( i < 2 ? 3 - Math.max( 1, v.trailer.nose ) : 3.95 ) ) );   // room for a trailer, in front of the second row (and its noses) or of the start wall
+			car.free = human;
 			car.placeAt( track.startS + row, GRID[ i ][ 1 ] );
 			const how = manner( track, vehicle, this.level ), { trained } = this.level;
 			if ( how.line ) racingLine( track, how.cut );   // work it out now, not at the first corner

@@ -22,7 +22,7 @@ function depth( points, { root, body, climb }, car, onBody ) {
 		spot.copy( p );
 		if ( onBody ) spot.applyEuler( body.rotation ).add( body.position );
 		spot.applyQuaternion( root.quaternion ).add( root.position );
-		d = Math.max( d, car.track.ground( spot.x, spot.z, car.where.index ).y - spot.y );
+		d = Math.max( d, car.track.ground( spot.x, spot.z, car.where.index, car.roving ).y - spot.y );
 
 	}
 

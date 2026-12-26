@@ -452,6 +452,8 @@ export class Versus {
 			for ( const r of race.racers ) {
 
 				if ( r.car.event === 'respawn' ) this.jump( r );
+				if ( r.car.event === 'astray' ) this.say( r, 'Find a ramp!' );
+				if ( r.car.cut ) this.say( r, 'No shortcuts!' );
 				trails( r.car, r.model, fx, r.springs.trailer );
 				if ( r.human ) r.rumble.feel( r.car, r.model );
 				if ( r.car.splash ) ( r.sound || r.rival )?.splash( Math.min( 1, r.car.splash / 20 ) );

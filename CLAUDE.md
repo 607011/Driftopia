@@ -26,6 +26,7 @@
 | `js/rain.js` | Rain (tracks with `rain: true`; in multiplayer only with `rain: 'on'`; goes with the night): sky, drops, wet road, spray; values in `RAIN`. Its effect on the car is `WET` in `setup.js`, switched on with `car.wet`; medal times are scaled by `wetPar` in `cars.js` |
 | `js/water.js` | Rivers and lakes on screen (tracks with `water`): ground with the beds dug into it, one surface, piers, buoys, rubber ducks |
 | `js/spice.js` | Everything hot and savoury on tracks with `spice: true`: parked lorries (values in `SPICE`, their bed rises for tall vehicles, `ducking` lowers the chase camera, `burrow` keeps it inside the salami), hangar with pizza, the secret tunnel behind its pizza boxes, flags, landscape. Points for drifting under lorries are `limbo` in `style.js` |
+| `js/wild.js` | The open desert beyond the rails (tracks with `returns`): sand, ramps back onto the road, solid outsides; values in `WILD`. Without graphics |
 | `js/airfield.js` | The abandoned airport around the Gymkhana (`airfield` in the track data): tarmac, runway, planes, buildings, fence. Display only; what stops a car is in `PROPS` and `obstacles` in `track.js`, keep the two in step |
 | `js/garage.js` | Turntable on the start screen |
 | `js/sound.js` | All sounds, fully synthetic |
@@ -55,6 +56,8 @@
 `corners: [x, z, radius, height]` are corner points that get rounded with the radius. Circuits close by themselves, `open: true` makes a hill climb. `leg i` is the straight before corner i, `at` (0 to 1) the position on it. This is how `features` (ramp, hill, dip), `widths`, `chicanes`, `splits`, `traps`, `bridge`, `arenas` (donut areas with rocks, inner and outer radius), `start` and `finish` are placed. The terrain hugs the road automatically. With `mountain.follow` the mountain follows a long track, otherwise it is a truncated cone around the centre (x = 0).
 
 For the desert rally (`karamellduenen`): a `hill` with `count` and `spacing` is a row of humps, `heights` sets extra heights in the middle of a straight, `garage` is the car park spiral with run-up (its levels need at least 5.5 m between them), `sand` is the loose surface, `desert` the look. In the spiral a drift is credited every `STYLE.driftSpiral` seconds, otherwise one endless drift would be worth more than the rest of the lap.
+
+Also there: `returns` opens the desert (`wild.js`). Rails are only as high as they look (`WILD.rail`), whoever clears one is `car.astray` and gets back only over one of the ramps listed there. Meanwhile `where.s` stays where the car left the road; coming back more than `WILD.cut` m further on is a shortcut and puts it back (`car.cut`). Only for people (`car.free`): computer drivers, tests and training keep the invisibly high rail, they would lose their way. The spiral itself cannot be left.
 
 For the piste (`puderpiste`): `snow` is the look (`SNOW`, `buildWinter` and nets in `world.js`) and the grip (`SNOW` in `setup.js`), `gates` spreads slalom gates over a section, `lift` is the chairlift. Keep gates off ramps and humps. Only with `snow` does `locate` correct distance and slope for positions far off the centre line; the other tracks do without, otherwise their best times would be void.
 

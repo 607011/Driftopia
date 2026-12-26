@@ -24,6 +24,7 @@
 //          x, z, r = axis and radius of the spiral. Rails reach high up, for long jumps.
 // sand:    loose surface, share of the vehicle's offroad drag (setup.js). The garage is paved.
 // desert:  true = dunes, cacti and chocolate pyramids.
+// returns: open desert (wild.js): rails can be jumped, these ramps lead back: { leg, at, side (1 = right), turn (degrees) }.
 // branches: alternative routes from one place to another ({ from, to }), with their own corners,
 //          width, sand and features, other = name of the main course on the sign, short = the shortcut (leg 0 and the last one are the shared stretches at the forks).
 //          Their s starts at FAR * number, see buildTrack.
@@ -57,6 +58,7 @@
 // chicanes: count blocks alternating from left and right, gap = clear passage.
 // Width that lets one car through at a time: two of the smallest do not fit side by side
 import { seenFrom } from './stunt.js';
+import { Wild, WILD } from './wild.js';
 import { SOCCER } from './soccer.js';
 
 export const SQUEEZE = 2;
@@ -352,6 +354,12 @@ export const TRACKS = {
 		],
 		widths: [ { leg: 10, at: 0.55, width: 17, length: 134, ease: 25 } ],
 		garage: { from: { leg: 2, at: 0 }, to: { leg: 10, at: 0.33 }, x: 100, z: 15, r: 15 },
+		returns: [
+			{ leg: 0, at: 0.3, side: - 1 }, { leg: 0, at: 0.74, side: - 1 }, { leg: 0, at: 0.72, side: 1, turn: 26 },
+			{ leg: 10, at: 0.62, side: - 1 }, { leg: 10, at: 0.82, side: 1 }, { leg: 11, at: 0.75, side: 1 }, { leg: 11, at: 0.75, side: - 1 },
+			{ leg: 12, at: 0.72, side: 1 }, { leg: 12, at: 0.72, side: - 1 }, { leg: 13, at: 0.72, side: 1 }, { leg: 13, at: 0.72, side: - 1 },
+			{ leg: 15, at: 0.68, side: 1 }, { leg: 15, at: 0.68, side: - 1 }, { leg: 16, at: 0.5, side: 1 },
+		],
 	},
 	gruenehoelle: {
 		name: 'Green Hell',
@@ -1581,10 +1589,12 @@ function buildCourse( def ) {
 
 	// Ground for the physics: road or terrain. yaw/slope = direction and
 	// strength of the steepest ascent.
-	function ground( x, z, hint ) {
+	function ground( x, z, hint, roving = 0 ) {   // roving, see Car: 1 = may jump the rail, 2 = out in the open desert
 
+		if ( roving > 1 ) return wild.ground( x, z );
 		const g = locate( x, z, hint );
 		g.roadY = g.y; g.roadYaw = g.yaw;
+		if ( roving && Math.abs( g.side ) > g.half && ! wild.closed( samples[ g.index ] ) ) return Object.assign( g, Math.abs( g.side ) <= g.half + WILD.wide ? { rim: true } : { road: false, y: WILD.floor, slope: 0 } );
 		if ( lakes.length && lakeAt( g.s, g.side ) ) return Object.assign( g, { road: false, lake: true, y: WATER.bottom, slope: 0 } );
 		if ( Math.abs( g.side ) <= g.half + 0.4 ) return g;
 		if ( def.airfield ) {
@@ -1656,8 +1666,9 @@ function buildCourse( def ) {
 
 	}
 
+	const wild = def.returns ? new Wild( { def, samples, length, garage, half, onLeg, at, halfAt, heightAt } ) : null;
 	return {
-		def, open, name: def.name, half, length, samples, sections: [ [ 0, samples.length ] ], branches: [], noses: [], onLeg, slopeAt, baseAt, landscape,
+		wild, def, open, name: def.name, half, length, samples, sections: [ [ 0, samples.length ] ], branches: [], noses: [], onLeg, slopeAt, baseAt, landscape,
 		placeName: () => '', progress: ( s ) => s, ahead: ( s, d ) => s + d, features, at, heightAt, locate, indexAt, ground, terrain, hasWall, halfAt, blocks, gates, limbo, traps, arenas, bridges, garage, looseAt, water, lakes, lakeAt, inWater, shore,
 		startS: onLeg( def.start ), finishS, splits: ( def.splits || [] ).map( onLeg ),
 	};

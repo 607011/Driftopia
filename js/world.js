@@ -2,6 +2,7 @@
 // All textures are painted in code as small pixel images.
 import * as THREE from 'three';
 import { offset, FAR, EDGE, ARCH, SQUEEZE } from './track.js';
+import { WILD } from './wild.js';
 import { buildSpice } from './spice.js';
 import { buildWater } from './water.js';
 
@@ -452,6 +453,25 @@ function buildGarage( track, add ) {
 
 	} );
 	add( new THREE.BoxGeometry( 7, 7, 7 ), mat( { map: sign } ) ).position.set( x, tall + 4.1, z );
+
+	// Low wall between the pillars, seen from the desert: this is where wild.js stops a car
+	if ( ! track.wild ) return;
+	const wall = ( [ ax, az ], [ bx, bz ] ) => {
+
+		if ( S.some( ( q ) => q.y < 4 && Math.hypot( q.x - ( ax + bx ) / 2, q.z - ( az + bz ) / 2 ) < q.h + 1.2 ) ) return;
+		const m = add( new THREE.BoxGeometry( 0.5, 1.7, Math.hypot( bx - ax, bz - az ) + 0.1 ), mat( { color: '#8a4b2a' } ) ), cap = add( new THREE.BoxGeometry( 0.7, 0.2, Math.hypot( bx - ax, bz - az ) + 0.1 ), mat( { color: '#fff3dc' } ) );
+		for ( const [ o, y ] of [ [ m, 0.55 ], [ cap, 1.45 ] ] ) { o.position.set( ( ax + bx ) / 2, y, ( az + bz ) / 2 ); o.rotation.y = Math.atan2( bx - ax, bz - az ); }
+
+	};
+	const W = track.wild.block, round = ( i ) => [ W.x + Math.cos( i / 40 * Math.PI * 2 ) * W.r, W.z + Math.sin( i / 40 * Math.PI * 2 ) * W.r ];
+	for ( let i = 0; i < 40; i ++ ) wall( round( i ), round( i + 1 ) );
+	for ( let s = s1; s > s0; s -= 6 ) {
+
+		const p = track.at( s ), q = track.at( s - 6 );
+		if ( Math.hypot( p.x - W.x, p.z - W.z ) < W.r - 1 ) break;
+		for ( const side of [ - 1, 1 ] ) wall( offset( p, side * ( track.halfAt( s ) + 0.35 ) ), offset( q, side * ( track.halfAt( s - 6 ) + 0.35 ) ) );
+
+	}
 
 }
 
@@ -948,6 +968,7 @@ export function buildWorld( scene, track ) {
 	} );
 	run( arrows, 'y', - RUN.ramp );
 	for ( const k of track.stunt?.kickers || [] ) scene.add( kicker( k, mat( { map: arrows, flatShading: false } ), mat( { color: C.red } ) ) );
+	for ( const k of track.wild?.ramps || [] ) { const m = kicker( k, mat( { map: arrows, flatShading: false } ), mat( { color: C.red } ) ); m.position.y = WILD.floor + 0.02; scene.add( m ); }
 	for ( const f of track.features ) if ( f.type === 'ramp' ) add( ribbon( track, f.s0, f.s1, 0.6, 0.04, 2.6 ), mat( { map: arrows, flatShading: false } ), false );
 
 	if ( snow ) for ( const side of [ - 1, 1 ] ) scene.add( net( track, side, add ) );
@@ -1158,7 +1179,8 @@ export function buildWorld( scene, track ) {
 	} );
 
 	// Landscape
-	const spots = [], top = ( track.def.mountain?.height || 118 ) / 118;   // height zones grow with the mountain
+	const spots = ( track.wild?.ramps || [] ).flatMap( ( k ) => [ - 26, - 13, 4 ].map( ( d ) => [ k.x + Math.sin( k.yaw ) * d, k.z + Math.cos( k.yaw ) * d, 6 ] ) ), top =   // keep the run-ups clear
+		 ( track.def.mountain?.height || 118 ) / 118;   // height zones grow with the mountain
 	const roomy = track.def.forest ? 0.6 : hill ? 3 : 0;
 	if ( track.def.pretzel ) { const [ x, z ] = track.def.pretzel; scene.add( buildPretzel( add, rnd, x, z ) ); spots.push( [ x, z, 14 ] ); }
 	if ( track.def.castle ) spots.push( [ ...track.def.castle, 34 ] );
