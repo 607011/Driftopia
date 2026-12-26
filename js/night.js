@@ -66,7 +66,7 @@ export class Night {
 			m.needsUpdate = true;
 
 		} );
-		this.nitro = new THREE.Color( '#ff6fe0' ); this.stop = new THREE.Color( '#ff1a2e' );
+		this.nitro = new THREE.Color( '#ff6fe0' ); this.bolt = new THREE.Color( '#7ab4ff' ); this.stop = new THREE.Color( '#ff1a2e' );
 		this.rigs = cars.map( ( { model, vehicle } ) => {
 
 			model.root.traverse( ( { material: m } ) => { if ( m?.emissive && m.color.getHexString() === 'fffbd0' ) m.emissive.copy( m.color ); } );
@@ -117,7 +117,7 @@ export class Night {
 		let tow = model.trailer;
 		while ( tow?.next ) tow = tow.next;
 		rear.position.set( 0, 1.3, tow ? - 4.6 : - 2.4 ).applyMatrix4( tow ? tow.group.matrixWorld : m );
-		rear.color.copy( flare > 0.05 ? this.nitro : this.stop );
+		rear.color.copy( flare > 0.05 ? model.electric ? this.bolt : this.nitro : this.stop );
 		rear.intensity = flare > 0.05 ? flare * ( 20 + Math.random() * 8 ) : car.braking ? 7 : 0;
 
 	}

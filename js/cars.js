@@ -5,6 +5,7 @@
 // trailer: dimensions of a trailer, see trailer.js. Its model is made with tow.
 import * as THREE from 'three';
 import { C } from './world.js';
+import { Lightning } from './lightning.js';
 
 export const VEHICLES = {
 	buggy: {
@@ -174,7 +175,7 @@ export const VEHICLES = {
 		hull: { reach: 0.8, radius: 0.65, mass: 1.9 },
 		stats: [ 0.86, 0.95, 0.55, 0.45 ],
 		set: { topSpeed: 252, accel: 2.4, torque: 30, grip: 5, steer: 2.6, steerResponse: 5, brakeForce: 7.5, downforce: 4, nitroTime: 2, nitroPush: 9, nitroRefill: 14, springRate: 2.6, springDamping: 0.4 },
-		sound: { type: 'electric', level: 0.55, tune: 0.62, calm: true },
+		sound: { type: 'electric', level: 0.55, tune: 0.62, calm: true, arcs: true },
 	},
 	elfer: {
 		name: 'Sour Lime GT', text: 'A flat six behind the rear axle, a wing like a park bench, and so sour it makes your eyes water. Sticks like chewing gum, howls to nine thousand revs and keeps on pulling when others have run out of puff.', par: 0.89, wetPar: 1.05,
@@ -289,6 +290,10 @@ function kit() {
 
 	};
 
+	// Lightning all over the bodywork instead of flames. ribs: from shell
+	let bolts = null; const electrify = ( ribs ) => { bolts = new Lightning( ribs, body ); };
+	const zap = ( power, dt ) => bolts?.update( power, dt );
+
 	// Fan of a jet engine, looking forwards. view.js turns it with the engine speed
 	const fans = [], fan = ( r, x, y, z, blade, hub ) => {
 
@@ -361,7 +366,7 @@ function kit() {
 	// A flat piece with this outline, seen from the front: [ x, y ]
 	const plate = ( points, z, color, depth = 0.012 ) => add( new THREE.ExtrudeGeometry( new THREE.Shape( points.map( ( [ x, y ] ) => new THREE.Vector2( x, y ) ) ), { depth, bevelEnabled: false } ), color, 0, 0, z );
 
-	return { gloss, shell, strip, plate, root, body, wheels, slab, flames, fans, fan, load, loose, whip, aerial, box, ball, add, axle, jets, lamp, brake, beacon, siren, tow, trailers };
+	return { gloss, shell, strip, plate, root, body, wheels, slab, flames, fans, fan, load, loose, whip, aerial, box, ball, add, axle, jets, lamp, brake, beacon, siren, tow, trailers, electrify, zap, get bolts() { return bolts; } };
 
 }
 
@@ -1557,7 +1562,7 @@ const BODIES = {
 		jets( - 0.28, 0.23, - 1.12, 0.8, '#8fa6d8', '#f1f5ff' );   // blue haze, of course
 
 	},
-	stromer( { box, add, ball, axle, jets, lamp, wheels, gloss, shell, strip, plate } ) {
+	stromer( { box, add, ball, axle, electrify, lamp, wheels, gloss, shell, strip, plate } ) {
 
 		const b = '#f7f9fd', d = '#101218', glass = '#2c3a4d', dark = '#161c27', light = '#eaf6ff', red = '#d3142c', grey = '#4a4e58';
 		// A long, low fastback. Sections as in familie
@@ -1636,7 +1641,7 @@ const BODIES = {
 			for ( let i = 0; i < 7; i ++ ) { const a = i / 7 * Math.PI * 2, m = box( 0.22, 0.17, 0.04, 0, Math.cos( a ) * 0.115, Math.sin( a ) * 0.115, '#6a707c', tyre ); m.rotation.x = a + 0.38; }
 
 		}
-		jets( 0.3, 0.29, - 1.5, 0.8, '#8fe3ff', '#ffffff' );
+		electrify( ribs );   // no exhaust, no flames
 
 	},
 	nachtschicht( { box, axle, jets, lamp, slab, wheels, add } ) {
@@ -1727,7 +1732,7 @@ export function buildCar( id ) {
 	const soles = Object.values( low ).flatMap( ( q ) => [ - 1, 1 ].map( ( s ) => new THREE.Vector3( q.x * s, q.y, q.z ) ) );
 	const { nose, tail } = VEHICLES[ id ].trailer || { nose: 0, tail: 0 };   // middle: how far forward to centre the whole length
 	return { trailer: k.trailers[ 0 ], middle: ( tail - nose ) / 2, span: tail + nose, climb: 0.4 * Math.max( 1, nose / 1.3 ),   // climb: how far view.js may lift it out of the road, more for a long nose
-		 root: k.root, body: k.body, feet, soles, wheels: k.wheels, flames: k.flames, fans: k.fans, load: k.load, whip: k.whip, brake: k.brake, siren: k.siren, id, tx: rear.x < 0 ? - rear.x : rear.x, tz: - rear.z };
+		 root: k.root, body: k.body, feet, soles, wheels: k.wheels, flames: k.flames, fans: k.fans, load: k.load, whip: k.whip, brake: k.brake, siren: k.siren, zap: k.zap, electric: !! k.bolts, id, tx: rear.x < 0 ? - rear.x : rear.x, tz: - rear.z };
 
 }
 

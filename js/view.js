@@ -92,6 +92,7 @@ export function pose( car, model, springs, dt, t, snap ) {
 	const burn = Math.max( flare, car.spool * 0.45 || 0 );   // a jet engine always has a little flame
 	for ( const f of model.fans ) f.rotation.z += ( 3 + ( car.spool || 0 ) * 40 ) * dt;
 	for ( const f of model.flames ) { f.visible = burn > 0.05; f.scale.set( 0.8 + burn * 0.4, 0.8 + burn * 0.4, burn * ( 0.75 + Math.random() * 0.6 ) + 0.01 ); }
+	model.zap( flare, dt );
 	model.brake( !! car.braking ); model.siren( car.boost, performance.now() / 1000 );
 	return { x, y, z, yaw, tail: springs.trailer?.spec.tail || 0 };
 
@@ -150,7 +151,7 @@ export function trails( car, model, fx, trailer ) {
 		}
 
 		if ( car.track.def.snow && car.grounded && Math.random() < car.speed * 0.012 ) fx.puff( x, g.y, z, 0.5 );   // powder
-		if ( car.boost && Math.random() < 0.5 ) fx.puff( x - sin * 1.2, car.y - 0.35, z - cos * 1.2, 0.5 );
+		if ( car.boost && ! model.electric && Math.random() < 0.5 ) fx.puff( x - sin * 1.2, car.y - 0.35, z - cos * 1.2, 0.5 );
 		if ( car.landed ) for ( let i = 0; i < 10; i ++ ) fx.puff( x, g.y, z, 1 );
 
 	}

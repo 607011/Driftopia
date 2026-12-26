@@ -376,6 +376,14 @@ export class Sound {
 		if ( ! on && this.jetOn ) this.burst( this.master, 0.28, 0.4, 7000 );
 		this.jetOn = on;
 		this.jetHeat = on ? Math.min( 1, ( this.jetHeat || 0 ) + dt * 1.2 ) : 0;
+		if ( this.spec.arcs ) {   // lightning: crackles instead of roaring
+
+			this.set( this.jetGain.gain, on ? SOUND.nitro * ( Math.random() < dt * 22 ? 1.5 : 0.12 ) : 0, 0.008 );
+			this.set( this.jetTone.frequency, 1800 + Math.random() * 3200, 0.01 );
+			return;
+
+		}
+
 		this.set( this.jetGain.gain, on ? SOUND.nitro : 0, on ? 0.04 : 0.1 );
 		this.set( this.jetTone.frequency, 450 + ( this.jetHeat || 0 ) * 900, 0.08 );
 

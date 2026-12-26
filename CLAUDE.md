@@ -29,6 +29,7 @@
 | `js/wild.js` | The open desert beyond the rails (tracks with `returns`): sand, ramps back onto the road, solid outsides; values in `WILD`. Without graphics |
 | `js/airfield.js` | The abandoned airport around the Gymkhana (`airfield` in the track data): tarmac, runway, planes, buildings, fence. Display only; what stops a car is in `PROPS` and `obstacles` in `track.js`, keep the two in step |
 | `js/settings.js` | Settings dialog on the start screen (`Settings`): switches and sliders for mouse, keyboard and gamepad; the rows are listed in `main.js` (`settings`): night (`night`), fight mode (`fight`), picture rows (`rows`, `PIXEL_ROWS`), volume (`volume` in percent, squared onto `SOUND.volume`) |
+| `js/lightning.js` | Lightning over the bodywork instead of nitro flames (`stromer`, via `electrify` in `cars.js`), follows the cross-sections of `shell`; values in `BOLTS`. `arcs` in the sound makes the nitro crackle |
 | `js/garage.js` | Turntable on the start screen |
 | `js/sound.js` | All sounds, fully synthetic |
 | `js/view.js` | The car on screen: pose, marks, chase camera; for single player and multiplayer |
