@@ -55,7 +55,7 @@ cd Driftopia
 npm start        # http://localhost:8000
 ```
 
-No build step is needed to run or change the game. `npm install && npm test` sends a test driver over every track with every vehicle.
+No build step is needed to run or change the game. `npm install && npm test` sends a test driver over every track with every vehicle. `npm install` also switches on a git hook that does the same before every push to `main`.
 
 For the web, `npm run build` packs all the JavaScript into one minified file and puts the finished game into `dist/`. GitHub does this by itself on every push to `main`.
 

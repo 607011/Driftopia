@@ -1,7 +1,7 @@
 // The hot and savoury world of the Gymkhana: parked lorries to drift under, a hangar with a giant
 // pizza, chillies, T-bone flags and the secret salami. Display only; the rules are in style.js.
 import * as THREE from 'three';
-import { offset } from './track.js';
+import { FAR, offset } from './track.js';
 
 export const SPICE = {
 	deck: 1.95,      // m, height of a parked lorry's bed above the road. Fits everything without a load
@@ -9,6 +9,8 @@ export const SPICE = {
 	near: 45,        // m from which it rises for them
 	tall: { ape: 1.6, duese: 1.7, eiswagen: 2.95, zitrusbus: 2.6, sattelzug: 2.45, gliederzug: 2.45 },   // vehicles that need it, m
 	eye: 1.35,       // m, height of the camera while it follows underneath
+	tube: 6.1, squash: 0.92, axis: 1.3,   // the hollow salami: inner radius in m, height to width, height of its middle above the road
+	lens: 4.5,       // m around the middle within which the camera stays in there
 };
 
 const mat = ( o ) => new THREE.MeshLambertMaterial( { flatShading: true, ...o } );
@@ -31,6 +33,24 @@ const steakShape = () => {
 	return s;
 
 };
+
+// Where the hollow salami begins and ends
+export const salami = ( B ) => [ B.base + B.mouth[ 0 ] + 34, B.base + B.len - B.mouth[ 1 ] - 34 ];
+
+// Keeps the chase camera inside the hollow salami, however long the vehicle and tight the bend. The mouths
+// draw it in gently. back: how far behind the car it is
+export function burrow( track, car, pos, back ) {
+
+	const B = track.branches[ Math.round( car.where.s / FAR ) - 1 ];
+	if ( ! B?.def.secret ) return;
+	const guess = Math.min( B.base + B.len, Math.max( B.base, car.where.s - back ) ), g = track.locate( pos.x, pos.z, track.indexAt( guess ) ), [ from, to ] = salami( B );
+	const k = Math.min( 1, Math.max( 0, Math.min( g.s - from, to - g.s ) / 10 + 1 ) );
+	if ( ! k ) return;
+	const up = pos.y - g.y - SPICE.axis, r = Math.hypot( g.side, up / SPICE.squash ), fit = 1 + ( Math.min( 1, SPICE.lens / r ) - 1 ) * k * k * ( 3 - 2 * k );
+	const shift = g.side * ( fit - 1 );
+	pos.x -= Math.cos( g.yaw ) * shift; pos.z += Math.sin( g.yaw ) * shift; pos.y += up * ( fit - 1 );
+
+}
 
 // Is the camera about to follow the car under a lorry? 0 to 1, for Chase in view.js
 export function ducking( track, car, back ) {
@@ -173,13 +193,13 @@ export function buildSpice( track, scene, add, scatter, rnd, pixels, lettering )
 	// ---------- The secret: a wall of pizza boxes, behind it a hollow salami ----------
 	for ( const B of track.branches ) if ( B.def.secret ) {
 
-		const from = B.base + B.mouth[ 0 ] + 34, to = B.base + B.len - B.mouth[ 1 ] - 34, N = 14, S = track.samples.filter( ( q ) => q.s >= from && q.s <= to );
+		const [ from, to ] = salami( B ), N = 14, S = track.samples.filter( ( q ) => q.s >= from && q.s <= to );
 		const skin = pixels( 32, 32, ( px ) => { px( '#7c2a20', 0, 0, 32, 32 ); for ( let i = 0; i < 60; i ++ ) px( [ '#a88c84', '#5f1d16', '#c9b4aa' ][ i % 3 ], rnd() * 30 | 0, rnd() * 30 | 0, 3, 2 ); } );
 		const inside = pixels( 32, 32, ( px ) => { px( MEAT, 0, 0, 32, 32 ); for ( let i = 0; i < 46; i ++ ) px( i % 3 ? '#f0c9b4' : '#8a2c20', rnd() * 29 | 0, rnd() * 29 | 0, 2 + i % 3, 2 ); } );
 		const tube = ( r, tex, side, glow ) => {
 
 			const pos = [], uv = [], idx = [];
-			S.forEach( ( q, i ) => { for ( let k = 0; k <= N; k ++ ) { const a = k / N * Math.PI * 2, [ x, z ] = offset( q, Math.cos( a ) * r ); pos.push( x, q.y + 1.3 + Math.sin( a ) * r * 0.92, z ); uv.push( k / N * 6, q.s / 6 ); if ( i && k ) { const j = i * ( N + 1 ) + k; idx.push( j - 1, j, j - N - 2, j, j - N - 1, j - N - 2 ); } } } );
+			S.forEach( ( q, i ) => { for ( let k = 0; k <= N; k ++ ) { const a = k / N * Math.PI * 2, [ x, z ] = offset( q, Math.cos( a ) * r ); pos.push( x, q.y + SPICE.axis + Math.sin( a ) * r * SPICE.squash, z ); uv.push( k / N * 6, q.s / 6 ); if ( i && k ) { const j = i * ( N + 1 ) + k; idx.push( j - 1, j, j - N - 2, j, j - N - 1, j - N - 2 ); } } } );
 			const g = new THREE.BufferGeometry();
 			g.setAttribute( 'position', new THREE.Float32BufferAttribute( pos, 3 ) ); g.setAttribute( 'uv', new THREE.Float32BufferAttribute( uv, 2 ) ); g.setIndex( idx ); g.computeVertexNormals();
 			const m = new THREE.Mesh( g, mat( { map: tex, side, ...( glow ? { emissive: '#ff7a3a', emissiveMap: tex, emissiveIntensity: 0.75 } : {} ) } ) );
@@ -187,8 +207,8 @@ export function buildSpice( track, scene, add, scatter, rnd, pixels, lettering )
 
 		};
 
-		tube( 6.4, skin, THREE.DoubleSide ); tube( 6.1, inside, THREE.DoubleSide, true );
-		for ( const q of [ S[ 0 ], S.at( - 1 ) ] ) place( new THREE.Group().add( new THREE.Mesh( new THREE.TorusGeometry( 6.3, 0.45, 7, 24 ).scale( 1, 0.92, 1 ).translate( 0, 1.3, 0 ), mat( { color: '#f0c9b4' } ) ) ), q );
+		tube( 6.4, skin, THREE.DoubleSide ); tube( SPICE.tube, inside, THREE.DoubleSide, true );
+		for ( const q of [ S[ 0 ], S.at( - 1 ) ] ) place( new THREE.Group().add( new THREE.Mesh( new THREE.TorusGeometry( 6.3, 0.45, 7, 24 ).scale( 1, SPICE.squash, 1 ).translate( 0, SPICE.axis, 0 ), mat( { color: '#f0c9b4' } ) ) ), q );
 		// String of lights inside
 		for ( let s = from + 6; s < to - 4; s += 12 ) { const q = track.at( s ), m = put( new THREE.IcosahedronGeometry( 0.4, 1 ), new THREE.MeshBasicMaterial( { color: [ '#ffe27a', '#ff8a5a', '#a8f07a' ][ ( s / 12 | 0 ) % 3 ] } ), q.x, q.y + 6.3, q.z, scene ); m.castShadow = false; }
 

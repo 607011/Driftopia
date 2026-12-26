@@ -3,10 +3,10 @@
 // Only certain tracks: npm test -- eisgipfel pikespeak
 import { TRACKS, buildTrack, FAR } from '../js/track.js';
 import { Car, STEP } from '../js/car.js';
-import { Vector3 } from 'three';
+import { PerspectiveCamera, Vector3 } from 'three';
 import { TUNING, WOBBLE, setupValues, Suspension } from '../js/setup.js';
 import { VEHICLES, buildCar } from '../js/cars.js';
-import { pose, wobble } from '../js/view.js';
+import { Chase, pose, wobble } from '../js/view.js';
 import { Style, STYLE } from '../js/style.js';
 import { GateView } from '../js/gates.js';
 import { craves, drive, lane } from '../js/driver.js';
@@ -15,6 +15,7 @@ import { Badges, BADGES } from '../js/badges.js';
 import { Race, LEVELS, manner } from '../js/race.js';
 import { FIGHT } from '../js/fight.js';
 import { Loot, LOOT, usePower } from '../js/loot.js';
+import { SPICE, salami } from '../js/spice.js';
 import { hear } from '../js/sound.js';
 
 const wrap = ( a ) => Math.atan2( Math.sin( a ), Math.cos( a ) );
@@ -761,6 +762,30 @@ new Rumble().send( null ); new Rumble().send( {} );   // no gamepad, no motor
 	car.empty(); check( ! car.stack.length, 'Stack: kept for the next timed lap' );
 	const noTank = new Car( track, setupValues( VEHICLES.grandprix.set, 'original' ) );
 	take( noTank, 'nitro' ); check( noTank.stack.join() === 'rocket', 'Stack: no rocket for a car without a tank' );
+
+}
+
+// In the hollow salami the camera stays inside and keeps the car in view, also behind long and tall vehicles
+if ( tracks.some( ( [ id ] ) => id === 'gymkhana' ) ) for ( const vid of [ 'buggy', 'zitrusbus', 'sattelzug', 'gliederzug' ] ) for ( const wild of [ false, true ] ) {
+
+	const track = buildTrack( TRACKS.gymkhana ), B = track.branches.find( ( b ) => b.def.secret ), [ from, to ] = salami( B ), car = Object.assign( new Car( track, setupValues( VEHICLES[ vid ].set, 'original' ) ), { route: [ true ] } );
+	const model = buildCar( vid ), springs = new Suspension( VEHICLES[ vid ].trailer ), camera = new PerspectiveCamera( 60, 1.5, 0.1, 900 ), chase = new Chase( camera ), calm = { spin: 0, orbit: 0 }, v = new Vector3(), was = new Vector3();
+	let out = 0, lost = 0, jump = 0, seen = 0;
+	car.placeAt( from - 25 );
+	for ( let t = 0; t < 30 && car.where.s < to + 15 && car.where.s > FAR; t += STEP ) {
+
+		const input = drive( car, { courage: 10, nitro: true } );
+		if ( wild ) input.x = clamp( input.x + Math.sin( t * 3 ) * 0.7 );
+		car.step( input ); springs.step( car, STEP );
+		chase.follow( car, pose( car, model, springs, STEP, 1, false ), calm, model.flare, STEP );
+		camera.updateMatrixWorld();
+		const g = track.locate( camera.position.x, camera.position.z, track.indexAt( Math.max( B.base, car.where.s - 9 ) ) );
+		if ( g.s > from && g.s < to ) { seen ++; out = Math.max( out, Math.hypot( g.side, ( camera.position.y - g.y - SPICE.axis ) / SPICE.squash ) ); }
+		v.set( car.x, car.y + 0.5, car.z ).project( camera ); lost = Math.max( lost, Math.abs( v.x ), Math.abs( v.y ) );
+		if ( t > 0.5 ) jump = Math.max( jump, camera.position.distanceTo( was ) ); was.copy( camera.position );
+
+	}
+	check( seen > 100 && out < SPICE.tube - 1 && lost < 0.8 && jump < 1.5, `Camera in the salami, ${ vid }${ wild ? ' swerving' : '' }: ${ out.toFixed( 1 ) } m from the middle, car at ${ lost.toFixed( 2 ) } of the screen, jumps ${ jump.toFixed( 2 ) } m, ${ seen } steps` );
 
 }
 

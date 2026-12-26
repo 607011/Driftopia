@@ -1,0 +1,38 @@
+#!/bin/sh
+# Test drive before anything goes live: runs only for pushes to main, on a clean copy of the
+# commit, so that forgotten files are noticed as well. Switched on by npm install.
+# In an emergency: git push --no-verify
+
+root=$(git rev-parse --show-toplevel) || exit 1
+none=0000000000000000000000000000000000000000
+
+while read -r _ sha ref old; do
+
+	[ "$ref" = refs/heads/main ] || continue
+	[ "$sha" = "$none" ] && continue
+
+	# Nothing but documentation?
+	if [ "$old" != "$none" ] && changed=$(git diff --name-only "$old" "$sha" 2>/dev/null) && ! printf '%s\n' "$changed" | grep -qv '^$\|\.md$'; then
+		echo 'pre-push: only documentation, no test drive needed'
+		continue
+	fi
+
+	command -v node >/dev/null || { echo 'pre-push: node not found' >&2; exit 1; }
+	[ -d "$root/node_modules" ] || { echo 'pre-push: run npm install first' >&2; exit 1; }
+
+	copy=$(mktemp -d) || exit 1
+	trap 'rm -rf "$copy"' EXIT
+	trap 'exit 1' INT TERM HUP
+	git archive "$sha" | tar -x -C "$copy" || exit 1
+	ln -s "$root/node_modules" "$copy/node_modules"
+
+	echo 'pre-push: build and test drive, takes a few minutes'
+	if ! ( cd "$copy" && node tools/build.mjs && node tools/test.mjs ) </dev/null; then
+		echo 'pre-push: failed, nothing was pushed' >&2
+		exit 1
+	fi
+	rm -rf "$copy"
+
+done
+
+exit 0

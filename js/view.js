@@ -2,7 +2,7 @@
 // chase camera. For single player and multiplayer.
 import * as THREE from 'three';
 import { STEP } from './car.js';
-import { SPICE, ducking } from './spice.js';
+import { SPICE, burrow, ducking } from './spice.js';
 
 const up = new THREE.Vector3(), fwd = new THREE.Vector3(), right = new THREE.Vector3(), m4 = new THREE.Matrix4(), quat = new THREE.Quaternion();
 const wrap = ( a ) => Math.atan2( Math.sin( a ), Math.cos( a ) );
@@ -120,6 +120,7 @@ export class Chase {
 			let cy = Math.max( this.y + 3.9 + tail * 0.55 + this.calm * 4 - this.tilt * dist * 0.8, car.track.terrain( cx, cz )[ 0 ] + 1.6 );
 			cy += ( w.y + SPICE.eye - cy ) * ducking( car.track, car, dist );   // heads down, a lorry
 			camera.position.set( cx, cy, cz );
+			burrow( car.track, car, camera.position, dist );   // not out of the salami
 			camera.lookAt( x + Math.sin( this.yaw ) * 4.5, this.y + 0.7 + this.tilt * 4.5, z + Math.cos( this.yaw ) * 4.5 );
 
 		}

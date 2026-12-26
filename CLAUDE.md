@@ -1,12 +1,12 @@
 # Driftopia
 
-3D arcade racer for the browser: Three.js for graphics, crashcat for physics, plain JavaScript for everything else. Development needs no build step. Once the test drive has passed, every push to `main` builds the game with `npm run build` and deploys `dist/` to GitHub Pages (`.github/workflows/pages.yml`).
+3D arcade racer for the browser: Three.js for graphics, crashcat for physics, plain JavaScript for everything else. Development needs no build step. Before a push to `main`, a hook (`tools/hooks/pre-push`, switched on by `npm install`) builds and test-drives a clean copy of the commit on all tracks, about three minutes; it skips pushes that only change `*.md`. GitHub then drives only Donut School as a safety net, builds the game with `npm run build` and deploys `dist/` to GitHub Pages (`.github/workflows/pages.yml`).
 
 ## Commands
 
 - `npm start`: local server at http://localhost:8000 (modules do not load via `file://`)
 - `npm run build`: bundles and minifies all JavaScript with esbuild into `dist/` (`tools/build.mjs`, not committed). It takes the libraries from the import map in `index.html`. New files that are not JavaScript have to be copied there.
-- `npm install && npm test`: a test driver drives every vehicle on every track, without a browser. Run after every change to tracks, physics or driving values. Individual tracks only: `npm test -- pikespeak eisgipfel`.
+- `npm install && npm test`: a test driver drives every vehicle on every track, without a browser, one process per track (`tools/test.mjs` runs `tests/testfahrt.mjs`). Run after every change to tracks, physics or driving values. Individual tracks only: `npm test -- pikespeak eisgipfel`.
 - `node tools/train.mjs [track ...] [--cars=a,b]`: finds line and temper for the two top levels of the computer drivers (Pepper X, Capsaicin) per track and vehicle and writes `js/trained.js`, about two minutes. Run again after changes to tracks, physics or driving values, otherwise it may fall off; the test drive checks that.
 - `node tools/osm2track.mjs [scale] [height in m] [curves]`: fetches the Nordschleife from OpenStreetMap with heights and turns it into the corner list of `gruenehoelle` (`6 75 2.4`; T13 smoothed by hand, heights levelled at the forks, otherwise there is a step between the two roads).
 - `node tools/gpx2track.mjs file.gpx [scale] [height in m] [curves]`: turns a GPX track into a corner list for `js/track.js` (Pikes Peak: `5 300 1.6`, with start and finish then extended by hand).
@@ -24,7 +24,7 @@
 | `js/world.js` | Visible world: track, terrain, landscape, speed cameras, particles |
 | `js/night.js` | Night drive (prototype, single player, tracks with `night: true`): moonlight, headlights, glowing parts; values in `NIGHT`, also via `game.NIGHT` in the console |
 | `js/rain.js` | Rain (prototype, single player, tracks with `rain: true`, goes with the night): sky, drops, wet road, spray; values in `RAIN`. Its effect on the car is `WET` in `setup.js`, switched on with `car.wet`; medal times are scaled by `wetPar` in `cars.js` |
-| `js/spice.js` | Everything hot and savoury on tracks with `spice: true`: parked lorries (values in `SPICE`, their bed rises for tall vehicles, `ducking` lowers the chase camera), hangar with pizza, the secret tunnel behind its pizza boxes, flags, landscape. Points for drifting under lorries are `limbo` in `style.js` |
+| `js/spice.js` | Everything hot and savoury on tracks with `spice: true`: parked lorries (values in `SPICE`, their bed rises for tall vehicles, `ducking` lowers the chase camera, `burrow` keeps it inside the salami), hangar with pizza, the secret tunnel behind its pizza boxes, flags, landscape. Points for drifting under lorries are `limbo` in `style.js` |
 | `js/garage.js` | Turntable on the start screen |
 | `js/sound.js` | All sounds, fully synthetic |
 | `js/view.js` | The car on screen: pose, marks, chase camera; for single player and multiplayer |
