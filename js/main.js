@@ -30,6 +30,8 @@ import { LIGHTS } from './lights.js';
 import { FOOT } from './footbridges.js';
 import { LAMPS, lampPoints } from './lamps.js';
 import { List, MODES, modeOf } from './lists.js';
+import { Scores, nth } from './scores.js';
+import { ScoreBoard } from './scoreview.js';
 import { School, SCHOOL, LINES } from './school.js';
 import { SchoolView, controls as keysNow, showLicense, licenseOpen } from './schoolview.js';
 
@@ -41,6 +43,7 @@ const $ = ( id ) => document.getElementById( id );
 const store = {
 	get( k ) { try { return localStorage.getItem( 'zuckerpiste.' + k ); } catch { return null; } },
 	set( k, v ) { try { localStorage.setItem( 'zuckerpiste.' + k, v ); return true; } catch { return false; /* playable without storage */ } },
+	keys() { try { return Object.keys( localStorage ).filter( ( k ) => k.startsWith( 'zuckerpiste.' ) ).map( ( k ) => k.slice( 12 ) ); } catch { return []; } },
 };
 
 const renderer = new THREE.WebGLRenderer( { antialias: false, canvas: $( 'view' ) } );
@@ -73,6 +76,7 @@ resize();
 const album = new Album( store );
 const badges = new Badges( store, ( b ) => badgeCase.announce( b ) ), badgeCase = new BadgeCase( badges, Object.fromEntries( Object.entries( VEHICLES ).map( ( [ id, v ] ) => [ id, v.name ] ) ) );
 const lap = {};
+let ranked = [], boardIn = 0;   // places of the latest run in the highscores, s until they are shown
 let school = null, blackboard = null, parked = null;   // the tutorial: rules, signs, the vehicle that waits meanwhile
 let shift = null;   // the clock of the Gymkhana, see stunt.js
 let hunt = null, patrol = [], longest = 0, wailers = null, hush = null;   // the police in the city: rules, models, record, sounds, output of the sounds
@@ -84,7 +88,7 @@ const diff = ( d ) => `${ d < 0 ? '–' : '+' }${ Math.abs( d ).toFixed( 2 ) }`;
 let toastTimer = 0;
 function toast( text, time = 1.6 ) { $( 'toast' ).textContent = text; $( 'toast' ).classList.add( 'on' ); toastTimer = time; }
 
-function resetTimer() { Object.assign( lap, { progress: - 6, n: 0, t: 0, last: null, splits: [], done: false, mixed: false } ); tape = []; shift = track.stunt ? new Shift( track ) : null; hunt?.reset(); track.city?.lights?.reset(); relight( track.city?.lamps?.reset() ); track.city?.trams?.reset(); track.city?.footbridges?.reset(); style.reset(); badges.reset(); school?.reset(); hidePhoto(); feedTimer = 0.01; }
+function resetTimer() { ranked = []; boardIn = 0; Object.assign( lap, { run: Date.now(), progress: - 6, n: 0, t: 0, last: null, splits: [], done: false, mixed: false } ); tape = []; shift = track.stunt ? new Shift( track ) : null; hunt?.reset(); track.city?.lights?.reset(); relight( track.city?.lamps?.reset() ); track.city?.trams?.reset(); track.city?.footbridges?.reset(); style.reset(); badges.reset(); school?.reset(); hidePhoto(); feedTimer = 0.01; }
 
 function restart() {
 
@@ -111,7 +115,7 @@ function finish() {
 
 	badges.lap( car );
 	saveGhost();
-	const points = savePoints();
+	const points = savePoints(), places = rank( { time: lap.t } );
 	const record = lap.t < best, medal = setup === 'original' && medalFor( lap.t );
 	if ( record ) {
 
@@ -122,7 +126,42 @@ function finish() {
 	}
 
 	const head = track.open ? `${ track.def.snow ? 'Finish!' : 'Summit!' } ${ fmt( lap.t ) }` : record ? '' : fmt( lap.t );
-	toast( [ head, medal && ( record || track.open ) && `${ medal } medal!`, record && 'New best time!', track.gates.length && ( style.gateHits === track.gates.length ? 'All gates!' : `${ style.gateHits } of ${ track.gates.length } gates` ), points, track.open && `Again: Enter or ${ padButton( 9 ) }` ].filter( Boolean ).join( '\n' ), track.open ? 1e9 : 1.6 );
+	toast( [ head, medal && ( record || track.open ) && `${ medal } medal!`, record && 'New best time!', track.gates.length && ( style.gateHits === track.gates.length ? 'All gates!' : `${ style.gateHits } of ${ track.gates.length } gates` ), points, places, track.open && `Again: Enter or ${ padButton( 9 ) }` ].filter( Boolean ).join( '\n' ), track.open ? 1e9 : 1.6 );
+
+}
+
+// ---------- Highscores ----------
+const scores = new Scores( store, Object.keys( VEHICLES ), ( id ) => TRACKS[ id ] && modeOf( TRACKS[ id ] ), ( id ) => TRACKS[ id ].rev || 1 );
+const board = new ScoreBoard( scores, {
+	show: ( kind, v ) => kind.id === 'points' ? `${ thousands( v ) }${ kind === scores.kinds( board.track.id )[ 0 ] ? '' : ' points' }` : fmt( v ),
+	names: Object.fromEntries( Object.entries( VEHICLES ).map( ( [ id, v ] ) => [ id, v.name ] ) ),
+	setups: { ...Object.fromEntries( Object.entries( PRESETS ).map( ( [ id, p ] ) => [ id, p.name ] ) ), eigen: 'custom' },
+	on: { again() { closeBoard(); restart(); }, close: () => closeBoard() },
+} );
+
+// Enters the run that has just ended. Returns the line for the finish message
+function rank( values ) {
+
+	const flags = { night: isNight( trackId ) || undefined, rain: isWet( trackId ) || undefined, coast: coasting || undefined };
+	ranked = scores.add( trackId, { ...values, points: style.points }, { car: vehicleId, setup, ...flags, at: Date.now(), run: lap.run } );
+	if ( lap.done && ranked.some( ( p ) => p.all ) ) boardIn = 2.8;   // time to read the message first
+	return ranked.map( ( p ) => `${ p.kind.name }: ${ nth( p.all || p.own ) }${ p.all ? '' : ` with the ${ VEHICLES[ vehicleId ].name }` }` ).join( ', ' ) + ( ranked.some( ( p ) => p.all === 1 ) ? '!' : '' );
+
+}
+
+function openBoard( id = trackId, now = false ) {
+
+	boardIn = 0;
+	input.enter();
+	board.start( { track: { id, name: TRACKS[ id ].name }, car: vehicleId, run: now ? lap.run : null, places: now ? ranked : [], again: now && lap.done && ! pausing() } );
+
+}
+
+function closeBoard() {
+
+	board.hide();
+	if ( pausing() ) pauseList.show( 'scores' );
+	else if ( ! menu.open ) { input.menu = false; input.sticky = true; document.activeElement?.blur(); }
 
 }
 
@@ -165,10 +204,10 @@ function hunted( kind, d ) {
 	else if ( kind === 'busted' ) {
 
 		lap.done = true; lap.mixed = hunt.mixed;
-		const points = savePoints();
+		const points = savePoints(), places = hunt.mixed ? '' : rank( { escape: d } );
 		const record = ! hunt.mixed && d > longest;
 		if ( record ) { longest = d; store.set( recordKey( 'escape' ), d ); sound?.fanfare( 5 ); } else sound?.fanfare( 1 );
-		toast( [ hunt.drowned ? 'Splash! Fished out and busted!' : hunt.crashed ? 'Crash! Rammed and busted!' : 'Busted!', `On the run for ${ fmt( d ) }`, points, hunt.mixed ? 'Not counted: setup changed' : record && 'Longest escape yet!', `Again: Enter or ${ padButton( 9 ) }` ].filter( Boolean ).join( '\n' ), 1e9 );
+		toast( [ hunt.drowned ? 'Splash! Fished out and busted!' : hunt.crashed ? 'Crash! Rammed and busted!' : 'Busted!', `On the run for ${ fmt( d ) }`, points, places, hunt.mixed ? 'Not counted: setup changed' : record && 'Longest escape yet!', `Again: Enter or ${ padButton( 9 ) }` ].filter( Boolean ).join( '\n' ), 1e9 );
 
 	}
 
@@ -229,9 +268,9 @@ function stunts() {
 		const home = now === 'home', again = `Again: Enter or ${ padButton( 9 ) }`;
 		if ( ! home ) { sound?.crash( 0.5, false ); toast( `Too late, the garage is shut!\n${ thousands( style.points ) } points gone\n${ again }`, 1e9 ); return; }
 		if ( lap.mixed ) { toast( `${ thousands( style.points ) } points\nNot counted: setup changed\n${ again }`, 1e9 ); return; }
-		const points = savePoints(), medal = setup === 'original' && medalFor( style.points );
+		const points = savePoints(), places = rank( {} ), medal = setup === 'original' && medalFor( style.points );
 		if ( points ) sound?.fanfare( 6 );
-		toast( [ 'Home in time!', points || 'Not a single point?', medal && `${ medal } medal!`, again ].filter( Boolean ).join( '\n' ), 1e9 );
+		toast( [ 'Home in time!', points || 'Not a single point?', places, medal && `${ medal } medal!`, again ].filter( Boolean ).join( '\n' ), 1e9 );
 
 	} else if ( shift.running && shift.left <= 10 && Math.ceil( shift.left ) !== Math.ceil( shift.left + STEP ) ) sound?.tick( 11 - Math.ceil( shift.left ) );
 
@@ -751,7 +790,7 @@ function showTracks() {
 
 function showNight() {
 
-	$( 'nightbtn' ).hidden = menu.page !== 'track';
+	$( 'nightbtn' ).hidden = $( 'scoresbtn' ).hidden = menu.page !== 'track';
 	$( 'nightbtn' ).textContent = isNight( menu.pick ) ? 'Night: on' : 'Night: off';
 	$( 'nightbtn' ).setAttribute( 'aria-pressed', String( isNight( menu.pick ) ) );
 	$( 'copbtn' ).hidden = menu.page !== 'track' || ! TRACKS[ menu.pick ].city;
@@ -786,6 +825,7 @@ function setNight( on ) { dark = on; store.set( 'night', on ? '1' : '0' ); }
 
 function openMenu( page = 'main' ) {
 
+	board.hide();
 	pause( false );
 	$( 'license' ).hidden = true;
 	if ( parked ) { chooseVehicle( parked ); parked = null; }
@@ -908,6 +948,7 @@ const pauseList = new List( 'pauselist', [
 	{ id: 'level', name: 'Change track', hide: () => !! versus.mode || !! school, run() { menu.mode = modeOf( track.def ); menu.pick = trackId; openMenu( 'track' ); } },
 	{ id: 'car', name: 'Change vehicle', hide: () => !! versus.mode || !! school, run() { menu.mode = modeOf( track.def ); menu.pick = trackId; openMenu( 'car' ); } },
 	{ id: 'lobby', name: 'Back to the lobby', note: 'Other vehicles, track or players', hide: () => ! versus.mode, run() { pause( false ); versus.lobby(); } },
+	{ id: 'scores', name: 'Highscores', hide: () => !! versus.mode || !! school, run: () => openBoard( trackId, true ) },
 	{ id: 'settings', name: 'Settings', run: () => settings.show( true ) },
 	{ id: 'controls', name: 'Controls', run: () => toggleHelp() },
 	{ id: 'quit', name: 'Main menu', run() { pause( false ); if ( versus.mode ) versus.close(); else openMenu(); } },
@@ -918,6 +959,8 @@ function nav( dir ) {
 	if ( loader.work ) return;
 	if ( licenseOpen() ) { if ( dir === 'ok' || dir === 'back' ) openMenu(); return; }
 	if ( settings.open ) { settings.nav( dir ); return; }
+	if ( board.open ) { board.nav( dir ); return; }
+	if ( dir === 'scores' ) { if ( ! versus.mode && ! pausing() && ! badgeCase.open && menu.page === 'track' ) openBoard( menu.pick ); return; }
 	if ( pausing() ) {
 
 		if ( ! $( 'help' ).hidden ) { if ( dir === 'back' || dir === 'ok' ) $( 'help' ).hidden = true; }
@@ -969,10 +1012,11 @@ press( 'badgesbtn', () => nav( 'badges' ) );
 press( 'badgesclose', () => badgeCase.show( false ) );
 press( 'setbtn', () => settings.show( true ) );
 press( 'setclose', () => settings.show( false ) );
+press( 'scoresbtn', () => nav( 'scores' ) );
 press( 'nightbtn', toggleNight );
 press( 'rainbtn', toggleRain );
 press( 'copbtn', toggleRain );
-press( 'menubtn', () => { if ( ! licenseOpen() ) pause( true ); } );
+press( 'menubtn', () => { if ( ! licenseOpen() && ! board.open ) pause( true ); } );
 for ( const b of document.querySelectorAll( '[data-car]' ) ) b.addEventListener( 'click', () => { showCar( cars.indexOf( b.dataset.car ) - cars.indexOf( vehicleId ) ); b.blur(); } );
 for ( const b of document.querySelectorAll( '[data-track]' ) ) b.addEventListener( 'click', () => { menu.pick = b.dataset.track; goOn(); } );
 
@@ -1454,8 +1498,9 @@ function frame( now ) {
 	}
 
 	acc += dt;
-	// Behind the license the car rolls to a stop, the engine calms down with it
-	const over = licenseOpen();
+	// Behind the license and the highscores the car rolls to a stop, the engine calms down with it
+	if ( boardIn > 0 && ( boardIn -= dt ) <= 0 ) openBoard( trackId, true );
+	const over = licenseOpen() || board.open;
 	if ( over ) input.pollMenu();
 	const controls = over ? { x: 0, z: 0, nitro: false } : input.poll();
 	if ( menu.open || pausing() ) return;   // the gamepad has just opened it
@@ -1472,7 +1517,7 @@ function frame( now ) {
 }
 
 // For the console: game.TUNING.steer = 3 takes effect immediately
-const game = window.game = { style, badges, badgeCase, TUNING, SOUND, NIGHT, RAIN, lap, tick, draw, hud, load, chooseVehicle, openMenu, menu, versus, HUNT, get hunt() { return hunt; }, paused: false };
+const game = window.game = { style, badges, badgeCase, scores, board, TUNING, SOUND, NIGHT, RAIN, lap, tick, draw, hud, load, chooseVehicle, openMenu, menu, versus, HUNT, get hunt() { return hunt; }, paused: false };
 menu.pick = TRACKS[ store.get( 'track' ) ] ? store.get( 'track' ) : 'eisgipfel';
 chooseVehicle( store.get( 'vehicle' ) );
 menu.mode = modeOf( TRACKS[ menu.pick ] );

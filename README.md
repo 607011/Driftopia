@@ -17,6 +17,7 @@ A riotously colourful 3D arcade racer with a pixel look, right in your browser. 
 - **Tutorial:** eight lessons on a course of their own, explained by signs across the road: hills, three lines through an S-bend, drifting, nitro, jumping and power-ups. At the end there is a driver's license with your speed camera photo.
 - **59 badges** for special feats such as long jumps and drifts, scraping along the rail for 500 m, a whole lap in reverse gear, donuts in a row, every coin of the Green Hell or staying on the run from the police for up to 34 minutes. Five of them are secret. The display case is on the start screen.
 - **Speed cameras** with photographic evidence and fines payable in lollipops. The latest photos of every vehicle hang in its gallery in the garage.
+- **Highscores** for every track, by time and by points, with your initials. For all vehicles together or just for yours.
 - **Medals, split times and a ghost** of your best time.
 - **Night drive** on every track, also in multiplayer: faint moonlight, headlights, and nitro as high beam. With its own best times.
 - **Rain** on Ice Peak: a slippery road, longer braking distances and spray behind the wheels, by day or by night. Also with its own best times.
@@ -50,7 +51,7 @@ The gamepad rumbles on kerbs and edge strips, if the browser can do it. Firefox 
 
 **Joy-Con wheel:** a Joy-Con of the first Switch, clipped into the little plastic wheel, steers by tilting (single player, Chrome or Edge). Pair it via Bluetooth, then choose "Connect Joy-Con wheel" under "Controls" in the main menu. Held with the rail on top, the bottom button is the throttle, the left one or SL brakes, the right one or SR fires the nitro. With the left Joy-Con, throttle and brake are the other way round. Pressing the stick sets the centre.
 
-Best times, ghosts and settings are stored only in your browser.
+Best times, highscores, ghosts and settings are stored only in your browser.
 
 ## Running locally
 

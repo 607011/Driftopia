@@ -23,6 +23,7 @@ import { Shift, seenFrom } from '../js/stunt.js';
 import { SOCCER } from '../js/soccer.js';
 import { cityDrive } from './stadt.mjs';
 import { schoolDrive } from './schule.mjs';
+import { scoreTest } from './scores.mjs';
 
 const wrap = ( a ) => Math.atan2( Math.sin( a ), Math.cos( a ) );
 const clamp = ( v ) => Math.max( - 1, Math.min( 1, v ) );
@@ -32,7 +33,7 @@ if ( only.some( ( id ) => ! TRACKS[ id ] ) ) throw new Error( `Unknown track, av
 const check = ( ok, text ) => { if ( ! ok ) { failed ++; console.log( '  ERROR:', text ); } };
 
 // Cities have no course, so nothing else in here applies to them
-for ( const id of only.length ? only : Object.keys( TRACKS ) ) if ( TRACKS[ id ].city ) cityDrive( id, check ); else if ( TRACKS[ id ].school ) schoolDrive( id, check );
+for ( const id of only.length ? only : Object.keys( TRACKS ) ) if ( TRACKS[ id ].city ) cityDrive( id, check ); else if ( TRACKS[ id ].school ) { schoolDrive( id, check ); scoreTest( check ); }
 if ( ! tracks.length ) { console.log( failed ? `\n${ failed } errors` : '\nAll good' ); process.exit( failed ? 1 : 0 ); }
 
 // How far a car may be beyond the edge: a bit more at a crash cushion, its flank lies next to the road

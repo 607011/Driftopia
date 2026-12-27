@@ -64,6 +64,8 @@
 | `js/hannover.js` | Data of Butter Biscuit City, made by `tools/osm2city.mjs`, never edit by hand |
 | `js/school.js` | The tutorial (track with `school`, single player only): lessons (`LESSONS`), when they are done, starting again and letting go, how an S-bend was taken (`trace`, `judge`); values in `SCHOOL`. Without graphics |
 | `js/schoolview.js` | The tutorial on screen: signs that swing up over the car, painted lines, names of the controls in use (`controls`), the license (`showLicense`, kept as `license` in the storage) |
+| `js/scores.js` | Highscores (single player): lists per mode (`LISTS`), order, places, initials (`sign`), single records from before (`adopt`, once, `top.old` in the storage); values in `SCORES`. Kept as `top.<list>.<track>.<rev>`: the best ten and the best ten per vehicle. The single records (`recordKey`) stay as they are. Without graphics, checked by `tests/scores.mjs` |
+| `js/scoreview.js` | The highscores on screen (`ScoreBoard`): list, filter, entering initials. `rank` in `main.js` enters a run, the board opens by itself after a run that is over, never in the middle of driving |
 | `js/stunt.js` | Gymkhana (tracks with `stunt`, single player only): the clock (`Shift`), parking (`Parking`), wearing off of repeated stunts (`Fade`), values in `STUNT` |
 | `js/soccer.js` | Gate and football behind the airport: wings that swing or are torn off, ball, goals; one per car (`car.soccer`), points in `SOCCER.points`, drawn in `airfield.js` |
 | `js/badges.js` | Badges: rules (`Badges`, without a page), announcement and display case (`BadgeCase`); single player only |
