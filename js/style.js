@@ -57,7 +57,7 @@ export class Style {
 	// on( kind, data ): 'award' | 'drift' | 'driftSecond' | 'rush' | 'rushEnd' | 'trap' | 'lost' | 'cost' | 'scrape' | 'donut' | 'donutEnd' | 'gate' | 'limbo' | 'park' | 'goal' | 'gatecrash' | 'dash'
 	constructor( on ) { this.on = on; this.reset(); }
 
-	reset() { Object.assign( this, { points: 0, combo: 1, timer: 0, rush: 0, rushPoints: 0, rushTop: 0, best: - Infinity, traps: new Set(), takeoff: null, drift: 0, driftBoost: 0, driftWide: 0, driftTop: 0, gap: 0, scrape: 0, scraped: 0, clean: 0, shock: 0, impact: null, spin: 0, donuts: 0, donutSum: 0, orbit: 0, orbitSlide: 0, orbitWide: 0, orbitHot: 0, orbitBack: 0, spinPath: 0, spinHot: 0, spinBack: 0, whirl: 0, angle: 0, spinGap: 0, place: null, placeBest: new Map(), fades: new Fade(), parking: new Parking(), donutClock: STYLE.donutTime, lastYaw: null, sliding: false } ); this.clearGates(); }
+	reset() { Object.assign( this, { points: 0, combo: 1, timer: 0, rush: 0, rushPoints: 0, rushTop: 0, best: - Infinity, traps: new Set(), takeoff: null, drift: 0, driftBoost: 0, driftWide: 0, driftTop: 0, gap: 0, scrape: 0, scraped: 0, clean: 0, shock: 0, impact: null, spin: 0, donuts: 0, donutSum: 0, orbit: 0, orbitSlide: 0, orbitWide: 0, orbitHot: 0, orbitBack: 0, spinPath: 0, spinHot: 0, spinBack: 0, whirl: 0, angle: 0, spinGap: 0, place: null, placeBest: new Map(), fades: new Fade(), parking: new Parking(), donutClock: STYLE.donutTime, crowd: 0, lastYaw: null, sliding: false } ); this.clearGates(); }
 
 	award( name, base, nitro, car, detail, chain = true ) {
 
@@ -145,7 +145,7 @@ export class Style {
 	// The ring to drive a donut around, or on open tarmac just a spot to spin on
 	ring( car ) {
 
-		if ( car.track.city ) return car.track.city.yards.find( ( y ) => Math.hypot( car.x - y.x, car.z - y.z ) < y.outer );
+		if ( car.track.city ) return car.track.city.yard( car.x, car.z );
 		const near = car.track.stunt.rings.find( ( r ) => Math.hypot( car.x - r.x, car.z - r.z ) < r.outer );
 		return near ? near.place ??= { ...near, rock: near.inner } : OPEN;
 
@@ -225,10 +225,10 @@ export class Style {
 
 		const tight = 1 + ( STYLE.donutTight - 1 ) * Math.min( 1, Math.max( 0, ( far - radius ) / ( far - near ) ) );
 		const boost = 1 + ( STYLE.donutNitro - 1 ) * hot;
-		const n = ++ this.donuts, gain = round( STYLE.donutPoints * ( this.free ? this.fades.next( this.place ) : 2 * n - 1 ) * ( rock ? STYLE.donutRock : 1 ) * tight * boost ) * this.combo;
+		const n = ++ this.donuts, gain = round( STYLE.donutPoints * ( this.free ? this.fades.next( this.place ) : 2 * n - 1 ) * ( rock ? STYLE.donutRock : 1 ) * tight * boost ) * this.combo * 2 ** this.crowd;   // crowd: patrol cars watching, see hunt.js
 		this.points += gain; this.donutSum += gain;
 		car.nitro = Math.min( 1, car.nitro + 0.05 );
-		this.on( 'donut', { n, gain, rock, radius, tight, hot, back, boost, clock: this.donutClock } );
+		this.on( 'donut', { n, gain, rock, crowd: this.crowd, radius, tight, hot, back, boost, clock: this.donutClock } );
 
 	}
 

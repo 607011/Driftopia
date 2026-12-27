@@ -215,16 +215,30 @@ function yards( id, check, track, stock ) {
 		const way = net.around( y.x, y.z, 45 ).some( ( n ) => n.part === net.main && net.clear( n.x, n.z, y.x + Math.sin( Math.atan2( n.x - y.x, n.z - y.z ) ) * r, y.z + Math.cos( Math.atan2( n.x - y.x, n.z - y.z ) ) * r ) && net.route( start, n ) );
 		check( way, `${ name } cannot be reached` );
 		const eyes = roads.filter( ( [ x, z ] ) => Math.hypot( x - y.x, z - y.z ) < 90 ), seen = eyes.filter( ( [ x, z ] ) => city.sight( y.x, y.z, x, z, 1 ) === 1 ).length;
-		check( seen <= eyes.length * 0.15, `${ name } can be seen from ${ seen } of ${ eyes.length } places on the streets` );
+		check( y.open || seen <= eyes.length * 0.15, `${ name } can be seen from ${ seen } of ${ eyes.length } places on the streets` );
 		const best = [ 1, 0.6 ].map( ( s ) => spin( y.x, y.z, r, s ) ).sort( ( a, b ) => b[ 0 ] - a[ 0 ] )[ 0 ];
 		check( best[ 0 ] > 500, `${ name } pays ${ best[ 0 ] } for donuts` );
 		check( best[ 1 ] < best[ 0 ], `${ name } pays the same again (${ best.join( ', ' ) })` );
 
 	}
 
+	// Worth it: there is time for donuts on the open one before the police turn up
+	const plaza = city.yards.find( ( y ) => y.open ), late = [];
+	for ( const vid of [ 'buggy', 'ape', 'formel', 'sattelzug' ] ) {
+
+		const car = new Car( track, stock( vid ) ), pilot = new Pilot( net, car );
+		car.begin();
+		let t = 0;
+		for ( ; t < 40 && city.yard( car.x, car.z ) !== plaza; t += STEP ) car.step( pilot.steer( plaza ) );
+		late.push( `${ vid } ${ t.toFixed( 1 ) }` );
+		check( t < 25, `${ id }: ${ vid } takes ${ t.toFixed() } s to the roundabout` );
+
+	}
+
+	console.log( `  donuts on the roundabout after ${ late.join( ', ' ) } s` );
 	const { x, z } = city.start;
 	check( spin( x, z, 0, 1 )[ 0 ] === 0, `${ id }: donuts pay in the middle of the street` );
-	console.log( `  ${ city.yards.length } backyards for donuts` );
+	console.log( `  ${ city.yards.length } places for donuts, ${ city.yards.length - 1 } of them backyards` );
 
 }
 
@@ -318,6 +332,51 @@ function police( id, check, track, stock, seeded, open ) {
 	}
 
 	check( missed < 2, `${ id }: the police never get close to ${ missed } of 4 cars` );
+
+	// Ten donuts in a backyard, and the neighbours give the police the address. Not before, and they do come
+	const visits = [];
+	for ( const [ i, y ] of city.yards.entries() ) {
+
+		let calls = 0;
+		const { car, hunt } = chase( 'buggy', ( kind ) => { if ( kind === 'neighbours' ) calls ++; } ), spot = net.yards[ i ], old = net.town.reduce( ( a, n ) => Math.abs( Math.hypot( n.x - y.x, n.z - y.z ) - 250 ) < Math.abs( Math.hypot( a.x - y.x, a.z - y.z ) - 250 ) ? n : a );
+		car.put( { x: spot.x, y: 0, z: spot.z, yaw: 0, s: 0 } );
+		hunt.running = true; hunt.clock = HUNT.come[ 0 ];
+		hunt.learn( old.x, old.z, 0, 0, hunt.clock, 0 );
+		for ( let n = 1; n < HUNT.patience; n ++ ) hunt.donut( y );
+		check( ! calls && hunt.known.x === old.x, `${ id }: the neighbours of backyard ${ i } have no patience` );
+		hunt.donut( y ); hunt.donut( y );
+		check( calls === 1 && Math.hypot( hunt.known.x - car.x, hunt.known.z - car.z ) < 1, `${ id }: nobody calls the police to backyard ${ i }` );
+		let t = 0;
+		for ( ; t < 60 && ! hunt.seen; t += STEP ) { car.step( { x: 0, z: 0 } ); hunt.step(); }
+		check( hunt.seen, `${ id }: the police do not find backyard ${ i } after a call` );
+		visits.push( Math.round( t ) );
+
+	}
+
+	console.log( `  police in the backyards ${ visits.join( ', ' ) } s after the call` );
+
+	// Donuts under their eyes: double for every patrol car that sees them from close by, not for those far off or behind a house
+	{
+
+		const plaza = city.yards.find( ( y ) => y.open ), { car, hunt } = chase( 'buggy' ), at = ( d, a ) => ( { x: plaza.x + Math.sin( a ) * d, z: plaza.z + Math.cos( a ) * d } );
+		car.put( { x: plaza.x + 7, y: 0, z: plaza.z, yaw: 0, s: 0 } );
+		const free = []; for ( let a = 0; a < 6.2; a += 0.3 ) free.push( at( 25, a ) );
+		const far = free.map( ( _, i ) => at( 130, i * 0.3 ) ).concat( Array.from( { length: 60 }, ( _, i ) => at( 105 + i % 5 * 10, i * 0.7 ) ) ).find( ( p ) => city.sight( p.x, p.z, car.x, car.z, 1 ) === 1 ), hidden = Array.from( { length: 200 }, ( _, i ) => at( 60 + i % 6 * 5, i * 0.37 ) ).find( ( p ) => city.sight( p.x, p.z, car.x, car.z, 1 ) < 1 );
+		const watched = ( places ) => {
+
+			hunt.cops.forEach( ( c, i ) => { const p = places[ i ]; c.here = !! p; if ( ! p ) return; c.car.put( { x: p.x, y: 0, z: p.z, yaw: Math.atan2( car.x - p.x, car.z - p.z ), s: 0 } ); c.sees = hunt.spots( c ); } );
+			const style = new Style( () => {} );
+			style.free = true; style.place = plaza; style.crowd = hunt.crowd;
+			style.countDonut( car, true, 0, 0, 5, 3, 10 );
+			return [ hunt.crowd, style.points ];
+
+		};
+		const [ , plain ] = watched( [] ), counts = [ 1, 3, 5, 8 ].map( ( n ) => [ n, ...watched( free.slice( 0, n ) ) ] );
+		check( plain > 0 && counts.every( ( [ n, crowd, points ] ) => crowd === n && points === plain * 2 ** n ), `${ id }: donuts under the eyes of the police pay ${ plain }, ${ counts.map( ( c ) => c.join( '/' ) ).join( ', ' ) }` );
+		check( far && hidden && watched( [ far, hidden ] )[ 0 ] === 0, `${ id }: patrol cars far off or behind a house count as an audience` );
+		console.log( `  a donut for ${ plain } points pays ${ counts.map( ( [ n, , p ] ) => `${ p } before ${ n }` ).join( ', ' ) } patrol cars` );
+
+	}
 
 	// No second sight: a car that was put elsewhere without a trace is not followed, the police look around the last clue.
 	// With tyre marks leading there they find it

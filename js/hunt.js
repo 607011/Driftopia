@@ -21,6 +21,8 @@ export const HUNT = {
 	sense: 14,            // m in which they notice a car behind them as well, if there is no wall in between
 	memory: 0.8,          // s they still know where the car went after losing sight of it
 	shake: [ 4, 250 ],    // s out of sight until they are shaken off, and points for it: times the patrol cars on the road, times the square of those that had seen the car
+	cheek: 100,           // m, every patrol car that watches a donut from within doubles its points
+	patience: 10,         // donuts in one backyard until the neighbours call the police, and again with every further one
 	marks: 16,            // m from which they notice tyre marks
 	trail: 2000,          // physics steps of tyre marks that stay on the road, see Effects in main.js
 	spread: [ 35, 7 ],    // m around the last clue that are searched, and m more per second
@@ -44,7 +46,7 @@ const gap = ( a, b ) => Math.hypot( a.x - b.x, a.z - b.z );
 export class Hunt {
 
 	// player: { car, springs, vehicle }
-	// on( kind, data ): 'go' | 'come' (how many) | 'shaken' ({ points, out, saw }) | 'spotted' | 'marks' | 'busted' (time) | 'ram' ({ points, side, hit }) | 'sunk' (how many are left) | 'bump'
+	// on( kind, data ): 'go' | 'come' (how many) | 'shaken' ({ points, out, saw }) | 'spotted' | 'marks' | 'neighbours' (the first call from a backyard) | 'busted' (time) | 'ram' ({ points, side, hit }) | 'sunk' (how many are left) | 'bump'
 	constructor( track, player, on = () => {}, random = Math.random ) {
 
 		const { city } = track;
@@ -64,13 +66,15 @@ export class Hunt {
 
 		Object.assign( this, { time: 0, clock: 0, ticks: 0, held: 0, still: 0, sent: 0, drowned: false, crashed: false, retry: 0, wider: 0, running: false, done: false, paused: false, mixed: false } );
 		// known: the latest clue, { x, z, dx, dz, at }. unseen: s since anybody saw the car
-		Object.assign( this, { known: null, unseen: 99, shaken: false, trail: [], laid: 0, been: [], saw: new Set() } );   // saw: who has seen the car since it was last shaken off
+		Object.assign( this, { known: null, unseen: 99, shaken: false, trail: [], laid: 0, been: [], noise: new Map(), saw: new Set() } );   // saw: who has seen the car since it was last shaken off
 		for ( const c of this.cops ) { Object.assign( c, { here: false, sunk: 0, goal: null, clue: null, hook: 0, shove: 0, sore: 0, sees: false } ); c.car.siren = false; c.car.gone = true; }
 
 	}
 
 	get out() { return this.cops.filter( ( c ) => c.here && ! c.sunk ); }
 	get seen() { return this.unseen < HUNT.memory; }
+	// How many patrol cars are watching from close by
+	get crowd() { return this.out.filter( ( c ) => c.sees && gap( c.car, this.player.car ) < HUNT.cheek ).length; }
 	// m to the closest patrol car
 	get far() { return Math.min( Infinity, ...this.out.map( ( c ) => gap( c.car, this.player.car ) ) ); }
 	get close() { return this.seen && this.far < 25; }
@@ -109,6 +113,18 @@ export class Hunt {
 	// Something new about the hunted car, for everybody
 	// lead: how far on it may be by the time they are there, 0 for tyre marks, which are followed one by one
 	learn( x, z, dx, dz, at, lead = Math.min( 45, Math.hypot( dx, dz ) * 2.5 ) ) { const l = Math.hypot( dx, dz ) || 1; this.known = { x, z, dx: dx / l, dz: dz / l, at, lead }; this.been.length = 0; }
+
+	// A donut in a backyard. The neighbours count along, also over several series, and give the exact address
+	donut( yard ) {
+
+		if ( this.done ) return;
+		const { car } = this.player, n = ( this.noise.get( yard ) || 0 ) + 1;
+		this.noise.set( yard, n );
+		if ( n < HUNT.patience ) return;
+		if ( ! this.seen ) this.learn( car.x, car.z, 0, 0, this.clock, 0 );
+		if ( n === HUNT.patience ) this.on( 'neighbours' );
+
+	}
 
 	// Does this patrol car see the hunted one? Not through walls, and not far to the back
 	spots( { car: c } ) {

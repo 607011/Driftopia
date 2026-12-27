@@ -56,7 +56,8 @@ class Grid {
 export class City {
 
 	// jumps: ramps on the bank, { x, z, yaw } of the lip, height, length, pace of the strip that leads up
-	// yards: hidden places to drive donuts, { x, z, outer } with a stack of donuts in the middle
+	// yards: places to drive donuts, { x, z, outer } with a stack of donuts in the middle, firm ground and no trees.
+	// Hidden from the streets, except with open
 	constructor( { data, start, jumps = [], yards = [] } ) {
 
 		this.start = start;
@@ -91,7 +92,7 @@ export class City {
 
 		}
 
-		this.trees = unpack( data.trees ).filter( ( [ x, z ] ) => ! this.house( x, z ) && ! this.sinks( x, z ) );
+		this.trees = unpack( data.trees ).filter( ( [ x, z ] ) => ! this.house( x, z ) && ! this.sinks( x, z ) && ! this.yard( x, z, 4 ) );   // room for the camera as well
 		this.lights = new Lights( this );
 		this.build();
 		return this;
@@ -102,6 +103,8 @@ export class City {
 
 	// The house standing on this place, those on stilts do not count
 	house( x, z ) { return this.housing.at( x, z ).find( ( h ) => h.base < 2.5 && within( h, x, z ) ); }
+
+	yard( x, z, spare = 0 ) { return this.yards.find( ( y ) => Math.hypot( x - y.x, z - y.z ) < y.outer + spare ); }
 
 	on( grid, x, z, spare = 0, not = null ) { return grid.at( x, z ).find( ( o ) => o !== not && away( x, z, o.a, o.b ) < o.half + spare ); }
 
@@ -131,7 +134,7 @@ export class City {
 		const up = this.jump( x, z );
 		if ( up ) return { index: 0, s: 0, side: 0, half: 1000, y: up.y, yaw: up.j.yaw, slope: up.slope, roadY: up.y, roadYaw: up.j.yaw, road: true, loose: 0, jump: up.j };
 		if ( this.sinks( x, z ) ) return this.river( { index: 0, s: 0, side: 0, half: 1000 } );
-		const loose = this.lawns.at( x, z ).some( ( g ) => within( g, x, z ) ) && ! this.on( this.roads, x, z ) ? CITY.lawn : 0;
+		const loose = this.lawns.at( x, z ).some( ( g ) => within( g, x, z ) ) && ! this.on( this.roads, x, z ) && ! this.yard( x, z ) ? CITY.lawn : 0;
 		return { index: 0, s: 0, side: 0, half: 1000, y: 0, yaw: 0, slope: 0, roadY: 0, roadYaw: 0, road: true, loose };
 
 	}

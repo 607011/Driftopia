@@ -134,6 +134,7 @@ function hunted( kind, d ) {
 	}
 	else if ( kind === 'spotted' ) { toast( 'Spotted!', 1.2 ); sound?.alarm( true ); }
 	else if ( kind === 'marks' ) toast( 'They found your tyre marks!', 1.8 );
+	else if ( kind === 'neighbours' ) { toast( 'A neighbour called the police!', 3 ); feed( 'Disturbing the peace!', 'And dangerous interference with road traffic', 3, 1, false, true ); sound?.alarm(); }
 	else if ( kind === 'ram' ) { style.award( d.side ? d.hit > 8 ? 'Body Slam' : 'Side Swipe' : 'Rear-Ender', d.points, 0, car, 'Right into the police!' ); style.timer = LIGHTS.combo; }
 	else if ( kind === 'bump' ) sound?.crash( Math.min( 0.7, d / 14 ), false );
 	else if ( kind === 'sunk' ) { toast( `Splash! ${ d ? `${ d } patrol car${ d > 1 ? 's' : '' } left` : 'No patrol car left, for now' }`, 1.8 ); sound?.chime( 5 ); }
@@ -408,8 +409,9 @@ const style = new Style( ( kind, d ) => {
 	}
 	else if ( kind === 'donut' ) {
 
-		feed( `${ d.hot >= 0.5 ? 'Nitro ' : d.back >= 0.95 ? 'Reverse ' : '' }${ d.rock ? 'Rock Donut' : 'Donut' }${ d.n > 1 ? ' ×' + d.n : '!' } +${ thousands( d.gain ) }`, `${ d.tight >= 2.5 ? 'Razor-sharp! ' : d.tight >= 2 ? 'Nice and tight! ' : '' }Radius ${ decimal( d.radius ) } m, tight bonus ×${ decimal( d.tight ) }${ d.hot >= 0.1 ? `, Nitro ×${ decimal( d.boost ) }` : '' }\nDonut clock: ${ Math.ceil( d.clock ) } s left`, 2.2, Math.min( 1.7, 1 + d.n * 0.08 ), true );
+		feed( `${ d.crowd ? 'Cheeky ' : '' }${ d.hot >= 0.5 ? 'Nitro ' : d.back >= 0.95 ? 'Reverse ' : '' }${ d.rock ? 'Rock Donut' : 'Donut' }${ d.n > 1 ? ' ×' + d.n : '!' } +${ thousands( d.gain ) }`, `${ d.crowd ? `${ d.crowd } patrol car${ d.crowd > 1 ? 's' : '' } watching: ×${ 2 ** d.crowd }!\n` : '' }${ d.tight >= 2.5 ? 'Razor-sharp! ' : d.tight >= 2 ? 'Nice and tight! ' : '' }Radius ${ decimal( d.radius ) } m, tight bonus ×${ decimal( d.tight ) }${ d.hot >= 0.1 ? `, Nitro ×${ decimal( d.boost ) }` : '' }\nDonut clock: ${ Math.ceil( d.clock ) } s left`, 2.2, Math.min( 1.7, 1 + d.n * 0.08 ), true );
 		sound?.fanfare( d.n );
+		hunt?.donut( style.place );
 
 	} else if ( kind === 'donutEnd' ) {
 
@@ -1218,6 +1220,7 @@ function tick( controls ) {
 
 		const red = track.city.lights.step( STEP, car, !! hunt?.out.length && hunt.seen );
 		if ( ! lap.done && ! car.falling ) style.points += car.speed * STEP;   // one for every metre
+		style.crowd = hunt?.crowd || 0;
 		if ( ! lap.done ) style.yard( car, STEP );
 		if ( style.timer > 0 && ( style.timer -= STEP ) <= 0 ) style.combo = 1;
 		if ( red && ! lap.done ) { style.award( 'Red Light', red.points, LIGHTS.nitro, car, `${ red.kmh } km/h${ red.watched ? ', right in front of the police' : '' }` ); style.timer = LIGHTS.combo; }
