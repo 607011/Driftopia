@@ -31,9 +31,12 @@ export function atHome( track, car ) {
 // The same feat at the same place pays 1, 1/2, 1/3 … so that it is worth driving around
 export class Fade {
 
-	constructor() { this.count = new Map(); }
+	constructor() { this.count = new Map(); this.last = null; }
 
 	next( key ) { const n = ( this.count.get( key ) || 0 ) + 1; this.count.set( key, n ); return 1 / n; }
+
+	// The same, but any other place in between makes it worth the full points again
+	again( key ) { if ( key !== this.last ) this.count.clear(); this.last = key; return this.next( key ); }
 
 }
 

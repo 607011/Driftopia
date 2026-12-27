@@ -184,6 +184,10 @@ export function cityDrive( id, check ) {
 		const paid = ( crowd, turn ) => { F.reset(); return cross( 'buggy', F.list[ 0 ], 1, crowd, turn )[ 0 ]?.points; }, alone = paid( 0 );
 		check( Math.abs( paid( 1 ) / alone - 2 ) < 0.01 && Math.abs( paid( 3 ) / alone - 8 ) < 0.01, `${ id }: patrol cars watching do not double the points for a footbridge` );
 		check( paid( 0, true ) === undefined, `${ id }: turning round on a footbridge pays` );
+		// In a row on the same bridge less and less, another one in between makes it whole again
+		F.reset();
+		const row = [ 0, 0, 0, 1, 0, 0 ].map( ( i ) => cross( 'buggy', F.list[ i ], 1 )[ 0 ]?.n ).join();
+		check( row === '1,2,3,1,1,2', `${ id }: footbridges wear off as ${ row }` );
 		F.reset();
 
 	}
@@ -572,6 +576,8 @@ function police( id, check, track, stock, seeded, open ) {
 			return [ hunt.crowd, style.points ];
 
 		};
+		const worn = new Style( () => {} ), row = [ 0, 0, 1, 0, 0 ].map( ( i ) => { worn.free = true; worn.place = city.yards[ i ]; worn.points = 0; worn.countDonut( car, true, 0, 0, 5, 3, 10 ); return worn.points; } );
+		check( row[ 1 ] * 2 === row[ 0 ] && row[ 2 ] === row[ 0 ] && row[ 3 ] === row[ 0 ] && row[ 4 ] === row[ 1 ], `${ id }: donuts wear off as ${ row.join() }` );
 		const [ , plain ] = watched( [] ), counts = [ 1, 3, 5, 8 ].map( ( n ) => [ n, ...watched( free.slice( 0, n ) ) ] );
 		check( plain > 0 && counts.every( ( [ n, crowd, points ] ) => crowd === n && points === plain * 2 ** n ), `${ id }: donuts under the eyes of the police pay ${ plain }, ${ counts.map( ( c ) => c.join( '/' ) ).join( ', ' ) }` );
 		check( far && hidden && watched( [ far, hidden ] )[ 0 ] === 0, `${ id }: patrol cars far off or behind a house count as an audience` );

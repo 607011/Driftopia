@@ -225,7 +225,7 @@ export class Style {
 
 		const tight = 1 + ( STYLE.donutTight - 1 ) * Math.min( 1, Math.max( 0, ( far - radius ) / ( far - near ) ) );
 		const boost = 1 + ( STYLE.donutNitro - 1 ) * hot;
-		const n = ++ this.donuts, gain = round( STYLE.donutPoints * ( this.free ? this.fades.next( this.place ) : 2 * n - 1 ) * ( rock ? STYLE.donutRock : 1 ) * tight * boost ) * this.combo * 2 ** this.crowd;   // crowd: patrol cars watching, see hunt.js
+		const n = ++ this.donuts, gain = round( STYLE.donutPoints * ( this.free ? this.fades[ car.track.city ? 'again' : 'next' ]( this.place ) : 2 * n - 1 ) * ( rock ? STYLE.donutRock : 1 ) * tight * boost ) * this.combo * 2 ** this.crowd;   // crowd: patrol cars watching, see hunt.js
 		this.points += gain; this.donutSum += gain;
 		car.nitro = Math.min( 1, car.nitro + 0.05 );
 		this.on( 'donut', { n, gain, rock, crowd: this.crowd, radius, tight, hot, back, boost, clock: this.donutClock } );

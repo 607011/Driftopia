@@ -543,7 +543,7 @@ export class Versus {
 			cam.aspect = innerWidth * bw / ( innerHeight * bh );
 			r.chase.follow( r.car, r.at, r.style, r.model.flare, dt );
 			world.follow( r.at.x, r.at.y, r.at.z );
-			this.rain?.fall( r.car, cam );
+			this.rain?.fall( cam );
 			r.tag.visible = false;
 			renderer.setViewport( x, size.y - top - h, w, h ); renderer.setScissor( x, size.y - top - h, w, h );
 			renderer.render( scene, cam );

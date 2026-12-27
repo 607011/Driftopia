@@ -1,6 +1,7 @@
 // Bridges of a city that are meant for walkers and cyclists only: driving across pays, more so at speed, and double for
 // every patrol car that watches. Which ones there are comes from the map. Without graphics.
 import { PATH, BRIDGE, away } from './city.js';
+import { Fade } from './stunt.js';
 
 export const FOOT = {
 	base: 2000, speed: 120,   // points for a crossing, and for every m/s on top (average pace)
@@ -34,10 +35,11 @@ export class Footbridges {
 	}
 
 	// on: the crossing under way, { f, end: 1 or - 1 where it began, t, crowd }
-	reset() { this.on = null; this.done = this.list.map( () => 0 ); }
+	reset() { this.on = null; this.fades = new Fade(); }
 
 	// Once per physics step. crowd: patrol cars watching, see hunt.js. Returns the crossing that was just completed. The same
-	// bridge pays a half the second time, a third the third time and so on
+	// bridge pays a half the second time, a third the third time and so on, until another
+	// one was crossed
 	step( dt, car, crowd = 0 ) {
 
 		const { on } = this, f = on?.f || this.list.find( ( f ) => Math.hypot( car.x - f.x, car.z - f.z ) < f.long / 2 + 1 );
@@ -49,8 +51,8 @@ export class Footbridges {
 		if ( Math.abs( s ) < f.long / 2 ) return null;
 		this.on = null;
 		if ( ! on.end || Math.sign( s ) === on.end ) return null;
-		const i = this.list.indexOf( f ), n = ++ this.done[ i ], pace = f.long / on.t;
-		return { i, n, crowd: on.crowd, kmh: Math.round( pace * 9 ), points: ( FOOT.base + FOOT.speed * pace ) / n * 2 ** on.crowd };
+		const i = this.list.indexOf( f ), share = this.fades.again( i ), pace = f.long / on.t;
+		return { i, n: Math.round( 1 / share ), crowd: on.crowd, kmh: Math.round( pace * 9 ), points: ( FOOT.base + FOOT.speed * pace ) * share * 2 ** on.crowd };
 
 	}
 

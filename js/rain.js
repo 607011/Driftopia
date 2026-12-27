@@ -10,6 +10,10 @@ export const RAIN = {
 	fall: 26,              // m/s
 	wind: [ 5, 2 ],        // m/s
 	streak: 1 / 45,        // s, exposure time: how long a drop is drawn
+	longest: 2.5,          // m of it at most
+	pale: [ 0.75, 0.3 ],   // opacity of the drops next to the camera and at the edge of the box
+	close: 260, closeBox: [ 12, 9, 12 ],   // more of them right in front of the camera, m
+	width: 0.03, bright: 0.7,              // m, and their opacity
 	sun: 0.3, sky: 0.72,   // share of the light that gets through the clouds
 	haze: [ 25, 210 ],     // m, from where to where everything sinks into the rain
 	splashes: 220,         // per second, on the road around the car
@@ -65,13 +69,21 @@ export class Rain {
 		fx.marks.material.opacity *= 0.4;
 		this.fx = fx;
 
-		// Drops: fixed points that get wrapped around the camera, each drawn as a line
-		const [ w, h, d ] = RAIN.box;
-		this.drops = Array.from( { length: RAIN.drops }, () => [ Math.random() * w, Math.random() * h, Math.random() * d, 0.85 + Math.random() * 0.3 ] );
-		this.pos = new THREE.BufferAttribute( new Float32Array( RAIN.drops * 6 ), 3 ).setUsage( THREE.DynamicDrawUsage );
-		this.lines = new THREE.LineSegments( new THREE.BufferGeometry().setAttribute( 'position', this.pos ), new THREE.LineBasicMaterial( { color: night ? '#6f82c8' : '#f4f7ff', transparent: true, opacity: night ? 0.4 : 0.6, depthWrite: false } ) );
-		this.lines.frustumCulled = false;
-		scene.add( this.lines );
+		// Drops: fixed points that get wrapped around the camera. Far ones are lines, paler with the distance, close ones
+		// are strips with a real width, they give the rain its depth
+		const layer = ( n, box, corners ) => {
+
+			const g = new THREE.BufferGeometry(), at = ( k ) => new THREE.BufferAttribute( new Float32Array( n * corners * k ), k ).setUsage( THREE.DynamicDrawUsage ), pos = at( 3 ), color = at( 4 );
+			g.setAttribute( 'position', pos ); g.setAttribute( 'color', color );
+			return { g, pos, color, box, drops: Array.from( { length: n }, () => [ ...box.map( ( l ) => Math.random() * l ), 0.85 + Math.random() * 0.3 ] ) };
+
+		};
+		const paint = { color: night ? '#6f82c8' : '#f4f7ff', vertexColors: true, transparent: true, depthWrite: false };
+		this.strength = night ? 0.6 : 1;
+		this.far = layer( RAIN.drops, RAIN.box, 2 ); this.near = layer( RAIN.close, RAIN.closeBox, 4 );
+		this.near.g.setIndex( Array.from( { length: RAIN.close }, ( _, i ) => [ 0, 1, 2, 2, 1, 3 ].map( ( k ) => i * 4 + k ) ).flat() );
+		for ( const m of [ new THREE.LineSegments( this.far.g, new THREE.LineBasicMaterial( paint ) ), new THREE.Mesh( this.near.g, new THREE.MeshBasicMaterial( { ...paint, side: THREE.DoubleSide } ) ) ] ) { m.frustumCulled = false; scene.add( m ); }
+		this.eyes = new Map();   // how each camera moved since its last picture
 
 		// Splashes on the road
 		this.splash = new THREE.InstancedMesh( new THREE.BoxGeometry( 0.16, 0.1, 0.16 ), new THREE.MeshLambertMaterial( { color: '#e6edff' } ), 60 * cars );
@@ -83,23 +95,65 @@ export class Rain {
 
 	}
 
-	update( car, camera, dt ) { this.tick( [ car ], dt ); this.fall( car, camera ); }
+	update( car, camera, dt ) { this.tick( [ car ], dt ); this.fall( camera ); }
 
 	// The drops as this camera sees them, once per pane
-	fall( car, camera ) {
+	fall( camera ) {
 
-		const { pos: { array: a }, drops } = this, [ w, h, d ] = RAIN.box, [ wx, wz ] = RAIN.wind, c = camera.position;
-		drops.forEach( ( [ x, y, z, k ], i ) => {
+		camera.updateMatrixWorld();
+		const now = camera.matrixWorld, c = camera.position, [ wx, wz ] = RAIN.wind;
+		let eye = this.eyes.get( camera );
+		if ( ! eye ) this.eyes.set( camera, eye = { was: now.clone(), turn: new THREE.Matrix4(), t: this.t, dt: 1 / 60 } );
+		if ( this.t > eye.t ) {
 
-			// World-fixed position, wrapped into the box around the camera
-			const px = c.x - w / 2 + mod( x + wx * this.t - c.x, w ), py = c.y - h / 2 + mod( y - RAIN.fall * k * this.t - c.y, h ), pz = c.z - d / 2 + mod( z + wz * this.t - c.z, d );
-			// The faster you go, the more the drops come at you
-			const e = RAIN.streak, j = i * 6;
-			a[ j ] = px; a[ j + 1 ] = py; a[ j + 2 ] = pz;
-			a[ j + 3 ] = px - ( wx - car.vx ) * e; a[ j + 4 ] = py + RAIN.fall * k * e; a[ j + 5 ] = pz - ( wz - car.vz ) * e;
+			// A drop hanging in the air seems to move from turn * p to p. Not across a cut
+			eye.dt = this.t - eye.t; eye.t = this.t;
+			if ( Math.hypot( now.elements[ 12 ] - eye.was.elements[ 12 ], now.elements[ 14 ] - eye.was.elements[ 14 ] ) < 150 * eye.dt + 0.5 ) eye.turn.multiplyMatrices( now, eye.was.invert() ); else eye.turn.identity();
+			eye.was.copy( now );
+
+		}
+
+		const m = eye.turn.elements, e = now.elements, share = RAIN.streak / eye.dt, p = [ 0, 0, 0 ], q = [ 0, 0, 0 ];
+		// Head p and tail q of a drop: where it was a moment ago as seen by the camera, however that moves or turns
+		const place = ( [ x, y, z, k ], [ w, h, d ], mx, my, mz ) => {
+
+			const v = RAIN.fall * k;
+			p[ 0 ] = mx - w / 2 + mod( x + wx * this.t - mx, w ); p[ 1 ] = my - h / 2 + mod( y - v * this.t - my, h ); p[ 2 ] = mz - d / 2 + mod( z + wz * this.t - mz, d );
+			const a = p[ 0 ] - wx * eye.dt, b = p[ 1 ] + v * eye.dt, g = p[ 2 ] - wz * eye.dt;
+			for ( let i = 0; i < 3; i ++ ) q[ i ] = ( m[ i ] * a + m[ i + 4 ] * b + m[ i + 8 ] * g + m[ i + 12 ] - p[ i ] ) * share;
+			const l = Math.hypot( ...q ), cut = Math.min( 1, RAIN.longest / l );
+			for ( let i = 0; i < 3; i ++ ) q[ i ] = p[ i ] + q[ i ] * cut;
+
+		};
+
+		const { far, near } = this;
+		far.drops.forEach( ( drop, i ) => {
+
+			place( drop, far.box, c.x, c.y, c.z );
+			far.pos.array.set( p, i * 6 ); far.pos.array.set( q, i * 6 + 3 );
+			const r = Math.hypot( p[ 0 ] - c.x, p[ 1 ] - c.y, p[ 2 ] - c.z ), alpha = this.strength * ( RAIN.pale[ 0 ] + ( RAIN.pale[ 1 ] - RAIN.pale[ 0 ] ) * Math.min( 1, r / far.box[ 0 ] * 2 ) );
+			far.color.array.fill( 1, i * 8, i * 8 + 8 ); far.color.array[ i * 8 + 3 ] = alpha; far.color.array[ i * 8 + 7 ] = alpha * 0.4;
 
 		} );
-		this.pos.needsUpdate = true;
+
+		// The close ones fall in front of the camera, it looks along - z
+		const [ w, h, d ] = near.box, ahead = d / 2 - 1, mx = c.x - e[ 8 ] * ahead, my = c.y - e[ 9 ] * ahead, mz = c.z - e[ 10 ] * ahead;
+		near.drops.forEach( ( drop, i ) => {
+
+			place( drop, near.box, mx, my, mz );
+			// A strip that turns its flat side towards the camera
+			const [ ux, uy, uz ] = [ q[ 0 ] - p[ 0 ], q[ 1 ] - p[ 1 ], q[ 2 ] - p[ 2 ] ], [ dx, dy, dz ] = [ p[ 0 ] - c.x, p[ 1 ] - c.y, p[ 2 ] - c.z ];
+			let sx = uy * dz - uz * dy, sy = uz * dx - ux * dz, sz = ux * dy - uy * dx;
+			const l = RAIN.width / 2 / ( Math.hypot( sx, sy, sz ) || 1 ), r = Math.hypot( dx, dy, dz ), P = near.pos.array, j = i * 12;
+			sx *= l; sy *= l; sz *= l;
+			for ( const [ n, o, s ] of [ [ 0, p, 1 ], [ 3, p, - 1 ], [ 6, q, 1 ], [ 9, q, - 1 ] ] ) { P[ j + n ] = o[ 0 ] + sx * s; P[ j + n + 1 ] = o[ 1 ] + sy * s; P[ j + n + 2 ] = o[ 2 ] + sz * s; }
+			// Nothing pops up at the edge of the box, and nothing slaps right against the lens
+			const edge = 1 - Math.max( Math.abs( p[ 0 ] - mx ) / w, Math.abs( p[ 1 ] - my ) / h, Math.abs( p[ 2 ] - mz ) / d ) * 2, alpha = this.strength * RAIN.bright * Math.min( 1, edge * 4 ) * Math.min( 1, Math.max( 0, r - 0.8 ) );
+			near.color.array.fill( 1, i * 16, i * 16 + 16 );
+			for ( let n = 0; n < 4; n ++ ) near.color.array[ i * 16 + n * 4 + 3 ] = n < 2 ? alpha : alpha * 0.3;   // tails fade out
+
+		} );
+		for ( const o of [ far, near ] ) o.pos.needsUpdate = o.color.needsUpdate = true;
 
 	}
 
