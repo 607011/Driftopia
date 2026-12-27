@@ -145,6 +145,7 @@ export class Style {
 	// The ring to drive a donut around, or on open tarmac just a spot to spin on
 	ring( car ) {
 
+		if ( car.track.city ) return car.track.city.yards.find( ( y ) => Math.hypot( car.x - y.x, car.z - y.z ) < y.outer );
 		const near = car.track.stunt.rings.find( ( r ) => Math.hypot( car.x - r.x, car.z - r.z ) < r.outer );
 		return near ? near.place ??= { ...near, rock: near.inner } : OPEN;
 
@@ -155,9 +156,9 @@ export class Style {
 	// earns 2n-1 shares, so the total grows with n². The tighter, the more (donutTight). The clock only runs while spinning.
 	donut( car, dt, scraping ) {
 
-		const free = !! car.track.stunt, was = this.place;
+		const free = !! car.track.stunt || !! car.track.city, was = this.place;
 		const a = this.place = free ? this.ring( car ) : car.track.arenas.find( ( p ) => car.where.s > p.s0 && car.where.s < p.s1 ) || this.place;
-		if ( ! a ) return;
+		if ( ! a ) { if ( was ) this.endDonuts(); this.lastYaw = null; return; }
 		this.free = free;
 		if ( free && a !== was ) this.orbit = this.orbitSlide = this.orbitWide = this.orbitHot = this.orbitBack = 0;
 		this.practice = !! car.track.def.practice;
@@ -208,6 +209,14 @@ export class Style {
 			this.countDonut( car, false, hot, back, radius, ...STYLE.donutSpin );
 
 		}
+
+	}
+
+	// City: nothing but the donuts in the backyards. Hitting something ends the series, but costs nothing
+	yard( car, dt ) {
+
+		if ( car.event || car.falling ) { this.clearDonuts(); this.lastYaw = null; return; }
+		this.donut( car, dt, !! ( car.touching.rail || car.touching.block ) );
 
 	}
 

@@ -32,6 +32,14 @@ export function placePads( track ) {
 
 }
 
+// City: a strip before every ramp over the river, so that every car gets across. No course there, so a place instead of s
+export const cityPads = ( city ) => city.jumps.map( ( j, i ) => {
+
+	const length = 14, mid = - j.length - length / 2 + 6, at = ( u, d ) => [ j.x + Math.sin( j.yaw ) * ( mid + u ) + Math.cos( j.yaw ) * d, j.z + Math.cos( j.yaw ) * ( mid + u ) - Math.sin( j.yaw ) * d ], [ x, z ] = at( 0, 0 );
+	return { i, x, z, yaw: j.yaw, width: 4, length, pace: j.pace, hot: j.pace, coins: 0, spot: ( u, d ) => { const [ a, b ] = at( u, d ); return [ a, ( city.jump( a, b )?.y || 0 ) + 0.07, b ]; } };
+
+} );
+
 // Coins lie in a row on every strip, see placeLoot
 export const padCoins = ( track ) => ( track.pads || [] ).flatMap( ( q ) => Array.from( { length: q.coins }, ( _, i ) => {
 
@@ -41,9 +49,10 @@ export const padCoins = ( track ) => ( track.pads || [] ).flatMap( ( q ) => Arra
 } ) );
 
 // Which strip is this car on?
-function under( { track, where: g, grounded, yaw } ) {
+function under( { track, where: g, grounded, yaw, x, z } ) {
 
 	if ( ! grounded || ! g.road ) return null;
+	if ( track.city ) return track.pads.find( ( p ) => { const sin = Math.sin( p.yaw ), cos = Math.cos( p.yaw ), dx = x - p.x, dz = z - p.z; return Math.abs( dx * sin + dz * cos ) < p.length / 2 && Math.abs( dx * cos - dz * sin ) < p.width / 2 + DASH.reach && Math.cos( yaw - p.yaw ) > 0.5; } );
 	const q = track.pads.find( ( p ) => Math.abs( p.s - g.s ) < p.length / 2 && Math.abs( p.side - g.side ) < p.width / 2 + DASH.reach );
 	return q && Math.cos( yaw - ( g.roadYaw ?? g.yaw ) ) > 0 ? q : null;   // against the arrows nothing happens
 
@@ -83,8 +92,8 @@ export class DashView {
 			const n = Math.ceil( q.length ), first = pos.length / 3;
 			for ( let i = 0; i <= n; i ++ ) {
 
-				const u = ( i / n - 0.5 ) * q.length, p = track.at( q.s + u );
-				for ( const e of [ - 1, 1 ] ) { const d = q.side + e * q.width / 2, [ x, z ] = offset( p, d ); pos.push( x, rise( p, d ) + 0.07, z ); uv.push( ( e + 1 ) / 2, u / 3 ); }
+				const u = ( i / n - 0.5 ) * q.length, p = q.spot || track.at( q.s + u );
+				for ( const e of [ - 1, 1 ] ) { if ( q.spot ) pos.push( ...q.spot( u, e * q.width / 2 ) ); else { const d = q.side + e * q.width / 2, [ x, z ] = offset( p, d ); pos.push( x, rise( p, d ) + 0.07, z ); } uv.push( ( e + 1 ) / 2, u / 3 ); }
 				if ( i ) { const a = first + i * 2 - 2; idx.push( a, a + 1, a + 2, a + 1, a + 3, a + 2 ); }
 
 			}

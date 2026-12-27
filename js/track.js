@@ -64,7 +64,9 @@ import { seenFrom } from './stunt.js';
 import { Wild, WILD } from './wild.js';
 import { SOCCER } from './soccer.js';
 import { withDecks } from './decks.js';
-import { placePads } from './dash.js';
+import { placePads, cityPads } from './dash.js';
+import { City } from './city.js';
+import { HANNOVER } from './hannover.js';
 
 export const SQUEEZE = 2;
 
@@ -968,6 +970,27 @@ export const TRACKS = {
 			{ leg: 24, at: 0.4, kind: 'coin', count: 5, swing: 1.6 },
 		],
 	},
+	// Hannover, Calenberger Neustadt, at its real size. No laps, but police and red lights
+	butterkeks: {
+		name: 'Butter Biscuit City',
+		rev: 2,
+		text: 'A real piece of Hannover at its real size, baked from butter biscuits: narrow streets, passages through houses, two rivers. No laps, no finish: ten seconds of head start, then see how long you can outrun more and more police. Get out of sight, but mind your tyre marks! Time only counts from 50 km/h on. Every metre is a point, red lights are worth many more, shaking off the police most of all: the more of them have seen you, the better. Ram them from behind or the side, but do not let them ram you too hard. Look for the donuts hidden in the backyards! Ramps take you across the rivers, and whoever falls in is out. Or switch them off and just drive',
+		city: { data: HANNOVER, start: { x: 201, z: - 85.5, yaw: - 1.087 }, jumps: [
+			{ x: 151.7, z: - 184, yaw: 0.26, height: 2.6, length: 11, pace: 20 },      // Leine
+			{ x: - 144.5, z: - 167.35, yaw: 1.57, height: 2.6, length: 11, pace: 20 },
+			{ x: - 277.4, z: 140.2, yaw: - 1.12, pace: 30 },       // Ihme
+			{ x: - 374.3, z: - 66.25, yaw: - 0.98, height: 4.5, pace: 32 },
+			{ x: - 431.1, z: - 64.75, yaw: 1.91, height: 4.5, pace: 32 },
+		], yards: [   // behind the houses, out of sight from the streets
+			{ x: - 1, z: - 81, outer: 12 }, { x: 218, z: - 40, outer: 9 }, { x: - 162, z: 101, outer: 11.5 }, { x: 15, z: 256, outer: 11 },
+			{ x: 208, z: 56, outer: 13 }, { x: - 52, z: - 4, outer: 13 }, { x: - 361, z: - 209, outer: 13 }, { x: - 113, z: - 238, outer: 8.3 },
+		] },
+		medals: [ 1, 1, 1 ],
+		width: 8,
+		start: { leg: 0, at: 0.5 },
+		features: [],
+		corners: [ [ 100, - 38, 24 ], [ 100, 12, 24 ], [ 50, 12, 24 ], [ 50, - 38, 24 ] ],
+	},
 };
 
 const STEP = 1;
@@ -983,12 +1006,21 @@ export const FAR = 1e5;
 export function buildTrack( def ) {
 
 	const main = buildCourse( def );
+	if ( def.city ) return roaming( main, def );
 	const track = def.branches?.length ? withBranches( main, def ) : def.decks ? withDecks( main, buildCourse ) : main;
 	track.pads = placePads( track );
 	if ( def.stunt ) track.stunt = { ...def.stunt, rings: [ ...def.stunt.rings, ...track.limbo.map( axles ), ...track.arenas.map( ( a ) => ( { x: a.x, z: a.z, inner: a.rock, outer: a.outer, arena: true } ) ) ] };
 	track.solids = def.airfield ? obstacles( track ) : track.wedges || [];
 	track.cartons = track.branches.filter( ( B ) => B.def.secret ).flatMap( ( B ) => cartons( track, B ) );
 	return track;
+
+}
+
+// A city: no course at all, one drives wherever there is room. The corners only give it a place in the lists
+function roaming( main, def ) {
+
+	const city = new City( def.city );
+	return { ...main, city, pads: cityPads( city ), solids: [], cartons: [], ground: ( x, z ) => city.ground( x, z ), terrain: () => [ 0 ], hasWall: () => false, looseAt: () => 0 };
 
 }
 

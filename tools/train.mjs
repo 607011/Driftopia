@@ -92,7 +92,7 @@ if ( process.argv[ 2 ] === '--one' ) console.log( JSON.stringify( train( process
 else {
 
 	// --cars=a,b: only these vehicles, the others keep what they have
-	const named = process.argv.slice( 2 ).filter( ( a ) => ! a.startsWith( '--' ) ), ids = ( named.length ? named : Object.keys( TRACKS ) ).filter( ( id ) => ! TRACKS[ id ].stunt ), cars = option( 'cars' )?.split( ',' ) || Object.keys( VEHICLES );
+	const named = process.argv.slice( 2 ).filter( ( a ) => ! a.startsWith( '--' ) ), ids = ( named.length ? named : Object.keys( TRACKS ) ).filter( ( id ) => ! TRACKS[ id ].stunt && ! TRACKS[ id ].city ), cars = option( 'cars' )?.split( ',' ) || Object.keys( VEHICLES );
 	const jobs = ids.map( ( id ) => [ id, buildTrack( TRACKS[ id ] ).length ] ).sort( ( a, b ) => b[ 1 ] - a[ 1 ] ).flatMap( ( [ id ] ) => cars.map( ( vid ) => [ id, vid ] ) );
 	const worker = async () => {
 

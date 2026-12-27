@@ -7,6 +7,7 @@ import { DashView } from './dash.js';
 import { WILD } from './wild.js';
 import { buildSpice } from './spice.js';
 import { buildWater } from './water.js';
+import { buildCity } from './cityview.js';
 
 export const C = {
 	sky: [ '#2fc4ff', '#5fd6ff', '#93e4ff', '#c8efff', '#ffe0f4', '#ffb8e4' ], fog: '#ffb8e4',
@@ -951,6 +952,54 @@ export function* raiseWorld( scene, track ) {
 	const [ gw, gd ] = follow ? [ box3.maxX - box3.minX + 1100, box3.maxZ - box3.minZ + 1100 ] : [ 900, 900 ];
 	sprinkles.repeat.set( gw / 11, gd / 11 );
 	const land = mat( { map: sprinkles } );
+	// Cotton candy clouds
+	function clouds() {
+
+		const puff = new THREE.IcosahedronGeometry( 1, 1 ), puffs = new THREE.InstancedMesh( puff, new THREE.MeshLambertMaterial( { flatShading: true, fog: false } ), follow ? 270 : 90 );
+		const o = new THREE.Object3D();
+		for ( let i = 0; i < puffs.count; i += 5 ) {
+
+			const a = i / 90 * Math.PI * 2 + rnd() * 0.2, d = 210 + rnd() * 100, y = 48 + rnd() * 70, col = new THREE.Color( rnd() < 0.5 ? '#ffffff' : C.cloud );
+			// Long mountain: clouds along the track, higher up also below the road
+			const p = follow ? track.at( i / puffs.count * track.length ) : null, mx = p ? p.x : cx, mz = p ? p.z : cz, my = p ? p.y - Math.min( 110, p.y * 0.6 ) : 0;
+			for ( let k = 0; k < 5; k ++ ) {
+
+				const r = [ 9, 13, 16, 12, 8 ][ k ];
+				o.position.set( mx + Math.cos( a ) * d - Math.sin( a ) * ( k - 2 ) * 12, my + y + ( r - 12 ) * 0.5, mz + Math.sin( a ) * d + Math.cos( a ) * ( k - 2 ) * 12 );
+				o.scale.set( r, r * 0.65, r ); o.updateMatrix();
+				puffs.setMatrixAt( i + k, o.matrix ); puffs.setColorAt( i + k, col );
+
+			}
+
+		}
+
+		puffs.frustumCulled = false;
+		scene.add( puffs );
+
+	}
+
+	// Sky and sun go along with the car
+	function chase( x, y, z ) {
+
+		dome.position.set( x, hill ? y * 0.8 : 0, z );
+		ridge?.position.set( x, y * 0.86, z );
+		sun.position.set( x + 32, y + 55, z - 26 );
+		sun.target.position.set( x, y, z );
+
+	}
+
+	let ridge = null;
+	if ( track.city ) {   // nothing of a course, see cityview.js
+
+		const view = yield* buildCity( track.city, scene, { add, mat, pixels, rnd, C, land } ), still = matchMedia( '(prefers-reduced-motion: reduce)' ).matches;
+		let clock = 0;
+		const strips = [], flow = () => strips.forEach( ( [ t, axis, speed, n ] ) => { t.offset[ axis ] = Math.floor( clock * speed * n ) / n % 1; } );
+		new DashView( scene, track, { pixels, mat, glow, run: ( t, axis, speed ) => { strips.push( [ t, axis, speed, t.image.height ] ); return t; } } );
+		clouds();
+		return { sun, hemi, dome, eyes: [], roads: view.roads, flash() {}, update( dt ) { view.blink(); if ( ! still ) { flow( dt ); view.update( clock += dt ); } }, follow: chase };
+
+	}
+
 	if ( ! track.def.water ) {   // otherwise see buildWater
 
 		const ground = add( new THREE.PlaneGeometry( gw, gd ), land, false );
@@ -1332,7 +1381,7 @@ export function* raiseWorld( scene, track ) {
 
 	};
 
-	let ridge = null, move = null, busy = null;
+	let move = null, busy = null;
 	if ( spice ) busy = yield* buildSpice( track, scene, add, scatter, rnd, pixels, lettering );
 	else if ( track.def.forest ) ridge = yield* buildForest( track, scene, add, scatter, rnd, bark );
 	else if ( nature ) ridge = yield* buildWilderness( track, scene, add, scatter, rnd, bark );
@@ -1389,27 +1438,7 @@ export function* raiseWorld( scene, track ) {
 
 	}
 
-	// Cotton candy clouds
-	const puff = new THREE.IcosahedronGeometry( 1, 1 ), puffs = new THREE.InstancedMesh( puff, new THREE.MeshLambertMaterial( { flatShading: true, fog: false } ), follow ? 270 : 90 );
-	const o = new THREE.Object3D();
-	for ( let i = 0; i < puffs.count; i += 5 ) {
-
-		const a = i / 90 * Math.PI * 2 + rnd() * 0.2, d = 210 + rnd() * 100, y = 48 + rnd() * 70, col = new THREE.Color( rnd() < 0.5 ? '#ffffff' : C.cloud );
-		// Long mountain: clouds along the track, higher up also below the road
-		const p = follow ? track.at( i / puffs.count * track.length ) : null, mx = p ? p.x : cx, mz = p ? p.z : cz, my = p ? p.y - Math.min( 110, p.y * 0.6 ) : 0;
-		for ( let k = 0; k < 5; k ++ ) {
-
-			const r = [ 9, 13, 16, 12, 8 ][ k ];
-			o.position.set( mx + Math.cos( a ) * d - Math.sin( a ) * ( k - 2 ) * 12, my + y + ( r - 12 ) * 0.5, mz + Math.sin( a ) * d + Math.cos( a ) * ( k - 2 ) * 12 );
-			o.scale.set( r, r * 0.65, r ); o.updateMatrix();
-			puffs.setMatrixAt( i + k, o.matrix ); puffs.setColorAt( i + k, col );
-
-		}
-
-	}
-
-	puffs.frustumCulled = false;
-	scene.add( puffs );
+	clouds();
 
 	return { sun, hemi, dome, eyes, roads, flash( i, on ) { if ( flashes[ i ] ) flashes[ i ].visible = on; }, update( dt, cars = [] ) {   // cars: [ { car, vehicle } ], for things that react to them
 
@@ -1420,14 +1449,7 @@ export function* raiseWorld( scene, track ) {
 		float?.( clock, cars );
 		for ( const { tex, axis, speed, size } of running ) tex.offset[ axis ] = Math.floor( clock * speed * size ) / size % 1;
 
-	}, follow( x, y, z ) {
-
-		dome.position.set( x, hill ? y * 0.8 : 0, z );
-		ridge?.position.set( x, y * 0.86, z );
-		sun.position.set( x + 32, y + 55, z - 26 );
-		sun.target.position.set( x, y, z );
-
-	} };
+	}, follow: chase };
 
 }
 
@@ -1439,7 +1461,7 @@ export class Effects {
 
 		const { mark, dust } = palette( track );
 		this.wet = track.water.length > 0;
-		this.N = 140 * many; this.M = 700 * many; this.i = 0; this.j = 0;
+		this.N = Math.round( 140 * many ); this.M = Math.round( 700 * many ); this.i = 0; this.j = 0;
 		this.dust = new THREE.InstancedMesh( new THREE.BoxGeometry( 1, 1, 1 ), mat( {} ), this.N );
 		this.marks = new THREE.InstancedMesh( new THREE.PlaneGeometry( 0.24, 1 ).rotateX( - Math.PI / 2 ), new THREE.MeshBasicMaterial( { color: mark, transparent: true, opacity: 0.55, depthWrite: false } ), this.M );
 		this.p = Array.from( { length: this.N }, () => ( { life: 0 } ) );

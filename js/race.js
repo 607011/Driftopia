@@ -232,40 +232,47 @@ export class Race {
 
 	}
 
-	// Outline: two discs, rear and front, and a few more for a trailer. With velocity and heading, and
-	// for telling side from end the middle and half the length (0 for a trailer's disc)
-	discs( { vehicle, car, springs } ) {
-
-		const { reach, radius } = VEHICLES[ vehicle ].hull;
-		return [ ...[ - 1, 1 ].map( ( i ) => [ car.x + Math.sin( car.yaw ) * reach * i, car.z + Math.cos( car.yaw ) * reach * i, car.vx, car.vz, car.yaw, reach ] ), ...springs.trailer?.discs() || [] ].map( ( [ x, z, vx, vz, yaw, reach = 0 ] ) => ( { x, z, vx, vz, yaw, reach, cx: reach ? car.x : x, cz: reach ? car.z : z, radius } ) );
-
-	}
-
-	// Bumping: disc against disc. Heavy cars push light ones.
 	bump( a, b ) {
 
-		const p = a.car, q = b.car;
-		if ( p.falling || q.falling || Math.abs( p.y - q.y ) > 1.6 || Math.hypot( p.x - q.x, p.z - q.z ) > 5 + ( a.springs.trailer?.spec.tail || 0 ) + ( b.springs.trailer?.spec.tail || 0 ) ) return;
-		const A = VEHICLES[ a.vehicle ].hull, B = VEHICLES[ b.vehicle ].hull;
-		let deep = 0, nx = 0, nz = 0, one, two;
-		for ( const i of this.discs( a ) ) for ( const j of this.discs( b ) ) {
-
-			let dx = j.x - i.x;
-			let dz = j.z - i.z;
-			let d = Math.hypot( dx, dz );
-			if ( d < 0.01 ) { dx = Math.cos( p.yaw ); dz = - Math.sin( p.yaw ); d = 1e-9; } else { dx /= d; dz /= d; }
-			if ( A.radius + B.radius - d > deep ) { deep = A.radius + B.radius - d; nx = dx; nz = dz; one = i; two = j; }
-
-		}
-
-		if ( ! deep ) return;
-		this.fight?.contact( a, b, one, two, nx, nz, this.time );
-		const wa = B.mass / ( A.mass + B.mass ), wb = 1 - wa, apart = Math.min( 0.1, deep );
-		const closing = ( p.vx - q.vx ) * nx + ( p.vz - q.vz ) * nz, kick = Math.max( 0, closing ) * 1.3;
-		p.nudge( - nx * apart * wa, - nz * apart * wa, - nx * kick * wa, - nz * kick * wa );
-		q.nudge( nx * apart * wb, nz * apart * wb, nx * kick * wb, nz * kick * wb );
-		if ( closing > 1.5 ) { this.on( 'bump', a, closing ); this.on( 'bump', b, closing ); }
+		bump( a, b, ( p, q, closing ) => { this.on( 'bump', p, closing ); this.on( 'bump', q, closing ); }, this.fight && ( ( ...c ) => this.fight.contact( ...c, this.time ) ) );
 
 	}
+
+}
+
+// Outline: two discs, rear and front, and a few more for a trailer. With velocity and heading, and
+// for telling side from end the middle and half the length (0 for a trailer's disc)
+export function discs( { vehicle, car, springs } ) {
+
+	const { reach, radius } = VEHICLES[ vehicle ].hull;
+	return [ ...[ - 1, 1 ].map( ( i ) => [ car.x + Math.sin( car.yaw ) * reach * i, car.z + Math.cos( car.yaw ) * reach * i, car.vx, car.vz, car.yaw, reach ] ), ...springs.trailer?.discs() || [] ].map( ( [ x, z, vx, vz, yaw, reach = 0 ] ) => ( { x, z, vx, vz, yaw, reach, cx: reach ? car.x : x, cz: reach ? car.z : z, radius } ) );
+
+}
+
+// Bumping: disc against disc. Heavy cars push light ones.
+// on( a, b, closing ) for the harder ones, fight( … ) for every contact, see Fight.contact
+export function bump( a, b, on = () => {}, fight = null ) {
+
+	const p = a.car, q = b.car;
+	if ( p.falling || q.falling || Math.abs( p.y - q.y ) > 1.6 || Math.hypot( p.x - q.x, p.z - q.z ) > 5 + ( a.springs.trailer?.spec.tail || 0 ) + ( b.springs.trailer?.spec.tail || 0 ) ) return;
+	const A = a.hull || VEHICLES[ a.vehicle ].hull, B = b.hull || VEHICLES[ b.vehicle ].hull;
+	let deep = 0, nx = 0, nz = 0, one, two;
+	for ( const i of discs( a ) ) for ( const j of discs( b ) ) {
+
+		let dx = j.x - i.x;
+		let dz = j.z - i.z;
+		let d = Math.hypot( dx, dz );
+		if ( d < 0.01 ) { dx = Math.cos( p.yaw ); dz = - Math.sin( p.yaw ); d = 1e-9; } else { dx /= d; dz /= d; }
+		if ( A.radius + B.radius - d > deep ) { deep = A.radius + B.radius - d; nx = dx; nz = dz; one = i; two = j; }
+
+	}
+
+	if ( ! deep ) return;
+	fight?.( a, b, one, two, nx, nz );
+	const wa = B.mass / ( A.mass + B.mass ), wb = 1 - wa, apart = Math.min( 0.1, deep );
+	const closing = ( p.vx - q.vx ) * nx + ( p.vz - q.vz ) * nz, kick = Math.max( 0, closing ) * 1.3;
+	p.nudge( - nx * apart * wa, - nz * apart * wa, - nx * kick * wa, - nz * kick * wa );
+	q.nudge( nx * apart * wb, nz * apart * wb, nx * kick * wb, nz * kick * wb );
+	if ( closing > 1.5 ) on( a, b, closing );
 
 }

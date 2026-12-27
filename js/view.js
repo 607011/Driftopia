@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { STEP } from './car.js';
 import { SPICE, burrow, ducking } from './spice.js';
 import { WATER } from './track.js';
+import { CITY } from './city.js';
 
 const up = new THREE.Vector3(), fwd = new THREE.Vector3(), right = new THREE.Vector3(), m4 = new THREE.Matrix4(), quat = new THREE.Quaternion();
 const wrap = ( a ) => Math.atan2( Math.sin( a ), Math.cos( a ) );
@@ -93,7 +94,7 @@ export function pose( car, model, springs, dt, t, snap ) {
 	for ( const f of model.fans ) f.rotation.z += ( 3 + ( car.spool || 0 ) * 40 ) * dt;
 	for ( const f of model.flames ) { f.visible = burn > 0.05; f.scale.set( 0.8 + burn * 0.4, 0.8 + burn * 0.4, burn * ( 0.75 + Math.random() * 0.6 ) + 0.01 ); }
 	model.zap( flare, dt );
-	model.brake( !! car.braking ); model.siren( car.boost, performance.now() / 1000 );
+	model.brake( !! car.braking ); model.siren( car.boost || car.siren, performance.now() / 1000 );
 	return { x, y, z, yaw, tail: springs.trailer?.spec.tail || 0 };
 
 }
@@ -101,7 +102,7 @@ export function pose( car, model, springs, dt, t, snap ) {
 // Chase camera: looks between the car's nose and its direction of travel. snap = jump on the next frame
 export class Chase {
 
-	constructor( camera ) { Object.assign( this, { camera, snap: true, yaw: 0, y: 0, fov: 60, tilt: 0, calm: 0 } ); }
+	constructor( camera ) { Object.assign( this, { camera, snap: true, yaw: 0, y: 0, fov: 60, tilt: 0, calm: 0, room: 1, lid: null } ); }
 
 	follow( car, { x, y, z, yaw, tail = 0 }, style, flare, dt ) {
 
@@ -121,6 +122,7 @@ export class Chase {
 			let cy = Math.max( this.y + 3.9 + tail * 0.55 + this.calm * 4 - this.tilt * dist * 0.8, car.track.terrain( cx, cz )[ 0 ] + 1.6 );
 			cy += ( w.y + SPICE.eye - cy ) * ducking( car.track, car, dist );   // heads down, a lorry
 			camera.position.set( cx, cy, cz );
+			if ( car.track.city ) this.squeeze( car.track.city, x, z, dt );
 			burrow( car.track, car, camera.position, dist );   // not out of the salami
 			camera.lookAt( x + Math.sin( this.yaw ) * 4.5, this.y + 0.7 + this.tilt * 4.5, z + Math.cos( this.yaw ) * 4.5 );
 
@@ -133,19 +135,33 @@ export class Chase {
 
 	}
 
+	// In the city: never behind a wall, instead closer to the car and a little higher, but not through a ceiling
+	squeeze( city, x, z, dt ) {
+
+		const p = this.camera.position, dx = p.x - x, dz = p.z - z, l = Math.hypot( dx, dz ) || 1, lid = Math.min( city.ceiling( x, z ), city.ceiling( p.x, p.z ) );
+		if ( lid < p.y + 0.6 ) this.lid = Math.min( this.lid ?? Infinity, p.y, lid - 0.6 ); else this.lid = Math.min( p.y, ( this.lid ?? p.y ) + dt * 4 );
+		p.y = this.lid;
+		const free = Math.max( 0.15 / l, city.sight( x, z, p.x + dx / l * 0.5, p.z + dz / l * 0.5, p.y ) * ( l + 0.5 ) / l - 0.5 / l );
+		this.room = this.snap || free < this.room ? Math.min( 1, free ) : this.room + ( Math.min( 1, free ) - this.room ) * ease( 3, dt );
+		p.x = x + dx * this.room; p.z = z + dz * this.room;
+		if ( lid === Infinity ) p.y += ( 1 - this.room ) ** 2 * 3.5;   // back to the wall: look down from above
+
+	}
+
 }
 
 // Tyre marks and sugar dust, once per physics step
-export function trails( car, model, fx, trailer ) {
+// clean: only dust, no marks
+export function trails( car, model, fx, trailer, clean = false ) {
 
-	const sliding = car.grounded && car.where.road && Math.abs( car.skid ) > 0.38 && car.speed > 5;
-	const g = car.where, travel = Math.atan2( car.vx, car.vz ), sin = Math.sin( car.yaw ), cos = Math.cos( car.yaw );
+	const sliding = car.marks;
+	const tide = car.track.city ? CITY.river : WATER.level, g = car.where, travel = Math.atan2( car.vx, car.vz ), sin = Math.sin( car.yaw ), cos = Math.cos( car.yaw );
 	for ( const side of [ - 1, 1 ] ) {
 
 		const x = car.x - sin * model.tz + cos * model.tx * side, z = car.z - cos * model.tz - sin * model.tx * side;
 		if ( sliding ) {
 
-			fx.mark( x, g.y, z, travel, car.speed * STEP, - Math.atan( g.slope * Math.cos( travel - g.yaw ) ) );
+			if ( ! clean ) fx.mark( x, g.y, z, travel, car.speed * STEP, - Math.atan( g.slope * Math.cos( travel - g.yaw ) ) );
 			if ( Math.random() < 0.45 ) fx.puff( x, g.y, z, Math.min( 1, Math.abs( car.skid ) ) );
 
 		}
@@ -159,8 +175,8 @@ export function trails( car, model, fx, trailer ) {
 
 	// Water: a bow wave in the river, a fountain on the way in
 	if ( car.wade ) for ( let i = 0; i < car.speed / 6; i ++ ) fx.puff( car.x + ( Math.random() - 0.5 ) * 1.6 + sin * 0.6, car.where.y + car.wade, car.z + ( Math.random() - 0.5 ) * 1.6 + cos * 0.6, 1.2, true );
-	if ( car.splash ) for ( let i = 0; i < 34; i ++ ) fx.puff( car.x + ( Math.random() - 0.5 ) * 2, WATER.level, car.z + ( Math.random() - 0.5 ) * 2, 1 + car.splash / 12 * Math.random(), true );
-	if ( car.sunk && Math.random() < 0.3 ) fx.puff( car.x, WATER.level, car.z, 0.4, true );   // blub
+	if ( car.splash ) for ( let i = 0; i < 34; i ++ ) fx.puff( car.x + ( Math.random() - 0.5 ) * 2, tide, car.z + ( Math.random() - 0.5 ) * 2, 1 + car.splash / 12 * Math.random(), true );
+	if ( car.sunk && Math.random() < 0.3 ) fx.puff( car.x, tide, car.z, 0.4, true );   // blub
 
 	// The trailer leaves marks of its own when it swings out
 	if ( trailer?.at && car.grounded && car.where.road ) for ( const link of trailer.links() ) if ( Math.abs( link.slide ) > 2.5 ) for ( const side of [ - 1, 1 ] ) {

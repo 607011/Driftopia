@@ -20,7 +20,7 @@ import { Sound, SOUND, hear, crowd } from './sound.js';
 
 const $ = ( id ) => document.getElementById( id );
 const COLORS = [ C.pink, C.blue, C.lime, C.orange ], SEATS = 4;
-const cars = Object.keys( VEHICLES ), tracks = Object.keys( TRACKS ).filter( ( id ) => ! TRACKS[ id ].stunt );
+const cars = Object.keys( VEHICLES ), tracks = Object.keys( TRACKS ).filter( ( id ) => ! TRACKS[ id ].stunt && ! TRACKS[ id ].city );
 const turn = ( list, now, by ) => list[ ( list.indexOf( now ) + by + list.length ) % list.length ];
 const label = ( who ) => who === null ? 'Computer' : who === 'keys' ? 'Keyboard' : `Gamepad ${ who + 1 }`;
 

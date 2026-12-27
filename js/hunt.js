@@ -1,0 +1,351 @@
+// The hunt (cities, single player): how long can one get away from the police? Endless, it only ends with
+// the arrest, and more and more patrol cars join in. They only know what they see, tell each other by radio,
+// read tyre marks and search the streets otherwise. Without graphics; main.js shows them.
+import { Car, STEP } from './car.js';
+import { setupValues, Suspension } from './setup.js';
+import { VEHICLES } from './cars.js';
+import { bump } from './race.js';
+import { Pilot, StreetNet } from './streets.js';
+
+export const HUNT = {
+	more: 40,             // s between later ones, that replace those lost in the river
+	come: [ 10, 45, 90, 135, 180, 220, 260, 300 ],   // s after which one more patrol car joins in, the first is the head start
+	from: [ 70, 150 ],    // m away at which a patrol car turns up, out of sight
+	pace: 0.94,           // its top speed as a share of that of the hunted car
+	rise: [ 0.0025, 1.4 ], // and how much is added to it per second, up to this share
+	chase: [ 30, 0.4, 170 ], // from this distance on it gets faster, by up to this share, reached at this distance
+	stroll: 0.95,         // share of that while searching
+	nerve: 1.15,          // most it dares in bends, 1 is safe
+	sight: 160,           // m they can see ahead
+	cone: 1.2,            // rad to either side
+	sense: 14,            // m in which they notice a car behind them as well, if there is no wall in between
+	memory: 0.8,          // s they still know where the car went after losing sight of it
+	shake: [ 4, 250 ],    // s out of sight until they are shaken off, and points for it: times the patrol cars on the road, times the square of those that had seen the car
+	marks: 16,            // m from which they notice tyre marks
+	trail: 2000,          // physics steps of tyre marks that stay on the road, see Effects in main.js
+	spread: [ 35, 7 ],    // m around the last clue that are searched, and m more per second
+	drag: 1.5,            // share of its speed the hunted car loses per second while bumpers are hooked
+	hook: 0.4,            // s they stay hooked after a touch
+	mass: 2.4,            // tuned for pushing
+	ram: [ 3, 150, 60, 2 ],  // ramming a patrol car from behind or from the side: from so many m/s on, points, points per m/s, s until the same car pays again
+	crash: 20,            // m/s, whoever is rammed harder than this by the police is out
+	reach: 6.5,           // m, close enough for an arrest
+	slow: 5,              // m/s, slow enough for an arrest
+	hold: 3,              // s both have to last
+	ease: 0.3,            // how quickly the danger fades afterwards, as a share of that
+	brisk: 50 / 9,        // m/s, time only counts from this speed on. The police do not wait
+	lost: 5,              // s without headway until a patrol car is brought back onto its way
+};
+
+export const COP = 'streife';
+const nets = new WeakMap();   // the net only depends on the city
+const gap = ( a, b ) => Math.hypot( a.x - b.x, a.z - b.z );
+
+export class Hunt {
+
+	// player: { car, springs, vehicle }
+	// on( kind, data ): 'go' | 'come' (how many) | 'shaken' ({ points, out, saw }) | 'spotted' | 'marks' | 'busted' (time) | 'ram' ({ points, side, hit }) | 'sunk' (how many are left) | 'bump'
+	constructor( track, player, on = () => {}, random = Math.random ) {
+
+		const { city } = track;
+		if ( ! nets.has( city ) ) nets.set( city, new StreetNet( city.open() ) );
+		Object.assign( this, { track, city, player, on, random, net: nets.get( city ) } );
+		this.cops = HUNT.come.map( ( _, i ) => {
+
+			const car = new Car( track, { ...setupValues( VEHICLES[ COP ].set, 'original' ), grip: 5, steer: 3, steerResponse: 7, brakeForce: 14, nitroTime: 0 } );
+			return { i, vehicle: COP, car, hull: { ...VEHICLES[ COP ].hull, mass: HUNT.mass }, springs: new Suspension(), pilot: new Pilot( this.net, car ), pedals: { x: 0, z: 0 } };
+
+		} );
+		this.reset();
+
+	}
+
+	reset() {
+
+		Object.assign( this, { time: 0, clock: 0, ticks: 0, held: 0, still: 0, sent: 0, drowned: false, crashed: false, retry: 0, wider: 0, running: false, done: false, paused: false, mixed: false } );
+		// known: the latest clue, { x, z, dx, dz, at }. unseen: s since anybody saw the car
+		Object.assign( this, { known: null, unseen: 99, shaken: false, trail: [], laid: 0, been: [], saw: new Set() } );   // saw: who has seen the car since it was last shaken off
+		for ( const c of this.cops ) { Object.assign( c, { here: false, sunk: 0, goal: null, clue: null, hook: 0, shove: 0, sore: 0, sees: false } ); c.car.siren = false; c.car.gone = true; }
+
+	}
+
+	get out() { return this.cops.filter( ( c ) => c.here && ! c.sunk ); }
+	get seen() { return this.unseen < HUNT.memory; }
+	// m to the closest patrol car
+	get far() { return Math.min( Infinity, ...this.out.map( ( c ) => gap( c.car, this.player.car ) ) ); }
+	get close() { return this.seen && this.far < 25; }
+	// s until the police turn up
+	get wait() { return Math.max( 0, HUNT.come[ 0 ] - this.clock ); }
+
+	// A place near the latest clue, about so far away, and never where the player would see it pop up
+	turnUp( cop, near, far ) {
+
+		const { player: { car }, net, known: k } = this, places = net.around( k.x, k.z, far ).filter( ( n ) => n.part === net.main && gap( n, k ) > near && gap( n, car ) > near * 0.7 );
+		// A few tries at a time, the next ones follow shortly. All at once would make the picture stutter
+		for ( let i = 0; i < 6 && places.length; i ++ ) {
+
+			const n = places.splice( this.random() * places.length | 0, 1 )[ 0 ];
+			if ( net.clear( n.x, n.z, car.x, car.z, 0 ) || this.out.some( ( c ) => gap( c.car, n ) < 10 ) ) continue;
+			if ( this.wider < 100 && ( n.x - k.x ) * k.dx + ( n.z - k.z ) * k.dz < 0 ) continue;   // rather from ahead
+			const way = net.route( n, k );
+			if ( ! way || way.len > far * 1.3 ) continue;
+			this.place( cop, n, way );
+			return true;
+
+		}
+
+		return false;
+
+	}
+
+	place( cop, n, way ) {
+
+		const next = way.find( ( [ x, z ] ) => Math.hypot( x - n.x, z - n.z ) > 1 ) || way.at( - 1 );
+		cop.car.put( { x: n.x, y: 0, z: n.z, yaw: Math.atan2( next[ 0 ] - n.x, next[ 1 ] - n.z ), s: 0 } );
+		cop.springs.reset(); cop.pilot.reset(); cop.here = cop.snap = true; cop.sunk = 0; cop.car.gone = false; cop.goal = null; cop.hook = cop.shove = 0;
+
+	}
+
+	// Something new about the hunted car, for everybody
+	// lead: how far on it may be by the time they are there, 0 for tyre marks, which are followed one by one
+	learn( x, z, dx, dz, at, lead = Math.min( 45, Math.hypot( dx, dz ) * 2.5 ) ) { const l = Math.hypot( dx, dz ) || 1; this.known = { x, z, dx: dx / l, dz: dz / l, at, lead }; this.been.length = 0; }
+
+	// Does this patrol car see the hunted one? Not through walls, and not far to the back
+	spots( { car: c } ) {
+
+		const { car } = this.player, d = gap( c, car );
+		if ( d > HUNT.sight || c.falling ) return false;
+		const aside = Math.atan2( car.x - c.x, car.z - c.z ) - c.yaw;
+		return ( d < HUNT.sense || Math.abs( Math.atan2( Math.sin( aside ), Math.cos( aside ) ) ) < HUNT.cone ) && this.city.sight( c.x, c.z, car.x, car.z, 1 ) === 1;
+
+	}
+
+	// The freshest tyre marks in view that tell more than what is known already
+	sniff( { car: c } ) {
+
+		for ( let i = this.trail.length - 1; i >= 0; i -- ) {
+
+			const m = this.trail[ i ];
+			if ( m.at <= this.known.at + 0.05 ) return null;
+			if ( gap( m, c ) < HUNT.marks && this.city.sight( c.x, c.z, m.x, m.z, 1 ) === 1 ) return m;
+
+		}
+
+		return null;
+
+	}
+
+	// What everybody knows. Looking around takes time, so they take turns
+	watch() {
+
+		const { car } = this.player;
+		if ( car.marks && ! car.falling ) {
+
+			this.laid ++;
+			const last = this.trail.at( - 1 );
+			if ( ! last || gap( last, car ) > 2 ) this.trail.push( { x: car.x, z: car.z, dx: car.vx, dz: car.vz, at: this.clock, laid: this.laid } );
+
+		}
+
+		while ( this.trail.length && this.trail[ 0 ].laid < this.laid - HUNT.trail ) this.trail.shift();
+		const { out } = this;
+		if ( ! out.length ) return;
+		for ( const c of out ) if ( ( this.ticks + c.i ) % 6 === 0 ) if ( c.sees = this.spots( c ) ) this.saw.add( c.nr );
+		this.unseen = out.some( ( c ) => c.sees ) ? 0 : this.unseen + STEP;
+		if ( this.seen ) {
+
+			this.learn( car.x, car.z, car.vx, car.vz, this.clock );
+			if ( this.shaken ) { this.shaken = false; this.on( 'spotted' ); }
+			return;
+
+		}
+
+		if ( ! this.shaken && this.unseen > HUNT.shake[ 0 ] && this.saw.size ) {
+
+			const saw = this.saw.size;
+			this.shaken = true; this.saw.clear();
+			this.on( 'shaken', { points: HUNT.shake[ 1 ] * out.length * saw ** 2, out: out.length, saw } );
+
+		}
+
+		for ( const c of out ) if ( ( this.ticks + c.i * 3 ) % 12 === 0 ) {
+
+			const m = this.sniff( c );
+			if ( m ) { if ( this.shaken && this.clock - ( this.told ?? - 99 ) > 12 ) { this.told = this.clock; this.on( 'marks' ); } this.learn( m.x, m.z, m.dx, m.dz, m.at, 0 ); }
+
+		}
+
+	}
+
+	// The junction closest to a place d metres on from the latest clue
+	beyond( d ) { const { x, z, dx, dz } = this.known; return this.net.around( x + dx * d, z + dz * d, 40 ).find( ( n ) => n.part === this.net.main ) || this.known; }
+
+	// Where does this patrol car drive to? rank: 0 is the closest one
+	aim( cop, rank ) {
+
+		const { car } = this.player, { car: c, pilot } = cop, { known } = this;
+		if ( this.seen ) {
+
+			// The closest one sticks to the car, the others cut off its way
+			cop.clue = null;
+			if ( rank === 0 || gap( c, car ) < 30 || car.speed < 6 ) return cop.goal = car;
+			if ( cop.goal === car || ! cop.goal || ( this.ticks + cop.i * 5 ) % 30 === 0 ) cop.goal = this.beyond( 25 + 25 * rank );
+			return gap( cop.goal, c ) < 12 ? cop.goal = car : cop.goal;
+
+		}
+
+		if ( cop.clue !== known || ! cop.goal ) {
+
+			cop.clue = known;
+			// Straight to the clue, or to where it points if already there
+			cop.goal = rank === 0 && gap( known, c ) > 9 ? known.lead > 5 ? this.beyond( known.lead ) : known : this.beyond( 20 + 25 * rank );
+			pilot.wait = 0;
+
+		} else if ( gap( cop.goal, c ) < 9 || pilot.lost > 2.5 ) { this.been.push( cop.goal ); cop.goal = this.search( cop ); pilot.wait = pilot.lost = 0; }
+
+		return cop.goal;
+
+	}
+
+	// Somewhere around the latest clue where nobody has looked, the further away the older it is
+	search( cop ) {
+
+		const { net, known: k, been } = this, age = this.clock - k.at, r = HUNT.spread[ 0 ] + HUNT.spread[ 1 ] * age;
+		let best = null, most = - Infinity;
+		for ( let i = 0; i < 16 + net.yards.length; i ++ ) {
+
+			const n = i < net.yards.length ? net.yards[ i ] : net.town[ this.random() * net.town.length | 0 ], d = gap( n, k );   // they know the backyards
+			const wide = i < net.yards.length ? 15 : 50;   // driving past is not looking inside
+			const old = been.slice( - 30 ).reduce( ( a, b ) => a + Math.max( 0, 1 - gap( b, n ) / wide ), 0 ), others = this.out.reduce( ( a, c ) => a + ( c !== cop && c.goal ? Math.max( 0, 1 - gap( c.goal, n ) / 90 ) : 0 ), 0 );
+			const score = - Math.max( 0, d - r ) / 25 - old - others - gap( n, cop.car ) / 250 + ( ( n.x - k.x ) * k.dx + ( n.z - k.z ) * k.dz ) / ( d + 1 ) * Math.max( 0, 1 - age / 30 );
+			if ( score > most ) { most = score; best = n; }
+
+		}
+
+		return best;
+
+	}
+
+	// Once per physics step, after the player's car has moved. time is what counts for the record, clock what the police go by
+	step() {
+
+		const { player } = this, { car } = player;
+		if ( ! this.running ) { if ( car.speed < 1 || this.done ) return; this.running = true; this.on( 'go' ); }
+		this.ticks ++; this.clock += STEP;
+		if ( ! this.done ) {
+
+			if ( car.sunk ) { car.drowned = this.drowned = true; this.bust(); return; }   // out of the game
+			this.paused = !! car.falling || car.speed < HUNT.brisk;
+			this.still = this.paused ? this.still + STEP : 0;
+			if ( ! this.paused ) this.time += STEP;
+			this.reinforce();
+			this.watch();
+
+		}
+
+		for ( const c of this.cops ) if ( c.sunk ) this.sink( c );
+		const order = this.out.map( ( c ) => [ gap( c.car, car ), c ] ).sort( ( a, b ) => a[ 0 ] - b[ 0 ] );
+		let got = false, hooked = false;
+		order.forEach( ( [ far, cop ], rank ) => {
+
+			got = this.drive( cop, rank, far ) || got;
+			hooked ||= cop.hook > 0;
+
+		} );
+		for ( let a = 0; a < order.length; a ++ ) for ( let b = a + 1; b < order.length; b ++ ) bump( order[ a ][ 1 ], order[ b ][ 1 ] );
+		if ( this.done || ! order.length ) return;
+		// Otherwise a shove from behind would only help it along
+		if ( hooked && ! car.falling ) car.nudge( 0, 0, - car.vx * HUNT.drag * STEP, - car.vz * HUNT.drag * STEP );
+		this.held = Math.max( 0, Math.min( 1, this.held + STEP / HUNT.hold * ( got ? 1 : - HUNT.ease ) ) );
+		if ( this.held >= 1 ) this.bust();
+
+	}
+
+	// Contact with a patrol car, before anybody is pushed away. n points from the player to the police
+	hit( cop, nx, nz ) {
+
+		const { car } = this.player, { car: c } = cop, mine = car.vx * nx + car.vz * nz, theirs = - c.vx * nx - c.vz * nz, hit = mine + theirs, [ least, base, per, rest ] = HUNT.ram;
+		if ( theirs > mine ) { if ( hit > HUNT.crash ) { this.crashed = true; this.bust(); } return; }
+		const nose = - nx * Math.sin( c.yaw ) - nz * Math.cos( c.yaw );   // 1: hit on its nose, - 1: on its tail
+		if ( hit < least || nose > 0.7 || cop.sore > 0 ) return;
+		cop.sore = rest;
+		this.on( 'ram', { points: base + per * hit, side: nose > - 0.7, hit } );
+
+	}
+
+	bust() { this.done = true; for ( const c of this.out ) c.car.siren = 'quiet'; this.on( 'busted', this.time ); }
+
+	// A patrol car in the river is lost. It goes down, and after a while there is room for a new one
+	sink( cop ) {
+
+		cop.car.siren = false; cop.car.drowned = true;
+		cop.car.step( { x: 0, z: 0 } ); cop.springs.step( cop.car, STEP );
+		if ( ( cop.sunk += STEP ) > 6 ) { cop.here = false; cop.sunk = 0; cop.car.gone = true; }
+
+	}
+
+	reinforce() {
+
+		const { sent } = this, last = HUNT.come.length, when = HUNT.come[ sent ] ?? HUNT.come[ last - 1 ] + ( sent - last + 1 ) * HUNT.more;
+		if ( this.clock < when || ( this.retry -= STEP ) > 0 ) return;
+		const cop = this.cops.find( ( c ) => ! c.here );
+		if ( ! cop ) { this.sent ++; return; }   // all on the road, the next chance is later
+		const { car } = this.player;
+		if ( ! this.known ) this.learn( car.x, car.z, car.vx, car.vz, this.clock );   // somebody has called the police
+		this.retry = 0.05;
+		if ( this.turnUp( cop, HUNT.from[ 0 ], HUNT.from[ 1 ] + this.wider ) ) { this.retry = this.wider = 0; cop.nr = this.sent ++; this.on( 'come', this.out.length ); }
+		else { this.wider += 5; if ( ! sent ) this.known = null; }   // no hidden place around there: look further away, after a new call
+
+	}
+
+	// One step of a patrol car. Returns whether it has got the hunted car
+	drive( cop, rank, far ) {
+
+		const { player } = this, { car } = player, { car: c, pilot } = cop, { seen } = this;
+		if ( this.done ) cop.pedals = { x: 0, z: c.speed > 1 ? - 1 : 0, nitro: false };
+		else {
+
+			// As fast as the car it is after allows, and a little faster as time goes by
+			const goal = this.aim( cop, rank ), [ near, extra, most ] = HUNT.chase, T = c.tuning;
+			const share = ( Math.min( HUNT.rise[ 1 ], HUNT.pace + this.clock * HUNT.rise[ 0 ] ) + ( seen ? extra * Math.max( 0, Math.min( 1, ( far - near ) / ( most - near ) ) ) : 0 ) ) * ( seen ? 1 : HUNT.stroll );
+			T.topSpeed = car.tuning.topSpeed * share; pilot.nerve = Math.min( HUNT.nerve, share ); T.accel = Math.max( 0.9, Math.min( 2, car.tuning.accel * 1.05 ) );
+			cop.pedals = pilot.steer( goal );
+			c.siren = seen ? true : 'quiet';
+			// Hold it, do not push it all through town: brake after a while of shoving, and next to a car that hardly moves
+			cop.shove = Math.max( 0, Math.min( 1.2, cop.shove + ( cop.hook > 0 ? STEP : - STEP ) ) );
+			if ( seen && far < 5 && car.speed < 13 && ( cop.shove > 0.6 || car.speed < HUNT.slow ) ) cop.pedals = { ...cop.pedals, z: c.speed > car.speed + 0.5 || c.speed > 2 ? - 1 : Math.min( cop.pedals.z, 0.3 ) };
+
+		}
+
+		c.step( cop.pedals );
+		cop.springs.step( c, STEP );
+		if ( c.sunk ) { cop.sunk = STEP; cop.sees = false; this.on( 'sunk', this.out.length ); return false; }
+		if ( c.event === 'respawn' ) { cop.springs.reset(); pilot.reset(); cop.snap = true; }
+		cop.hook -= STEP; cop.sore -= STEP;
+		bump( player, cop, ( p, q, closing ) => this.on( 'bump', closing ), ( p, q, i, j, nx, nz ) => { cop.hook = HUNT.hook; if ( ! this.done ) this.hit( cop, nx, nz ); } );
+		if ( this.done ) return false;
+		if ( pilot.lost > HUNT.lost ) this.unstick( cop, far );
+
+		// The arrest: nearly standing, with the police right beside it and no wall in between
+		return far < HUNT.reach && car.speed < HUNT.slow && ! car.falling && ! c.falling && this.city.sight( car.x, car.z, c.x, c.z, 1 ) === 1;
+
+	}
+
+	// Hopelessly stuck: back onto the street close by, unless the player is looking
+	unstick( cop, far ) {
+
+		const { net, player: { car } } = this, { pilot, car: c } = cop;
+		if ( far < 45 && pilot.lost < HUNT.lost * 2 && net.clear( car.x, car.z, c.x, c.z, 0 ) ) return;
+		for ( const n of net.around( c.x, c.z, 60 ) ) {
+
+			if ( n.part !== net.main || gap( n, c ) < 8 || gap( n, car ) < 12 || this.out.some( ( o ) => o !== cop && gap( o.car, n ) < 6 ) ) continue;
+			const way = net.route( n, cop.goal || car );
+			if ( way ) { this.place( cop, n, way ); return; }
+
+		}
+
+		pilot.lost = 0;
+
+	}
+
+}

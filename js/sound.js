@@ -549,7 +549,7 @@ export class Sound {
 
 		this.jet( car.boost && ! this.spec.kickdown, dt );
 		if ( car.boost && this.spec.jingle ) this.music();
-		if ( this.spec.siren ) this.siren( !! car.boost );
+		if ( this.spec.siren ) this.siren( !! car.boost || car.siren === true );
 		const S = { ...SOUND, ...this.spec }, gas = car.boost ? 1 : Math.max( 0, input.z ), v = car.speed / 20;
 
 		if ( this.spec.type === 'turbine' ) this.turbine( dt, car );

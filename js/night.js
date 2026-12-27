@@ -61,18 +61,18 @@ export class Night {
 			if ( m?.userData.far ) m.color.set( '#1a2140' );   // snow caps in the moonlight
 			if ( ! m?.userData.glow || done.has( m ) ) return;
 			done.add( m );
-			m.emissive.set( '#ffffff' ); if ( m.map ) m.emissiveMap = m.map; else m.emissive.copy( m.color );
+			m.emissive.set( '#ffffff' ); if ( m.map ) m.emissiveMap = m.userData.lit || m.map; else m.emissive.copy( m.color );
 			m.emissiveIntensity = m.userData.glow * NIGHT.glow;
 			m.needsUpdate = true;
 
 		} );
 		this.nitro = new THREE.Color( '#ff6fe0' ); this.bolt = new THREE.Color( '#7ab4ff' ); this.stop = new THREE.Color( '#ff1a2e' );
-		this.rigs = cars.map( ( { model, vehicle } ) => {
+		this.rigs = cars.map( ( { model, vehicle, beams: count = cars.length > 1 ? 1 : 2 } ) => {
 
-			model.root.traverse( ( { material: m } ) => { if ( m?.emissive && m.color.getHexString() === 'fffbd0' ) m.emissive.copy( m.color ); } );
+			this.lamps( model );
 
 			// The beams start higher up and further back than the lamps: at lamp height they would only graze the road
-			const [ power, angle, reach ] = LAMPS[ vehicle ], sides = cars.length > 1 ? [ 0 ] : [ - 1, 1 ], full = power * 80 * ( cars.length > 1 ? 1.7 : 1 );
+			const [ power, angle, reach ] = LAMPS[ vehicle ], sides = count === 1 ? [ 0 ] : [ - 1, 1 ], full = power * 80 * ( count === 1 ? 1.7 : 1 );
 			const beams = sides.map( ( side ) => {
 
 				const l = new THREE.SpotLight( '#fff0c4', full, reach, angle, 0.8, 0.85 );
@@ -91,6 +91,9 @@ export class Night {
 
 	}
 
+	// Headlamps glow, also those of cars without beams
+	lamps( model ) { model.root.traverse( ( { material: m } ) => { if ( m?.emissive && m.color.getHexString() === 'fffbd0' ) m.emissive.copy( m.color ); } ); }
+
 	// cars in the same order as for the constructor
 	update( cars, dt ) {
 
@@ -102,6 +105,7 @@ export class Night {
 
 	shine( { model, beams, rear, full, reach }, car ) {
 
+		if ( car.gone ) { for ( const l of [ ...beams, rear ] ) l.intensity = 0; return; }   // the police before they turn up
 		const { root, flare = 0 } = model, m = root.matrixWorld, lean = Math.max( - 1, Math.min( 1, car.skid ) ) * NIGHT.lean;
 		root.updateMatrixWorld();
 		for ( const l of beams ) {

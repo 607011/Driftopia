@@ -12,7 +12,7 @@ import { GateView } from '../js/gates.js';
 import { craves, drive, lane } from '../js/driver.js';
 import { Rumble, edgeAt } from '../js/rumble.js';
 import { Badges, BADGES } from '../js/badges.js';
-import { Race, LEVELS, manner } from '../js/race.js';
+import { Race, LEVELS, discs, manner } from '../js/race.js';
 import { FIGHT } from '../js/fight.js';
 import { ARMS } from '../js/arms.js';
 import { Loot, LOOT, usePower } from '../js/loot.js';
@@ -20,13 +20,18 @@ import { SPICE, salami } from '../js/spice.js';
 import { hear } from '../js/sound.js';
 import { Shift, seenFrom } from '../js/stunt.js';
 import { SOCCER } from '../js/soccer.js';
+import { cityDrive } from './stadt.mjs';
 
 const wrap = ( a ) => Math.atan2( Math.sin( a ), Math.cos( a ) );
 const clamp = ( v ) => Math.max( - 1, Math.min( 1, v ) );
 let failed = 0;
-const only = process.argv.slice( 2 ), tracks = Object.entries( TRACKS ).filter( ( [ id ] ) => ! only.length || only.includes( id ) );
+const only = process.argv.slice( 2 ), tracks = Object.entries( TRACKS ).filter( ( [ id ] ) => ! only.length || only.includes( id ) ).filter( ( [ , t ] ) => ! t.city );
 if ( only.some( ( id ) => ! TRACKS[ id ] ) ) throw new Error( `Unknown track, available: ${ Object.keys( TRACKS ).join( ', ' ) }` );
 const check = ( ok, text ) => { if ( ! ok ) { failed ++; console.log( '  ERROR:', text ); } };
+
+// Cities have no course, so nothing else in here applies to them
+for ( const id of only.length ? only : Object.keys( TRACKS ) ) if ( TRACKS[ id ].city ) cityDrive( id, check );
+if ( ! tracks.length ) { console.log( failed ? `\n${ failed } errors` : '\nAll good' ); process.exit( failed ? 1 : 0 ); }
 
 // How far a car may be beyond the edge: a bit more at a crash cushion, its flank lies next to the road
 const slack = ( track, car, usual ) => track.noses.some( ( n ) => Math.hypot( n.x - car.x, n.z - car.z ) < 5 ) ? 0.6 : usual;
@@ -873,7 +878,7 @@ new Rumble().send( null ); new Rumble().send( {} );   // no gamepad, no motor
 	// A trailer that swings out rams as well
 	const rig = place( 'kringelschule', 30, [ [ 0, 0, 0, 0 ], [ - 40, 0, 0, 0 ] ], { field: [ 'sattelzug', 'buggy' ] } ), T = rig.race.racers[ 0 ], K = rig.race.racers[ 1 ];
 	T.springs.trailer.place( T.car ); T.springs.trailer.rate = 3; T.springs.trailer.v = [ 0, 0 ];
-	const tail = rig.race.discs( T ).at( - 1 ), l = Math.hypot( tail.vx, tail.vz );
+	const tail = discs( T ).at( - 1 ), l = Math.hypot( tail.vx, tail.vz );
 	K.car.placeAt( 30 ); K.car.nudge( tail.x + tail.vx / l * 1.2 - K.car.x, tail.z + tail.vz / l * 1.2 - K.car.z, 0, 0 );
 	rig.race.bump( T, K );
 	check( l > 7 && rig.got.length === 1 && rig.got[ 0 ].by === 0, `Fight: the trailer does not ram: ${ l.toFixed( 1 ) } m/s, ${ rig.got.length }` );
