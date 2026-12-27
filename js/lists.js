@@ -37,6 +37,7 @@ export class List {
 		for ( const q of this.entries ) {
 
 			q.button.hidden = !! q.hide?.();
+			if ( q.button.hidden ) continue;   // its texts may need what is not there yet, like the last track on the first visit
 			q.button.children[ 0 ].textContent = text( q.name );
 			q.button.children[ 1 ].textContent = text( q.note );
 
