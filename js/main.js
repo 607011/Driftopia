@@ -1307,6 +1307,7 @@ function tick( controls ) {
 	if ( ! lap.done ) loot.collect( car, style );
 	arms.step( STEP, [ rider ] );
 	badges.ctx = { vehicle: vehicleId, custom: setup === 'eigen', track: trackId, night: !! night };
+	if ( hunt && ! hunt.mixed ) badges.escape( hunt.time );
 	if ( lap.n && ! lap.done ) {
 
 		style.step( car, lap.progress, STEP );

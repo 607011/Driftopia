@@ -11,7 +11,7 @@ import { Style, STYLE } from '../js/style.js';
 import { GateView } from '../js/gates.js';
 import { craves, drive, lane } from '../js/driver.js';
 import { Rumble, edgeAt } from '../js/rumble.js';
-import { Badges, BADGES } from '../js/badges.js';
+import { Badges, BADGES, ESCAPES } from '../js/badges.js';
 import { Race, LEVELS, discs, manner } from '../js/race.js';
 import { FIGHT } from '../js/fight.js';
 import { ARMS } from '../js/arms.js';
@@ -731,6 +731,11 @@ for ( const [ id ] of tracks ) runs[ id ]?.();
 	has( b, [], [ 'curbdrift' ] );
 	at( - 4.5, 1.2 ); at( 0, 0.1 ); at( - 4.5, 1 );
 	has( b, [ 'curbdrift' ] );
+	// On the run: each one at its minute and not a moment earlier, and none with a custom setup
+	b.ctx = { vehicle: 'buggy', custom: true }; b.escape( 9999 );
+	has( b, [], ESCAPES.map( ( m ) => 'escape' + m ) );
+	b.ctx.custom = false;
+	ESCAPES.forEach( ( m, i ) => { b.escape( m * 60 - STEP ); has( b, [], [ 'escape' + m ] ); b.escape( m * 60 ); has( b, [ 'escape' + m ] ); check( i < 2 || m === ESCAPES[ i - 1 ] + ESCAPES[ i - 2 ], `${ m } is no Fibonacci number` ); } );
 	check( new Set( BADGES.map( ( q ) => q.id ) ).size === BADGES.length, 'Badge ids are not unique' );
 
 }

@@ -6,7 +6,8 @@ import { FAR, SQUEEZE } from './track.js';
 import { STYLE } from './style.js';
 import { under } from './rumble.js';
 
-const TONES = { air: '#3ad8ff', drift: '#ff3fa4', reverse: '#a8f03a', donut: '#ff9a3c', speed: '#ff5a6e', clean: '#fff6fb', ring: '#5fce5a', scrape: '#ffd84a', silly: '#c79bff' };
+const TONES = { air: '#3ad8ff', drift: '#ff3fa4', reverse: '#a8f03a', donut: '#ff9a3c', speed: '#ff5a6e', clean: '#fff6fb', ring: '#5fce5a', scrape: '#ffd84a', silly: '#c79bff', chase: '#6f8cff' };
+export const ESCAPES = [ 1, 2, 3, 5, 8, 13, 21, 34 ];   // min on the run from the police, Fibonacci
 
 // mark: text on the medal. any: also with a custom setup. secret: hint only once won
 // The ids are stored in the browser: never rename them.
@@ -50,6 +51,14 @@ export const BADGES = [
 	{ id: 'coins', tone: 'ring', mark: '¢', name: 'Piggy Bank', hint: 'Every coin of the Green Hell in one lap' },
 	{ id: 'forks', tone: 'ring', mark: 'Y', name: 'Pathfinder', hint: 'Drive all three side roads of the Green Hell' },
 	{ id: 'karussell', tone: 'ring', mark: '↻', name: 'Merry-Go-Round', hint: 'Drift all the way round the Karussell' },
+	{ id: 'escape1', tone: 'chase', mark: '1\'', name: 'Flight Risk', hint: 'Stay on the run from the police for 1 minute. Dawdling below 50 km/h does not count' },
+	{ id: 'escape2', tone: 'chase', mark: '2\'', name: 'Person of Interest', hint: 'Stay on the run from the police for 2 minutes' },
+	{ id: 'escape3', tone: 'chase', mark: '3\'', name: 'Sugar Fugitive', hint: 'Stay on the run from the police for 3 minutes' },
+	{ id: 'escape5', tone: 'chase', mark: '5\'', name: 'Usual Suspect', hint: 'Stay on the run from the police for 5 minutes' },
+	{ id: 'escape8', tone: 'chase', mark: '8\'', name: 'Public Enemy', hint: 'Stay on the run from the police for 8 minutes' },
+	{ id: 'escape13', tone: 'chase', mark: '13\'', name: 'Lucky for Some', hint: 'Stay on the run from the police for 13 minutes' },
+	{ id: 'escape21', tone: 'chase', mark: '21\'', name: 'Most Wanted', hint: 'Stay on the run from the police for 21 minutes' },
+	{ id: 'escape34', tone: 'chase', mark: '34\'', name: 'The One That Got Away', hint: 'Stay on the run from the police for 34 minutes' },
 	{ id: 'scrape100', tone: 'scrape', mark: '100m', name: 'Chipped Paint', hint: 'Scrape along the rail for 100 m in one go' },
 	{ id: 'scrape200', tone: 'scrape', mark: '200m', name: 'Wall Hugger', hint: 'Scrape along the rail for 200 m in one go' },
 	{ id: 'scrape500', tone: 'scrape', mark: '500m', name: 'Cheese Grater', hint: 'Scrape along the rail for 500 m in one go. Who needs doors?' },
@@ -184,6 +193,9 @@ export class Badges {
 		}
 
 	}
+
+	// On the run from the police for so many seconds (hunt.time)
+	escape( time ) { for ( const m of ESCAPES ) if ( time >= m * 60 ) this.win( 'escape' + m ); }
 
 	fined( fine ) {
 
