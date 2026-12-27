@@ -8,6 +8,7 @@ import { WILD } from './wild.js';
 import { buildSpice } from './spice.js';
 import { buildWater } from './water.js';
 import { buildCity } from './cityview.js';
+import { lampsOff } from './glow.js';
 
 export const C = {
 	sky: [ '#2fc4ff', '#5fd6ff', '#93e4ff', '#c8efff', '#ffe0f4', '#ffb8e4' ], fog: '#ffb8e4',
@@ -895,6 +896,7 @@ const EFFORT = { forest: [ 0.42, 3530 ], nature: [ 0.62, 1010 ], snow: [ 0.93, 5
 // The same in small steps, for a progress bar: yields how far it is, 0 to 1, and returns the world in the end
 export function* raiseWorld( scene, track ) {
 
+	lampsOff();
 	const C = palette( track ), nature = !! track.def.nature, desert = !! track.def.desert, snow = !! track.def.snow, spice = !! track.def.spice;
 	const hill = !! track.def.mountain, follow = track.def.mountain?.follow;   // follow: long mountain along the track
 
@@ -996,7 +998,7 @@ export function* raiseWorld( scene, track ) {
 		const strips = [], flow = () => strips.forEach( ( [ t, axis, speed, n ] ) => { t.offset[ axis ] = Math.floor( clock * speed * n ) / n % 1; } );
 		new DashView( scene, track, { pixels, mat, glow, run: ( t, axis, speed ) => { strips.push( [ t, axis, speed, t.image.height ] ); return t; } } );
 		clouds();
-		return { sun, hemi, dome, eyes: [], roads: view.roads, flash() {}, update( dt ) { view.blink(); if ( ! still ) { flow( dt ); view.update( clock += dt ); } }, follow: chase };
+		return { sun, hemi, dome, eyes: [], roads: view.roads, lamps: view.lamps, flash() {}, update( dt ) { view.blink(); view.fall(); if ( ! still ) { flow( dt ); view.update( clock += dt ); } }, follow: chase };
 
 	}
 

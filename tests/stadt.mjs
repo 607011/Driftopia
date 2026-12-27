@@ -9,6 +9,12 @@ import { Chase } from '../js/view.js';
 import { Hunt, HUNT } from '../js/hunt.js';
 import { Pilot, StreetNet } from '../js/streets.js';
 import { LIGHTS } from '../js/lights.js';
+import { FOOT } from '../js/footbridges.js';
+import { LAMPS, lampPoints } from '../js/lamps.js';
+import { ADS } from '../js/ads.js';
+import { TRAMS } from '../js/trams.js';
+import { clock } from '../js/timetable.js';
+import { furnish, storeys, plots } from '../js/houses.js';
 import { Style } from '../js/style.js';
 import { CITY, BRIDGE, PASSAGE, PATH } from '../js/city.js';
 
@@ -22,6 +28,77 @@ export function cityDrive( id, check ) {
 
 	// Widths are those of the data, nothing gets widened or narrowed
 	check( city.streets.every( ( s, i ) => s.width === def.city.data.streets[ i ][ 0 ] / 10 && s.width > 0 ), `${ id }: street widths are not those of the map` );
+
+	// Street lamps stand beside the streets, not on them, in houses or in the water, and light all of them
+	{
+
+		const { lamps } = city, L = lamps.list, roads = city.streets.filter( ( s ) => ! ( s.flags & PATH ) );
+		const bad = L.filter( ( p ) => city.house( p.x, p.z ) || city.wet( p.x, p.z ) || roads.some( ( s ) => s.P.some( ( [ c, d ], i ) => {
+
+			if ( ! i ) return false;
+			const [ a, b ] = s.P[ i - 1 ], l = ( c - a ) ** 2 + ( d - b ) ** 2, t = l && Math.max( 0, Math.min( 1, ( ( p.x - a ) * ( c - a ) + ( p.z - b ) * ( d - b ) ) / l ) );
+			return Math.hypot( a + ( c - a ) * t - p.x, b + ( d - b ) * t - p.z ) < s.width / 2;
+
+		} ) ) );
+		check( ! bad.length, `${ id }: ${ bad.length } lamps in the way, the first at ${ bad[ 0 ]?.x.toFixed() }, ${ bad[ 0 ]?.z.toFixed() }` );
+		check( L.every( ( p, i ) => L.every( ( q, k ) => k <= i || Math.hypot( p.x - q.x, p.z - q.z ) >= LAMPS.apart - 0.01 ) ), `${ id }: lamps too close together` );
+		const spots = roads.filter( ( s ) => [ 'secondary', 'tertiary', 'residential' ].includes( s.kind ) ).flatMap( ( s ) => s.P ).filter( ( [ x, z ] ) => inArea( x, z ) ), dark = spots.filter( ( [ x, z ] ) => ! L.some( ( p ) => Math.hypot( p.x - x, p.z - z ) < LAMPS.every ) ).length;
+		check( L.length > 150 && dark < spots.length * 0.05, `${ id }: ${ L.length } lamps, dark at ${ dark } of ${ spots.length } places` );
+		// Every vehicle tears one off, hardly slower for it. It flies the farther the faster the car was, comes to rest
+		// on the ground and outside the houses, and next time they all stand again
+		const flown = {};
+		for ( const vid of Object.keys( VEHICLES ) ) for ( const pace of [ 5, 25 ] ) {
+
+			const p = L[ 3 ], yaw = p.yaw + Math.PI / 2, s = Math.sin( yaw ), c = Math.cos( yaw ), car = new Car( track, stock( vid ), VEHICLES[ vid ].hull );
+			car.begin(); car.put( { x: p.x - s * 5, y: 0, z: p.z - c * 5, yaw, s: 0 } ); car.nudge( 0, 0, s * pace, c * pace );
+			let hit = [], before = 0, after = 0;
+			for ( let i = 0; i < 200 && ! hit.length; i ++ ) { car.step( { x: 0, z: 0.5 } ); before = car.speed; hit = lamps.step( STEP, [ car ] ); after = car.speed; }
+			check( hit.length === 1 && hit[ 0 ] === p && p.body, `${ id }: ${ vid } does not tear off a lamp at ${ pace } m/s` );
+			if ( ! p.body ) continue;
+			check( after > before * 0.79 && after < before, `${ id }: a lamp slows ${ vid } from ${ before.toFixed( 1 ) } to ${ after.toFixed( 1 ) } m/s` );
+			// The car stays behind
+			let again = 0;
+			for ( let t = 0; t < 8; t += STEP ) again += lamps.step( STEP, [] ).length;
+			const [ x, y, z ] = p.body.centerOfMassPosition, far = Math.hypot( x - p.x, z - p.z );
+			check( ! again && y > 0 && y < 1.5 && ! city.house( x, z ), `${ id }: the lamp of ${ vid } ends up at ${ x.toFixed() }, ${ y.toFixed( 1 ) }, ${ z.toFixed() }` );
+			( flown[ pace ] ??= [] ).push( far );
+			check( lamps.reset().length === 1 && ! p.down && ! p.body && ! lamps.flying.length, `${ id }: lamps do not stand up again` );
+
+		}
+
+		const mean = ( a ) => a.reduce( ( p, q ) => p + q, 0 ) / a.length;
+		check( mean( flown[ 25 ] ) > mean( flown[ 5 ] ) + 4, `${ id }: lamps fly ${ mean( flown[ 25 ] ).toFixed( 1 ) } m when hit fast, ${ mean( flown[ 5 ] ).toFixed( 1 ) } m when slow` );
+		check( lampPoints( 20, true ) === 2 * lampPoints( 20, false ) && lampPoints( 20, false ) > LIGHTS.base + LIGHTS.speed * 20, `${ id }: lamps pay too little` );
+		console.log( `  lamps fly ${ mean( flown[ 5 ] ).toFixed( 1 ) } m at 45 km/h, ${ mean( flown[ 25 ] ).toFixed( 1 ) } m at 225 km/h` );
+		console.log( `  ${ L.length } street lamps` );
+
+	}
+
+	// Advertising hangs on houses, only where a main street can be seen from, high enough and nowhere twice in a row
+	{
+
+		const { boards, neons } = city.ads, all = [ ...boards, ...neons ], main = city.streets.filter( ( s ) => ADS.main.has( s.kind ) );
+		const off = all.filter( ( o ) => { const nx = Math.sin( o.yaw ), nz = Math.cos( o.yaw ); return ! city.house( o.x - nx * 0.4, o.z - nz * 0.4 ) || city.house( o.x + nx * 0.4, o.z + nz * 0.4 ); } ).length;
+		const away = all.filter( ( o ) => {
+
+			// Straight ahead a main street has to come before any house
+			for ( let d = 0.4; d < ADS.view + 1; d += 0.25 ) {
+
+				const x = o.x + Math.sin( o.yaw ) * d, z = o.z + Math.cos( o.yaw ) * d;
+				if ( city.house( x, z ) ) return true;
+				if ( main.some( ( s ) => city.roads.at( x, z ).some( ( r ) => r.street === s && city.on( { at: () => [ r ] }, x, z ) ) ) ) return false;
+
+			}
+
+			return true;
+
+		} ).length;
+		check( ! off && ! away, `${ id }: ${ off } signs do not hang on a front, ${ away } do not face a main street` );
+		check( all.every( ( o ) => o.y >= 4 && city.house( o.x - Math.sin( o.yaw ) * 0.4, o.z - Math.cos( o.yaw ) * 0.4 )?.high > o.y + o.h ), `${ id }: signs too low or higher than their house` );
+		for ( const L of [ boards, neons ] ) check( L.length > 30 && L.filter( ( o ) => o.n === 0 ).length > 4 && L.every( ( o, i ) => L.every( ( q, k ) => k <= i || q.n !== o.n || Math.hypot( q.x - o.x, q.z - o.z ) > 45 ) ), `${ id }: too few signs, or the same one twice in a row` );
+		console.log( `  ${ boards.length } billboards, ${ neons.length } neon signs` );
+
+	}
 
 	// The thickness of a wall belongs into the house, never onto the street
 	const outside = city.walls.filter( ( o ) => o.kind === 'house' && o.l > 1 && ! city.house( o.x, o.z ) ).length;
@@ -81,6 +158,37 @@ export function cityDrive( id, check ) {
 
 	}
 
+	// Footbridges: every kind of car gets across, both ways, and is paid for it once each time
+	const F = city.footbridges, cross = ( vid, f, e, crowd = 0, turn = false ) => {
+
+		const car = new Car( track, stock( vid ) ), ux = Math.sin( f.yaw ) * e, uz = Math.cos( f.yaw ) * e, paid = [];
+		car.put( { x: f.x - ux * ( f.long / 2 + 9 ), y: 0, z: f.z - uz * ( f.long / 2 + 9 ), yaw: Math.atan2( ux, uz ), s: 0 } );
+		for ( let t = 0, back = false; t < 20; t += STEP ) {
+
+			const s = ( car.x - f.x ) * ux + ( car.z - f.z ) * uz, side = ( car.x - f.x ) * uz - ( car.z - f.z ) * ux;
+			back ||= turn && s > 0;
+			if ( s > f.long / 2 + 4 ) break;
+			const err = wrap( Math.atan2( ux, uz ) - side * 0.12 - car.yaw );
+			car.step( back ? { x: 0, z: - 1 } : { x: clamp( - err * 2.5 ), z: car.speed > 12 ? 0 : 0.6 } );
+			const p = F.step( STEP, car, s > 0 ? 0 : crowd );
+			if ( p ) paid.push( p );
+
+		}
+
+		return paid;
+
+	};
+	if ( F.list.length ) {
+
+		F.list.forEach( ( f, i ) => { for ( const vid of [ 'buggy', 'ape', 'formel', 'sattelzug' ] ) { F.reset(); const n = [ 1, - 1 ].map( ( e ) => cross( vid, f, e ) ); check( n.every( ( p, k ) => p.length === 1 && p[ 0 ].i === i && p[ 0 ].n === k + 1 && p[ 0 ].points * ( k + 1 ) > FOOT.base ), `${ id }: ${ vid } on footbridge ${ i } at ${ Math.round( f.x ) }, ${ Math.round( f.z ) } is paid ${ JSON.stringify( n ) }` ); } } );
+		const paid = ( crowd, turn ) => { F.reset(); return cross( 'buggy', F.list[ 0 ], 1, crowd, turn )[ 0 ]?.points; }, alone = paid( 0 );
+		check( Math.abs( paid( 1 ) / alone - 2 ) < 0.01 && Math.abs( paid( 3 ) / alone - 8 ) < 0.01, `${ id }: patrol cars watching do not double the points for a footbridge` );
+		check( paid( 0, true ) === undefined, `${ id }: turning round on a footbridge pays` );
+		F.reset();
+
+	}
+
+	console.log( `  ${ F.list.length } footbridges, ${ F.list.map( ( f ) => `${ f.long.toFixed() } m` ).join( ', ' ) }` );
 	console.log( `  ${ through } passages and ${ over } bridges driven` );
 	check( through > 4 && over > 1, `${ id }: passages or bridges are missing` );
 
@@ -308,6 +416,96 @@ function police( id, check, track, stock, seeded, open ) {
 
 	}
 
+	// Houses: no gap in any wall, the landmarks are what they should be, no advertising in the air above the eaves
+	{
+
+		furnish( city, city.places );
+		const gaps = city.fronts.filter( ( f ) => plots( f.h, f.a, f.b ).some( ( p ) => { const L = storeys( f.h, f, p.look ); return L[ 0 ][ 1 ] !== f.h.base || Math.abs( L.at( - 1 )[ 2 ] - f.h.eaves ) > 0.01 || L.some( ( s, i ) => ! s[ 0 ] || s[ 0 ].startsWith( 'undefined' ) || s[ 2 ] <= s[ 1 ] && f.h.eaves > f.h.base || i && Math.abs( s[ 1 ] - L[ i - 1 ][ 2 ] ) > 0.01 ); } ) );
+		check( ! gaps.length, `${ id }: ${ gaps.length } walls with gaps, the first of a house of kind ${ gaps[ 0 ]?.h.kind }, ${ gaps[ 0 ]?.h.high } m` );
+		check( city.houses.every( ( h ) => h.eaves <= h.high && ( ! h.roof || h.roof.rise > 0 && h.eaves > h.base ) ), `${ id }: a roof does not fit its house` );
+		const kinds = {};
+		for ( const h of city.houses ) kinds[ h.kind ] = ( kinds[ h.kind ] || 0 ) + 1;
+		check( ! city.places.length || city.places.every( ( p ) => kinds[ p.kind ] ) && city.houses.filter( ( h ) => h.kind === 'power' && h.high > 120 ).length === 3, `${ id }: a landmark is missing` );
+		const loose = [ ...city.ads.boards, ...city.ads.neons ].filter( ( o ) => { const h = city.house( o.x - Math.sin( o.yaw ) * 0.3, o.z - Math.cos( o.yaw ) * 0.3 ); return h && o.y + o.h > h.eaves + 0.05; } );
+		check( ! loose.length, `${ id }: ${ loose.length } signs stick out above the eaves` );
+		console.log( `  Houses: ${ Object.entries( kinds ).map( ( [ k, n ] ) => `${ n } ${ k }` ).join( ', ' ) }, ${ city.houses.filter( ( h ) => h.roof ).length } with a roof` );
+
+	}
+
+	// Trams: nothing on their tracks, every line gets through, stops where it should, and none comes too close to another
+	if ( city.trams ) {
+
+		const T = city.trams, [ x0, x1, z0, z1 ] = city.area, inArea = ( x, z, m = 0 ) => x > x0 + m && x < x1 - m && z > z0 + m && z < z1 - m;
+		const spots = T.routes.flatMap( ( r ) => { const L = []; for ( let s = r.s0 + 14; s < r.s1 - 14; s += 2 ) L.push( T.on( r, s ) ); return L; } ).filter( ( [ x, z ] ) => inArea( x, z ) );
+		const blocked = spots.filter( ( [ x, z ] ) => city.house( x, z ) || city.sinks( x, z ) || city.yard( x, z ) || city.lamps.near.around( x - 2, x + 2, z - 2, z + 2 ).size && city.lamps.list.some( ( p ) => Math.hypot( p.x - x, p.z - z ) < 1.6 ) || [ ...city.trees, ...city.lights.lines.map( ( l ) => l.pole ) ].some( ( p ) => Math.hypot( p[ 0 ] - x, p[ 1 ] - z ) < 1.5 ) );
+		check( ! blocked.length, `${ id }: ${ blocked.length } places on the tracks are blocked, the first at ${ blocked[ 0 ]?.map( Math.round ) }` );
+		// A fixed clock, Monday morning when there is most to do: 7.00 in Hannover
+		const RUSH = Date.UTC( 2026, 11, 28, 6 ), { lapse } = TRAMS;
+		T.reset( RUSH );
+		const spread = ( b ) => [ - 0.45, - 0.15, 0.15, 0.45 ].map( ( u ) => [ b.x + Math.sin( b.yaw ) * b.l * u, b.z + Math.cos( b.yaw ) * b.l * u ] ), idle = new Map(), served = new Map();
+		let close = Infinity, wait = 0, through = 0, stops = 0, late = 0, early = 0, before = new Set( T.trams );
+		const resting = new Map(), leaving = () => { for ( const t of T.trams ) { if ( resting.get( t ) > 0 && t.rest <= 0 ) { const d = ( T.now - t.due[ t.stop - 1 ] ) / 1000 / TRAMS.lapse; stops ++; late = Math.max( late, d ); early = Math.max( early, - d ); } resting.set( t, t.rest ); } };
+		for ( let i = 0; i < 40 * 60 * 20; i ++ ) {
+
+			T.step( 0.05, [] ); leaving();
+			for ( const t of before ) if ( ! T.trams.includes( t ) ) { through ++; if ( t.stop === t.route.stops.length ) served.set( t.route, true ); }
+			before = new Set( T.trams );
+			for ( const t of T.trams ) { const w = t.v < 0.05 ? ( idle.get( t ) || 0 ) + 0.05 : 0; idle.set( t, w ); wait = Math.max( wait, w ); }
+			if ( i % 10 ) continue;
+			const all = [ ...T.trams, ...T.parked ];
+			all.forEach( ( a, k ) => all.slice( k + 1 ).forEach( ( b ) => { for ( const p of a.parts ) for ( const q of b.parts ) if ( ! p.out && ! q.out && Math.hypot( p.x - q.x, p.z - q.z ) < 13 ) for ( const u of spread( p ) ) for ( const v of spread( q ) ) close = Math.min( close, Math.hypot( u[ 0 ] - v[ 0 ], u[ 1 ] - v[ 1 ] ) ); } ) );
+
+		}
+
+		check( close > TRAMS.wide + 0.2, `${ id }: two trams get as close as ${ close.toFixed( 2 ) } m` );
+		check( wait < 45, `${ id }: a tram waits for ${ wait.toFixed() } s` );
+		// The rest in real time. Evening and the night from Friday to Saturday, with the ways into the depot, out of it and line 12
+		TRAMS.lapse = 1;
+		for ( const [ from, hours ] of [ [ Date.UTC( 2026, 11, 28, 19, 30 ), 1.2 ], [ Date.UTC( 2027, 0, 1, 23, 50 ), 1 ], [ Date.UTC( 2026, 11, 29, 2, 30 ), 3 ] ] ) {
+
+			T.reset( from );
+			for ( let i = 0, was = new Set(); i < hours * 36000; i ++ ) { T.step( 0.1, [] ); leaving(); for ( const t of was ) if ( ! T.trams.includes( t ) && t.stop === t.route.stops.length ) served.set( t.route, true ); was = new Set( T.trams ); }
+
+		}
+
+		check( served.size === T.routes.length, `${ id }: only ${ served.size } of ${ T.routes.length } lines get through` );
+		check( late < 20 && early < 5, `${ id }: trams are up to ${ late.toFixed() } s late and ${ early.toFixed() } s early` );
+		// Boards: what they say is in the timetable, also on a Sunday, on a holiday and in summer
+		check( T.boards.length === T.stops.length, `${ id }: only ${ T.boards.length } of ${ T.stops.length } stops have a board` );
+		const goethe = T.stops.map( ( _, i ) => i ).filter( ( i ) => T.names[ i ] === 'Goetheplatz' );
+		for ( const [ when, ...said ] of [ [ Date.UTC( 2026, 11, 28, 6, 0, 30 ), '10 Ahlem 7.07', '10 Main Station 7.04' ], [ Date.UTC( 2027, 0, 3, 11 ), '10 Ahlem 12.03', '10 Main Station 12.04' ], [ Date.UTC( 2027, 2, 29, 10 ), '10 Ahlem 12.03', '10 Main Station 12.04' ], [ Date.UTC( 2027, 5, 30, 18, 57 ), '10 Depot 20.59', '10 Main Station 21.03' ] ] ) {
+
+			T.reset( when );
+			const got = goethe.map( ( i ) => T.coming( i )[ 0 ] ).map( ( o ) => `${ o.line } ${ o.to } ${ clock( o.due ) }` );
+			check( said.every( ( s ) => got.includes( s ) ), `${ id }: at ${ clock( when ) } the boards say ${ got.join( ', ' ) } instead of ${ said.join( ', ' ) }` );
+
+		}
+
+		// Twenty times as fast: the clock runs ahead, more trams, still none too close (above), and back to normal
+		TRAMS.lapse = 20; T.reset( RUSH ); for ( let i = 0; i < 600; i ++ ) T.step( 0.05, [] );
+		check( Math.abs( T.now - RUSH - 600e3 ) < 100 && T.trams.length > 3, `${ id }: the timetable does not run faster` );
+		TRAMS.lapse = lapse; T.reset();
+		check( Math.abs( T.now - Date.now() ) < 5000, `${ id }: the trams do not start out from the real time` );
+		T.reset( RUSH );
+		check( T.parked.length > 2, `${ id }: only ${ T.parked.length } trams in the depot` );
+		// A car standing on the tracks: with room to brake the tram does not even touch it. One that drives into its side bounces off
+		const free = () => T.trams.find( ( t ) => t.v > TRAMS.pace * 0.8 && t.s < t.route.s1 - 120 && inArea( ...T.on( t.route, t.s + 30 ), 5 ) );
+		for ( let i = 0; i < 12000 && ! free(); i ++ ) T.step( 0.05, [] );
+		const t = free(), [ x, z ] = T.on( t.route, t.s + 30 ), car = new Car( track, stock( 'buggy' ) );
+		car.put( { x, y: 0, z, yaw: t.parts[ 0 ].yaw + 1.5, s: 0 } );
+		let rang = 0;
+		for ( let i = 0; i < 600; i ++ ) { T.step( STEP, [ car ] ); if ( t.rung ) rang ++; car.step( { x: 0, z: 0 } ); }
+		check( rang && t.v < 0.05 && Math.hypot( car.x - x, car.z - z ) < 0.3, `${ id }: the tram rings ${ rang } times, still does ${ t.v.toFixed( 1 ) } m/s and shoves the car ${ Math.hypot( car.x - x, car.z - z ).toFixed( 1 ) } m` );
+		const b = T.parked[ 0 ].parts[ 1 ], c = Math.cos( b.yaw ), s = Math.sin( b.yaw );
+		let into = Infinity, hit = 0;
+		for ( const e of [ 1, - 1 ] ) { car.put( { x: b.x + c * 5 * e, y: 0, z: b.z - s * 5 * e, yaw: 0, s: 0 } ); car.nudge( 0, 0, - c * 25 * e, s * 25 * e ); for ( let i = 0; i < 40; i ++ ) { car.step( { x: 0, z: 0 } ); hit = Math.max( hit, car.hit ); into = Math.min( into, ( ( car.x - b.x ) * c - ( car.z - b.z ) * s ) * e ); } }
+		check( into > TRAMS.wide / 2 && hit > 5, `${ id }: a car gets into a tram, ${ into.toFixed( 2 ) } m from its middle` );
+		console.log( `  Trams: ${ T.routes.length } lines, ${ through } through in 40 min, up to ${ late.toFixed() } s late at ${ stops } stops, never closer than ${ close.toFixed( 1 ) } m, longest wait ${ wait.toFixed() } s, ${ T.parked.length } in the depot` );
+		// From here on they are on their way while the police chase
+		T.reset( RUSH );
+
+	}
+
 	// Fleeing by the same skill at the wheel, long enough for reinforcements
 	const flight = [];
 	let missed = 0;
@@ -318,6 +516,7 @@ function police( id, check, track, stock, seeded, open ) {
 		for ( ; t < 75 && ! busted; t += STEP ) {
 
 			if ( pilot.lost > 4 || Math.hypot( goal.x - car.x, goal.z - car.z ) < 12 ) { goal = some(); pilot.reset(); }
+			city.trams?.step( STEP, [ car, ...hunt.out.map( ( c ) => c.car ) ] );
 			car.step( pilot.steer( goal ) ); springs.step( car, STEP ); hunt.step();
 			if ( near === Infinity && hunt.far < 25 ) near = t;
 			for ( const { car: c, pilot: p } of hunt.out ) { stuck = Math.max( stuck, p.lost ); if ( ! open( c.x, c.z ) ) house ++; }
@@ -331,6 +530,8 @@ function police( id, check, track, stock, seeded, open ) {
 
 	}
 
+	const riding = ( on ) => { if ( city.trams ) city.trams.live = on; };   // out of the way for everything that does not let them drive
+	riding( false );
 	check( missed < 2, `${ id }: the police never get close to ${ missed } of 4 cars` );
 
 	// Ten donuts in a backyard, and the neighbours give the police the address. Not before, and they do come
@@ -379,6 +580,7 @@ function police( id, check, track, stock, seeded, open ) {
 	}
 
 	// Whoever drives in circles in front of them has no way to cut off: they all come straight, instead of dithering around the square
+	riding( true );
 	{
 
 		const plaza = city.yards.find( ( y ) => y.open ), { car, hunt } = chase( 'buggy' ), r = 7, v = 11, seen = new Map();
@@ -389,7 +591,7 @@ function police( id, check, track, stock, seeded, open ) {
 			car.put( { x: plaza.x + dz * r, y: 0, z: plaza.z - dx * r, yaw: Math.atan2( dx, dz ), s: 0 } );
 			Object.assign( car, { vx: dx * v, vz: dz * v, speed: v } );   // round and round, whoever bumps into it
 			hunt.held = 0; hunt.clock = Math.max( hunt.clock, HUNT.start + hunt.sent * HUNT.every - 6 );   // the next one is only ever 6 s away
-			hunt.step();
+			city.trams?.step( STEP, [ car, ...hunt.out.map( ( c ) => c.car ) ] ); hunt.step();
 			for ( const c of hunt.out ) {
 
 				const d = Math.hypot( c.car.x - plaza.x, c.car.z - plaza.z );
@@ -401,6 +603,7 @@ function police( id, check, track, stock, seeded, open ) {
 		}
 
 		const took = [ ...seen.values() ].filter( ( q ) => q.from < 45 ).map( ( q ) => q.took || 99 );
+		riding( false );
 		check( took.length > 3 && Math.max( ...took ) < 9, `${ id }: patrol cars dither in front of donuts, s to get there: ${ took.map( ( q ) => q.toFixed( 1 ) ).join( ', ' ) }` );
 		console.log( `  ${ took.length } patrol cars reach the donuts within ${ Math.max( ...took ).toFixed( 1 ) } s of seeing them` );
 

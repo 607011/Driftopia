@@ -67,6 +67,8 @@ import { withDecks } from './decks.js';
 import { placePads, cityPads } from './dash.js';
 import { City } from './city.js';
 import { HANNOVER } from './hannover.js';
+import { RAILS } from './hannover-rails.js';
+import { LINES } from './timetable.js';
 
 export const SQUEEZE = 2;
 
@@ -985,7 +987,16 @@ export const TRACKS = {
 			{ x: - 1, z: - 81, outer: 12 }, { x: 218, z: - 40, outer: 9 }, { x: - 162, z: 101, outer: 11.5 }, { x: 15, z: 256, outer: 11 },
 			{ x: 208, z: 56, outer: 13 }, { x: - 52, z: - 4, outer: 13 }, { x: - 361, z: - 209, outer: 13 }, { x: - 113, z: - 238, outer: 8.3 },
 			{ x: 75, z: - 12, outer: 13, open: true },   // in the middle of the roundabout, for the head start
-		], shops: [ { x: - 87.6, z: - 97.1, yaw: 2.751 } ] },   // drive-thru, between the main street and the river
+		], shops: [ { x: - 87.6, z: - 97.1, yaw: 2.751 } ],   // drive-thru, between the main street and the river
+		// Houses that are not left to chance (houses.js), by the area their middle lies in
+		places: [
+			{ kind: 'old', look: 'stone', area: [ - 260, - 226, - 214, - 184 ], dome: [ - 245.7, - 185.9 ], sign: 'SAFFRON BAR' },   // after Safrans Bar
+			{ kind: 'depot', area: [ - 346, - 262, - 238, - 154 ] },
+			{ kind: 'power', area: [ - 640, - 478, - 150, 12 ] },
+			{ kind: 'ihme', area: [ - 432, - 376, 176, 220 ], sign: 'sugarcity', colors: [ '#ffd45a', '#4a3040' ] },
+			{ kind: 'ihme', area: [ - 506, - 334, 12, 222 ] }, { kind: 'ihme', area: [ - 360, - 270, 220, 260 ] },
+		],
+		rails: RAILS, trams: LINES },
 		medals: [ 1, 1, 1 ],
 		width: 8,
 		start: { leg: 0, at: 0.5 },

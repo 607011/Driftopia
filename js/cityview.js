@@ -1,12 +1,13 @@
 // The city on screen (tracks with city): ground with the streets, houses, rivers, bridges, trees.
 // Where all of that is and what stops a car is in city.js.
 import * as THREE from 'three';
+import { LAMPS } from './lamps.js';
+import { buildHouses } from './houseview.js';
+import { buildAds } from './adsview.js';
+import { buildTrams } from './tramview.js';
 import { CITY, BRIDGE, PATH, PASSAGE, ONEWAY } from './city.js';
 
 const PX = 4;        // pixels per metre of the painted ground
-const TILE = 110;    // m, houses are drawn in blocks of this size
-const STOREY = 3;
-const DOUGH = [ '#f2b866', '#e8a14e', '#f6cb84', '#dd8f45', '#ffb38a', '#f7a3c4', '#ffe0a0', '#a8dcc8', '#b98cf0', '#8fc8f5' ], ICING = [ '#fff6fb', '#ff8fd0', '#fff6fb', '#7a4630', '#fff0bd', '#fff6fb' ];
 
 // tools: add, mat, pixels, rnd and the palette C of world.js. Yields the progress, returns { roads, update( clock ) }
 export function* buildCity( city, scene, { add, mat, pixels, rnd, C, land } ) {
@@ -73,7 +74,7 @@ export function* buildCity( city, scene, { add, mat, pixels, rnd, C, land } ) {
 
 		// Stop lines at the traffic lights
 		for ( const l of city.lights.lines ) { const c = Math.cos( l.yaw ), s = Math.sin( l.yaw ), a = l.oneway ? - l.half : 0.1; line( [ [ l.x - c * a, l.z + s * a ], [ l.x - c * l.half, l.z + s * l.half ] ], 0.6, C.white ); }
-		for ( const P of city.tram ) for ( const e of [ - 0.72, 0.72 ] ) line( beside( P, e ), 0.25, '#c9bdf0' );
+		for ( const { P } of city.trams?.ways || [] ) for ( const e of [ - 0.72, 0.72 ] ) line( beside( P, e ), 0.28, '#5b4a96' );
 
 	};
 	const decks = ways.concat( paths ).filter( ( s ) => s.flags & BRIDGE );
@@ -139,52 +140,9 @@ export function* buildCity( city, scene, { add, mat, pixels, rnd, C, land } ) {
 	for ( const [ a, b ] of city.quays ) { quad( banks, b, a, - 0.45, 0, C.white ); quad( banks, b, a, CITY.bed, - 0.45, '#d9935a' ); }
 	finish( banks, plain, false );
 
-	// ---------- Houses: biscuit walls with windows, icing on top ----------
-	const N = 4, S = 16;   // storeys and windows per picture, pixels of each
-	const windows = ( back, pane ) => pixels( N * S, N * S, ( px ) => {
-
-		px( back, 0, 0, N * S, N * S );
-		for ( let i = 0; i < N; i ++ ) for ( let k = 0; k < N; k ++ ) pane( px, i * S, k * S, ( i * 7 + k * 5 ) % 11 );
-
-	} );
-	const facade = windows( '#ffffff', ( px, x, y, n ) => { px( '#efe2d6', x, y + 15, 16, 1 ); px( '#fffaf4', x + 4, y + 3, 8, 10 ); px( n % 3 ? '#5a78c8' : '#7ea4e8', x + 5, y + 4, 6, 8 ); px( '#fffaf4', x + 7, y + 4, 1, 8 ); px( '#c9b8ff', x + 5, y + 4, 2, 2 ); px( '#e8d2c0', x + 3, y + 13, 10, 1 ); } );
-	const lit = windows( '#000000', ( px, x, y, n ) => { if ( n % 5 < 2 ) { px( [ '#ffd27a', '#ffb35c', '#ffe7a8' ][ n % 3 ], x + 5, y + 4, 6, 8 ); px( '#000000', x + 7, y + 4, 1, 8 ); } } );
-	const wall = mat( { map: facade, vertexColors: true } ); wall.userData.glow = 1.1; wall.userData.lit = lit;   // see night.js
-	const blocks = new Map(), of = ( h ) => { const n = Math.floor( h.box[ 0 ] / TILE ) + ',' + Math.floor( h.box[ 2 ] / TILE ); if ( ! blocks.has( n ) ) blocks.set( n, block() ); return blocks.get( n ); };
-	const dress = ( h ) => h.look ??= { dough: DOUGH[ Math.abs( Math.round( h.box[ 0 ] * 7 + h.box[ 2 ] * 13 ) ) % DOUGH.length ], icing: ICING[ Math.abs( Math.round( h.box[ 1 ] * 5 + h.box[ 3 ] * 3 ) ) % ICING.length ] };
+	// ---------- Houses ----------
+	for ( const u of buildHouses( city, scene, { add, mat, pixels } ) ) yield 0.25 + 0.65 * u;
 	const at = ( a, b, u ) => [ a[ 0 ] + ( b[ 0 ] - a[ 0 ] ) * u, a[ 1 ] + ( b[ 1 ] - a[ 1 ] ) * u ];
-	let n = 0;
-	for ( const { h, a, b, from, to, open } of city.fronts ) {
-
-		const l = Math.hypot( b[ 0 ] - a[ 0 ], b[ 1 ] - a[ 1 ] ), o = of( h ), { dough, icing } = dress( h ), bottom = open ? Math.min( CITY.arch, h.high - 0.4 ) : h.base, p = at( a, b, from / l ), q = at( a, b, to / l );
-		const tall = h.high - h.base, rows = Math.max( 1, Math.round( tall / STOREY ) ), cols = l < 1.8 || tall < 2 ? 0 : Math.max( 1, Math.round( l / STOREY ) ), v = ( y ) => cols ? ( y - h.base ) / tall * rows / N : 0.01;
-		quad( o, p, q, bottom, h.high, dough, cols ? from / l * cols / N : 0.01, cols ? to / l * cols / N : 0.01, v( bottom ), v( h.high ) );
-		const ox = - ( b[ 1 ] - a[ 1 ] ) / l * 0.14, oz = ( b[ 0 ] - a[ 0 ] ) / l * 0.14;   // a rim of icing
-		if ( tall > 1 ) quad( o, [ p[ 0 ] + ox, p[ 1 ] + oz ], [ q[ 0 ] + ox, q[ 1 ] + oz ], h.high - 0.55, h.high + 0.05, icing );
-		if ( ++ n % 600 === 0 ) yield 0.25 + 0.3 * n / city.fronts.length;
-
-	}
-
-	n = 0;
-	const flat = ( o, h, y, color, up ) => {
-
-		const v = h.rings.map( ( R ) => R.map( ( p ) => new THREE.Vector2( ...p ) ) ), all = v.flat();
-		tone.set( color );
-		for ( const t of THREE.ShapeUtils.triangulateShape( v[ 0 ], v.slice( 1 ) ) ) {
-
-			const [ a, b, c ] = t.map( ( i ) => all[ i ] ), turn = ( b.x - a.x ) * ( c.y - a.y ) - ( b.y - a.y ) * ( c.x - a.x ) < 0;
-			for ( const p of turn === up ? [ a, b, c ] : [ a, c, b ] ) { o.pos.push( p.x, y, p.y ); o.uv.push( 0.01, 0.01 ); o.col.push( tone.r, tone.g, tone.b ); }
-
-		}
-
-	};
-	for ( const h of city.houses ) {
-
-		flat( of( h ), h, h.high, dress( h ).icing, true );
-		if ( h.base > 0 ) flat( of( h ), h, h.base, '#b98a62', false );
-		if ( ++ n % 60 === 0 ) yield 0.55 + 0.2 * n / city.houses.length;
-
-	}
 
 	// Passages: walls and ceiling
 	const tubes = block();
@@ -203,9 +161,7 @@ export function* buildCity( city, scene, { add, mat, pixels, rnd, C, land } ) {
 	}
 
 	finish( tubes, mat( { vertexColors: true, side: THREE.DoubleSide } ), false );
-	yield 0.78;
-	n = 0;
-	for ( const o of blocks.values() ) { finish( o, wall ); yield 0.78 + 0.14 * ++ n / blocks.size; }
+	yield 0.92;
 
 	// ---------- Railings, trees, the edge ----------
 	const o = new THREE.Object3D(), many = ( geo, material, list, set ) => {
@@ -237,6 +193,26 @@ export function* buildCity( city, scene, { add, mat, pixels, rnd, C, land } ) {
 	const LIT = [ [ 'red', '#ff2f4e', '#4a1030' ], [ 'amber', '#ffc21f', '#4a3518' ], [ 'green', '#4dff6a', '#10452c' ] ];
 	const blink = () => lines.forEach( ( l, i ) => { const now = city.lights.state( l ); if ( shown[ i ] === now ) return; shown[ i ] = now; LIT.forEach( ( [ id, on, off ], k ) => lamps.setColorAt( i * 3 + k, tone.set( id === now ? on : off ) ) ); lamps.instanceColor.needsUpdate = true; } );
 	blink();
+
+	// ---------- Street lamps: candy canes with a glowing sweet on the hook ----------
+	const cane = new THREE.CatmullRomCurve3( [ [ 0, 0 ], [ 1.5, 0 ], [ 3, 0 ], [ LAMPS.high - 0.7, 0 ], [ LAMPS.high - 0.2, 0.22 ], [ LAMPS.high, LAMPS.arm / 2 ], [ LAMPS.high - 0.2, LAMPS.arm - 0.22 ], [ LAMPS.high - 0.6, LAMPS.arm ] ].map( ( [ y, z ] ) => new THREE.Vector3( 0, y, z ) ) );
+	const stick = new THREE.TubeGeometry( cane, 26, 0.12, 6 ).toNonIndexed(), rings = stick.attributes.uv, tint = [];
+	for ( let i = 0; i < rings.count; i += 3 ) { tone.set( Math.floor( ( rings.getX( i ) + rings.getX( i + 1 ) + rings.getX( i + 2 ) ) / 3 * 13 ) % 2 ? C.white : C.pink ); for ( let k = 0; k < 3; k ++ ) tint.push( tone.r, tone.g, tone.b ); }
+	stick.setAttribute( 'color', new THREE.Float32BufferAttribute( tint, 3 ) ); stick.computeVertexNormals();
+	let moving = [];
+	const { list } = city.lamps, sweet = new THREE.MeshBasicMaterial( { color: '#fff0b8' } ), off = new THREE.Color( '#4a3a50' ), on = new THREE.Color( '#ffffff' );
+	const canes = new THREE.InstancedMesh( stick, mat( { vertexColors: true } ), list.length ), sweets = new THREE.InstancedMesh( new THREE.IcosahedronGeometry( 0.36, 1 ).translate( 0, LAMPS.high - 0.85, LAMPS.arm ), sweet, list.length );
+	const plant = ( p ) => {
+
+		o.position.set( p.x, 0, p.z ); o.scale.setScalar( p.gone ? 0 : 1 ); o.rotation.set( 0, p.yaw, 0 );
+		if ( p.body ) { o.position.fromArray( p.body.position ); o.quaternion.fromArray( p.body.quaternion ); }
+		o.updateMatrix(); canes.setMatrixAt( p.i, o.matrix ); sweets.setMatrixAt( p.i, o.matrix ); sweets.setColorAt( p.i, p.down ? off : on );
+
+	};
+	list.forEach( plant );
+	canes.castShadow = canes.receiveShadow = true;
+	for ( const m of [ canes, sweets ] ) { m.frustumCulled = false; scene.add( m ); }
+	const posts = { sweet, height: LAMPS.high - 0.85, move( L ) { L.forEach( plant ); for ( const m of [ canes.instanceMatrix, sweets.instanceMatrix, sweets.instanceColor ] ) m.needsUpdate = true; } };
 
 	// ---------- Backyards: a stack of donuts to drive around ----------
 	const pile = city.yards.flatMap( ( y ) => [ 0, 1, 2 ].map( ( i ) => [ y, i ] ) ), lay = ( [ y, i ], up ) => { o.position.set( y.x + ( i % 2 ) * 0.12, 0.36 + i * 0.68 + up, y.z ); o.scale.setScalar( 1 - i * 0.08 ); };
@@ -299,7 +275,8 @@ export function* buildCity( city, scene, { add, mat, pixels, rnd, C, land } ) {
 	}
 
 	yield 0.97;
+	const blinkers = buildAds( city.ads, { add, mat } ), trams = city.trams && buildTrams( city.trams, scene, { add, mat, pixels, C } );
 
-	return { roads: [ ground ], blink, update: ( t ) => { soda.offset.y = Math.floor( t * 0.06 * 48 ) / 48 % 1; } };
+	return { roads: [ ground ], lamps: posts, blink, fall() { trams?.(); const now = city.lamps.flying; if ( now.length || moving.length ) posts.move( [ ...now, ...moving ] ); moving = now; }, update: ( t ) => { blinkers( t ); soda.offset.y = Math.floor( t * 0.06 * 48 ) / 48 % 1; } };
 
 }

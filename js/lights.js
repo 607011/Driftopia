@@ -55,7 +55,7 @@ export class Lights {
 	pole( { x, z, yaw, half } ) {
 
 		const { city } = this, at = ( t ) => [ x - Math.cos( yaw ) * t, z + Math.sin( yaw ) * t ];
-		for ( const t of [ half + 0.8, - half - 0.8, half + 0.3, - half - 0.3 ] ) { const p = at( t ); if ( ! city.house( ...p ) && ! city.sinks( ...p ) && ! city.on( city.roads, ...p ) ) return p; }
+		for ( const t of [ half + 0.8, - half - 0.8, half + 0.3, - half - 0.3, ...Array.from( { length: 40 }, ( _, i ) => ( half + 1 + ( i >> 1 ) * 0.5 ) * ( i % 2 ? - 1 : 1 ) ) ] ) { const p = at( t ); if ( ! city.house( ...p ) && ! city.sinks( ...p ) && ! city.railed( ...p ) && ! city.on( city.roads, ...p ) ) return p; }
 		return at( half + 0.3 );
 
 	}

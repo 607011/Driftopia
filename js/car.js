@@ -11,6 +11,7 @@ import { WILD } from './wild.js';
 import { Soccer } from './soccer.js';
 import { dash } from './dash.js';
 import { CITY } from './city.js';
+import { TRAMS } from './trams.js';
 
 const KMH = 92.3;   // displayed km/h per unit of engine power
 
@@ -38,8 +39,8 @@ export function createPhysics( track, tuning, hull ) {
 	enableCollision( settings, MOVE, STATIC );
 	enableCollision( settings, MOVE, MOVE );
 	// Pizza boxes only know each other, what stands around, a floor of their own and the outline of the car
-	const LOOSE = addObjectLayer( settings, bpMove ), SOLID = addObjectLayer( settings, bpStatic ), YARD = addObjectLayer( settings, bpStatic ), SHELL = addObjectLayer( settings, bpMove );
-	for ( const [ a, b ] of [ [ MOVE, SOLID ], [ LOOSE, LOOSE ], [ LOOSE, SOLID ], [ LOOSE, YARD ], [ LOOSE, SHELL ] ] ) enableCollision( settings, a, b );
+	const LOOSE = addObjectLayer( settings, bpMove ), SOLID = addObjectLayer( settings, bpStatic ), YARD = addObjectLayer( settings, bpStatic ), SHELL = addObjectLayer( settings, bpMove ), TRAM = addObjectLayer( settings, bpMove );
+	for ( const [ a, b ] of [ [ MOVE, SOLID ], [ MOVE, TRAM ], [ LOOSE, LOOSE ], [ LOOSE, SOLID ], [ LOOSE, YARD ], [ LOOSE, SHELL ] ] ) enableCollision( settings, a, b );
 	const world = createWorld( settings );
 	const fixed = { motionType: MotionType.STATIC, objectLayer: STATIC };
 
@@ -173,7 +174,25 @@ export function createPhysics( track, tuning, hull ) {
 
 	} );
 
-	return { world, ball, floor, planks, tall, touching, cartons, shell, streets, standing, layers: { LOOSE }, listener: { onContactAdded: note, onContactPersisted: note } };
+	// Trams close by: walls that move. As high as houses, nobody is to ride on the roof
+	const riding = new Map();
+	const tramway = track.city?.trams && ( ( x, z, dt ) => {
+
+		const near = track.city.trams.around( x, z, 30 );
+		if ( ! near.length && ! riding.size ) return;
+		for ( const [ b, body ] of riding ) if ( ! near.includes( b ) ) { rails.delete( body ); rigidBody.remove( world, body ); riding.delete( b ); }
+		for ( const b of near ) {
+
+			const at = [ b.x, CITY.tall / 2, b.z ], turn = [ 0, Math.sin( b.yaw / 2 ), 0, Math.cos( b.yaw / 2 ) ];
+			if ( riding.has( b ) ) { rigidBody.moveKinematic( riding.get( b ), at, turn, dt ); continue; }
+			const body = rigidBody.create( world, { motionType: MotionType.KINEMATIC, objectLayer: TRAM, shape: box.create( { halfExtents: [ TRAMS.wide / 2, CITY.tall / 2, b.l / 2 + TRAMS.gap / 2 ] } ), position: at, quaternion: turn, friction: 0, restitution: 0.1, allowSleeping: false } );
+			riding.set( b, body ); rails.add( body );
+
+		}
+
+	} );
+
+	return { world, ball, floor, planks, tall, touching, cartons, shell, tramway, streets, standing, layers: { LOOSE }, listener: { onContactAdded: note, onContactPersisted: note } };
 
 }
 
@@ -526,6 +545,7 @@ export class Car {
 		}
 
 		this.streets?.( this.x, this.z );
+		this.tramway?.( this.x, this.z, dt );
 		this.moveFloor( this.x + this.vx * dt, this.z + this.vz * dt );
 		// Speed four steps ago: an impact is spread over several physics steps
 		this.trail.push( [ this.vx, this.vz ] );

@@ -2,6 +2,7 @@
 // Laid over a finished world; the day is not touched.
 import * as THREE from 'three';
 import { pixels } from './world.js';
+import { LampLight } from './glow.js';
 
 export const NIGHT = {
 	moon: 0.1,           // brightness of the moon, casts the shadows
@@ -38,7 +39,8 @@ function starrySky() {
 export class Night {
 
 	// cars: [ { model, vehicle } ]. A single car gets two beams, several get one each: lights are expensive
-	constructor( scene, world, cars ) {
+	// lamps: street lamps of a city
+	constructor( scene, world, cars, lamps = null ) {
 
 		this.world = world; this.white = 0;
 		const { sun, hemi, dome } = world;
@@ -87,12 +89,13 @@ export class Night {
 			return { model, beams, rear, full, reach };
 
 		} );
+		if ( lamps ) this.streets = new LampLight( scene, lamps, world.lamps );
 		this.update( cars.map( () => ( { skid: 0 } ) ), 0 );
 
 	}
 
 	// Headlamps glow, also those of cars without beams
-	lamps( model ) { model.root.traverse( ( { material: m } ) => { if ( m?.emissive && m.color.getHexString() === 'fffbd0' ) m.emissive.copy( m.color ); } ); }
+	lamps( model ) { model.root.traverse( ( { material: m } ) => { if ( m?.emissive && m.color.getHexString() === 'fffbd0' ) m.emissive.copy( m.color ); } ); this.streets?.touch( model.root ); }
 
 	// cars in the same order as for the constructor
 	update( cars, dt ) {

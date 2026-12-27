@@ -27,6 +27,8 @@ import { Night, NIGHT } from './night.js';
 import { Rain, RAIN } from './rain.js';
 import { Hunt, HUNT, COP } from './hunt.js';
 import { LIGHTS } from './lights.js';
+import { FOOT } from './footbridges.js';
+import { LAMPS, lampPoints } from './lamps.js';
 import { List, MODES, modeOf } from './lists.js';
 
 // The signs in the world are painted once, so the font has to be there first. Starts without it after a second.
@@ -79,7 +81,7 @@ const diff = ( d ) => `${ d < 0 ? '–' : '+' }${ Math.abs( d ).toFixed( 2 ) }`;
 let toastTimer = 0;
 function toast( text, time = 1.6 ) { $( 'toast' ).textContent = text; $( 'toast' ).classList.add( 'on' ); toastTimer = time; }
 
-function resetTimer() { Object.assign( lap, { progress: - 6, n: 0, t: 0, last: null, splits: [], done: false, mixed: false } ); tape = []; shift = track.stunt ? new Shift( track ) : null; hunt?.reset(); track.city?.lights?.reset(); style.reset(); badges.reset(); hidePhoto(); feedTimer = 0.01; }
+function resetTimer() { Object.assign( lap, { progress: - 6, n: 0, t: 0, last: null, splits: [], done: false, mixed: false } ); tape = []; shift = track.stunt ? new Shift( track ) : null; hunt?.reset(); track.city?.lights?.reset(); relight( track.city?.lamps?.reset() ); track.city?.trams?.reset(); track.city?.footbridges?.reset(); style.reset(); badges.reset(); hidePhoto(); feedTimer = 0.01; }
 
 function restart() {
 
@@ -534,7 +536,7 @@ function* prepare( id ) {
 	hunt = chased( id ) ? new Hunt( track, { car, springs, vehicle: vehicleId }, hunted ) : null;
 	patrol = []; night = null;
 	if ( hunt ) muster();
-	night = isNight( id ) ? new Night( scene, world, [ { model, vehicle: vehicleId, beams: 2 }, ...patrol.slice( 0, LOUD ).map( ( m ) => ( { model: m, vehicle: COP, beams: 1 } ) ) ] ) : null;
+	night = isNight( id ) ? new Night( scene, world, [ { model, vehicle: vehicleId, beams: 2 }, ...patrol.slice( 0, LOUD ).map( ( m ) => ( { model: m, vehicle: COP, beams: 1 } ) ) ], track.city?.lamps ) : null;
 	if ( night ) patrol.forEach( ( m ) => night.lamps( m ) );
 	fx = new Effects( scene, track, hunt ? HUNT.trail * 2 / 700 : 1 );   // the marks have to stay as long as the police can read them
 	if ( night ) fx.marks.material.color.multiplyScalar( 0.12 );   // marks are unlit and would glow
@@ -736,7 +738,7 @@ function openMenu( page = 'main' ) {
 	pause( false );
 	if ( page === 'track' && ! menu.mode ) page = 'car';
 	input.enter();
-	sound?.scratch( 0 ); sound?.rain( 0 ); listen( 0, true );
+	sound?.scratch( 0 ); sound?.rain( 0 ); sound?.tram( null, 0 ); listen( 0, true );
 	menu.open = true;
 	menu.page = page;
 	document.body.classList.add( 'inmenu' );
@@ -1142,6 +1144,8 @@ function drawAround() {
 	mg.drawImage( cv, Math.round( w - ( car.x - x0 ) * k ), Math.round( h - ( car.z - z0 ) * k ) );
 	// Donuts in the backyards
 	for ( const y of track.city.yards ) for ( const [ r, c ] of [ [ 5, C.night ], [ 3, C.pink ] ] ) { mg.lineWidth = r; mg.strokeStyle = c; mg.beginPath(); mg.arc( w + ( y.x - car.x ) * k, h + ( y.z - car.z ) * k, 4.5, 0, 7 ); mg.stroke(); }
+	// Bridges for walkers and cyclists
+	for ( const { a, b } of track.city.footbridges.list ) for ( const [ r, c ] of [ [ 7, C.night ], [ 4, C.pink ] ] ) { mg.lineWidth = r; mg.strokeStyle = c; mg.beginPath(); for ( const [ x, z ] of [ a, b ] ) mg.lineTo( w + ( x - car.x ) * k, h + ( z - car.z ) * k ); mg.stroke(); }
 	// Ramps over the river, pointing the way they throw
 	for ( const j of track.city.jumps ) { mg.save(); mg.translate( w + ( j.x - car.x ) * k, h + ( j.z - car.z ) * k ); mg.rotate( Math.PI - j.yaw ); for ( const [ r, c ] of [ [ 6, C.night ], [ 4, C.yellow ] ] ) { mg.fillStyle = c; mg.beginPath(); mg.moveTo( 0, - r ); mg.lineTo( r, r ); mg.lineTo( - r, r ); mg.fill(); } mg.restore(); }
 	// The workshop: a spanner, at the edge of the map if it is further away. With a damaged car it blinks
@@ -1271,15 +1275,29 @@ function openVersus() {
 function tick( controls ) {
 
 	const s = car.where.s;
+	track.city?.trams?.step( STEP, [ car, ...hunt ? hunt.out.map( ( c ) => c.car ) : [] ] );
+	if ( track.city?.trams?.trams.some( ( t ) => t.rung && Math.hypot( t.parts[ 0 ].x - car.x, t.parts[ 0 ].z - car.z ) < 60 ) ) sound?.gong();
 	car.step( lap.done ? { x: controls.x, z: car.speed > 2 ? - 1 : 0 } : controls );   // coast to a stop after the finish
 	springs.step( car, STEP );
 	hunt?.step();
 	if ( track.city ) {
 
+		const pace = car.speed, down = track.city.lamps.step( STEP, [ car, ...hunt ? hunt.out.map( ( c ) => c.car ) : [] ] );
+		if ( down.length ) relight( down );
+		for ( const p of down ) if ( ! p.by ) {
+
+			sound?.crash( Math.min( 1, 0.3 + pace / 30 ), true ); sound?.ding( pace ); sparks( 14 );
+			if ( lap.done ) continue;
+			style.award( night ? 'Lights Out' : 'Lamp Down', lampPoints( pace, !! night ), LAMPS.nitro, car, `${ Math.round( pace * 9 ) } km/h${ night ? ', double at night' : '' }` ); style.timer = LIGHTS.combo;
+
+		}
+
 		const red = track.city.lights.step( STEP, car, !! hunt?.out.length && hunt.seen );
 		if ( ! lap.done && ! car.falling ) style.points += car.speed * STEP;   // one for every metre
 		style.crowd = hunt?.crowd || 0;
 		if ( ! lap.done ) style.yard( car, STEP );
+		const foot = ! lap.done && track.city.footbridges.step( STEP, car, style.crowd );
+		if ( foot ) { style.award( foot.crowd ? 'Cheeky Footbridge' : 'Footbridge', foot.points, FOOT.nitro, car, `${ foot.kmh } km/h${ foot.crowd ? `, ${ foot.crowd } patrol car${ foot.crowd > 1 ? 's' : '' } watching: ×${ 2 ** foot.crowd }!` : foot.n > 1 ? `, number ${ foot.n } here` : ', mind the cyclists' }` ); style.timer = LIGHTS.combo; }
 		if ( style.timer > 0 && ( style.timer -= STEP ) <= 0 ) style.combo = 1;
 		if ( red && ! lap.done ) { style.award( 'Red Light', red.points, LIGHTS.nitro, car, `${ red.kmh } km/h${ red.watched ? ', right in front of the police' : '' }` ); style.timer = LIGHTS.combo; }
 
@@ -1311,8 +1329,20 @@ function showroom( dt ) {
 
 }
 
+// Street lamps that were knocked over, or stand again
+function relight( L ) { if ( L?.length ) { world?.lamps?.move( L ); night?.streets?.change( L ); } }
+
 // The patrol cars on the road, the closest first, no more than can be heard
 function closest() { return hunt.out.map( ( c ) => [ Math.hypot( c.car.x - car.x, c.car.z - car.z ), c ] ).sort( ( a, b ) => a[ 0 ] - b[ 0 ] ).slice( 0, LOUD ).map( ( v ) => v[ 1 ] ); }
+
+// The closest tram rumbles past
+function ride() {
+
+	let best = null, far = 70;
+	for ( const t of track.city.trams.trams ) for ( const b of t.parts ) { const d = Math.hypot( b.x - car.x, b.z - car.z ); if ( d < far ) { far = d; best = { x: b.x, z: b.z, vx: Math.sin( b.yaw ) * t.v, vz: Math.cos( b.yaw ) * t.v, v: t.v }; } }
+	sound?.tram( best && hear( { x: car.x, z: car.z, vx: car.vx, vz: car.vz, yaw: chase.yaw }, best ), best?.v || 0 );
+
+}
 
 // They are heard from where they are. The siren carries much further than the engine
 function listen( dt, off = false ) {
@@ -1371,6 +1401,7 @@ function frame( now ) {
 	hud( dt, controls );
 	rumble.send( input.pad );
 	sound?.update( dt, car, controls );
+	if ( track.city?.trams ) ride();
 	listen( dt );
 	scrapeTimer -= dt;
 	sound?.scratch( scrapeTimer > 0 ? 0.1 + Math.min( 1, car.speed / 20 ) * 0.4 : 0 );

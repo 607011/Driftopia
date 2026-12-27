@@ -2,6 +2,10 @@
 // can see. Without graphics, those are in cityview.js. The data come from OpenStreetMap, see
 // tools/osm2city.mjs. Scale 1:1, streets have their real width.
 import { Lights } from './lights.js';
+import { Lamps } from './lamps.js';
+import { Ads } from './ads.js';
+import { Trams } from './trams.js';
+import { Footbridges } from './footbridges.js';
 
 export const CITY = {
 	river: - 3,       // m, surface of the water below the street
@@ -34,7 +38,7 @@ function inRing( x, z, P ) {
 export const within = ( { box: b, rings }, x, z ) => x >= b[ 0 ] && x <= b[ 1 ] && z >= b[ 2 ] && z <= b[ 3 ] && inRing( x, z, rings[ 0 ] ) && ! rings.some( ( r, i ) => i && inRing( x, z, r ) );
 
 // Distance of a place from the segment a-b
-function away( x, z, [ a, b ], [ c, d ] ) {
+export function away( x, z, [ a, b ], [ c, d ] ) {
 
 	const dx = c - a, dz = d - b, u = Math.max( 0, Math.min( 1, ( ( x - a ) * dx + ( z - b ) * dz ) / ( dx * dx + dz * dz || 1 ) ) );
 	return Math.hypot( x - a - dx * u, z - b - dz * u );
@@ -42,7 +46,7 @@ function away( x, z, [ a, b ], [ c, d ] ) {
 }
 
 // Things sorted into squares, so that only what is close has to be looked at
-class Grid {
+export class Grid {
 
 	constructor() { this.cells = new Map(); }
 
@@ -60,7 +64,10 @@ export class City {
 	// yards: places to drive donuts, { x, z, outer } with a stack of donuts in the middle, firm ground and no trees.
 	// Hidden from the streets, except with open
 	// shops: drive-thru workshops, { x, z, yaw } of the middle, open at both ends
-	constructor( { data, start, jumps = [], yards = [], shops = [] } ) {
+	// rails, trams: tracks and lines, see trams.js
+	constructor( { data, start, jumps = [], yards = [], shops = [], rails = null, trams = [], places = [] } ) {
+
+		this.rails = rails; this.lines = trams; this.places = places;
 
 		this.start = start;
 		this.jumps = jumps.map( ( j ) => ( { height: 4, length: 14, half: 2.6, ...j } ) );
@@ -80,7 +87,7 @@ export class City {
 		const { data } = this, many = ( L ) => L.map( ( P ) => shape( unpack( P ) ) );
 		this.houses = data.houses.map( ( [ high, base, ...rings ] ) => ( { high: high / 10, base: base / 10, ...shape( ...rings.map( unpack ) ) } ) );
 		this.spans = many( data.bridges ); this.green = many( data.green ); this.squares = many( data.squares ); this.parking = many( data.parking );
-		this.tram = data.tram.map( unpack ); this.signals = unpack( data.signals );
+		this.signals = unpack( data.signals );
 
 		this.housing = new Grid(); this.lawns = new Grid(); this.archways = new Grid(); this.decks = new Grid();
 		for ( const h of this.houses ) this.housing.add( h, h.box );
@@ -95,9 +102,14 @@ export class City {
 
 		}
 
-		this.trees = unpack( data.trees ).filter( ( [ x, z ] ) => ! this.house( x, z ) && ! this.sinks( x, z ) && ! this.yard( x, z, 4 ) );   // room for the camera as well
+		this.trams = this.rails && new Trams( this, { ways: this.rails.ways.map( ( [ yard, one, P ] ) => ( { yard, one, P: unpack( P ) } ) ), stops: unpack( this.rails.stops ), names: this.rails.names }, this.lines );
+		this.trees = unpack( data.trees ).filter( ( p ) => ! this.railed( ...p, 2.2 ) ).filter( ( [ x, z ] ) => ! this.house( x, z ) && ! this.sinks( x, z ) && ! this.yard( x, z, 4 ) );   // room for the camera as well
 		this.lights = new Lights( this );
+		this.lamps = new Lamps( this );
+		this.trams?.signs();
+		this.footbridges = new Footbridges( this );
 		this.build();
+		this.ads = new Ads( this );
 		return this;
 
 	}
@@ -120,6 +132,9 @@ export class City {
 	on( grid, x, z, spare = 0, not = null ) { return grid.at( x, z ).find( ( o ) => o !== not && away( x, z, o.a, o.b ) < o.half + spare ); }
 
 	spanned( x, z ) { return this.spans.some( ( s ) => within( s, x, z ) ) || !! this.on( this.decks, x, z ); }
+
+	// On the tracks, or so close to their middle
+	railed( x, z, r = 1.9 ) { return !! this.trams?.at( x, z, r ); }
 
 	wet( x, z ) { return this.water.some( ( w ) => within( w, x, z ) ); }
 
@@ -265,6 +280,7 @@ export class City {
 		for ( const [ x, z ] of this.trees ) put( [ x, z - 0.2 ], [ x, z + 0.2 ], 0.4, 0, 4, 'tree', 0 );
 
 		for ( const { pole: [ x, z ] } of this.lights.lines ) put( [ x, z - 0.1 ], [ x, z + 0.1 ], 0.2, 0, 3.4, 'pole', 0 );
+		for ( const { x, z } of this.trams?.boards || [] ) put( [ x, z - 0.1 ], [ x, z + 0.1 ], 0.2, 0, 3, 'pole', 0 );
 
 		// The flanks of the ramps are solid, in steps just below the surface
 		for ( const j of this.jumps ) for ( const e of [ - 1, 1 ] ) for ( let i = 1; i < 10; i ++ ) {

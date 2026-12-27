@@ -497,6 +497,59 @@ export class Sound {
 
 	}
 
+	// Tram: wheels on steel, the whine of its motors. h: see hear, null = none close by
+	tram( h, v ) {
+
+		if ( ! h && ! this.rails ) return;
+		const c = this.ctx, t = c.currentTime;
+		if ( ! this.rails ) {
+
+			const node = ( type, f, q ) => { const b = c.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q; return b; }, level = ( g ) => { const n = c.createGain(); n.gain.value = g; return n; };
+			const r = this.rails = { out: level( 0 ), pan: c.createStereoPanner(), roll: level( 0 ), song: level( 0 ), motor: c.createOscillator(), low: node( 'lowpass', 240, 0.8 ) };
+			r.motor.type = 'triangle'; r.motor.start();
+			this.loop( this.noise ).connect( r.low ).connect( r.roll ).connect( r.out );
+			r.motor.connect( r.song ).connect( r.out ); r.out.connect( r.pan ).connect( this.master );
+
+		}
+
+		const r = this.rails;
+		r.out.gain.setTargetAtTime( h ? h.gain : 0, t, 0.12 );
+		if ( ! h ) return;
+		r.pan.pan.setTargetAtTime( Math.max( - 1, Math.min( 1, h.pan ) ), t, 0.08 );
+		r.roll.gain.setTargetAtTime( Math.min( 1, v / 9 ) * 1.1, t, 0.1 ); r.low.frequency.setTargetAtTime( 120 + v * 22, t, 0.1 );
+		r.song.gain.setTargetAtTime( v > 0.3 ? 0.06 : 0, t, 0.1 ); r.motor.frequency.setTargetAtTime( ( 90 + v * 48 ) * h.pitch, t, 0.08 );
+
+	}
+
+	// Its bell, twice
+	gong() {
+
+		const c = this.ctx;
+		for ( const at of [ 0, 0.22 ] ) for ( const [ f, k, long ] of [ [ 880, 0.12, 0.7 ], [ 2380, 0.07, 0.4 ], [ 4100, 0.03, 0.2 ] ] ) {
+
+			const o = c.createOscillator(), g = c.createGain(), t = c.currentTime + at;
+			o.frequency.value = f; g.gain.setValueAtTime( 0, c.currentTime ); g.gain.setValueAtTime( k, t ); g.gain.exponentialRampToValueAtTime( 0.0005, t + long );
+			o.connect( g ).connect( this.master ); o.start( t ); o.stop( t + long );
+
+		}
+
+	}
+
+	// A hollow post that gets hit: a few high partials that do not fit together
+	ding( pace ) {
+
+		const c = this.ctx, t = c.currentTime, loud = Math.min( 0.16, 0.05 + pace * 0.004 );
+		for ( const [ f, k, long ] of [ [ 415, 1, 0.9 ], [ 1130, 0.7, 0.6 ], [ 2210, 0.45, 0.35 ], [ 3650, 0.3, 0.2 ] ] ) {
+
+			const o = c.createOscillator(), g = c.createGain();
+			o.frequency.value = f * ( 0.96 + Math.random() * 0.08 );
+			g.gain.setValueAtTime( loud * k, t ); g.gain.exponentialRampToValueAtTime( 0.0005, t + long );
+			o.connect( g ).connect( this.master ); o.start( t ); o.stop( t + long );
+
+		}
+
+	}
+
 	// One tick per full second of drifting, climbing the scale
 	tick( n ) {
 

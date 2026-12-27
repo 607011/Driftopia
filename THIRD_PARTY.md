@@ -7,7 +7,8 @@
 | [crashcat](https://github.com/isaac-mason/crashcat) 0.0.3, © 2026 Isaac Mason | MIT | `vendor/crashcat` |
 | mathcat 0.0.11, Isaac Mason | MIT | `vendor/mathcat` |
 | Course of the Nürburgring, © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) | ODbL 1.0 | Corner list `gruenehoelle` in `js/track.js`, simplified and distorted; it stays under the ODbL |
-| Streets, houses and rivers of Hannover, © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) | ODbL 1.0 | `js/hannover.js`, made by `tools/osm2city.mjs`, simplified; it stays under the ODbL |
+| Streets, houses, rivers and tram tracks of Hannover, © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) | ODbL 1.0 | `js/hannover.js` and `js/hannover-rails.js`, made by `tools/osm2city.mjs` and `tools/osm2rails.mjs`, simplified; they stay under the ODbL |
+| Departure times of tram lines 10, 12 and 17 in Hannover, from the public timetables of [ÜSTRA](https://www.uestra.de/fahrplan/fahrplaene/) | no license stated, facts only | `js/timetable.js`, typed in by hand; not an official source, ÜSTRA has nothing to do with this game |
 | EU-DEM v1.1, © European Union, Copernicus Land Monitoring Service, via [Open Topo Data](https://www.opentopodata.org) | free with attribution | Heights of `gruenehoelle`, smoothed |
 | Pixelify Sans | SIL Open Font License 1.1 | `vendor/fonts` |
 
