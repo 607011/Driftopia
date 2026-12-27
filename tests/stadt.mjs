@@ -679,6 +679,26 @@ function police( id, check, track, stock, seeded, open ) {
 
 	}
 
+	// Wedged in between four patrol cars, bumper to bumper: stuck without nitro, free with it
+	{
+
+		const flee = ( n, nitro ) => {
+
+			const { car, hunt } = chase( 'buggy' ), S = Math.sin( n.yaw ), C = Math.cos( n.yaw ), at = ( u, d, a ) => ( { x: n.x + S * u - C * d, y: 0, z: n.z + C * u + S * d, yaw: n.yaw + a, s: 0 } );
+			car.put( at( 0, 0, 0 ) );
+			hunt.running = true; hunt.clock = HUNT.start; hunt.sent = 999; hunt.learn( n.x, n.z, S, C, hunt.clock );
+			[ [ - 2.7, 0, 0 ], [ 2.7, 0, Math.PI ], [ 0, - 1.6, 0 ], [ 0, 1.6, 0 ] ].forEach( ( [ u, d, a ], i ) => { const c = hunt.cops[ i ], p = at( u, d, a ); hunt.place( c, p, [ [ p.x + 5, p.z ] ] ); c.car.put( p ); c.sees = true; } );
+			for ( let t = 0; t < 2.4 && ! hunt.done; t += STEP ) { const e = Math.atan2( Math.sin( n.yaw - car.yaw ), Math.cos( n.yaw - car.yaw ) ); car.step( { x: Math.max( - 1, Math.min( 1, - e * 2 ) ), z: 1, nitro } ); hunt.step(); }
+			return ! hunt.done && hunt.far > 7;
+
+		};
+		const spots = [];
+		for ( let i = 0; i < 20000 && spots.length < 6; i ++ ) { const n = some(), yaw = rnd() * Math.PI * 2, s = Math.sin( yaw ), c = Math.cos( yaw ); if ( [ - 4, 0, 4 ].every( ( d ) => city.sight( n.x - c * d - s * 8, n.z + s * d - c * 8, n.x - c * d + s * 60, n.z + s * d + c * 60, 1 ) === 1 ) && ! [ 0, 20, 40, 60 ].some( ( u ) => city.sinks( n.x + s * u, n.z + c * u ) ) ) spots.push( { x: n.x, z: n.z, yaw } ); }
+		const free = spots.filter( ( n ) => flee( n, true ) ).length, plain = spots.filter( ( n ) => flee( n, false ) ).length;
+		check( spots.length === 6 && free === 6 && ! plain, `${ id }: wedged in by the police, ${ free } of ${ spots.length } get away with nitro, ${ plain } without` );
+
+	}
+
 	// The river ends it: for a patrol car, which is lost, and for the player, who is arrested
 	{
 

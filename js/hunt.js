@@ -13,7 +13,7 @@ export const HUNT = {
 	ready: 8,             // patrol cars made in advance, all further ones when they are needed
 	from: [ 70, 150 ],    // m away at which a patrol car turns up, out of sight
 	pace: 0.94,           // its top speed as a share of that of the hunted car
-	rise: [ 0.0025, 1.4 ], // and how much is added to it per second, up to this share
+	rise: [ 0.00125, 1.2 ], // and how much is added to it per second, up to this share
 	chase: [ 30, 0.4, 170 ], // from this distance on it gets faster, by up to this share, reached at this distance
 	stroll: 0.95,         // share of that while searching
 	nerve: 1.15,          // most it dares in bends, 1 is safe
@@ -32,6 +32,7 @@ export const HUNT = {
 	drag: 1.5,            // share of its speed the hunted car loses per second while bumpers are hooked
 	hook: 0.4,            // s they stay hooked after a touch
 	mass: 2.4,            // tuned for pushing
+	free: [ 0.15, 40, 7 ], // while the hunted car burns nitro nothing holds it: mass of a patrol car as a share of that of the hunted one, m/s² it is pushed aside with, up to so many m/s
 	ram: [ 3, 150, 60, 2 ],  // ramming a patrol car from behind or from the side: from so many m/s on, points, points per m/s, s until the same car pays again
 	crash: 20,            // m/s, whoever is rammed harder than this by the police is out, but the first time is forgiven
 	repair: 5,            // s in one go in the workshop until that is forgotten
@@ -325,7 +326,7 @@ export class Hunt {
 		for ( let a = 0; a < order.length; a ++ ) for ( let b = a + 1; b < order.length; b ++ ) if ( gap( order[ a ][ 1 ].car, order[ b ][ 1 ].car ) < 6 ) bump( order[ a ][ 1 ], order[ b ][ 1 ] );
 		if ( this.done || ! order.length ) return;
 		// Otherwise a shove from behind would only help it along
-		if ( hooked && ! car.falling ) car.nudge( 0, 0, - car.vx * HUNT.drag * STEP, - car.vz * HUNT.drag * STEP );
+		if ( hooked && ! car.falling && ! car.boost ) car.nudge( 0, 0, - car.vx * HUNT.drag * STEP, - car.vz * HUNT.drag * STEP );
 		this.held = Math.max( 0, Math.min( 1, this.held + STEP / HUNT.hold * ( got ? 1 : - HUNT.ease ) ) );
 		if ( this.held >= 1 ) this.bust();
 
@@ -348,6 +349,16 @@ export class Hunt {
 		if ( hit < least || nose > 0.7 || cop.sore > 0 ) return;
 		cop.sore = rest;
 		this.on( 'ram', { points: base + per * hit, side: nose > - 0.7, hit } );
+
+	}
+
+	// Nitro against a patrol car: out of the way with it, to the side it is on already
+	part( { car: c } ) {
+
+		const { car } = this.player, [ , push, most ] = HUNT.free, rx = - Math.cos( car.yaw ), rz = Math.sin( car.yaw );
+		if ( ( c.x - car.x ) * Math.sin( car.yaw ) + ( c.z - car.z ) * Math.cos( car.yaw ) < 0 ) return;   // behind it is no bother
+		const side = ( c.x - car.x ) * rx + ( c.z - car.z ) * rz < 0 ? - 1 : 1;
+		if ( ( c.vx * rx + c.vz * rz ) * side < most ) c.nudge( 0, 0, rx * side * push * STEP, rz * side * push * STEP );
 
 	}
 
@@ -399,7 +410,8 @@ export class Hunt {
 		if ( c.sunk ) { cop.sunk = STEP; cop.sees = false; this.on( 'sunk', this.out.length ); return false; }
 		if ( c.event === 'respawn' ) { cop.springs.reset(); pilot.reset(); cop.snap = true; }
 		cop.hook -= STEP; cop.sore -= STEP;
-		bump( player, cop, ( p, q, closing ) => this.on( 'bump', closing ), ( p, q, i, j, nx, nz ) => { cop.hook = HUNT.hook; if ( ! this.done ) this.hit( cop, nx, nz ); } );
+		cop.hull.mass = car.boost ? VEHICLES[ player.vehicle ].hull.mass * HUNT.free[ 0 ] : HUNT.mass;
+		bump( player, cop, ( p, q, closing ) => this.on( 'bump', closing ), ( p, q, i, j, nx, nz ) => { cop.hook = HUNT.hook; if ( ! this.done ) this.hit( cop, nx, nz ); if ( car.boost ) this.part( cop ); } );
 		if ( this.done ) return false;
 		if ( pilot.lost > HUNT.lost ) this.unstick( cop, far );
 
