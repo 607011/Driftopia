@@ -61,6 +61,16 @@ export function* buildCity( city, scene, { add, mat, pixels, rnd, C, land } ) {
 
 		}
 
+		// The floor of the workshops, with arrows leading in
+		for ( const { x, z, yaw } of city.shops ) {
+
+			g.save(); g.translate( x, z ); g.rotate( - yaw );
+			const { long, half } = CITY.hall;
+			for ( let i = 0; i < long; i ++ ) for ( let k = 0; k < 6; k ++ ) { g.fillStyle = ( i + k ) % 2 ? C.white : C.pink; g.fillRect( - half + k * half / 3, - long / 2 + i, half / 3, 1 ); }
+			g.restore();
+
+		}
+
 		// Stop lines at the traffic lights
 		for ( const l of city.lights.lines ) { const c = Math.cos( l.yaw ), s = Math.sin( l.yaw ), a = l.oneway ? - l.half : 0.1; line( [ [ l.x - c * a, l.z + s * a ], [ l.x - c * l.half, l.z + s * l.half ] ], 0.6, C.white ); }
 		for ( const P of city.tram ) for ( const e of [ - 0.72, 0.72 ] ) line( beside( P, e ), 0.25, '#c9bdf0' );
@@ -232,6 +242,41 @@ export function* buildCity( city, scene, { add, mat, pixels, rnd, C, land } ) {
 	const pile = city.yards.flatMap( ( y ) => [ 0, 1, 2 ].map( ( i ) => [ y, i ] ) ), lay = ( [ y, i ], up ) => { o.position.set( y.x + ( i % 2 ) * 0.12, 0.36 + i * 0.68 + up, y.z ); o.scale.setScalar( 1 - i * 0.08 ); };
 	many( new THREE.TorusGeometry( CITY.stack - 0.36, 0.36, 7, 16 ).rotateX( Math.PI / 2 ), mat( { color: '#d98f4e' } ), pile, ( p ) => { lay( p, 0 ); } );
 	many( new THREE.TorusGeometry( CITY.stack - 0.36, 0.34, 7, 16 ).rotateX( Math.PI / 2 ), mat( {} ), pile, ( p ) => { lay( p, 0.09 ); return [ C.pink, '#6d3f3a', C.white ][ p[ 1 ] ]; } );
+
+	// ---------- Workshops: a hall like a sugar cube box, open at both ends ----------
+	for ( const { x, z, yaw } of city.shops ) {
+
+		const { long, half, wall, high } = CITY.hall, hall = new THREE.Group(), W = half + wall;
+		const part = ( w, h, l, px, py, pz, m ) => { const q = new THREE.Mesh( new THREE.BoxGeometry( w, h, l ), m ); q.position.set( px, py, pz ); q.castShadow = q.receiveShadow = true; hall.add( q ); return q; };
+		const sugar = mat( { color: '#7fe8d2' } ), pink = mat( { color: C.pink } ), white = mat( { color: C.white } ), iron = mat( { color: '#8f86b8' } );
+		for ( const e of [ - 1, 1 ] ) {
+
+			part( wall, high, long, e * ( half + wall / 2 ), high / 2, 0, sugar );
+			part( 0.06, 0.5, long, e * ( W + 0.03 ), 1.1, 0, pink );
+			// Shelves with tyres and tools, flat enough not to be in the way
+			for ( const s of [ - 4, 0, 4 ] ) { part( 0.1, 0.12, 2.6, e * ( half - 0.05 ), 1.9, s, white ); for ( const i of [ - 0.8, 0, 0.8 ] ) part( 0.1, 0.55, i ? 0.55 : 0.2, e * ( half - 0.05 ), 2.25, s + i, i ? iron : pink ); }
+
+		}
+
+		part( W * 2, high - CITY.arch, long, 0, ( high + CITY.arch ) / 2, 0, sugar );
+		part( W * 2 + 0.6, 0.25, long + 0.6, 0, high + 0.12, 0, white );
+		const board = new THREE.MeshBasicMaterial( { map: pixels( 256, 40, ( px, c ) => { px( C.night, 0, 0, 256, 40 ); px( C.pink, 0, 0, 256, 4 ); px( C.pink, 0, 36, 256, 4 ); c.fillStyle = C.yellow; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '700 25px "Pixelify Sans", monospace'; c.fillText( 'DRIVE-THRU REPAIRS', 128, 21, 244 ); } ) } );
+		const lamp = new THREE.MeshBasicMaterial( { color: '#fff3c4' } );
+		for ( const e of [ - 1, 1 ] ) {
+
+			const sign = new THREE.Mesh( new THREE.PlaneGeometry( W * 2, W * 2 * 40 / 256 ), board );
+			sign.position.set( 0, high + 0.2, e * ( long / 2 + 0.34 ) ); sign.rotation.y = e > 0 ? 0 : Math.PI; hall.add( sign );
+			part( 0.25, 0.08, long * 0.8, e * 1.4, CITY.arch - 0.05, 0, lamp ).castShadow = false;
+
+		}
+
+		// A big spanner on the roof, to be seen from afar
+		const spanner = new THREE.Group();
+		for ( const [ w, h, px, py ] of [ [ 0.5, 3, 0, 0 ], [ 1.7, 0.6, 0, 1.6 ], [ 0.55, 1, - 0.58, 2.2 ], [ 0.55, 1, 0.58, 2.2 ] ] ) { const q = new THREE.Mesh( new THREE.BoxGeometry( w, h, 0.4 ), mat( { color: C.yellow } ) ); q.position.set( px, py, 0 ); q.castShadow = true; spanner.add( q ); }
+		spanner.position.set( 0, high + 2.1, 0 ); spanner.rotation.z = - 0.5; hall.add( spanner );
+		hall.position.set( x, 0, z ); hall.rotation.y = yaw; scene.add( hall );
+
+	}
 
 	// ---------- Ramps over the rivers: a biscuit with striped flanks ----------
 	for ( const j of city.jumps ) {

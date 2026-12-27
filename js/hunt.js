@@ -33,6 +33,7 @@ export const HUNT = {
 	mass: 2.4,            // tuned for pushing
 	ram: [ 3, 150, 60, 2 ],  // ramming a patrol car from behind or from the side: from so many m/s on, points, points per m/s, s until the same car pays again
 	crash: 20,            // m/s, whoever is rammed harder than this by the police is out, but the first time is forgiven
+	repair: 10,           // s in one go in the workshop until that is forgotten
 	mercy: 2,             // s after that in which nothing counts, it is still the same crash
 	reach: 6.5,           // m, close enough for an arrest
 	slow: 5,              // m/s, slow enough for an arrest
@@ -49,7 +50,7 @@ const gap = ( a, b ) => Math.hypot( a.x - b.x, a.z - b.z );
 export class Hunt {
 
 	// player: { car, springs, vehicle }
-	// on( kind, data ): 'go' | 'come' (how many) | 'shaken' ({ points, out, saw }) | 'spotted' | 'marks' | 'neighbours' (the first call from a backyard) | 'loiter' (reported for hanging around) | 'warned' (rammed too hard for the first time) | 'busted' (time) | 'ram' ({ points, side, hit }) | 'sunk' (how many are left) | 'bump'
+	// on( kind, data ): 'go' | 'come' (how many) | 'shaken' ({ points, out, saw }) | 'spotted' | 'marks' | 'neighbours' (the first call from a backyard) | 'loiter' (reported for hanging around) | 'warned' (rammed too hard for the first time) | 'mending' (s to go, every second) | 'mended' | 'busted' (time) | 'ram' ({ points, side, hit }) | 'sunk' (how many are left) | 'bump'
 	constructor( track, player, on = () => {}, random = Math.random ) {
 
 		const { city } = track;
@@ -75,7 +76,7 @@ export class Hunt {
 
 	reset() {
 
-		Object.assign( this, { time: 0, clock: 0, ticks: 0, held: 0, still: 0, sent: 0, drowned: false, crashed: false, warned: null, retry: 0, wider: 0, running: false, done: false, paused: false, mixed: false } );
+		Object.assign( this, { time: 0, clock: 0, ticks: 0, held: 0, still: 0, sent: 0, drowned: false, crashed: false, warned: null, mending: 0, retry: 0, wider: 0, running: false, done: false, paused: false, mixed: false } );
 		// known: the latest clue, { x, z, dx, dz, at }. unseen: s since anybody saw the car
 		Object.assign( this, { known: null, unseen: 99, shaken: false, trail: [], laid: 0, been: [], noise: new Map(), rolled: [ 0 ], saw: new Set() } );   // saw: who has seen the car since it was last shaken off
 		for ( const c of this.cops ) this.rest( c );
@@ -134,6 +135,19 @@ export class Hunt {
 		if ( n < HUNT.patience ) return;
 		if ( ! this.seen ) this.learn( car.x, car.z, 0, 0, this.clock, 0 );
 		if ( n === HUNT.patience ) this.on( 'neighbours' );
+
+	}
+
+	// The drive-thru workshop: after a while in there the hard ram is forgotten, and the next one is the first again.
+	// Whoever leaves early has to start all over
+	mend() {
+
+		const { car } = this.player;
+		if ( this.warned === null || car.falling || ! this.city.shop( car.x, car.z ) ) { this.mending = 0; return; }
+		const left = Math.ceil( HUNT.repair - this.mending - 1e-6 );
+		this.mending += STEP;
+		if ( this.mending >= HUNT.repair - 1e-6 ) { this.warned = null; this.mending = 0; this.on( 'mended' ); }
+		else if ( Math.ceil( HUNT.repair - this.mending - 1e-6 ) < left || this.mending === STEP ) this.on( 'mending', Math.ceil( HUNT.repair - this.mending - 1e-6 ) );
 
 	}
 
@@ -288,6 +302,7 @@ export class Hunt {
 			if ( ! this.paused ) this.time += STEP;
 			this.reinforce();
 			this.watch();
+			this.mend();
 			this.idle();
 
 		}

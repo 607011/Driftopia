@@ -11,6 +11,7 @@ export const CITY = {
 	reach: 34,        // m around the car in which walls are solid
 	stride: 8,        // m driven until those are looked up again
 	lawn: 0.3,        // share of the usual drag beside the road
+	hall: { long: 14, half: 3.2, wall: 0.4, high: 5.4 },   // m, the drive-thru workshop: length, half its width inside, walls, height
 	stack: 1.3,       // m, radius of the stack of donuts in a backyard
 	tall: 40,         // m, nobody jumps over a wall
 };
@@ -58,11 +59,13 @@ export class City {
 	// jumps: ramps on the bank, { x, z, yaw } of the lip, height, length, pace of the strip that leads up
 	// yards: places to drive donuts, { x, z, outer } with a stack of donuts in the middle, firm ground and no trees.
 	// Hidden from the streets, except with open
-	constructor( { data, start, jumps = [], yards = [] } ) {
+	// shops: drive-thru workshops, { x, z, yaw } of the middle, open at both ends
+	constructor( { data, start, jumps = [], yards = [], shops = [] } ) {
 
 		this.start = start;
 		this.jumps = jumps.map( ( j ) => ( { height: 4, length: 14, half: 2.6, ...j } ) );
 		this.yards = yards.map( ( y ) => ( { ...y, rock: CITY.stack } ) );
+		this.shops = shops;
 		this.area = data.area; this.rest = data.rest;
 		this.streets = data.streets.map( ( [ width, flags, lanes, kind, name, P ] ) => ( { width: width / 10, flags, lanes, kind, name, P: unpack( P ) } ) );
 		this.water = data.water.map( ( P ) => shape( unpack( P ) ) );
@@ -106,6 +109,14 @@ export class City {
 
 	yard( x, z, spare = 0 ) { return this.yards.find( ( y ) => Math.hypot( x - y.x, z - y.z ) < y.outer + spare ); }
 
+	// The workshop a place is in. spare: m less at both ends
+	shop( x, z, spare = 0 ) {
+
+		const { long, half } = CITY.hall;
+		return this.shops.find( ( { x: a, z: b, yaw } ) => { const s = Math.sin( yaw ), c = Math.cos( yaw ); return Math.abs( ( x - a ) * s + ( z - b ) * c ) < long / 2 - spare && Math.abs( ( x - a ) * c - ( z - b ) * s ) < half; } );
+
+	}
+
 	on( grid, x, z, spare = 0, not = null ) { return grid.at( x, z ).find( ( o ) => o !== not && away( x, z, o.a, o.b ) < o.half + spare ); }
 
 	spanned( x, z ) { return this.spans.some( ( s ) => within( s, x, z ) ) || !! this.on( this.decks, x, z ); }
@@ -144,7 +155,7 @@ export class City {
 	// Height of the ceiling above a place, Infinity under the open sky
 	ceiling( x, z ) {
 
-		if ( this.on( this.archways, x, z ) && this.house( x, z ) ) return CITY.arch;
+		if ( this.shop( x, z ) || this.on( this.archways, x, z ) && this.house( x, z ) ) return CITY.arch;
 		let y = Infinity;
 		for ( const h of this.housing.at( x, z ) ) if ( h.base >= 2.5 && h.base < y && within( h, x, z ) ) y = h.base;
 		return y;
@@ -268,6 +279,15 @@ export class City {
 
 			const c = Math.cos( i * Math.PI / 4 ) * rock, s = Math.sin( i * Math.PI / 4 ) * rock;
 			put( [ x - s, z - c ], [ x + s, z + c ], rock * 0.8, 0, 2, 'stack', 0 );
+
+		}
+
+		// The side walls of the workshops
+		const { long, half, wall, high } = CITY.hall;
+		for ( const { x, z, yaw } of this.shops ) for ( const e of [ - 1, 1 ] ) {
+
+			const at = ( s, t = e * ( half + wall / 2 ) ) => [ x + Math.sin( yaw ) * s + Math.cos( yaw ) * t, z + Math.cos( yaw ) * s - Math.sin( yaw ) * t ];
+			put( at( - long / 2 ), at( long / 2 ), wall, 0, high, 'shop', 0 );
 
 		}
 

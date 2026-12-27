@@ -149,7 +149,9 @@ function hunted( kind, d ) {
 	else if ( kind === 'marks' ) toast( 'They found your tyre marks!', 1.8 );
 	else if ( kind === 'neighbours' ) { toast( 'A neighbour called the police!', 3 ); feed( 'Disturbing the peace!', 'And dangerous interference with road traffic', 3, 1, false, true ); sound?.alarm(); }
 	else if ( kind === 'loiter' ) { toast( 'Somebody called the police!', 3 ); feed( 'Suspicious vehicle!', 'Hanging around in the same place for too long', 3, 1, false, true ); sound?.alarm(); }
-	else if ( kind === 'warned' ) { toast( 'Ouch! That was a hard one\nThe next one like that and you are busted!', 3 ); sound?.alarm(); }
+	else if ( kind === 'warned' ) { toast( 'Ouch! That was a hard one\nAnother one and you are busted!\nThe workshop can fix it', 3.5 ); sound?.alarm(); }
+	else if ( kind === 'mending' ) sound?.thump( 0.35 );   // hammering
+	else if ( kind === 'mended' ) { toast( 'Good as new!', 2 ); feed( 'Damage repaired', 'The police may ram you once more', 2.4 ); sound?.chime( 5 ); }
 	else if ( kind === 'ram' ) { style.award( d.side ? d.hit > 8 ? 'Body Slam' : 'Side Swipe' : 'Rear-Ender', d.points, 0, car, 'Right into the police!' ); style.timer = LIGHTS.combo; }
 	else if ( kind === 'bump' ) sound?.crash( Math.min( 0.7, d / 14 ), false );
 	else if ( kind === 'sunk' ) { toast( `Splash! ${ d ? `${ d } patrol car${ d > 1 ? 's' : '' } left` : 'No patrol car left, for now' }`, 1.8 ); sound?.chime( 5 ); }
@@ -827,7 +829,6 @@ function pause( on, first ) {
 	if ( on ) {
 
 		input.enter();
-		if ( versus.mode ) versus.hush( true ); else { sound?.scratch( 0 ); sound?.rain( 0 ); listen( 0, true ); }
 		pauseList.show( first );
 
 	} else {
@@ -839,6 +840,8 @@ function pause( on, first ) {
 		then = performance.now();
 
 	}
+
+	hum();
 
 }
 
@@ -951,7 +954,7 @@ function setVolume( v ) {
 	store.set( 'volume', v );
 	SOUND.volume = LOUDEST * ( v / 100 ) ** 2;
 	if ( muted && v ) toggleMute(); else sound?.setMuted( muted );
-	if ( performance.now() - chimed > 150 ) { chimed = performance.now(); sound?.chime( 2 ); }   // to hear what you get
+	if ( performance.now() - chimed > 150 && ! pausing() ) { chimed = performance.now(); sound?.chime( 2 ); }   // to hear what you get
 
 }
 
@@ -970,11 +973,14 @@ function wake() {
 	try {
 
 		if ( ! sound ) { sound = game.sound = new Sound( new AudioContext(), VEHICLES[ vehicleId ].sound ); showMute(); }
-		if ( sound.ctx.state !== 'running' && ! document.hidden ) sound.ctx.resume();
+		if ( sound.ctx.state !== 'running' ) hum();
 
 	} catch ( e ) { console.warn( 'No sound:', e ); }
 
 }
+
+// No sound while pausing or in the background. The clock of the sound stops as well, so it goes on where it was
+function hum() { if ( document.hidden || pausing() ) sound?.ctx.suspend(); else sound?.ctx.resume(); }
 
 function toggleMute() {
 
@@ -987,7 +993,7 @@ function toggleMute() {
 for ( const type of [ 'keydown', 'pointerup' ] ) addEventListener( type, wake );
 addEventListener( 'keydown', ( e ) => { if ( e.code === 'KeyM' && ! e.repeat && ! e.ctrlKey && ! e.metaKey ) toggleMute(); } );
 $( 'mute' ).addEventListener( 'click', () => { toggleMute(); $( 'mute' ).blur(); } );
-document.addEventListener( 'visibilitychange', () => document.hidden ? sound?.ctx.suspend() : sound?.ctx.resume() );
+document.addEventListener( 'visibilitychange', hum );
 showMute();
 
 // ---------- Camera and car ----------
@@ -1027,6 +1033,7 @@ function afterStep() {
 	if ( car.cut ) toast( 'No shortcuts!' );
 	if ( car.event === 'respawn' ) { chase.snap = true; springs.reset(); }
 	trails( car, model, fx, springs.trailer );
+	if ( hunt && hunt.warned !== null && ! car.sunk && Math.random() < 0.3 ) fx.puff( car.x + Math.sin( car.yaw ) * 0.9, car.y + 0.3, car.z + Math.cos( car.yaw ) * 0.9, 0.9 );   // steam from under the bonnet
 	if ( hunt ) for ( const c of closest() ) trails( c.car, patrol[ c.i ], fx, null, true );
 	rumble.feel( car, model );
 	if ( car.dashed && track.city ) sound?.fizz( car.boost );
@@ -1123,6 +1130,17 @@ function drawAround() {
 	for ( const y of track.city.yards ) for ( const [ r, c ] of [ [ 5, C.night ], [ 3, C.pink ] ] ) { mg.lineWidth = r; mg.strokeStyle = c; mg.beginPath(); mg.arc( w + ( y.x - car.x ) * k, h + ( y.z - car.z ) * k, 4.5, 0, 7 ); mg.stroke(); }
 	// Ramps over the river, pointing the way they throw
 	for ( const j of track.city.jumps ) { mg.save(); mg.translate( w + ( j.x - car.x ) * k, h + ( j.z - car.z ) * k ); mg.rotate( Math.PI - j.yaw ); for ( const [ r, c ] of [ [ 6, C.night ], [ 4, C.yellow ] ] ) { mg.fillStyle = c; mg.beginPath(); mg.moveTo( 0, - r ); mg.lineTo( r, r ); mg.lineTo( - r, r ); mg.fill(); } mg.restore(); }
+	// The workshop: a spanner, at the edge of the map if it is further away. With a damaged car it blinks
+	for ( const s of track.city.shops ) {
+
+		const hurt = hunt && ! hunt.done && hunt.warned !== null, put = ( v, size ) => Math.max( 9, Math.min( size - 9, v ) );
+		mg.save(); mg.translate( Math.round( put( w + ( s.x - car.x ) * k, map.width ) ), Math.round( put( h + ( s.z - car.z ) * k, map.height ) ) );
+		mg.fillStyle = C.night; mg.fillRect( - 8, - 8, 16, 16 ); mg.fillStyle = hurt && performance.now() % 600 < 300 ? C.yellow : C.lime; mg.fillRect( - 7, - 7, 14, 14 );
+		mg.rotate( Math.PI / 4 ); mg.fillStyle = C.night; mg.fillRect( - 1.5, - 4, 3, 11 ); mg.fillRect( - 4, - 7, 3, 5 ); mg.fillRect( 1, - 7, 3, 5 ); mg.fillRect( - 4, - 4, 8, 3 );
+		mg.restore();
+
+	}
+
 	mg.save(); mg.translate( w, h ); mg.rotate( Math.PI - car.yaw );
 	for ( const [ s, c ] of [ [ 9, C.night ], [ 6.5, C.red ] ] ) { mg.fillStyle = c; mg.beginPath(); mg.moveTo( 0, - s ); mg.lineTo( s * 0.75, s * 0.8 ); mg.lineTo( - s * 0.75, s * 0.8 ); mg.fill(); }
 	mg.restore();
@@ -1153,11 +1171,13 @@ function hud( dt, controls = { z: 0 } ) {
 	const place = track.placeName( car.where.s );
 	$( 'times' ).classList.toggle( 'hurry', !! shift?.running && shift.left <= STUNT.warn && ! lap.done );
 	$( 'time' ).hidden = !! track.city && ! hunt; 	$( 'bust' ).hidden = ! hunt?.held || hunt.done;
+	$( 'mend' ).hidden = ! hunt?.mending || hunt.done;
+	$( 'mended' ).style.width = `${ ( hunt?.mending || 0 ) / HUNT.repair * 100 }%`;
 	$( 'time' ).style.opacity = hunt?.running && hunt.paused && ! hunt.done ? 0.4 : '';
 	$( 'busted' ).style.width = `${ ( hunt?.held || 0 ) * 100 }%`;
 	$( 'lap' ).textContent = track.city ? track.city.street( car.x, car.z ) : shift ? ! lap.n ? 'Off you go' : shift.left <= STUNT.warn ? 'Back to the garage!' : 'Time left' : track.open ? `Altitude ${ altitude( track, Math.max( 0, car.y - 0.5 ) ) } m` : `Lap ${ Math.max( 1, lap.n ) }${ place ? ` · ${ place }` : '' }`;
 	$( 'coins' ).textContent = [ track.gates.length && `Gates ${ style.gateHits }/${ track.gates.length }`, car.coins && `${ car.coins } ${ car.coins === 1 ? 'coin' : 'coins' }` ].filter( Boolean ).join( ' · ' );
-	if ( hunt?.running && ! hunt.done ) $( 'coins' ).textContent = hunt.still > 1 ? 'Faster! The clock only runs from 50 km/h' : hunt.out.length ? `${ hunt.out.length > 1 ? hunt.out.length + ' patrol cars' : 'Police' } ${ Math.round( hunt.far ) } m · ${ hunt.seen ? 'They see you!' : 'Out of sight' }${ hunt.warned !== null ? ' · Last warning!' : '' }` : `Police in ${ Math.ceil( hunt.wait ) }`;
+	if ( hunt?.running && ! hunt.done ) $( 'coins' ).textContent = hunt.still > 1 ? 'Faster! The clock only runs from 50 km/h' : hunt.out.length ? `${ hunt.out.length > 1 ? hunt.out.length + ' patrol cars' : 'Police' } ${ Math.round( hunt.far ) } m · ${ hunt.seen ? 'They see you!' : 'Out of sight' }${ hunt.warned !== null ? ' · Damaged!' : '' }` : `Police in ${ Math.ceil( hunt.wait ) }`;
 	$( 'power' ).textContent = [ car.rocket && `Rocket ${ Math.ceil( car.rocket ) }`, car.magnet && `Magnet ${ Math.ceil( car.magnet ) }` ].filter( Boolean ).join( '   ' );
 	showStack( $( 'stack' ), car, input.pad ? padButton( 3 ) : 'Q' );
 	if ( place !== wasAt && ( ! track.stunt || Math.abs( car.where.side ) < car.where.half + 1 ) ) { wasAt = place; const B = ( track.decks || track.branches )[ Math.round( car.where.s / FAR ) - 1 ]; if ( B ) toast( B.name ); }
@@ -1308,7 +1328,6 @@ function frame( now ) {
 	if ( pausing() ) {
 
 		input.pollMenu();
-		sound?.update( dt, { speed: 0, skid: 0, grounded: true, boost: false }, { z: 0 } );   // the engine idles
 		return;
 
 	}

@@ -974,7 +974,7 @@ export const TRACKS = {
 	butterkeks: {
 		name: 'Butter Biscuit City',
 		rev: 2,
-		text: 'A real piece of Hannover at its real size, baked from butter biscuits: narrow streets, passages through houses, two rivers. No laps, no finish: ten seconds of head start, then see how long you can outrun more and more police. Get out of sight, but mind your tyre marks! Time only counts from 50 km/h on. Every metre is a point, red lights are worth many more, shaking off the police most of all: the more of them have seen you, the better. Ram them from behind or the side, but do not let them ram you too hard: they forgive it only once. Use the head start for donuts in the middle of the roundabout, look for more hidden in the backyards, but after ten the neighbours call the police! Donuts right in front of the police count double for every patrol car watching. Ramps take you across the rivers, and whoever falls in is out. Or switch them off and just drive',
+		text: 'A real piece of Hannover at its real size, baked from butter biscuits: narrow streets, passages through houses, two rivers. No laps, no finish: ten seconds of head start, then see how long you can outrun more and more police. Get out of sight, but mind your tyre marks! Time only counts from 50 km/h on. Every metre is a point, red lights are worth many more, shaking off the police most of all: the more of them have seen you, the better. Ram them from behind or the side, but do not let them ram you too hard: they forgive it only once, unless you stop by at the drive-thru workshop for ten seconds. Use the head start for donuts in the middle of the roundabout, look for more hidden in the backyards, but after ten the neighbours call the police! Donuts right in front of the police count double for every patrol car watching. Ramps take you across the rivers, and whoever falls in is out. Or switch them off and just drive',
 		city: { data: HANNOVER, start: { x: 201, z: - 85.5, yaw: - 1.087 }, jumps: [
 			{ x: 151.7, z: - 184, yaw: 0.26, height: 2.6, length: 11, pace: 20 },      // Leine
 			{ x: - 144.5, z: - 167.35, yaw: 1.57, height: 2.6, length: 11, pace: 20 },
@@ -985,7 +985,7 @@ export const TRACKS = {
 			{ x: - 1, z: - 81, outer: 12 }, { x: 218, z: - 40, outer: 9 }, { x: - 162, z: 101, outer: 11.5 }, { x: 15, z: 256, outer: 11 },
 			{ x: 208, z: 56, outer: 13 }, { x: - 52, z: - 4, outer: 13 }, { x: - 361, z: - 209, outer: 13 }, { x: - 113, z: - 238, outer: 8.3 },
 			{ x: 75, z: - 12, outer: 13, open: true },   // in the middle of the roundabout, for the head start
-		] },
+		], shops: [ { x: - 87.6, z: - 97.1, yaw: 2.751 } ] },   // drive-thru, between the main street and the river
 		medals: [ 1, 1, 1 ],
 		width: 8,
 		start: { leg: 0, at: 0.5 },

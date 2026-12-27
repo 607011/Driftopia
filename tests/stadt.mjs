@@ -499,6 +499,32 @@ function police( id, check, track, stock, seeded, open ) {
 
 	}
 
+	// The workshop: on a way the police can take, and ten seconds inside make up for the first hard ram
+	for ( const s of city.shops ) {
+
+		const calls = [], { car, hunt } = chase( 'buggy', ( kind ) => calls.push( kind ) ), stay = ( t ) => { for ( let i = 0; i < Math.round( t / STEP ); i ++ ) hunt.mend(); }, ends = [ - 1, 1 ].map( ( e ) => ( { x: s.x + Math.sin( s.yaw ) * e * 11, z: s.z + Math.cos( s.yaw ) * e * 11 } ) );
+		const place = ( p ) => Object.assign( car, { x: p.x, z: p.z } ), count = ( kind ) => calls.filter( ( k ) => k === kind ).length;
+		check( net.clear( ends[ 0 ].x, ends[ 0 ].z, ends[ 1 ].x, ends[ 1 ].z, 1.4 ) && net.town.some( ( n ) => city.shop( n.x, n.z ) ), `${ id }: no way through the workshop` );
+		place( s ); stay( 12 );
+		check( ! calls.length, `${ id }: the workshop repairs a car without damage` );
+		hunt.warned = hunt.clock = 5;
+		stay( 9.9 ); place( ends[ 0 ] ); stay( 0.1 ); place( s ); stay( 9.9 );
+		check( hunt.warned === 5 && ! count( 'mended' ), `${ id }: repaired without ten seconds in one go` );
+		stay( 0.2 );
+		check( hunt.warned === null && count( 'mended' ) === 1, `${ id }: ten seconds in the workshop do not repair the car` );
+		// All vehicles get through, there and back
+		for ( const vid of Object.keys( VEHICLES ) ) for ( const e of [ 0, 1 ] ) {
+
+			const car = new Car( track, stock( vid ), VEHICLES[ vid ].hull ), a = ends[ e ], b = ends[ 1 - e ];
+			car.begin(); car.put( { x: a.x, y: 0, z: a.z, yaw: Math.atan2( b.x - a.x, b.z - a.z ), s: 0 } );
+			let t = 0;
+			for ( ; t < 12 && Math.hypot( car.x - b.x, car.z - b.z ) > 3; t += STEP ) car.step( { x: 0, z: car.speed < 8 ? 1 : 0 } );
+			check( t < 12, `${ id }: ${ vid } does not get through the workshop` );
+
+		}
+
+	}
+
 	// Time only counts at speed, and stopping does not keep the police away
 	const { car, hunt } = chase( 'buggy' );
 	let brisk = 0, came = false;
