@@ -40,6 +40,7 @@ export class Input {
 			if ( this.menu ) {
 
 				const go = { ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', KeyN: 'night', KeyR: 'rain', KeyB: 'badges', KeyO: 'settings', KeyC: 'level', KeyF: 'fight', Enter: 'ok', Space: 'ok', Escape: 'back', Backspace: 'back' }[ e.code ];
+				if ( go === 'ok' && e.repeat ) { e.preventDefault(); return; }   // still held down from the page before
 				if ( ! go || ( go === 'ok' && e.target.tagName === 'BUTTON' ) ) return;   // button selected with Tab
 				e.preventDefault();
 				on.nav( go );
@@ -52,7 +53,7 @@ export class Input {
 			this.down.add( e.code );
 			if ( e.code === 'KeyR' ) on.reset();
 			else if ( e.code === 'Enter' ) on.restart();
-			else if ( e.code === 'Escape' ) on.openMenu();
+			else if ( e.code === 'Escape' ) on.pause();
 			else if ( e.code === 'KeyQ' ) on.power();
 			else if ( e.code === 'KeyG' ) on.toggleGhost();
 			else if ( e.code === 'KeyE' ) on.toggleShop();
@@ -64,7 +65,10 @@ export class Input {
 
 	}
 
-	// Menu control with the gamepad: d-pad or stick, A = continue, B = back, X = controls or day/night, Y = multiplayer, LB = badges or rain, RB = settings
+	// What is held down when a menu opens does not count for it
+	enter() { this.menu = true; this.navHeld = Object.fromEntries( [ 'left', 'right', 'up', 'down', 'ok', 'back', 'help', 'badges', 'settings' ].map( ( k ) => [ k, true ] ) ); this.sticky = true; }
+
+	// Menu control with the gamepad: d-pad or stick, A = continue, B = back, X = controls or day/night, LB = badges or rain, RB = settings
 	pollMenu() {
 
 		let pads = [];
@@ -74,7 +78,7 @@ export class Input {
 		usePad( this.padName );
 		if ( ! pad ) return;
 		const b = ( i ) => ( pad.buttons[ i ]?.value || 0 ) > 0.5, [ ax = 0, ay = 0 ] = pad.axes;
-		const now = { left: b( 14 ) || ax < - 0.6, right: b( 15 ) || ax > 0.6, up: b( 12 ) || ay < - 0.6, down: b( 13 ) || ay > 0.6, ok: b( 0 ) || b( 9 ), back: b( 1 ) || b( 8 ), help: b( 2 ), versus: b( 3 ), badges: b( 4 ), settings: b( 5 ) };
+		const now = { left: b( 14 ) || ax < - 0.6, right: b( 15 ) || ax > 0.6, up: b( 12 ) || ay < - 0.6, down: b( 13 ) || ay > 0.6, ok: b( 0 ) || b( 9 ), back: b( 1 ) || b( 8 ), help: b( 2 ), badges: b( 4 ), settings: b( 5 ) };
 		for ( const [ k, v ] of Object.entries( now ) ) {
 
 			if ( v && ! this.navHeld?.[ k ] ) this.on.nav( k );
@@ -107,11 +111,12 @@ export class Input {
 		if ( pad ) {
 
 			const b = ( i ) => pad.buttons[ i ]?.value || 0, c = padControls( pad );
+			if ( ! c.nitro ) this.sticky = false; else if ( this.sticky ) c.nitro = false;   // the button that has just closed a menu
 			if ( c.x !== null ) x = c.x;
 			if ( c.z !== null ) { z = c.z; this.on.start(); }
 			if ( c.nitro ) { nitro = true; this.on.start(); }
 			if ( c.x !== null || c.z !== null || c.nitro ) this.padOn = true;
-			for ( const [ i, act ] of [ [ 3, 'power' ], [ 4, 'reset' ], [ 9, 'restart' ], [ 8, 'openMenu' ], [ 12, 'toggleGhost' ] ] ) {
+			for ( const [ i, act ] of [ [ 3, 'power' ], [ 4, 'reset' ], [ 9, 'start9' ], [ 8, 'pause' ], [ 12, 'toggleGhost' ] ] ) {
 
 				if ( b( i ) && ! this.padHeld[ i ] ) this.on[ act ]();
 				this.padHeld[ i ] = b( i ) > 0;

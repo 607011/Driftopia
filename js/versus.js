@@ -167,7 +167,8 @@ export class Versus {
 	act( who, what ) {
 
 		const s = this.seat( who ), keys = who === 'keys';
-		if ( this.mode === 'lobby' ) {
+		if ( this.host.pausing() ) this.host.nav( { start: 'back', select: 'back' }[ what ] || what );
+		else if ( this.mode === 'lobby' ) {
 
 			if ( what === 'select' ) this.close();
 			else if ( what === 'level' && ( keys || s ) ) this.nextLevel();
@@ -184,9 +185,10 @@ export class Versus {
 
 		} else if ( this.mode === 'race' ) {
 
-			if ( what === 'select' ) this.lobby();
+			if ( what === 'select' ) this.host.pause();
 			else if ( ! s ) { if ( what === 'start' && ! this.over ) this.join( who ); }
 			else if ( this.over ) { if ( what === 'ok' || what === 'start' ) this.start(); else if ( what === 'back' ) this.lobby(); }
+			else if ( what === 'start' && ! keys ) this.host.pause();
 			else if ( what === 'power' ) { const r = this.race.racers[ this.seats.indexOf( s ) ]; if ( ! this.race.wait && ! r.done ) usePower( r.car, r.style ); }
 			else if ( what === 'reset' ) { const r = this.race.racers[ this.seats.indexOf( s ) ]; if ( ! this.race.wait && ! r.done ) { r.style.lose(); r.car.placeAt( r.car.safeS ); this.jump( r ); } }
 
@@ -280,6 +282,14 @@ export class Versus {
 		this.host.setRows();
 		$( 'panes' ).innerHTML = ''; $( 'result' ).hidden = true;
 		document.body.classList.remove( 'versus' );
+
+	}
+
+	// Silence while pausing
+	hush( on ) {
+
+		for ( const s of [ ...this.sounds, ...this.rivals ] ) { s.setMuted( true ); if ( on ) s.rain( 0 ); }
+		if ( ! on ) this.tune();
 
 	}
 
@@ -442,7 +452,7 @@ export class Versus {
 
 		const pads = this.pollPads();
 		if ( this.mode === 'lobby' ) { this.host.backdrop( dt ); return; }
-		if ( this.mode !== 'race' ) return;
+		if ( this.mode !== 'race' || this.host.pausing() ) return;
 		const { race, fx } = this;
 
 		for ( const s of this.humans() ) {

@@ -26,6 +26,7 @@ import { Night, NIGHT } from './night.js';
 import { Rain, RAIN } from './rain.js';
 import { Hunt, HUNT, COP } from './hunt.js';
 import { LIGHTS } from './lights.js';
+import { List, MODES, modeOf } from './lists.js';
 
 // The signs in the world are painted once, so the font has to be there first. Starts without it after a second.
 await Promise.race( [ Promise.allSettled( [ 500, 700 ].map( ( w ) => document.fonts.load( `${ w } 18px "Pixelify Sans"` ) ) ), new Promise( ( r ) => setTimeout( r, 1000 ) ) ] );
@@ -595,7 +596,9 @@ function armed( kind, r, d ) {
 }
 
 // ---------- Start screen ----------
-const menu = { open: false, page: 'car', pick: 'eisgipfel', rev: 0 };
+// page: 'main' | 'car' | 'track'. mode: one of MODES, '' just looks at the cars. pick: the level, one per mode is kept
+const menu = { open: false, page: 'main', mode: 'race', pick: 'eisgipfel', rev: 0 };
+const levels = ( mode = menu.mode ) => ids.filter( ( id ) => MODES[ mode ].has( TRACKS[ id ] ) );
 const cars = Object.keys( VEHICLES );
 
 $( 'dots' ).innerHTML = cars.map( ( id ) => `<button type="button" data-car="${ id }" aria-label="${ VEHICLES[ id ].name }"></button>` ).join( '' );
@@ -611,8 +614,17 @@ function showCar( turn ) {
 	album.fill( vehicleId );
 	$( 'carname' ).textContent = v.name;
 	$( 'cartext' ).textContent = v.text;
+	$( 'carrec' ).textContent = menu.mode ? `${ TRACKS[ menu.pick ].name }: ${ bestOf( menu.pick ) || 'no record yet' }` : '';
 	document.querySelectorAll( '#stats i' ).forEach( ( bar, k ) => bar.style.width = `${ v.stats[ k ] * 100 }%` );
 	for ( const b of document.querySelectorAll( '[data-car]' ) ) b.setAttribute( 'aria-pressed', String( b.dataset.car === vehicleId ) );
+
+}
+
+// The record of this vehicle, '' without one
+function bestOf( id ) {
+
+	const kind = { race: 'best', chase: 'escape', gymkhana: 'points' }[ modeOf( TRACKS[ id ] ) ], v = parseFloat( store.get( recordKey( kind, id ) ) );
+	return ! v ? '' : kind === 'points' ? `${ thousands( v ) } points` : fmt( v );
 
 }
 
@@ -621,6 +633,8 @@ function showTracks() {
 	showNight();
 	for ( const b of document.querySelectorAll( '[data-track]' ) ) {
 
+		b.hidden = ! levels().includes( b.dataset.track );
+		if ( b.hidden ) continue;
 		const id = b.dataset.track, tr = built[ id ], ys = tr.samples.map( ( p ) => p.y ), cv = b.querySelector( 'canvas' ), g = cv.getContext( '2d' );
 		const q = ( c ) => b.querySelector( c ), time = parseFloat( store.get( recordKey( 'best', id ) ) ), goals = medalTimes( id );
 		b.setAttribute( 'aria-pressed', String( id === menu.pick ) );
@@ -697,27 +711,32 @@ function toggleNight() {
 
 function setNight( on ) { dark = on; store.set( 'night', on ? '1' : '0' ); }
 
-function openMenu( page = 'car' ) {
+function openMenu( page = 'main' ) {
 
+	pause( false );
+	if ( page === 'track' && ! menu.mode ) page = 'car';
+	input.enter();
 	sound?.scratch( 0 ); sound?.rain( 0 ); listen( 0, true );
-	menu.open = input.menu = true;
+	menu.open = true;
 	menu.page = page;
 	document.body.classList.add( 'inmenu' );
 	$( 'shop' ).hidden = $( 'help' ).hidden = true;
 	$( 'menu' ).hidden = false;
+	$( 'mainpage' ).hidden = page !== 'main';
 	$( 'carpage' ).hidden = page !== 'car';
 	$( 'trackpage' ).hidden = page !== 'track';
 	album.show( - 1 );
 	badgeCase.show( false ); settings.show( false );
 	$( 'badgecount' ).textContent = badgeCase.tally();
-	$( 'step' ).textContent = page === 'car' ? 'Choose your vehicle' : `Choose your track for: ${ VEHICLES[ vehicleId ].name }`;
-	$( 'go' ).textContent = page === 'car' ? 'Continue' : 'Go!';
-	$( 'back' ).textContent = page === 'car' ? 'Controls' : 'Back';
-	$( 'back' ).dataset.key = page === 'car' ? 2 : 1;
+	const mode = MODES[ menu.mode ];
+	$( 'step' ).textContent = page === 'main' ? '' : ! mode ? 'Garage: have a look around' : `${ mode.name }: ${ page === 'car' ? 'Choose your vehicle' : `${ mode.ask } for: ${ VEHICLES[ vehicleId ].name }` }`;
+	$( 'go' ).textContent = page === 'track' ? 'Go!' : mode ? 'Continue' : 'Tune';
+	$( 'go' ).hidden = $( 'back' ).hidden = $( 'setbtn' ).hidden = page === 'main';
 	showKeys();
 	showCar( 0 );
 	showNight();
 	if ( page === 'track' ) showTracks();
+	if ( page === 'main' ) mainList.show( menu.last ); else document.activeElement?.blur();
 
 }
 
@@ -734,9 +753,10 @@ function goOn() {
 
 	if ( loader.work ) return;
 	if ( ! $( 'help' ).hidden ) { $( 'help' ).hidden = true; return; }
-	if ( menu.page === 'car' ) openMenu( 'track' );
+	if ( menu.page === 'car' ) { if ( menu.mode ) openMenu( 'track' ); else toggleShop(); }
 	else {
 
+		store.set( `pick.${ menu.mode }`, menu.pick );
 		const first = ! store.get( 'seen' );
 		loader.start( TRACKS[ menu.pick ].name, prepare( menu.pick ), () => { $( 'help' ).hidden = ! first; store.set( 'seen', '1' ); } );
 
@@ -747,18 +767,91 @@ function goOn() {
 function goBack() {
 
 	if ( ! $( 'help' ).hidden ) $( 'help' ).hidden = true;
+	else if ( ! $( 'shop' ).hidden ) toggleShop();
 	else if ( album.open >= 0 ) album.show( - 1 );
 	else if ( menu.page === 'track' ) openMenu( 'car' );
+	else if ( menu.page === 'car' ) openMenu();
 
 }
 
 function toggleHelp() { $( 'help' ).hidden = ! $( 'help' ).hidden; }
 
+// ---------- Main menu ----------
+const enterMode = ( mode ) => () => {
+
+	menu.mode = mode; menu.last = mode || 'garage';
+	const kept = store.get( `pick.${ mode }` );
+	if ( mode && ! levels().includes( menu.pick ) ) menu.pick = levels().includes( kept ) ? kept : levels()[ 0 ];
+	openMenu( 'car' );
+
+};
+
+const mainList = new List( 'mainlist', [
+	{ id: 'again', name: 'Continue', hide: () => ! TRACKS[ store.get( 'track' ) ],
+		note() { const id = store.get( 'track' ); return `${ MODES[ modeOf( TRACKS[ id ] ) ].name }: ${ TRACKS[ id ].name }, ${ VEHICLES[ vehicleId ].name }`; },
+		run() { menu.pick = store.get( 'track' ); menu.mode = modeOf( TRACKS[ menu.pick ] ); menu.last = 'again'; menu.page = 'track'; goOn(); } },
+	...Object.entries( MODES ).map( ( [ id, m ] ) => ( { id, name: m.name, note: m.note, run: enterMode( id ) } ) ),
+	{ id: 'versus', name: 'Multiplayer', note: 'Up to four on one screen, the computer fills up', run() { menu.last = 'versus'; openVersus(); } },
+	{ id: 'garage', name: 'Garage', note: 'Vehicles, tuning and speed camera photos', run: enterMode( '' ) },
+	{ id: 'badges', name: 'Badges', note: () => badgeCase.tally(), key: 4, run: () => nav( 'badges' ) },
+	{ id: 'settings', name: 'Settings', key: 5, run: () => settings.show( true ) },
+	{ id: 'controls', name: 'Controls', key: 2, run: () => toggleHelp() },
+] );
+
+// ---------- Pause ----------
+const pausing = () => ! $( 'pause' ).hidden;
+
+// Everything stands still, the picture stays. first: the entry to start from
+function pause( on, first ) {
+
+	if ( on === pausing() ) return;
+	$( 'pause' ).hidden = ! on;
+	$( 'help' ).hidden = $( 'shop' ).hidden = true;
+	if ( on ) {
+
+		input.enter();
+		if ( versus.mode ) versus.hush( true ); else { sound?.scratch( 0 ); sound?.rain( 0 ); listen( 0, true ); }
+		pauseList.show( first );
+
+	} else {
+
+		settings.show( false );
+		input.menu = false;
+		document.activeElement?.blur();
+		if ( versus.race ) versus.hush( false );
+		then = performance.now();
+
+	}
+
+}
+
+const pauseList = new List( 'pauselist', [
+	{ id: 'resume', name: 'Resume', hide: () => ! versus.mode && lap.done, run: () => pause( false ) },
+	{ id: 'restart', name: () => ! versus.mode && lap.done ? 'Again' : 'Restart', run() { pause( false ); if ( versus.mode ) versus.start(); else restart(); } },
+	{ id: 'level', name: 'Change track', hide: () => !! versus.mode, run() { menu.mode = modeOf( track.def ); menu.pick = trackId; openMenu( 'track' ); } },
+	{ id: 'car', name: 'Change vehicle', hide: () => !! versus.mode, run() { menu.mode = modeOf( track.def ); menu.pick = trackId; openMenu( 'car' ); } },
+	{ id: 'lobby', name: 'Back to the lobby', note: 'Other vehicles, track or players', hide: () => ! versus.mode, run() { pause( false ); versus.lobby(); } },
+	{ id: 'settings', name: 'Settings', run: () => settings.show( true ) },
+	{ id: 'controls', name: 'Controls', run: () => toggleHelp() },
+	{ id: 'quit', name: 'Main menu', run() { pause( false ); if ( versus.mode ) versus.close(); else openMenu(); } },
+] );
+
 function nav( dir ) {
 
 	if ( loader.work ) return;
-	if ( versus.mode ) { versus.act( 'keys', dir ); return; }
 	if ( settings.open ) { settings.nav( dir ); return; }
+	if ( pausing() ) {
+
+		if ( ! $( 'help' ).hidden ) { if ( dir === 'back' || dir === 'ok' ) $( 'help' ).hidden = true; }
+		else if ( dir === 'back' ) pause( false );
+		else if ( dir === 'settings' ) settings.show( true );
+		else if ( dir === 'help' ) toggleHelp();
+		else pauseList.nav( dir );
+		return;
+
+	}
+
+	if ( versus.mode ) { versus.act( 'keys', dir ); return; }
 	if ( badgeCase.open ) {
 
 		if ( dir === 'up' || dir === 'left' ) badgeCase.scroll( - 1 );
@@ -769,19 +862,19 @@ function nav( dir ) {
 	}
 
 	if ( dir === 'level' || dir === 'fight' ) return;   // only in the lobby
-	if ( dir === 'versus' ) openVersus();
-	else if ( dir === 'settings' ) settings.show( true );
-	else if ( dir === 'badges' ) { if ( menu.page === 'car' ) { $( 'help' ).hidden = true; badgeCase.show( true ); } else toggleRain(); }
+	if ( menu.page === 'main' && $( 'help' ).hidden && mainList.nav( dir ) ) return;
+	if ( dir === 'settings' ) settings.show( true );
+	else if ( dir === 'badges' ) { if ( menu.page !== 'track' ) { $( 'help' ).hidden = true; badgeCase.show( true ); } else toggleRain(); }
 	else if ( dir === 'rain' ) toggleRain();
 	else if ( dir === 'ok' ) goOn();
 	else if ( dir === 'back' ) goBack();
 	else if ( dir === 'night' ) toggleNight();
-	else if ( dir === 'help' ) { if ( menu.page === 'car' ) toggleHelp(); else toggleNight(); }
+	else if ( dir === 'help' ) { if ( menu.page === 'track' ) toggleNight(); else toggleHelp(); }
 	else if ( menu.page === 'car' ) { if ( dir === 'left' ) showCar( - 1 ); if ( dir === 'right' ) showCar( 1 ); if ( dir === 'down' ) album.step( 1 ); if ( dir === 'up' ) album.step( - 1 ); }
-	else {
+	else if ( menu.page === 'track' ) {
 
-		const d = dir === 'left' || dir === 'up' ? - 1 : 1;
-		menu.pick = ids[ ( ids.indexOf( menu.pick ) + d + ids.length ) % ids.length ];
+		const d = dir === 'left' || dir === 'up' ? - 1 : 1, L = levels();
+		menu.pick = L[ ( L.indexOf( menu.pick ) + d + L.length ) % L.length ];
 		showTracks();
 
 	}
@@ -792,16 +885,15 @@ const press = ( id, fn ) => $( id ).addEventListener( 'click', ( e ) => { fn(); 
 press( 'prev', () => showCar( - 1 ) );
 press( 'next', () => showCar( 1 ) );
 press( 'go', goOn );
-press( 'back', () => menu.page === 'car' ? toggleHelp() : goBack() );
+press( 'back', goBack );
 press( 'badgesbtn', () => nav( 'badges' ) );
 press( 'badgesclose', () => badgeCase.show( false ) );
-press( 'versusbtn', openVersus );
 press( 'setbtn', () => settings.show( true ) );
 press( 'setclose', () => settings.show( false ) );
 press( 'nightbtn', toggleNight );
 press( 'rainbtn', toggleRain );
 press( 'copbtn', toggleRain );
-press( 'menubtn', () => openMenu() );
+press( 'menubtn', () => pause( true ) );
 for ( const b of document.querySelectorAll( '[data-car]' ) ) b.addEventListener( 'click', () => { showCar( cars.indexOf( b.dataset.car ) - cars.indexOf( vehicleId ) ); b.blur(); } );
 for ( const b of document.querySelectorAll( '[data-track]' ) ) b.addEventListener( 'click', () => { menu.pick = b.dataset.track; goOn(); } );
 
@@ -814,7 +906,8 @@ const input = new Input( {
 	restart: () => versus.mode ? versus.act( 'keys', 'start' ) : restart(),
 	toggleGhost: () => versus.mode || toggleGhost(),
 	toggleShop: () => versus.mode || toggleShop(),
-	openMenu: () => versus.mode ? versus.act( 'keys', 'select' ) : openMenu(),
+	pause: () => versus.mode ? versus.act( 'keys', 'select' ) : pause( true ),
+	start9: () => lap.done ? restart() : pause( true ),   // Start on the gamepad
 	nav,
 } );
 
@@ -1087,6 +1180,7 @@ const versus = new Versus( {
 	sound: () => sound, muted: () => muted,
 	setRows( n = 0 ) { least = n; resize(); },
 	leave() { openMenu(); },
+	pause: () => pause( true ), pausing, nav,
 	raise: ( name, work ) => loader.start( name, work ),
 	// Rain only where it belongs to the track: on the others the computer has not learnt to drive in the wet
 	isNight, isWet: ( id ) => TRACKS[ id ].rain === 'on' && isWet( id ),
@@ -1097,13 +1191,13 @@ const versus = new Versus( {
 
 // ---------- Settings ----------
 const settings = new Settings( [
-	{ id: 'opt-night', name: 'Night mode', get: () => dark, set: setNight,
+	{ id: 'opt-night', name: 'Night mode', get: () => dark, set: setNight, hide: pausing,   // would change the record this run counts for
 		hint: () => `All tracks in the dark, with best times of their own. ${ ids.filter( ( id ) => TRACKS[ id ].night === 'on' ).map( ( id ) => TRACKS[ id ].name ).join( ', ' ) } has its own switch` },
-	{ id: 'opt-fight', name: 'Fight mode', hint: 'Multiplayer: points for ramming, plus oil and missiles', get: () => versus.fight, set( on ) { versus.fight = on; store.set( 'fight', on ? 'on' : 'off' ); } },
+	{ id: 'opt-fight', name: 'Fight mode', hint: 'Multiplayer: points for ramming, plus oil and missiles', hide: pausing, get: () => versus.fight, set( on ) { versus.fight = on; store.set( 'fight', on ? 'on' : 'off' ); } },
 	{ id: 'opt-rows', name: 'Resolution', ...PIXEL_ROWS, show: ( v ) => `${ v } rows`, get: () => pixels, set( v ) { pixels = v; store.set( 'rows', v ); resize(); },
 		hint: () => `Few are chunky, many are smooth but hard work. ${ finest() < PIXEL_ROWS.max ? `This window can show ${ finest() }` : '' }` },
 	{ id: 'opt-volume', name: 'Volume', hint: 'Engines, tyres and everything else', min: 0, max: 100, step: 5, show: ( v ) => `${ v } %`, get: () => volume, set: setVolume },
-], ( on ) => { if ( on ) { $( 'help' ).hidden = true; album.show( - 1 ); } else if ( menu.page === 'track' ) showTracks(); } );
+], ( on ) => { if ( on ) { $( 'help' ).hidden = true; album.show( - 1 ); } else if ( pausing() ) pauseList.show( 'settings' ); else if ( menu.page === 'track' ) showTracks(); else if ( menu.page === 'main' ) mainList.show( 'settings' ); } );
 
 function openVersus() {
 
@@ -1193,6 +1287,14 @@ function frame( now ) {
 	if ( gate.waiting ) { pollGate(); showroom( dt ); return; }
 	if ( loader.work ) return;
 	if ( versus.mode ) { versus.frame( dt ); return; }
+	if ( pausing() ) {
+
+		input.pollMenu();
+		sound?.update( dt, { speed: 0, skid: 0, grounded: true, boost: false }, { z: 0 } );   // the engine idles
+		return;
+
+	}
+
 	if ( menu.open ) {
 
 		input.pollMenu();
@@ -1203,7 +1305,7 @@ function frame( now ) {
 
 	acc += dt;
 	const controls = input.poll();
-	if ( menu.open ) return;   // the gamepad has just opened the menu: leave the car on the cake stand
+	if ( menu.open || pausing() ) return;   // the gamepad has just opened it
 	while ( acc >= STEP ) { tick( controls ); acc -= STEP; }
 	draw( dt, acc / STEP );
 	hud( dt, controls );
@@ -1219,6 +1321,7 @@ function frame( now ) {
 const game = window.game = { style, badges, badgeCase, TUNING, SOUND, NIGHT, RAIN, lap, tick, draw, hud, load, chooseVehicle, openMenu, menu, versus, HUNT, get hunt() { return hunt; }, paused: false };
 menu.pick = TRACKS[ store.get( 'track' ) ] ? store.get( 'track' ) : 'eisgipfel';
 chooseVehicle( store.get( 'vehicle' ) );
+menu.mode = modeOf( TRACKS[ menu.pick ] );
 openMenu();
 
 // ---------- Title ----------
@@ -1234,6 +1337,7 @@ function enter() {
 	sound?.chime( 3 );
 	document.body.classList.remove( 'waiting' );
 	$( 'load' ).remove();
+	mainList.show();
 
 }
 

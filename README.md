@@ -15,13 +15,14 @@ A riotously colourful 3D arcade racer with a pixel look, right in your browser. 
 - **Gymkhana**, single player only: leave the garage, roam the airport freely, and be back inside before the time is up, or the points are gone. Donuts around the tower and the axles of the parked lorries, drifts underneath them, ramps, speed cameras, and marked bays to park in, in reverse or sideways. The same stunt at the same place pays less every time. In the far corner there is a locked gate: knock gently and it opens, hit it hard and it flies off its hinges. Behind it waits a football pitch, with a ball for the two goals: pushing it over the line pays well, a shot from afar better, and one off the flank in a drift best of all. And there is something the airport does not talk about.
 - **Forks** in the Green Hell: a detour round the Grand Prix loop, a gravel trail through the forest, and the Karussell or the historic Steilstrecke. The long ways have coins, which make the car faster until the end of the lap, and power-ups: nitro, rocket and coin magnet. Jawbreaker Alley adds two weapons: an **oil slick** for whoever is behind you, and the **Iskandy missile**, which comes down on the next car ahead. The ring on the road shows where; brake or fire nitro when it turns red. Power-ups go onto a stack in the car; Q or Y on the gamepad sets off the one on top.
 - **50 badges** for special feats such as long jumps and drifts, scraping along the rail for 500 m, a whole lap in reverse gear, donuts in a row or every coin of the Green Hell. Five of them are secret. The display case is on the start screen.
-- **Speed cameras** with photographic evidence and fines payable in lollipops. The latest photos of every vehicle hang in its gallery on the start screen.
+- **Speed cameras** with photographic evidence and fines payable in lollipops. The latest photos of every vehicle hang in its gallery in the garage.
 - **Medals, split times and a ghost** of your best time.
 - **Night drive** on every track, also in multiplayer: faint moonlight, headlights, and nitro as high beam. With its own best times.
 - **Rain** on Ice Peak: a slippery road, longer braking distances and spray behind the wheels, by day or by night. Also with its own best times.
 - **Multiplayer** for up to four on a split screen: press Start on a gamepad to join, even in the middle of a race. The computer drives the free seats, on seven levels from Marshmallow to Capsaicin, and you hear its cars coming, in stereo.
 - **Fight mode** in multiplayer, on by default: ramming others from the side earns points, the harder the more. Shoving someone off the road or into the rail is worth 1,000, over the edge 5,000. Oil pays 400, a direct hit 1,000. From Ginger upwards the computer rams back. Whoever fights hardest is Bully of the Race.
-- **Settings** on the start screen: night mode, fight mode, resolution from chunky to smooth, and volume.
+- **Main menu** with three modes, each with levels of its own: Race, Chase and Gymkhana. Plus multiplayer, garage and badges, and *Continue* for where you left off. Esc pauses the game at any time, in multiplayer as well.
+- **Settings** in the menu: night mode, fight mode, resolution from chunky to smooth, and volume.
 - **Garage** for grip, downforce, suspension and more, with immediate effect.
 
 ![Choosing a vehicle](docs/garage.png)
@@ -35,9 +36,9 @@ A riotously colourful 3D arcade racer with a pixel look, right in your browser. 
 | Brake, reverse | ↓ or S | LT (analogue), X |
 | Nitro | Space or N | B, RB |
 | Back onto the track | R | Y |
-| Restart | Enter | Start |
-| Start screen | Esc | Back |
-| Settings, on the start screen | O | RB |
+| Restart | Enter | in the pause menu |
+| Pause | Esc | Start, Back |
+| Settings, in the menu or while pausing | O | RB |
 | Level of the computer drivers, in the multiplayer lobby | C | Y |
 | Fight mode on or off, in the multiplayer lobby | F | X |
 | Ghost, garage, sound | G, E, M | LB (ghost) |
@@ -46,7 +47,7 @@ The game labels its buttons to match your gamepad (Xbox, PlayStation or Nintendo
 
 The gamepad rumbles on kerbs and edge strips, if the browser can do it. Firefox does not support `vibrationActuator`; there the game simply runs without rumble.
 
-**Joy-Con wheel:** a Joy-Con of the first Switch, clipped into the little plastic wheel, steers by tilting (single player, Chrome or Edge). Pair it via Bluetooth, then choose "Connect Joy-Con wheel" under "Controls" on the start screen. Held with the rail on top, the bottom button is the throttle, the left one or SL brakes, the right one or SR fires the nitro. With the left Joy-Con, throttle and brake are the other way round. Pressing the stick sets the centre.
+**Joy-Con wheel:** a Joy-Con of the first Switch, clipped into the little plastic wheel, steers by tilting (single player, Chrome or Edge). Pair it via Bluetooth, then choose "Connect Joy-Con wheel" under "Controls" in the main menu. Held with the rail on top, the bottom button is the throttle, the left one or SL brakes, the right one or SR fires the nitro. With the left Joy-Con, throttle and brake are the other way round. Pressing the stick sets the centre.
 
 Best times, ghosts and settings are stored only in your browser.
 

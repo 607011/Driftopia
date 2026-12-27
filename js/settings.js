@@ -1,9 +1,9 @@
-// Settings on the start screen: switches and sliders, for mouse, keyboard and gamepad.
+// Settings, in the main menu and while pausing: switches and sliders, for mouse, keyboard and gamepad.
 const $ = ( id ) => document.getElementById( id );
 
 export class Settings {
 
-	// rows: { id, name, hint, get(), set( v ), show( v ), min, max, step }; without min it is a switch.
+	// rows: { id, name, hint, get(), set( v ), show( v ), hide(), min, max, step }; without min it is a switch.
 	// hint and show may be functions. toggled( on ) reports opening and closing
 	constructor( rows, toggled ) {
 
@@ -29,6 +29,7 @@ export class Settings {
 		for ( const r of this.rows ) {
 
 			const el = $( r.id ), v = r.get();
+			el.parentElement.hidden = !! r.hide?.();
 			if ( r.min === undefined ) { el.setAttribute( 'aria-checked', String( v ) ); el.textContent = v ? 'On' : 'Off'; }
 			else { el.value = v; el.setAttribute( 'aria-valuetext', el.parentElement.querySelector( 'output' ).textContent = r.show( v ) ); }
 			$( r.id + '-hint' ).textContent = typeof r.hint === 'function' ? r.hint() : r.hint;
@@ -41,17 +42,19 @@ export class Settings {
 
 		if ( on === this.open ) return;
 		$( 'settings' ).hidden = ! on;
-		$( 'menu' ).inert = on;
+		$( 'menu' ).inert = $( 'pause' ).inert = on;
+		if ( on ) { this.fill(); $( this.shown[ 0 ].id ).focus( { preventScroll: true } ); } else document.activeElement?.blur();
 		this.toggled( on );
-		if ( on ) { this.fill(); $( this.rows[ 0 ].id ).focus( { preventScroll: true } ); } else document.activeElement?.blur();
 
 	}
+
+	get shown() { return this.rows.filter( ( r ) => ! r.hide?.() ); }
 
 	// Keyboard and gamepad: up and down pick a row, left and right change it. The focus is the choice
 	nav( dir ) {
 
-		const n = this.rows.length, i = this.rows.findIndex( ( r ) => r.id === document.activeElement?.id ), r = this.rows[ i ], side = { left: - 1, right: 1 }[ dir ];
-		if ( dir === 'up' || dir === 'down' ) $( this.rows[ i < 0 ? 0 : ( i + ( dir === 'up' ? n - 1 : 1 ) ) % n ].id ).focus();
+		const rows = this.shown, n = rows.length, i = rows.findIndex( ( r ) => r.id === document.activeElement?.id ), r = rows[ i ], side = { left: - 1, right: 1 }[ dir ];
+		if ( dir === 'up' || dir === 'down' ) $( rows[ i < 0 ? 0 : ( i + ( dir === 'up' ? n - 1 : 1 ) ) % n ].id ).focus();
 		else if ( dir === 'back' || dir === 'settings' ) this.show( false );
 		else if ( ! r ) return;
 		else if ( r.min === undefined ) { if ( side || dir === 'ok' ) this.change( r, side ? side > 0 : ! r.get() ); }
