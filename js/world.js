@@ -1,7 +1,7 @@
 // Everything visible: track, candy landscape, car, sugar dust.
 // All textures are painted in code as small pixel images.
 import * as THREE from 'three';
-import { offset, FAR, EDGE, ARCH, SQUEEZE } from './track.js';
+import { offset, FAR, EDGE, ARCH, SQUEEZE, MEADOW } from './track.js';
 import { DECK, rise } from './decks.js';
 import { DashView } from './dash.js';
 import { WILD } from './wild.js';
@@ -1006,7 +1006,7 @@ export function* raiseWorld( scene, track ) {
 
 		const ground = add( new THREE.PlaneGeometry( gw, gd ), land, false );
 		ground.rotation.x = - Math.PI / 2;
-		ground.position.set( cx, hill ? - 0.45 : - 0.3, cz );
+		ground.position.set( cx, hill ? - 0.45 : track.def.meadow ? MEADOW - 0.02 : - 0.3, cz );
 
 	}
 
@@ -1147,7 +1147,7 @@ export function* raiseWorld( scene, track ) {
 
 	// Marshmallow posts mark edges without a guard rail
 	const edge = [];
-	track.samples.forEach( ( p, i ) => { if ( i % 5 === 0 && ! track.def.airfield ) for ( const side of [ - 1, 1 ] ) if ( ! track.hasWall( p, side ) && ! p.gap && ! ( p.sec && track.decks && p.y < 0.7 ) ) edge.push( [ ...offset( p, side * ( p.h + 0.35 ) ), rise( p, side * ( p.h + 0.35 ) ) ] ); } );
+	track.samples.forEach( ( p, i ) => { if ( i % 5 === 0 && ! track.def.airfield ) for ( const side of [ - 1, 1 ] ) if ( ! track.hasWall( p, side ) && ! track.school?.open( p, side ) && ! p.gap && ! ( p.sec && track.decks && p.y < 0.7 ) ) edge.push( [ ...offset( p, side * ( p.h + 0.35 ) ), rise( p, side * ( p.h + 0.35 ) ) ] ); } );
 	if ( edge.length ) {
 
 		const m = new THREE.InstancedMesh( nature ? new THREE.CylinderGeometry( 0.09, 0.09, 1.1, 5 ) : new THREE.CylinderGeometry( 0.24, 0.24, 0.6, 7 ), mat( {} ), edge.length ), o = new THREE.Object3D();
@@ -1314,7 +1314,7 @@ export function* raiseWorld( scene, track ) {
 	// Landscape
 	const spots = ( track.wild?.ramps || [] ).flatMap( ( k ) => [ - 26, - 13, 4 ].map( ( d ) => [ k.x + Math.sin( k.yaw ) * d, k.z + Math.cos( k.yaw ) * d, 6 ] ) ), top =   // keep the run-ups clear
 		 ( track.def.mountain?.height || 118 ) / 118;   // height zones grow with the mountain
-	const roomy = track.def.forest ? 0.6 : hill ? 3 : 0;
+	const roomy = track.def.forest ? 0.6 : hill ? 3 : track.def.school ? 6 : 0;   // the grass beside the road is to be driven on
 	if ( track.def.pretzel ) { const [ x, z ] = track.def.pretzel; scene.add( buildPretzel( add, rnd, x, z ) ); spots.push( [ x, z, 14 ] ); }
 	if ( track.def.castle ) spots.push( [ ...track.def.castle, 34 ] );
 	const free = ( x, z, r ) => track.inWater( x, z ) < - r - 2 && track.samples.every( ( p, i ) => i % 3 || ( p.x - x ) ** 2 + ( p.z - z ) ** 2 > ( p.h + r + roomy ) ** 2 ) && spots.every( ( q ) => ( q[ 0 ] - x ) ** 2 + ( q[ 1 ] - z ) ** 2 > ( q[ 2 ] + r ) ** 2 );

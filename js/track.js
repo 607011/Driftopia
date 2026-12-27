@@ -57,6 +57,9 @@
 //          which it has some, bank: { most, from, to, ease } leans it to the right, secret: not on the map }. Corners as on an open track; it begins and ends in the air or on the road.
 // pads:    sherbet strips that shove cars forwards (dash.js): { leg or deck + leg, at, count, spacing, side, swing, width, length, pace, hot, coins }.
 // secret (in branches): no sign, not on the map, boxes hide the entrance; computer drivers stay away.
+// railed:  open tracks only: stretches with guard rails on both sides: { leg, at, length }.
+// meadow:  true = flat grass beside the road that can be driven on, but slows cars down. Only for open tracks at height 0.
+// school:  the tutorial, see school.js: { lessons: [ { id, from, to, timed: where the clock of an S-bend starts } ], signs: [ { leg, at, head, text } ] }.
 // widths:  sections with a different width, length = length including soft transitions.
 // chicanes: count blocks alternating from left and right, gap = clear passage.
 // Width that lets one car through at a time: two of the smallest do not fit side by side
@@ -65,6 +68,7 @@ import { Wild, WILD } from './wild.js';
 import { SOCCER } from './soccer.js';
 import { withDecks } from './decks.js';
 import { placePads, cityPads } from './dash.js';
+import { placeSchool } from './school.js';
 import { City } from './city.js';
 import { HANNOVER } from './hannover.js';
 import { RAILS } from './hannover-rails.js';
@@ -75,6 +79,8 @@ export const SQUEEZE = 2;
 // Water: level of the surface, how deep the road runs through a river, where the bottom of a lake is, and
 // the width of the pier along the edge that leads across a lake
 export const WATER = { level: - 0.45, ford: 0.85, bottom: - 6, pier: 3.4 };
+
+export const MEADOW = - 0.06;   // height of the grass beside the road
 
 export const TRACKS = {
 	zuckerschleife: {
@@ -794,6 +800,88 @@ export const TRACKS = {
 			{ deck: 3, at: 0.9, kind: 'coin', count: 14, spacing: 4, swing: 2 },
 		],
 	},
+	fahrschule: {
+		name: 'License to Drift',
+		text: 'The tutorial: everything you need, one lesson at a time',
+		open: true, meadow: true,
+		medals: [ 1, 2, 3 ],   // none, but the lists want some
+		width: 10,
+		rails: [],
+		start: { leg: 1, at: 0.12 },
+		finish: { leg: 17, at: 0.8 },
+		traps: [ { leg: 11, at: 0.93 } ],
+		corners: [
+			[ - 160, 0, 0, 0 ],
+			[ 0, 0, 34, 0 ],        // wide bends to get used to it
+			[ 0, 72, 30, 0 ],
+			[ 90, 72, 30, 0 ],
+			[ 90, 0, 16, 0 ],       // tight, to brake for
+			[ 320, 0, 25, 0 ],      // the hill
+			[ 320, 110, 25, 0 ],
+			[ 230, 110, 22, 0 ],    // S-bend
+			[ 205, 140, 22, 0 ],
+			[ 60, 140, 17, 0 ],     // hairpin, to drift
+			[ 60, 182, 17, 0 ],
+			[ 330, 182, 25, 0 ],    // nitro
+			[ 330, 250, 25, 0 ],
+			[ 240, 250, 22, 0 ],    // the same S-bend again
+			[ 215, 280, 22, 0 ],
+			[ - 60, 280, 25, 0 ],   // the jump
+			[ - 60, 350, 25, 0 ],
+			[ 240, 350, 0, 0 ],     // power-ups
+		],
+		features: [
+			{ type: 'hill', leg: 5, at: 0.55, height: 9, length: 150 },
+			{ type: 'ramp', leg: 15, at: 0.5, height: 2.1, length: 10 },
+		],
+		widths: [ { leg: 10, at: 0.5, width: 14, length: 80, ease: 20 } ],
+		railed: [ { leg: 5, at: 0.55, length: 170 }, { leg: 15, at: 0.62, length: 110 } ],
+		pads: [ { leg: 15, at: 0.36, width: 5, length: 8, coins: 0 } ],
+		loot: [
+			{ leg: 15, at: 0.56, kind: 'coin', count: 4, spacing: 4, lift: 2.6 },
+			{ leg: 17, at: 0.2, kind: 'nitro', side: - 3 },
+			{ leg: 17, at: 0.2, kind: 'magnet' },
+			{ leg: 17, at: 0.2, kind: 'rocket', side: 3 },
+			{ leg: 17, at: 0.5, kind: 'coin', count: 8, spacing: 6, swing: 4 },
+		],
+		// head and text: one line each. {gas}, {brake} and so on become the button in use. tones: words in colour
+		school: {
+			lessons: [
+				{ id: 'basics', from: { leg: 1, at: 0.12 }, to: { leg: 5, at: 0.02 } },
+				{ id: 'hill', from: { leg: 5, at: 0.02 }, to: { leg: 6, at: 0.2 } },
+				{ id: 'bend', from: { leg: 6, at: 0.2 }, timed: { leg: 7, at: 0.75 }, to: { leg: 9, at: 0.04 } },
+				{ id: 'drift', from: { leg: 9, at: 0.45 }, to: { leg: 11, at: 0.04 } },
+				{ id: 'nitro', from: { leg: 11, at: 0.05 }, to: { leg: 11, at: 0.98 } },
+				{ id: 'bend2', from: { leg: 12, at: 0.05 }, timed: { leg: 13, at: 0.75 }, to: { leg: 15, at: 0.02 } },
+				{ id: 'jump', from: { leg: 15, at: 0.14 }, to: { leg: 15, at: 0.95 } },
+				{ id: 'power', from: { leg: 17, at: 0.02 }, to: { leg: 17, at: 0.7 } },
+			],
+			signs: [
+				{ leg: 1, at: 0.24, head: 'GAS: {gas}', text: 'Hold it down!' },
+				{ leg: 1, at: 0.72, head: 'STEER: {steer}', text: 'Lost? {reset} puts you back' },
+				{ leg: 3, at: 0.5, head: 'BRAKE: {brake}', text: 'Tight bend ahead' },
+				{ leg: 5, at: 0.1, head: 'UPHILL: SLOWER', text: 'Bring a run-up' },
+				{ leg: 5, at: 0.39, speed: 'up', head: 'UP: {up}', text: 'km/h' },
+				{ leg: 5, at: 0.55, head: 'DOWNHILL: FASTER', text: 'Brakes still exist' },
+				{ leg: 5, at: 0.84, speed: 'down', head: 'DOWN: {down}', text: 'km/h, up it was {up}' },
+				{ leg: 6, at: 0.6, head: 'GRASS IS SLOW', text: 'Keep it short' },
+				{ leg: 7, at: 0.5, head: '3 WAYS THROUGH', tones: [ [ 'Safe', 'lime' ], [ 'Smooth', 'yellow' ], [ 'Brave', 'red' ] ] },
+				{ leg: 9, at: 0.22, result: 'bend' },
+				{ leg: 9, at: 0.62, head: 'DRIFT!', text: 'Full lock, stay on {gas}' },
+				{ leg: 10, at: 0.5, head: 'KEEP SLIDING', text: 'Drifts fill the tank' },
+				{ leg: 11, at: 0.2, head: 'NITRO: {nitro}', text: 'It burns to the last drop' },
+				{ leg: 11, at: 0.72, head: 'SMILE!', text: 'Speed camera ahead' },
+				{ leg: 12, at: 0.5, head: 'GRASS IS SLOW', text: 'Nitro does not care' },
+				{ leg: 13, at: 0.5, head: 'FULL TANK: {nitro}', text: 'Light it on the red line' },
+				{ leg: 15, at: 0.07, result: 'bend2' },
+				{ leg: 15, at: 0.22, head: 'JUMP!', text: 'Pink strip, then flat out' },
+				{ leg: 17, at: 0.07, head: 'TAKE ONE', text: 'Drive through it' },
+				{ leg: 17, at: 0.32, head: 'SET IT OFF: {power}', text: 'The top one goes first' },
+				{ leg: 17, at: 0.56, head: 'LICENSE OFFICE', text: 'Straight ahead' },
+				{ leg: 17, at: 0.73, head: 'ONCE MORE?', text: 'Press {menu} to start over' },
+			],
+		},
+	},
 	kringelschule: {
 		name: 'Donut School',
 		text: 'Short practice lap with three donut areas: small, medium, huge',
@@ -1021,6 +1109,7 @@ export function buildTrack( def ) {
 	if ( def.city ) return roaming( main, def );
 	const track = def.branches?.length ? withBranches( main, def ) : def.decks ? withDecks( main, buildCourse ) : main;
 	track.pads = placePads( track );
+	if ( def.school ) track.school = placeSchool( track );
 	if ( def.stunt ) track.stunt = { ...def.stunt, rings: [ ...def.stunt.rings, ...track.limbo.map( axles ), ...track.arenas.map( ( a ) => ( { x: a.x, z: a.z, inner: a.rock, outer: a.outer, arena: true } ) ) ] };
 	track.solids = def.airfield ? obstacles( track ) : track.wedges || [];
 	track.cartons = track.branches.filter( ( B ) => B.def.secret ).flatMap( ( B ) => cartons( track, B ) );
@@ -1711,6 +1800,7 @@ function buildCourse( def ) {
 			return Object.assign( g, { y: 0, roadY: 0, slope: 0 } );
 
 		}
+		if ( def.meadow && ! hasWall( samples[ g.index ], Math.sign( g.side ) ) ) return Object.assign( g, { road: false, y: MEADOW, slope: 0 } );
 		if ( ! def.mountain ) return g;
 		const e = 0.3, y = terrain( x, z )[ 0 ];
 		const gx = ( terrain( x + e, z )[ 0 ] - terrain( x - e, z )[ 0 ] ) / ( 2 * e ), gz = ( terrain( x, z + e )[ 0 ] - terrain( x, z - e )[ 0 ] ) / ( 2 * e );
@@ -1765,10 +1855,11 @@ function buildCourse( def ) {
 
 	// Guard rails: everywhere on circuits, on hill climbs only at the listed corners and at the finish
 	const finishS = open ? onLeg( def.finish ) : null;
+	const railed = ( def.railed || [] ).map( ( r ) => { const c = onLeg( r ); return [ c - r.length / 2, c + r.length / 2 ]; } );
 	function hasWall( p, side ) {
 
 		if ( ! open ) return true;
-		if ( p.s > finishS - 4 || p.s < 6 || arenas.some( ( a ) => p.s > a.s0 - 3 && p.s < a.s1 + 3 ) || zones.some( ( z ) => p.s > z[ 0 ] && p.s < z[ 1 ] ) ) return true;
+		if ( p.s > finishS - 4 || p.s < 6 || arenas.some( ( a ) => p.s > a.s0 - 3 && p.s < a.s1 + 3 ) || [ ...zones, ...railed ].some( ( z ) => p.s > z[ 0 ] && p.s < z[ 1 ] ) ) return true;
 		return def.rails.some( ( i ) => side === ( C[ i ].turn > 0 ? 1 : - 1 ) && p.s > arcs[ i ][ 0 ] - 9 && p.s < arcs[ i ][ 1 ] + 7 );
 
 	}

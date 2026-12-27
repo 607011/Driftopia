@@ -2,9 +2,9 @@
 // pause). The choice has the focus and is marked, because without a focused window there is none.
 const $ = ( id ) => document.getElementById( id );
 
-// has: which tracks belong to a mode. Each has levels of its own
+// has: which tracks belong to a mode. Each has levels of its own. The tutorial belongs to none
 export const MODES = {
-	race: { name: 'Race', note: 'Against the clock and your ghost', ask: 'Choose your track', has: ( t ) => ! t.city && ! t.stunt },
+	race: { name: 'Race', note: 'Against the clock and your ghost', ask: 'Choose your track', has: ( t ) => ! t.city && ! t.stunt && ! t.school },
 	chase: { name: 'Chase', note: 'Outrun more and more police', ask: 'Choose where to run', has: ( t ) => !! t.city },
 	gymkhana: { name: 'Gymkhana', note: 'Stunts and donuts for points', ask: 'Choose your playground', has: ( t ) => !! t.stunt },
 };

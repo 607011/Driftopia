@@ -12,6 +12,7 @@ export const ESCAPES = [ 1, 2, 3, 5, 8, 13, 21, 34 ];   // min on the run from t
 // mark: text on the medal. any: also with a custom setup. secret: hint only once won
 // The ids are stored in the browser: never rename them.
 export const BADGES = [
+	{ id: 'license', tone: 'ring', mark: 'L', name: 'Driver\'s License', hint: 'Complete the tutorial', any: true },
 	{ id: 'air1', tone: 'air', mark: '1 s', name: 'Lift-Off', hint: 'Fly for 1 second' },
 	{ id: 'air2', tone: 'air', mark: '2 s', name: 'Frequent Flyer', hint: 'Fly for 2 seconds' },
 	{ id: 'air3', tone: 'air', mark: '3 s', name: 'Cabin Crew', hint: 'Fly for 3 seconds. Save your nitro for the ski jump' },
@@ -196,6 +197,9 @@ export class Badges {
 
 	// On the run from the police for so many seconds (hunt.time)
 	escape( time ) { for ( const m of ESCAPES ) if ( time >= m * 60 ) this.win( 'escape' + m ); }
+
+	// The tutorial is over
+	graduate() { this.win( 'license' ); }
 
 	fined( fine ) {
 
