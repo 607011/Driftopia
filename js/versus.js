@@ -16,7 +16,8 @@ import { Photo } from './photo.js';
 import { Night } from './night.js';
 import { Rain } from './rain.js';
 import { padControls } from './input.js';
-import { Sound, SOUND, hear, crowd } from './sound.js';
+import { Sound, SOUND, hear } from './sound.js';
+import { crowd } from './surround.js';
 
 const $ = ( id ) => document.getElementById( id );
 const COLORS = [ C.pink, C.blue, C.lime, C.orange ], SEATS = 4;

@@ -33,7 +33,7 @@ export const HUNT = {
 	mass: 2.4,            // tuned for pushing
 	ram: [ 3, 150, 60, 2 ],  // ramming a patrol car from behind or from the side: from so many m/s on, points, points per m/s, s until the same car pays again
 	crash: 20,            // m/s, whoever is rammed harder than this by the police is out, but the first time is forgiven
-	repair: 10,           // s in one go in the workshop until that is forgotten
+	repair: 5,            // s in one go in the workshop until that is forgotten
 	mercy: 2,             // s after that in which nothing counts, it is still the same crash
 	reach: 6.5,           // m, close enough for an arrest
 	slow: 5,              // m/s, slow enough for an arrest

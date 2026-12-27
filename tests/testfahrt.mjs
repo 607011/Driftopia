@@ -18,6 +18,7 @@ import { ARMS } from '../js/arms.js';
 import { Loot, LOOT, usePower } from '../js/loot.js';
 import { SPICE, salami } from '../js/spice.js';
 import { hear } from '../js/sound.js';
+import { spread } from '../js/surround.js';
 import { Shift, seenFrom } from '../js/stunt.js';
 import { SOCCER } from '../js/soccer.js';
 import { cityDrive } from './stadt.mjs';
@@ -350,6 +351,10 @@ for ( const yaw of [ 0, 1, 2.5, - 2 ] ) {
 
 	};
 	check( at( 8, 0 ).pan > 0.8 && at( - 8, 0 ).pan < - 0.8 && Math.abs( at( 0, 8 ).pan ) < 0.01, 'Stereo: wrong side' );
+	// 5.1: every direction from the right speakers, always with the same power, never from the subwoofer
+	const six = ( right, ahead ) => { const h = at( right, ahead ); return spread( h.right, h.ahead, h.near ); }, only = ( g, ...on ) => g.every( ( v, ch ) => on.includes( ch ) ? v > 0.3 : v < 0.01 );
+	check( only( six( 0, 8 ), 2 ) && only( six( 8, 0 ), 1, 5 ) && only( six( - 8, 0 ), 0, 4 ) && only( six( 0, - 8 ), 4, 5 ) && six( 5, - 7 )[ 5 ] > six( 5, - 7 )[ 4 ] && six( - 5, - 7 )[ 4 ] > six( - 5, - 7 )[ 5 ], 'Surround: wrong speaker' );
+	check( [ [ 0, 0.1 ], [ 1, 2 ], [ - 3, - 1 ], [ 9, - 9 ] ].every( ( p ) => Math.abs( six( ...p ).reduce( ( a, v ) => a + v * v, 0 ) - 1 ) < 1e-6 ), 'Surround: loudness depends on the direction' );
 	check( at( 0, 5 ).gain > at( 0, 20 ).gain * 1.5 && at( 0, 150 ).gain === 0, 'Rivals: loudness does not follow the distance' );
 	check( at( 0, 20, - 20 ).pitch > 1.05 && at( 0, 20, 20 ).pitch < 0.95 && at( 0, - 9 ).tone < at( 0, 9 ).tone, 'Rivals: pitch or tone is wrong' );
 

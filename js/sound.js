@@ -3,6 +3,8 @@
 // V8: a loop contains nothing but the firing pulses. Its playback rate is the
 // engine speed. The fixed filters behind it are the exhaust, which is why its
 // character stays the same while the engine revs up.
+import { room, spread, SURROUND } from './surround.js';
+
 export const SOUND = {
 	volume: 0.75, engine: 0.42, squeal: 1.5, pops: 1.2, nitro: 0.75, rain: 0.16, rival: 0.5,
 		squealFrom: 0.34, squealFull: 0.95,       // slip angle in radians
@@ -12,28 +14,17 @@ const BASE_RPM = 1500, CYCLES = 24;
 const clamp = ( v, a = 0, b = 1 ) => Math.min( b, Math.max( a, v ) );
 
 // How someone hears another car. ear: { x, z, vx, vz, yaw }, yaw is where they look.
-// pan: - 1 left to 1 right. tone: cutoff in Hz, dull from afar and from behind. pitch: Doppler effect
+// pan: - 1 left to 1 right. right, ahead, near: the direction for surround sound, see spread. tone: cutoff in Hz, dull from afar and from behind. pitch: Doppler effect
 export function hear( ear, car ) {
 
 	const dx = car.x - ear.x, dz = car.z - ear.z, d = Math.hypot( dx, dz ) || 0.01, sin = Math.sin( ear.yaw ), cos = Math.cos( ear.yaw );
 	const right = ( - dx * cos + dz * sin ) / d, ahead = ( dx * sin + dz * cos ) / d, away = ( ( car.vx - ear.vx ) * dx + ( car.vz - ear.vz ) * dz ) / d;
 	return {
 		gain: 1 / ( 1 + ( d / 11 ) ** 1.6 ) * clamp( ( 140 - d ) / 40 ),
-		pan: right * 0.9 * Math.min( 1, d / 4 ),
+		pan: right * 0.9 * Math.min( 1, d / 4 ), right, ahead, near: Math.min( 1, d / 4 ),
 		tone: 14000 / ( 1 + d / 25 ) * ( 0.75 + 0.25 * ahead ),
 		pitch: clamp( 1 / ( 1 + away / 160 ), 0.8, 1.25 ),
 	};
-
-}
-
-// Common output for the other cars: however many crowd around, together they stay below one's own engine
-export function crowd( ctx ) {
-
-	const limit = ctx.createDynamicsCompressor(), out = ctx.createGain();
-	limit.threshold.value = - 14; limit.knee.value = 6; limit.ratio.value = 12; limit.attack.value = 0.002;
-	out.gain.value = 0.5;   // the browser makes up for the limiting by itself, and too much so
-	limit.connect( out ).connect( ctx.destination );
-	return limit;
 
 }
 
@@ -138,9 +129,10 @@ export class Sound {
 		if ( far ) {
 
 			this.far = { gain: gain( 0 ), tone: filter( 'lowpass', 8000, 0.5 ), pan: ctx.createStereoPanner() };
-			chain( limit, this.far.tone, this.far.gain, this.far.pan, far );
+			chain( limit, this.far.tone, this.far.gain, this.far.pan, far.stereo );
+			this.far.ring = spread( 0, 1 ).map( ( v, ch ) => { const g = gain( v ); this.far.gain.connect( g ); g.connect( far.ring, 0, ch ); return g; } );
 
-		} else limit.connect( ctx.destination );
+		} else limit.connect( room( ctx ).own );
 
 		this.noise = ctx.createBuffer( 1, ctx.sampleRate * 2, ctx.sampleRate );
 		const nd = this.noise.getChannelData( 0 );
@@ -390,7 +382,10 @@ export class Sound {
 	}
 
 	// at: from hear
-	place( { gain, pan, tone, pitch } ) {
+	place( { gain, pan, tone, pitch, right, ahead, near } ) {
+
+		// With speakers at the back nobody has to sound dull to be behind
+		if ( room( this.ctx ).on ) { tone /= 0.75 + 0.25 * ahead; spread( right, ahead, near ).forEach( ( v, ch ) => this.set( this.far.ring[ ch ].gain, v, 0.06 ) ); }
 
 		this.set( this.far.gain.gain, gain, 0.06 ); this.set( this.far.pan.pan, pan, 0.06 ); this.set( this.far.tone.frequency, tone, 0.06 );
 		this.pitch += ( pitch - this.pitch ) * 0.2;
@@ -485,6 +480,8 @@ export class Sound {
 			soft.gain.value = 0.35; g.gain.value = 0;
 			s.connect( hiss ).connect( soft ).connect( g ); s.connect( roof ).connect( g );
 			g.connect( this.master );
+			this.wrap = c.createGain(); this.wrap.gain.value = 0; g.connect( this.wrap ).connect( room( c ).back );   // around the listener, past the mix in front
+			this.setMuted( this.muted );
 
 		}
 
@@ -543,7 +540,14 @@ export class Sound {
 
 	}
 
-	setMuted( m ) { this.muted = m; this.set( this.master.gain, m ? 0 : this.volume ?? SOUND.volume ); }
+	setMuted( m ) {
+
+		const v = m ? 0 : this.volume ?? SOUND.volume;
+		this.muted = m;
+		this.set( this.master.gain, v );
+		if ( this.wrap ) this.set( this.wrap.gain, v * SURROUND.rain[ 0 ] );
+
+	}
 
 	update( dt, car, input ) {
 

@@ -9,7 +9,8 @@ import { Shift, STUNT } from './stunt.js';
 import { buildGarage } from './garage.js';
 import { Input } from './input.js';
 import { Wheel } from './wheel.js';
-import { Sound, SOUND, hear, crowd } from './sound.js';
+import { Sound, SOUND, hear } from './sound.js';
+import { crowd, room, OUTPUTS } from './surround.js';
 import { Chase, pose, trails } from './view.js';
 import { Album } from './album.js';
 import { Photo } from './photo.js';
@@ -972,7 +973,7 @@ function wake() {
 
 	try {
 
-		if ( ! sound ) { sound = game.sound = new Sound( new AudioContext(), VEHICLES[ vehicleId ].sound ); showMute(); }
+		if ( ! sound ) { sound = game.sound = new Sound( new AudioContext(), VEHICLES[ vehicleId ].sound ); showMute(); plugged(); }
 		if ( sound.ctx.state !== 'running' ) hum();
 
 	} catch ( e ) { console.warn( 'No sound:', e ); }
@@ -981,6 +982,19 @@ function wake() {
 
 // No sound while pausing or in the background. The clock of the sound stops as well, so it goes on where it was
 function hum() { if ( document.hidden || pausing() ) sound?.ctx.suspend(); else sound?.ctx.resume(); }
+
+// 5.1 as soon as the output has six channels, unless something else is chosen. Outputs may come and go
+let around = OUTPUTS.includes( store.get( 'surround' ) ) ? store.get( 'surround' ) : 'six';
+function plugged() { if ( ! sound ) return; const r = room( sound.ctx ); r.wanted = around; r.check(); if ( settings?.open ) settings.fill(); }
+navigator.mediaDevices?.addEventListener?.( 'devicechange', plugged );
+function setAround( n ) {
+
+	around = OUTPUTS[ n ];
+	store.set( 'surround', around );
+	plugged();
+	if ( sound && ! pausing() && ! muted ) { const r = room( sound.ctx ); r.level = SOUND.volume; r.test(); }
+
+}
 
 function toggleMute() {
 
@@ -1234,7 +1248,16 @@ const settings = new Settings( [
 	{ id: 'opt-rows', name: 'Resolution', ...PIXEL_ROWS, show: ( v ) => `${ v } rows`, get: () => pixels, set( v ) { pixels = v; store.set( 'rows', v ); resize(); },
 		hint: () => `Few are chunky, many are smooth but hard work. ${ finest() < PIXEL_ROWS.max ? `This window can show ${ finest() }` : '' }` },
 	{ id: 'opt-volume', name: 'Volume', hint: 'Engines, tyres and everything else', min: 0, max: 100, step: 5, show: ( v ) => `${ v } %`, get: () => volume, set: setVolume },
-], ( on ) => { if ( on ) { $( 'help' ).hidden = true; album.show( - 1 ); } else if ( pausing() ) pauseList.show( 'settings' ); else if ( menu.page === 'track' ) showTracks(); else if ( menu.page === 'main' ) mainList.show( 'settings' ); } );
+	{ id: 'opt-around', name: 'Surround sound', min: 0, max: 2, step: 1, show: ( v ) => [ 'Off', 'Pro Logic', '5.1' ][ v ], get: () => OUTPUTS.indexOf( around ), set: setAround, hint() {
+
+		if ( around === 'stereo' ) return 'Plain stereo';
+		if ( around === 'logic' ) return 'Over any stereo cable. Set your receiver to Dolby Pro Logic II or Dolby Surround';
+		if ( ! sound ) return 'If the audio output has six channels';
+		const r = room( sound.ctx );
+		return r.able ? 'Playing in 5.1, with a beep from every speaker when you switch' : `Stereo for now: 5.1 needs six channels, this audio output has ${ r.most }. If you have just changed it, reload the page`;
+
+	} },
+], ( on ) => { if ( on ) { plugged(); $( 'help' ).hidden = true; album.show( - 1 ); } else if ( pausing() ) pauseList.show( 'settings' ); else if ( menu.page === 'track' ) showTracks(); else if ( menu.page === 'main' ) mainList.show( 'settings' ); } );
 
 function openVersus() {
 

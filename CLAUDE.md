@@ -34,6 +34,7 @@
 | `js/lightning.js` | Lightning over the bodywork instead of nitro flames (`stromer`, via `electrify` in `cars.js`), follows the cross-sections of `shell`; values in `BOLTS`. `arcs` in the sound makes the nitro crackle |
 | `js/garage.js` | Turntable on the start screen |
 | `js/sound.js` | All sounds, fully synthetic |
+| `js/surround.js` | Way out for all sounds (`room`, one per audio context): stereo, 5.1 if the output has six channels (`maxChannelCount`), or `logic`: the six folded into two for a receiver with Dolby Pro Logic II, the back in opposite phase, for outputs that only know stereo. The choice is `surround` in the storage (`OUTPUTS`); values in `SURROUND`. `spread` says how loud a direction is in each speaker, `crowd` is the common output of the other cars, `test` beeps from every speaker |
 | `js/view.js` | The car on screen: pose, marks, chase camera; for single player and multiplayer |
 | `js/photo.js` | Speed camera photo: taking and showing it; for single player and, one per pane, multiplayer |
 | `js/album.js` | Photo gallery on the start screen: the latest 12 per vehicle, in `photos.<vehicle>` in the browser's storage |
@@ -113,7 +114,7 @@ For the fight track (`knallbonbon`): `widths` with `width: SQUEEZE` let one car 
 - **Badges:** ids are part of the storage (`badges`), never rename them. The rules see every physics step via `badges.step`, reasons for a badge that `style.js` does not know are measured there. Custom setups only earn badges with `any: true`. A new badge needs proof that it can be won: extend `runs` in the test drive.
 - **`zuckerpiste.`** in front of all storage keys is the game's old working title. Leave it, or best times will be gone.
 - **Sound** only starts after a click or key press; a gamepad does not count for browsers. That is what the title with "Click to start" is for (`gate` in `main.js`); while it is up, only the cake stand turns.
-- **Rivals' sound** (multiplayer): the computer's cars have a `Sound` of their own with `far`, placed by `hear` in `sound.js` (volume, stereo, dullness, Doppler) relative to the human who hears it loudest. Loudness: `SOUND.rival`.
+- **Rivals' sound** (multiplayer): the computer's cars have a `Sound` of their own with `far`, placed by `hear` in `sound.js` and, in surround sound, `spread` in `surround.js` (volume, stereo, dullness, Doppler) relative to the human who hears it loudest. Loudness: `SOUND.rival`.
 - **Trailer** (`sattelzug`, `gliederzug`): its group is a child of the tractor's `root`, but turned by `Trailer.pose` in world space. Ghosts do not record it, `showGhost` works it out from the tractor's course. Its wheels are marked `towed` and do not belong to `feet`.
 - **Diesel** (`zitrusbus`, `sattelzug`, `gliederzug`; `familie` and `kirsche` purr quietly on purpose): the firing loop has a second channel with the blows of the knock, so both stay in step at any engine speed. They ring fixed resonances (`KNOCK` in `sound.js`); `knock` is the volume, `revs` how fast the engine revs up, `shift` the length of a gear change.
 - **Supercharger** (`ram`): `blower` in the sound of a vehicle is the volume of its whine (`SCREW` in `sound.js`). It is geared to the crankshaft, so it follows engine speed and gear changes, and screams only under load. Silent below `from` (1500 rpm), so never heard at idle.
@@ -139,6 +140,6 @@ More points for Butter Biscuit City: parking at the Friederikenstift, jumps over
 
 Selectable time of day: the choice sets brightness and the position of the sun (and with it colour of the light, shadows and sky). Today there is only day or night (`night.js`, a switch in the settings for all tracks); how the two fit together is open.
 
-Surround sound (5.1), wherever the audio output allows it (`ctx.destination.maxChannelCount` of 6 or more), stereo otherwise: sirens, rivals and missiles from behind as well. To be tried over HDMI once the long cable is there. `StereoPannerNode` and `PannerNode` only know two channels, so `hear` in `sound.js` would have to spread each sound over the speakers itself, through a `ChannelMergerNode`. Browsers give out plain channels, encoding them as Dolby is up to the system or the receiver.
+Surround sound for the rest: missiles, explosions and splashes are still in front, like all signals. 7.1.
 
 A setting for how hard the car slows down when the throttle is released ("easy / medium / hard"). Easy (as ever, the default) and hard (realistic) exist as a prototype: button in the garage (`coasting` in `main.js`, `car.coast`, values in `COAST` in `car.js`), single player only, times under the suffix `.coast`. Still open: medium, multiplayer, a place in the menu, medal times. Computer drivers, tests and `js/trained.js` do without it.

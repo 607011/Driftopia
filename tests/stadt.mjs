@@ -499,19 +499,19 @@ function police( id, check, track, stock, seeded, open ) {
 
 	}
 
-	// The workshop: on a way the police can take, and ten seconds inside make up for the first hard ram
+	// The workshop: on a way the police can take, and a few seconds inside make up for the first hard ram
 	for ( const s of city.shops ) {
 
 		const calls = [], { car, hunt } = chase( 'buggy', ( kind ) => calls.push( kind ) ), stay = ( t ) => { for ( let i = 0; i < Math.round( t / STEP ); i ++ ) hunt.mend(); }, ends = [ - 1, 1 ].map( ( e ) => ( { x: s.x + Math.sin( s.yaw ) * e * 11, z: s.z + Math.cos( s.yaw ) * e * 11 } ) );
 		const place = ( p ) => Object.assign( car, { x: p.x, z: p.z } ), count = ( kind ) => calls.filter( ( k ) => k === kind ).length;
 		check( net.clear( ends[ 0 ].x, ends[ 0 ].z, ends[ 1 ].x, ends[ 1 ].z, 1.4 ) && net.town.some( ( n ) => city.shop( n.x, n.z ) ), `${ id }: no way through the workshop` );
-		place( s ); stay( 12 );
+		place( s ); stay( HUNT.repair + 2 );
 		check( ! calls.length, `${ id }: the workshop repairs a car without damage` );
 		hunt.warned = hunt.clock = 5;
-		stay( 9.9 ); place( ends[ 0 ] ); stay( 0.1 ); place( s ); stay( 9.9 );
-		check( hunt.warned === 5 && ! count( 'mended' ), `${ id }: repaired without ten seconds in one go` );
+		stay( HUNT.repair - 0.1 ); place( ends[ 0 ] ); stay( 0.1 ); place( s ); stay( HUNT.repair - 0.1 );
+		check( hunt.warned === 5 && ! count( 'mended' ), `${ id }: repaired without staying long enough in one go` );
 		stay( 0.2 );
-		check( hunt.warned === null && count( 'mended' ) === 1, `${ id }: ten seconds in the workshop do not repair the car` );
+		check( hunt.warned === null && count( 'mended' ) === 1, `${ id }: ${ HUNT.repair } s in the workshop do not repair the car` );
 		// All vehicles get through, there and back
 		for ( const vid of Object.keys( VEHICLES ) ) for ( const e of [ 0, 1 ] ) {
 
