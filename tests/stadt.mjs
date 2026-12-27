@@ -300,7 +300,7 @@ function police( id, check, track, stock, seeded, open ) {
 		let busted = false;
 		const { car, hunt } = chase( 'buggy', ( kind ) => { busted ||= kind === 'busted'; } ), p = some();
 		car.put( { x: p.x, y: 0, z: p.z, yaw: rnd() * 6, s: 0 } );
-		hunt.running = true; hunt.clock = HUNT.come[ 0 ];
+		hunt.running = true; hunt.clock = HUNT.start;
 		let t = 0;
 		for ( ; t < 90 && ! busted; t += STEP ) { car.step( { x: 0, z: 0 } ); hunt.step(); }
 		check( busted, `${ id }: nobody arrests a car standing at ${ p.x.toFixed() }, ${ p.z.toFixed() }` );
@@ -340,7 +340,7 @@ function police( id, check, track, stock, seeded, open ) {
 		let calls = 0;
 		const { car, hunt } = chase( 'buggy', ( kind ) => { if ( kind === 'neighbours' ) calls ++; } ), spot = net.yards[ i ], old = net.town.reduce( ( a, n ) => Math.abs( Math.hypot( n.x - y.x, n.z - y.z ) - 250 ) < Math.abs( Math.hypot( a.x - y.x, a.z - y.z ) - 250 ) ? n : a );
 		car.put( { x: spot.x, y: 0, z: spot.z, yaw: 0, s: 0 } );
-		hunt.running = true; hunt.clock = HUNT.come[ 0 ];
+		hunt.running = true; hunt.clock = HUNT.start;
 		hunt.learn( old.x, old.z, 0, 0, hunt.clock, 0 );
 		for ( let n = 1; n < HUNT.patience; n ++ ) hunt.donut( y );
 		check( ! calls && hunt.known.x === old.x, `${ id }: the neighbours of backyard ${ i } have no patience` );
@@ -383,9 +383,10 @@ function police( id, check, track, stock, seeded, open ) {
 	const find = ( traces ) => {
 
 		const { car, hunt } = chase( 'buggy' ), a = some(), way = net.town.map( ( n ) => [ Math.hypot( n.x - a.x, n.z - a.z ), n ] ).filter( ( [ d ] ) => d > 150 && d < 220 ).map( ( v ) => v[ 1 ] );
+		hunt.idle = () => {};   // no calls from passers-by, only what the police find out themselves
 		const b = way[ rnd() * way.length | 0 ], path = net.route( a, b );
 		car.put( { x: a.x, y: 0, z: a.z, yaw: 0, s: 0 } );
-		hunt.running = true; hunt.clock = HUNT.come[ 0 ];
+		hunt.running = true; hunt.clock = HUNT.start;
 		for ( let t = 0; t < 10 && ! hunt.out.length; t += STEP ) { car.step( { x: 0, z: 0 } ); hunt.step(); }
 		if ( ! hunt.out.length ) { check( false, `${ id }: no police turn up at ${ a.x.toFixed() }, ${ a.z.toFixed() }` ); return Infinity; }
 		const clue = hunt.known.at;
@@ -446,17 +447,55 @@ function police( id, check, track, stock, seeded, open ) {
 
 		let sunk = 0, busted = false;
 		const { car, hunt } = chase( 'buggy', ( kind ) => { if ( kind === 'sunk' ) sunk ++; busted ||= kind === 'busted'; } ), j = city.jumps[ 0 ], wet = { x: j.x + Math.sin( j.yaw ) * 8, z: j.z + Math.cos( j.yaw ) * 8, y: 1, yaw: j.yaw, s: 0 };
-		hunt.running = true; hunt.clock = HUNT.come[ 0 ];
+		hunt.running = true; hunt.clock = HUNT.start;
 		for ( let t = 0; t < 10 && ! hunt.out.length; t += STEP ) { car.step( { x: 0, z: 0 } ); hunt.step(); }
 		hunt.cops[ 0 ].car.put( wet );
 		for ( let t = 0; t < 8; t += STEP ) { car.step( { x: 0, z: 0 } ); hunt.step(); }
 		check( sunk === 1 && ! hunt.out.length && ! hunt.cops[ 0 ].here && ! busted, `${ id }: a patrol car in the river is not lost` );
-		hunt.clock = HUNT.come[ 1 ];
+		hunt.clock = HUNT.start + HUNT.every;
 		for ( let t = 0; t < 10 && ! hunt.out.length; t += STEP ) { car.step( { x: 0, z: 0 } ); hunt.step(); }
 		check( hunt.out.length === 1, `${ id }: nobody replaces a lost patrol car` );
 		car.put( wet );
 		for ( let t = 0; t < 6; t += STEP ) { car.step( { x: 0, z: 0 } ); hunt.step(); }
 		check( busted && hunt.done && hunt.drowned && car.sunk, `${ id }: falling into the river does not end the hunt` );
+
+	}
+
+	// One more every 30 s, more than are made in advance, on time even if some are lost
+	{
+
+		let came = 0, sunk = 0;
+		const { car, hunt } = chase( 'buggy', ( kind ) => { if ( kind === 'come' ) came ++; if ( kind === 'sunk' ) sunk ++; } ), due = HUNT.ready + 4, late = [];
+		hunt.running = true; hunt.bust = () => {};
+		for ( let n = 0; n < due; n ++ ) {
+
+			hunt.clock = HUNT.start + n * HUNT.every - 0.5; hunt.held = 0;
+			let t = 0;
+			for ( ; t < 8 && came <= n; t += STEP ) { car.step( { x: 0, z: 0 } ); hunt.held = 0; hunt.step(); }
+			late.push( t );
+
+		}
+
+		check( came === due && hunt.out.length === due - sunk && Math.min( ...late ) > 0.45 && Math.max( ...late ) < 4, `${ id }: ${ came } of ${ due } patrol cars turn up, ${ hunt.out.length } are there and ${ sunk } sank, after ${ Math.min( ...late ).toFixed( 1 ) } to ${ Math.max( ...late ).toFixed( 1 ) } s` );
+		hunt.reset();
+		check( ! hunt.out.length && ! hunt.sent, `${ id }: patrol cars left over after a restart` );
+
+	}
+
+	// Hanging around: a call after 30 s with less than 100 m, none for whoever drives on or is seen anyway
+	{
+
+		const calls = ( speed, seen = false ) => {
+
+			const at = [], { car, hunt } = chase( 'buggy', ( kind ) => { if ( kind === 'loiter' ) at.push( hunt.ticks * STEP ); } );
+			car.speed = speed; hunt.unseen = seen ? 0 : 99;
+			for ( let t = 0; t < 70; t += STEP ) { hunt.ticks ++; hunt.clock += STEP; hunt.idle(); }
+			return { at, known: hunt.known, car };
+
+		};
+		const parked = calls( 0 ), slow = calls( 3 );
+		check( parked.at.map( Math.round ).join() === '30,60' && slow.at.length === 2 && Math.hypot( parked.known.x - parked.car.x, parked.known.z - parked.car.z ) < 1, `${ id }: hanging around is reported after ${ parked.at.join() || 'never' }` );
+		check( ! calls( 3.6 ).at.length && ! calls( 0, true ).at.length, `${ id }: reported for hanging around while driving or in view of the police` );
 
 	}
 

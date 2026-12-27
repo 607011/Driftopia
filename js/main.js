@@ -3,7 +3,7 @@ import { TRACKS, buildTrack, FAR } from './track.js';
 import { Car, STEP } from './car.js';
 import { TUNING, PRESETS, SLIDERS, setupValues, Suspension } from './setup.js';
 import { raiseWorld, Effects, C } from './world.js';
-import { VEHICLES, buildCar, buildGhost, disposeCar } from './cars.js';
+import { VEHICLES, buildCar, packCar, buildGhost, disposeCar } from './cars.js';
 import { Style, STYLE } from './style.js';
 import { Shift, STUNT } from './stunt.js';
 import { buildGarage } from './garage.js';
@@ -119,12 +119,25 @@ function finish() {
 
 }
 
+// A model for every patrol car, there may be more of them at any time
+function muster() {
+
+	while ( patrol.length < hunt.cops.length ) {
+
+		const m = packCar( buildCar( COP ) );
+		m.root.visible = false; scene.add( m.root ); patrol.push( m );
+		night?.lamps( m );
+
+	}
+
+}
+
 // The police: what counts is how long one gets away
 const chased = ( id ) => !! TRACKS[ id ].city && store.get( 'police' ) !== '0';
 function hunted( kind, d ) {
 
-	if ( kind === 'go' ) toast( `${ HUNT.come[ 0 ] } seconds head start!`, 2.4 );
-	else if ( kind === 'come' ) { toast( d === 1 ? 'Here come the police!' : `Reinforcements!\n${ d } patrol cars`, 2 ); sound?.alarm(); }
+	if ( kind === 'go' ) toast( `${ HUNT.start } seconds head start!`, 2.4 );
+	else if ( kind === 'come' ) { muster(); toast( d === 1 ? 'Here come the police!' : `Reinforcements!\n${ d } patrol cars`, 2 ); sound?.alarm(); }
 	else if ( kind === 'shaken' ) {
 
 		toast( 'You shook them off!', 1.6 ); sound?.chime( 3 );
@@ -135,6 +148,7 @@ function hunted( kind, d ) {
 	else if ( kind === 'spotted' ) { toast( 'Spotted!', 1.2 ); sound?.alarm( true ); }
 	else if ( kind === 'marks' ) toast( 'They found your tyre marks!', 1.8 );
 	else if ( kind === 'neighbours' ) { toast( 'A neighbour called the police!', 3 ); feed( 'Disturbing the peace!', 'And dangerous interference with road traffic', 3, 1, false, true ); sound?.alarm(); }
+	else if ( kind === 'loiter' ) { toast( 'Somebody called the police!', 3 ); feed( 'Suspicious vehicle!', 'Hanging around in the same place for too long', 3, 1, false, true ); sound?.alarm(); }
 	else if ( kind === 'warned' ) { toast( 'Ouch! That was a hard one\nThe next one like that and you are busted!', 3 ); sound?.alarm(); }
 	else if ( kind === 'ram' ) { style.award( d.side ? d.hit > 8 ? 'Body Slam' : 'Side Swipe' : 'Rear-Ender', d.points, 0, car, 'Right into the police!' ); style.timer = LIGHTS.combo; }
 	else if ( kind === 'bump' ) sound?.crash( Math.min( 0.7, d / 14 ), false );
@@ -515,8 +529,8 @@ function* prepare( id ) {
 	world = yield* raiseWorld( scene, track );
 	scene.add( model.root, ghostCar.root );
 	hunt = chased( id ) ? new Hunt( track, { car, springs, vehicle: vehicleId }, hunted ) : null;
-	patrol = hunt ? hunt.cops.map( () => buildCar( COP ) ) : [];
-	for ( const m of patrol ) { m.root.visible = false; scene.add( m.root ); }
+	patrol = []; night = null;
+	if ( hunt ) muster();
 	night = isNight( id ) ? new Night( scene, world, [ { model, vehicle: vehicleId, beams: 2 }, ...patrol.slice( 0, LOUD ).map( ( m ) => ( { model: m, vehicle: COP, beams: 1 } ) ) ] ) : null;
 	if ( night ) patrol.forEach( ( m ) => night.lamps( m ) );
 	fx = new Effects( scene, track, hunt ? HUNT.trail * 2 / 700 : 1 );   // the marks have to stay as long as the police can read them

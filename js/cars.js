@@ -1736,6 +1736,45 @@ export function buildCar( id ) {
 
 }
 
+// Join the rigid parts of a car, for those that are there by the dozen: every part is drawn on its own otherwise.
+// Lamps, sirens and flames stay separate, they change their colour
+export function packCar( c ) {
+
+	const join = ( parts, into, paint ) => {   // paint: keep this one colour, for the headlights at night
+
+		if ( ! parts.length ) return;
+		const pos = [], nor = [], col = [];
+		for ( const o of parts ) {
+
+			o.updateMatrix();
+			const g = ( o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone() );
+			if ( o !== into ) g.applyMatrix4( o.matrix );
+			const { position: p, normal: n } = g.attributes, { r, g: green, b } = o.material.color;
+			for ( let i = 0; i < p.count * 3; i ++ ) { pos.push( p.array[ i ] ); nor.push( n.array[ i ] ); }
+			for ( let i = 0; i < p.count; i ++ ) if ( ! paint ) col.push( r, green, b );
+			g.dispose();
+
+		}
+
+		const geo = new THREE.BufferGeometry(), m = parts[ 0 ].material.clone();
+		geo.setAttribute( 'position', new THREE.Float32BufferAttribute( pos, 3 ) ); geo.setAttribute( 'normal', new THREE.Float32BufferAttribute( nor, 3 ) );
+		if ( ! paint ) { geo.setAttribute( 'color', new THREE.Float32BufferAttribute( col, 3 ) ); m.color.set( '#ffffff' ); m.vertexColors = true; }
+		for ( const o of parts ) { o.geometry.dispose(); o.material.dispose(); if ( o !== into ) o.removeFromParent(); }
+		if ( into.isMesh ) { into.geometry = geo; into.material = m; return; }
+		const mesh = new THREE.Mesh( geo, m );
+		mesh.castShadow = true;
+		into.add( mesh );
+
+	};
+	const lit = ( o ) => o.material.color.getHexString() === 'fffbd0';
+	const rigid = c.body.children.filter( ( o ) => o.isMesh && o.castShadow && o.visible && ! o.children.length && o.material.isMeshLambertMaterial && ! o.material.transparent );
+	join( rigid.filter( ( o ) => ! lit( o ) ), c.body );
+	join( rigid.filter( lit ), c.body, true );
+	for ( const { w } of c.wheels ) join( [ w, ...w.children ], w );
+	return c;
+
+}
+
 // Translucent car for the best time
 export function buildGhost( id ) {
 
