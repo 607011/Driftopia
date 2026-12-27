@@ -30,7 +30,8 @@ export const HUNT = {
 	hook: 0.4,            // s they stay hooked after a touch
 	mass: 2.4,            // tuned for pushing
 	ram: [ 3, 150, 60, 2 ],  // ramming a patrol car from behind or from the side: from so many m/s on, points, points per m/s, s until the same car pays again
-	crash: 20,            // m/s, whoever is rammed harder than this by the police is out
+	crash: 20,            // m/s, whoever is rammed harder than this by the police is out, but the first time is forgiven
+	mercy: 2,             // s after that in which nothing counts, it is still the same crash
 	reach: 6.5,           // m, close enough for an arrest
 	slow: 5,              // m/s, slow enough for an arrest
 	hold: 3,              // s both have to last
@@ -46,7 +47,7 @@ const gap = ( a, b ) => Math.hypot( a.x - b.x, a.z - b.z );
 export class Hunt {
 
 	// player: { car, springs, vehicle }
-	// on( kind, data ): 'go' | 'come' (how many) | 'shaken' ({ points, out, saw }) | 'spotted' | 'marks' | 'neighbours' (the first call from a backyard) | 'busted' (time) | 'ram' ({ points, side, hit }) | 'sunk' (how many are left) | 'bump'
+	// on( kind, data ): 'go' | 'come' (how many) | 'shaken' ({ points, out, saw }) | 'spotted' | 'marks' | 'neighbours' (the first call from a backyard) | 'warned' (rammed too hard for the first time) | 'busted' (time) | 'ram' ({ points, side, hit }) | 'sunk' (how many are left) | 'bump'
 	constructor( track, player, on = () => {}, random = Math.random ) {
 
 		const { city } = track;
@@ -64,7 +65,7 @@ export class Hunt {
 
 	reset() {
 
-		Object.assign( this, { time: 0, clock: 0, ticks: 0, held: 0, still: 0, sent: 0, drowned: false, crashed: false, retry: 0, wider: 0, running: false, done: false, paused: false, mixed: false } );
+		Object.assign( this, { time: 0, clock: 0, ticks: 0, held: 0, still: 0, sent: 0, drowned: false, crashed: false, warned: null, retry: 0, wider: 0, running: false, done: false, paused: false, mixed: false } );
 		// known: the latest clue, { x, z, dx, dz, at }. unseen: s since anybody saw the car
 		Object.assign( this, { known: null, unseen: 99, shaken: false, trail: [], laid: 0, been: [], noise: new Map(), saw: new Set() } );   // saw: who has seen the car since it was last shaken off
 		for ( const c of this.cops ) { Object.assign( c, { here: false, sunk: 0, goal: null, clue: null, hook: 0, shove: 0, sore: 0, sees: false } ); c.car.siren = false; c.car.gone = true; }
@@ -281,7 +282,15 @@ export class Hunt {
 	hit( cop, nx, nz ) {
 
 		const { car } = this.player, { car: c } = cop, mine = car.vx * nx + car.vz * nz, theirs = - c.vx * nx - c.vz * nz, hit = mine + theirs, [ least, base, per, rest ] = HUNT.ram;
-		if ( theirs > mine ) { if ( hit > HUNT.crash ) { this.crashed = true; this.bust(); } return; }
+		if ( theirs > mine ) {
+
+			if ( hit <= HUNT.crash ) return;
+			if ( this.warned === null ) { this.warned = this.clock; this.on( 'warned' ); }   // when it was forgiven
+			else if ( this.clock - this.warned > HUNT.mercy ) { this.crashed = true; this.bust(); }
+			return;
+
+		}
+
 		const nose = - nx * Math.sin( c.yaw ) - nz * Math.cos( c.yaw );   // 1: hit on its nose, - 1: on its tail
 		if ( hit < least || nose > 0.7 || cop.sore > 0 ) return;
 		cop.sore = rest;

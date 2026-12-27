@@ -135,6 +135,7 @@ function hunted( kind, d ) {
 	else if ( kind === 'spotted' ) { toast( 'Spotted!', 1.2 ); sound?.alarm( true ); }
 	else if ( kind === 'marks' ) toast( 'They found your tyre marks!', 1.8 );
 	else if ( kind === 'neighbours' ) { toast( 'A neighbour called the police!', 3 ); feed( 'Disturbing the peace!', 'And dangerous interference with road traffic', 3, 1, false, true ); sound?.alarm(); }
+	else if ( kind === 'warned' ) { toast( 'Ouch! That was a hard one\nThe next one like that and you are busted!', 3 ); sound?.alarm(); }
 	else if ( kind === 'ram' ) { style.award( d.side ? d.hit > 8 ? 'Body Slam' : 'Side Swipe' : 'Rear-Ender', d.points, 0, car, 'Right into the police!' ); style.timer = LIGHTS.combo; }
 	else if ( kind === 'bump' ) sound?.crash( Math.min( 0.7, d / 14 ), false );
 	else if ( kind === 'sunk' ) { toast( `Splash! ${ d ? `${ d } patrol car${ d > 1 ? 's' : '' } left` : 'No patrol car left, for now' }`, 1.8 ); sound?.chime( 5 ); }
@@ -1142,7 +1143,7 @@ function hud( dt, controls = { z: 0 } ) {
 	$( 'busted' ).style.width = `${ ( hunt?.held || 0 ) * 100 }%`;
 	$( 'lap' ).textContent = track.city ? track.city.street( car.x, car.z ) : shift ? ! lap.n ? 'Off you go' : shift.left <= STUNT.warn ? 'Back to the garage!' : 'Time left' : track.open ? `Altitude ${ altitude( track, Math.max( 0, car.y - 0.5 ) ) } m` : `Lap ${ Math.max( 1, lap.n ) }${ place ? ` · ${ place }` : '' }`;
 	$( 'coins' ).textContent = [ track.gates.length && `Gates ${ style.gateHits }/${ track.gates.length }`, car.coins && `${ car.coins } ${ car.coins === 1 ? 'coin' : 'coins' }` ].filter( Boolean ).join( ' · ' );
-	if ( hunt?.running && ! hunt.done ) $( 'coins' ).textContent = hunt.still > 1 ? 'Faster! The clock only runs from 50 km/h' : hunt.out.length ? `${ hunt.out.length > 1 ? hunt.out.length + ' patrol cars' : 'Police' } ${ Math.round( hunt.far ) } m · ${ hunt.seen ? 'They see you!' : 'Out of sight' }` : `Police in ${ Math.ceil( hunt.wait ) }`;
+	if ( hunt?.running && ! hunt.done ) $( 'coins' ).textContent = hunt.still > 1 ? 'Faster! The clock only runs from 50 km/h' : hunt.out.length ? `${ hunt.out.length > 1 ? hunt.out.length + ' patrol cars' : 'Police' } ${ Math.round( hunt.far ) } m · ${ hunt.seen ? 'They see you!' : 'Out of sight' }${ hunt.warned !== null ? ' · Last warning!' : '' }` : `Police in ${ Math.ceil( hunt.wait ) }`;
 	$( 'power' ).textContent = [ car.rocket && `Rocket ${ Math.ceil( car.rocket ) }`, car.magnet && `Magnet ${ Math.ceil( car.magnet ) }` ].filter( Boolean ).join( '   ' );
 	showStack( $( 'stack' ), car, input.pad ? padButton( 3 ) : 'Q' );
 	if ( place !== wasAt && ( ! track.stunt || Math.abs( car.where.side ) < car.where.half + 1 ) ) { wasAt = place; const B = ( track.decks || track.branches )[ Math.round( car.where.s / FAR ) - 1 ]; if ( B ) toast( B.name ); }

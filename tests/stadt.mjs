@@ -419,7 +419,7 @@ function police( id, check, track, stock, seeded, open ) {
 
 	}
 
-	// Contacts: ramming the police pays from behind and from the side, not head-on, and not twice at once. Being rammed too hard is the end
+	// Contacts: ramming the police pays from behind and from the side, not head-on, and not twice at once. Being rammed too hard is the end, the second time
 	{
 
 		const crash = ( mine, theirs, yaw ) => {   // the player drives north into (or is hit by) a patrol car, m/s, yaw of the police
@@ -427,13 +427,17 @@ function police( id, check, track, stock, seeded, open ) {
 			const got = [], { car, hunt } = chase( 'buggy', ( kind, d ) => got.push( [ kind, d ] ) ), cop = hunt.cops[ 0 ];
 			Object.assign( car, { yaw: 0, vx: 0, vz: mine } ); Object.assign( cop.car, { yaw, vx: Math.sin( yaw ) * theirs, vz: Math.cos( yaw ) * theirs } );
 			hunt.hit( cop, 0, 1 ); hunt.hit( cop, 0, 1 );
-			return { ram: got.filter( ( g ) => g[ 0 ] === 'ram' ).map( ( g ) => g[ 1 ] ), busted: hunt.done && hunt.crashed };
+			const spared = ! hunt.done;   // the first one is forgiven, and still the same crash a moment later
+			hunt.clock += HUNT.mercy + 0.1; hunt.hit( cop, 0, 1 );
+			return { spared, warned: got.filter( ( g ) => g[ 0 ] === 'warned' ).length, ram: got.filter( ( g ) => g[ 0 ] === 'ram' ).map( ( g ) => g[ 1 ] ), busted: hunt.done && hunt.crashed };
 
 		};
 		const rear = crash( 20, 10, 0 ), side = crash( 20, 10, Math.PI / 2 ), nose = crash( 20, 5, Math.PI ), soft = crash( 11, 10, 0 );
 		check( rear.ram.length === 1 && ! rear.ram[ 0 ].side && side.ram.length === 1 && side.ram[ 0 ].side && side.ram[ 0 ].points > rear.ram[ 0 ].points, `${ id }: ramming the police from behind or the side pays ${ rear.ram.length } and ${ side.ram.length } times` );
 		check( ! nose.ram.length && ! soft.ram.length, `${ id }: a nudge or a head-on crash with the police pays` );
-		check( crash( 0, HUNT.crash + 1, Math.PI ).busted && ! crash( 0, HUNT.crash - 1, Math.PI ).busted && ! crash( HUNT.crash + 5, 0, 0 ).busted, `${ id }: being rammed ends the hunt at the wrong force` );
+		const hard = crash( 0, HUNT.crash + 1, Math.PI );
+		check( hard.spared && hard.warned === 1, `${ id }: the first hard ram is not forgiven, or without a warning` );
+		check( hard.busted && ! crash( 0, HUNT.crash - 1, Math.PI ).busted && ! crash( HUNT.crash + 5, 0, 0 ).busted, `${ id }: being rammed ends the hunt at the wrong force` );
 
 	}
 
