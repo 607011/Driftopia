@@ -66,7 +66,7 @@ export function ducking( track, car, back ) {
 
 }
 
-export function buildSpice( track, scene, add, scatter, rnd, pixels, lettering ) {
+export function* buildSpice( track, scene, add, scatter, rnd, pixels, lettering ) {
 
 	const box = ( w, h, d, x, y, z, color, parent ) => { const m = new THREE.Mesh( new THREE.BoxGeometry( w, h, d ), typeof color === 'string' ? mat( { color } ) : color ); m.position.set( x, y, z ); m.castShadow = m.receiveShadow = true; parent.add( m ); return m; };
 	const put = ( geo, color, x, y, z, parent ) => { const m = new THREE.Mesh( geo, typeof color === 'string' ? mat( { color, side: THREE.DoubleSide } ) : color ); m.position.set( x, y, z ); m.castShadow = m.receiveShadow = true; parent.add( m ); return m; };
@@ -275,20 +275,20 @@ export function buildSpice( track, scene, add, scatter, rnd, pixels, lettering )
 	// All of it outside the fence. Slices of pizza as mountains on the horizon
 	const tip = new THREE.Shape( [ [ - 8, 0 ], [ 8, 0 ], [ 0, 20 ] ].map( ( v ) => new THREE.Vector2( ...v ) ) ), wedge = new THREE.ExtrudeGeometry( tip, { depth: 2.4, bevelEnabled: false } ).translate( 0, 0, - 1.2 );
 	const rounds = [ [ - 3, 3.6, 1.8 ], [ 2.8, 4.4, 1.9 ], [ - 0.9, 8.6, 1.8 ], [ 0.9, 13, 1.3 ] ].map( ( [ x, y, r ] ) => fixed( new THREE.CylinderGeometry( r, r, 2.9, 10 ).rotateX( Math.PI / 2 ).translate( x, y, 0 ), MEAT ) );
-	scatter( 16, 9, 95, [ tint( wedge ), ...rounds, fixed( new THREE.CylinderGeometry( 1.7, 1.7, 17.5, 8 ).rotateZ( Math.PI / 2 ).translate( 0, 0.9, 0 ), CRUST ) ], [ '#ffb52e', '#ffa51f', '#ffc23f' ], [ 1.2, 2.4 ] );
+	yield* scatter( 16, 9, 95, [ tint( wedge ), ...rounds, fixed( new THREE.CylinderGeometry( 1.7, 1.7, 17.5, 8 ).rotateZ( Math.PI / 2 ).translate( 0, 0.9, 0 ), CRUST ) ], [ '#ffb52e', '#ffa51f', '#ffc23f' ], [ 1.2, 2.4 ] );
 	// Hot sauce, pepper mills and salt cellars
-	scatter( 26, 1.6, 45, [ tint( new THREE.CylinderGeometry( 1.2, 1.2, 4, 10 ).translate( 0, 2, 0 ) ), fixed( new THREE.CylinderGeometry( 1.23, 1.23, 1.6, 10 ).translate( 0, 2, 0 ), BONE ), tint( new THREE.CylinderGeometry( 0.35, 1.1, 1.1, 10 ).translate( 0, 4.5, 0 ) ), fixed( new THREE.CylinderGeometry( 0.42, 0.42, 1, 8 ).translate( 0, 5.5, 0 ), DARK ) ], reds, [ 0.8, 2 ] );
+	yield* scatter( 26, 1.6, 45, [ tint( new THREE.CylinderGeometry( 1.2, 1.2, 4, 10 ).translate( 0, 2, 0 ) ), fixed( new THREE.CylinderGeometry( 1.23, 1.23, 1.6, 10 ).translate( 0, 2, 0 ), BONE ), tint( new THREE.CylinderGeometry( 0.35, 1.1, 1.1, 10 ).translate( 0, 4.5, 0 ) ), fixed( new THREE.CylinderGeometry( 0.42, 0.42, 1, 8 ).translate( 0, 5.5, 0 ), DARK ) ], reds, [ 0.8, 2 ] );
 	const mill = new THREE.LatheGeometry( [ [ 1.3, 0 ], [ 1.3, 0.6 ], [ 0.8, 1.4 ], [ 1, 2.6 ], [ 0.7, 4 ], [ 1.05, 4.7 ], [ 1.05, 5.3 ], [ 0.3, 5.9 ], [ 0.35, 6.4 ], [ 0, 6.6 ] ].map( ( v ) => new THREE.Vector2( ...v ) ), 9 );
-	scatter( 24, 1.5, 40, [ tint( mill ) ], [ '#7a4526', '#5c3018', '#2b1a14', '#a8703a' ], [ 0.8, 1.9 ] );
+	yield* scatter( 24, 1.5, 40, [ tint( mill ) ], [ '#7a4526', '#5c3018', '#2b1a14', '#a8703a' ], [ 0.8, 1.9 ] );
 	// Chillies growing out of the ground, bulbs of garlic, basil
-	scatter( 120, 0.8, 28, [ tint( chilliPod( 0.2, 0.35 ).rotateX( Math.PI ).scale( 3.4, 5, 3.4 ).translate( 0, 2.3, 0 ) ), fixed( new THREE.ConeGeometry( 0.9, 0.7, 6 ).translate( 0, 0.2, 0 ), BASIL ) ], reds, [ 0.5, 1.3 ], 0.35 );
+	yield* scatter( 120, 0.8, 28, [ tint( chilliPod( 0.2, 0.35 ).rotateX( Math.PI ).scale( 3.4, 5, 3.4 ).translate( 0, 2.3, 0 ) ), fixed( new THREE.ConeGeometry( 0.9, 0.7, 6 ).translate( 0, 0.2, 0 ), BASIL ) ], reds, [ 0.5, 1.3 ], 0.35 );
 	const garlic = new THREE.LatheGeometry( [ [ 0.3, 0 ], [ 1.1, 0.3 ], [ 1.25, 0.9 ], [ 0.7, 1.6 ], [ 0.2, 2 ], [ 0.16, 2.9 ], [ 0, 2.9 ] ].map( ( v ) => new THREE.Vector2( ...v ) ), 7 );
-	scatter( 60, 1.3, 25, [ tint( garlic ) ], [ '#fbf4e2', '#efe0cf', '#e9d3e0' ], [ 0.5, 1.2 ], 0.2 );
-	scatter( 110, 0.8, 25, [ tint( new THREE.IcosahedronGeometry( 1, 0 ).scale( 1.1, 0.8, 1.1 ).translate( 0, 0.5, 0 ) ) ], [ BASIL, '#56a845', '#2f7d3a' ], [ 0.5, 1.3 ] );
+	yield* scatter( 60, 1.3, 25, [ tint( garlic ) ], [ '#fbf4e2', '#efe0cf', '#e9d3e0' ], [ 0.5, 1.2 ], 0.2 );
+	yield* scatter( 110, 0.8, 25, [ tint( new THREE.IcosahedronGeometry( 1, 0 ).scale( 1.1, 0.8, 1.1 ).translate( 0, 0.5, 0 ) ) ], [ BASIL, '#56a845', '#2f7d3a' ], [ 0.5, 1.3 ] );
 	// Containers of the spice trade, stacked
 	const ribs = pixels( 16, 16, ( px ) => { px( '#ffffff', 0, 0, 16, 16 ); for ( let x = 0; x < 16; x += 4 ) px( '#cfcfcf', x, 0, 2, 16 ); } );
 	ribs.repeat.set( 4, 1 );
-	scatter( 26, 4.2, 18, [ { geo: new THREE.BoxGeometry( 7.4, 3, 3 ).translate( 0, 1.5, 0 ), material: mat( { map: ribs } ), tint: true }, { geo: new THREE.BoxGeometry( 7.4, 3, 3 ).rotateY( 0.2 ).translate( 0.4, 4.55, 0.2 ), material: mat( { map: ribs, color: '#ffd9a0' } ), tint: true } ], [ CHILLI, '#f2b01e', '#2f7d3a', '#d9631e', '#6d4a8a' ], [ 0.9, 1.1 ] );
+	yield* scatter( 26, 4.2, 18, [ { geo: new THREE.BoxGeometry( 7.4, 3, 3 ).translate( 0, 1.5, 0 ), material: mat( { map: ribs } ), tint: true }, { geo: new THREE.BoxGeometry( 7.4, 3, 3 ).rotateY( 0.2 ).translate( 0.4, 4.55, 0.2 ), material: mat( { map: ribs, color: '#ffd9a0' } ), tint: true } ], [ CHILLI, '#f2b01e', '#2f7d3a', '#d9631e', '#6d4a8a' ], [ 0.9, 1.1 ] );
 
 	// cars: [ { car, vehicle } ], still: no decorative movement
 	return ( dt, cars, still ) => { for ( const f of movers ) f( dt, cars, still ); };

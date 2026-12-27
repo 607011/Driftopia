@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { TRACKS, buildTrack, FAR } from './track.js';
 import { Car, STEP } from './car.js';
 import { TUNING, PRESETS, SLIDERS, setupValues, Suspension } from './setup.js';
-import { buildWorld, Effects, C } from './world.js';
+import { raiseWorld, Effects, C } from './world.js';
 import { VEHICLES, buildCar, buildGhost, disposeCar } from './cars.js';
 import { Style, STYLE } from './style.js';
 import { Shift, STUNT } from './stunt.js';
@@ -455,10 +455,13 @@ function disposeScene( s ) {
 
 }
 
-function load( id ) {
+// In one go, for the console
+function load( id ) { for ( const work = prepare( id ); ! work.next().done; ); }
+
+// In small steps, see loader
+function* prepare( id ) {
 
 	if ( ! TRACKS[ id ] ) id = 'eisgipfel';
-	closeMenu();
 	model.root.removeFromParent(); ghostCar.root.removeFromParent();
 	if ( scene ) disposeScene( scene );
 	trackId = id;
@@ -468,7 +471,7 @@ function load( id ) {
 	car.begin();
 	springs.reset();
 	scene = new THREE.Scene();
-	world = buildWorld( scene, track );
+	world = yield* raiseWorld( scene, track );
 	scene.add( model.root, ghostCar.root );
 	night = isNight( id ) ? new Night( scene, world, [ { model, vehicle: vehicleId } ] ) : null;
 	fx = new Effects( scene, track );
@@ -484,8 +487,61 @@ function load( id ) {
 	chase.snap = true;
 	fitMap();
 	Object.assign( game, { car, track, id } );
+	closeMenu();
 
 }
+
+// Long tracks take seconds to build. The work is cut into slices, in between the browser gets to draw the bar.
+// Messages instead of animation frames: those would leave most of the time unused at a low frame rate
+const relay = new MessageChannel();
+relay.port1.onmessage = () => { if ( loader.work ) loader.step(); };
+const loader = {
+	work: null, done: null, since: 0,
+	start( name, work, done ) {
+
+		Object.assign( this, { work, done, since: performance.now() } );
+		$( 'buildname' ).textContent = name;
+		$( 'menu' ).inert = $( 'lobby' ).inert = true;
+		this.show( 0 );
+		relay.port2.postMessage( 0 );
+
+	},
+	show( part ) {
+
+		$( 'build' ).hidden = ! this.work || performance.now() - this.since < 150;   // short tracks are there before the bar could be
+		$( 'buildbar' ).style.width = `${ part * 100 }%`;
+		$( 'buildmeter' ).setAttribute( 'aria-valuenow', Math.round( part * 100 ) );
+
+	},
+	step() {
+
+		const until = performance.now() + 14;
+		let part = 0;
+		try {
+
+			while ( performance.now() < until ) {
+
+				const { done, value } = this.work.next();
+				if ( done ) { this.end(); this.done?.(); return; }
+				part = value;
+
+			}
+
+		} catch ( e ) { this.end(); throw e; }
+
+		this.show( Math.min( 1, part ) );
+		relay.port2.postMessage( 0 );
+
+	},
+	end() {
+
+		this.work = null;
+		$( 'menu' ).inert = $( 'lobby' ).inert = false;
+		this.show( 0 );
+		then = performance.now(); acc = 0;
+
+	},
+};
 
 // Oil and missiles, see arms.js
 function armed( kind, r, d ) {
@@ -621,14 +677,13 @@ function closeMenu() {
 
 function goOn() {
 
+	if ( loader.work ) return;
 	if ( ! $( 'help' ).hidden ) { $( 'help' ).hidden = true; return; }
 	if ( menu.page === 'car' ) openMenu( 'track' );
 	else {
 
 		const first = ! store.get( 'seen' );
-		load( menu.pick );
-		$( 'help' ).hidden = ! first;
-		store.set( 'seen', '1' );
+		loader.start( TRACKS[ menu.pick ].name, prepare( menu.pick ), () => { $( 'help' ).hidden = ! first; store.set( 'seen', '1' ); } );
 
 	}
 
@@ -646,6 +701,7 @@ function toggleHelp() { $( 'help' ).hidden = ! $( 'help' ).hidden; }
 
 function nav( dir ) {
 
+	if ( loader.work ) return;
 	if ( versus.mode ) { versus.act( 'keys', dir ); return; }
 	if ( settings.open ) { settings.nav( dir ); return; }
 	if ( badgeCase.open ) {
@@ -917,6 +973,7 @@ const versus = new Versus( {
 	sound: () => sound, muted: () => muted,
 	setRows( n = 0 ) { least = n; resize(); },
 	leave() { openMenu(); },
+	raise: ( name, work ) => loader.start( name, work ),
 	// Rain only where it belongs to the track: on the others the computer has not learnt to drive in the wet
 	isNight, isWet: ( id ) => TRACKS[ id ].rain === 'on' && isWet( id ),
 	keep: ( vehicle, shot ) => album.add( vehicle, shot ),
@@ -983,6 +1040,7 @@ function frame( now ) {
 	then = now;
 
 	if ( gate.waiting ) { pollGate(); showroom( dt ); return; }
+	if ( loader.work ) return;
 	if ( versus.mode ) { versus.frame( dt ); return; }
 	if ( menu.open ) {
 

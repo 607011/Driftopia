@@ -242,7 +242,8 @@ function skirt( track, side, color = palette( track ).roadDark ) {
 
 // Ice mountain: grid over track.terrain, one colour per triangle. Steep faces show
 // layers of ice, flat ones waffle at the bottom, then mint ice, cream on top (or rock, meadow, snow).
-function buildMountain( track, rnd, box ) {
+// Yields how far it is, 0 to 1
+function* buildMountain( track, rnd, box ) {
 
 	const cell = 2.5, pad = track.def.mountain.follow ? track.def.mountain.follow[ 1 ] + 15 : 100, material = mat( { vertexColors: true } );
 	const x0 = box.minX - pad, z0 = box.minZ - pad, nx = Math.ceil( ( box.maxX - box.minX + pad * 2 ) / cell ), nz = Math.ceil( ( box.maxZ - box.minZ + pad * 2 ) / cell );
@@ -265,6 +266,7 @@ function buildMountain( track, rnd, box ) {
 
 	for ( let j = 0; j <= nz; j ++ ) for ( let i = 0; i <= nx; i ++ ) {
 
+		if ( ! i ) yield j / nz * 0.85;
 		if ( follow && valley( i, j ) ) { H[ j * ( nx + 1 ) + i ] = - 0.3; continue; }
 		const [ y, d ] = track.terrain( x0 + i * cell, z0 + j * cell );
 		H[ j * ( nx + 1 ) + i ] = y - ( d < 0.6 ? 0.3 : 0 );   // slightly lower under the road
@@ -283,6 +285,7 @@ function buildMountain( track, rnd, box ) {
 		let pos = new Float32Array( n * 3 ), col = new Float32Array( n * 3 ), o = 0;
 		for ( let j = tj; j < jEnd; j ++ ) for ( let i = ti; i < iEnd; i ++ ) {
 
+			if ( i === ti ) yield 0.85 + 0.15 * ( tj * nx + ( jEnd - tj ) * ti + ( j - tj ) * ( iEnd - ti ) ) / nx / nz;
 			const a = P( i, j ), b = P( i + 1, j ), c = P( i, j + 1 ), d = P( i + 1, j + 1 );
 			for ( const tri of [ [ a, c, b ], [ b, c, d ] ] ) {
 
@@ -536,38 +539,38 @@ function buildGarage( track, add ) {
 }
 
 // Candy desert: dunes, chocolate pyramids, cacti with sugar blossoms, rock candy
-function buildDesert( scatter ) {
+function* buildDesert( scatter ) {
 
 	const sand = [ '#f2bb5e', '#e9ab4c', '#f8d083', '#e39a4e' ], bloom = [ C.pink, C.yellow, C.white, C.red ];
 	const tinted = ( geo ) => ( { geo, material: mat( {} ), tint: true } ), plain = ( geo, color ) => ( { geo, material: mat( { color } ) } );
 	const step = ( w, h, y ) => new THREE.BoxGeometry( w, h, w ).translate( 0, y, 0 );
-	scatter( 9, 12, 90, [ plain( step( 20, 4, 2 ), '#6e391f' ), plain( step( 15, 4, 6 ), '#8a4b2a' ), plain( step( 10, 4, 10 ), '#a8623a' ), plain( step( 5, 4, 14 ), '#fff3dc' ) ], sand, [ 0.7, 1.6 ] );
-	scatter( 26, 11, 120, [ tinted( new THREE.IcosahedronGeometry( 11, 2 ).scale( 1.2, 0.42, 0.8 ) ) ], sand, [ 0.7, 2.2 ] );
-	scatter( 60, 4, 40, [ tinted( new THREE.IcosahedronGeometry( 4, 1 ).scale( 1.1, 0.3, 0.8 ) ) ], sand, [ 0.5, 1.3 ] );
+	yield* scatter( 9, 12, 90, [ plain( step( 20, 4, 2 ), '#6e391f' ), plain( step( 15, 4, 6 ), '#8a4b2a' ), plain( step( 10, 4, 10 ), '#a8623a' ), plain( step( 5, 4, 14 ), '#fff3dc' ) ], sand, [ 0.7, 1.6 ] );
+	yield* scatter( 26, 11, 120, [ tinted( new THREE.IcosahedronGeometry( 11, 2 ).scale( 1.2, 0.42, 0.8 ) ) ], sand, [ 0.7, 2.2 ] );
+	yield* scatter( 60, 4, 40, [ tinted( new THREE.IcosahedronGeometry( 4, 1 ).scale( 1.1, 0.3, 0.8 ) ) ], sand, [ 0.5, 1.3 ] );
 	const bar = ( r, h, px, y ) => new THREE.CylinderGeometry( r, r, h, 7 ).translate( px, y, 0 ), elbow = ( px, y ) => new THREE.CylinderGeometry( 0.36, 0.36, 1.5, 7 ).rotateZ( Math.PI / 2 ).translate( px, y, 0 );
 	const green = [ '#2fbf71', '#38d17e', '#23a862', '#7fdc4a' ], ball = ( r, px, y ) => new THREE.IcosahedronGeometry( r, 1 ).translate( px, y, 0 );
-	scatter( 75, 1.8, 30, [ tinted( bar( 0.6, 5.4, 0, 2.5 ) ), tinted( elbow( - 0.9, 2.2 ) ), tinted( bar( 0.36, 1.9, - 1.6, 3 ) ), tinted( elbow( 0.9, 3 ) ), tinted( bar( 0.36, 1.5, 1.6, 3.6 ) ), plain( ball( 0.62, 0, 5.3 ), C.pink ), plain( ball( 0.42, - 1.6, 4.1 ), C.yellow ), plain( ball( 0.42, 1.6, 4.5 ), C.white ) ], green, [ 0.7, 1.4 ], 0.06 );
-	scatter( 80, 1, 25, [ tinted( new THREE.IcosahedronGeometry( 0.9, 1 ).translate( 0, 0.6, 0 ) ), plain( ball( 0.35, 0, 1.55 ), C.pink ) ], green, [ 0.5, 1.2 ] );
-	scatter( 90, 1.2, 25, [ tinted( new THREE.IcosahedronGeometry( 1.1, 0 ).translate( 0, 0.4, 0 ) ) ], [ '#c26a3a', '#a8562f', '#e08a52', ...bloom ], [ 0.4, 1.4 ], 0.5 );
+	yield* scatter( 75, 1.8, 30, [ tinted( bar( 0.6, 5.4, 0, 2.5 ) ), tinted( elbow( - 0.9, 2.2 ) ), tinted( bar( 0.36, 1.9, - 1.6, 3 ) ), tinted( elbow( 0.9, 3 ) ), tinted( bar( 0.36, 1.5, 1.6, 3.6 ) ), plain( ball( 0.62, 0, 5.3 ), C.pink ), plain( ball( 0.42, - 1.6, 4.1 ), C.yellow ), plain( ball( 0.42, 1.6, 4.5 ), C.white ) ], green, [ 0.7, 1.4 ], 0.06 );
+	yield* scatter( 80, 1, 25, [ tinted( new THREE.IcosahedronGeometry( 0.9, 1 ).translate( 0, 0.6, 0 ) ), plain( ball( 0.35, 0, 1.55 ), C.pink ) ], green, [ 0.5, 1.2 ] );
+	yield* scatter( 90, 1.2, 25, [ tinted( new THREE.IcosahedronGeometry( 1.1, 0 ).translate( 0, 0.4, 0 ) ) ], [ '#c26a3a', '#a8562f', '#e08a52', ...bloom ], [ 0.4, 1.4 ], 0.5 );
 
 }
 
 // Candy winter: frosted firs, sugar snowmen, igloos of sugar cubes and a chairlift.
 // Returns a function that moves the cabins
-function buildWinter( track, add, scatter, stripes ) {
+function* buildWinter( track, add, scatter, stripes ) {
 
 	const tinted = ( geo ) => ( { geo, material: mat( {} ), tint: true } ), plain = ( geo, color ) => ( { geo, material: mat( { color } ) } );
 	const frost = '#ffffff', cone = ( r, h, y, n = 7 ) => new THREE.ConeGeometry( r, h, n ).translate( 0, y, 0 ), ball = ( r, x, y, z = 0 ) => new THREE.IcosahedronGeometry( r, 1 ).translate( x, y, z );
 	// Every tier wears a smaller, slightly higher cone of icing
 	const tiers = [ [ 2, 2.9, 2.6 ], [ 1.55, 2.5, 4.1 ], [ 1.05, 2.3, 5.6 ] ].flatMap( ( [ r, h, y ] ) => [ tinted( cone( r, h, y ) ), plain( cone( r * 0.72, h * 0.72, y + h * 0.2 ), frost ) ] );
 	const trunk = plain( new THREE.CylinderGeometry( 0.25, 0.32, 2, 6 ).translate( 0, 0.6, 0 ), '#a8623a' );
-	scatter( 330, 1.9, 45, [ trunk, ...tiers, plain( ball( 0.34, 0, 6.9 ), C.yellow ) ], [ '#35c997', '#5fdcae', '#ff86c4', '#4fb8f0', '#2fb585' ], [ 0.8, 1.9 ], 0.05 );
-	scatter( 26, 1.5, 14, [ plain( ball( 1.15, 0, 0.8 ), frost ), plain( ball( 0.82, 0, 2.3 ), frost ), plain( ball( 0.56, 0, 3.4 ), frost ), plain( new THREE.ConeGeometry( 0.13, 0.8, 5 ).rotateX( Math.PI / 2 ).translate( 0, 3.4, 0.8 ), C.orange ), tinted( new THREE.CylinderGeometry( 0.62, 0.62, 0.28, 9 ).translate( 0, 2.92, 0 ) ), tinted( new THREE.CylinderGeometry( 0.4, 0.55, 0.6, 8 ).translate( 0, 4.05, 0 ) ), ...[ [ - 0.2, 3.55, 0.5 ], [ 0.2, 3.55, 0.5 ], [ 0, 2.45, 0.78 ], [ 0, 2.1, 0.76 ] ].map( ( v ) => plain( ball( 0.09, ...v ), C.night ) ) ], [ C.pink, C.blue, C.red, C.lime ], [ 0.7, 1.3 ] );
-	scatter( 9, 3.4, 20, [ plain( new THREE.IcosahedronGeometry( 3, 2 ), '#eaf2ff' ), plain( new THREE.CylinderGeometry( 1.2, 1.2, 2.4, 9 ).rotateX( Math.PI / 2 ).translate( 0, 0.5, 2.5 ), '#d6e4fb' ), plain( new THREE.CylinderGeometry( 0.85, 0.85, 2.44, 9 ).rotateX( Math.PI / 2 ).translate( 0, 0.45, 2.52 ), C.night ) ], [ frost ], [ 0.8, 1.2 ] );
+	yield* scatter( 330, 1.9, 45, [ trunk, ...tiers, plain( ball( 0.34, 0, 6.9 ), C.yellow ) ], [ '#35c997', '#5fdcae', '#ff86c4', '#4fb8f0', '#2fb585' ], [ 0.8, 1.9 ], 0.05 );
+	yield* scatter( 26, 1.5, 14, [ plain( ball( 1.15, 0, 0.8 ), frost ), plain( ball( 0.82, 0, 2.3 ), frost ), plain( ball( 0.56, 0, 3.4 ), frost ), plain( new THREE.ConeGeometry( 0.13, 0.8, 5 ).rotateX( Math.PI / 2 ).translate( 0, 3.4, 0.8 ), C.orange ), tinted( new THREE.CylinderGeometry( 0.62, 0.62, 0.28, 9 ).translate( 0, 2.92, 0 ) ), tinted( new THREE.CylinderGeometry( 0.4, 0.55, 0.6, 8 ).translate( 0, 4.05, 0 ) ), ...[ [ - 0.2, 3.55, 0.5 ], [ 0.2, 3.55, 0.5 ], [ 0, 2.45, 0.78 ], [ 0, 2.1, 0.76 ] ].map( ( v ) => plain( ball( 0.09, ...v ), C.night ) ) ], [ C.pink, C.blue, C.red, C.lime ], [ 0.7, 1.3 ] );
+	yield* scatter( 9, 3.4, 20, [ plain( new THREE.IcosahedronGeometry( 3, 2 ), '#eaf2ff' ), plain( new THREE.CylinderGeometry( 1.2, 1.2, 2.4, 9 ).rotateX( Math.PI / 2 ).translate( 0, 0.5, 2.5 ), '#d6e4fb' ), plain( new THREE.CylinderGeometry( 0.85, 0.85, 2.44, 9 ).rotateX( Math.PI / 2 ).translate( 0, 0.45, 2.52 ), C.night ) ], [ frost ], [ 0.8, 1.2 ] );
 	const cane = new THREE.TubeGeometry( new THREE.CatmullRomCurve3( [ [ 0, 0 ], [ 0, 3.2 ], [ 0.35, 4.1 ], [ 1.1, 4.4 ], [ 1.8, 4 ], [ 2, 3.2 ] ].map( ( [ x, y ] ) => new THREE.Vector3( x, y, 0 ) ) ), 14, 0.3, 6 ), wrap = stripes.clone();
 	wrap.repeat.set( 6, 1 );
-	scatter( 40, 1.6, 12, [ { geo: cane, material: mat( { map: wrap } ) } ], [ frost ], [ 0.8, 1.3 ], 0.15 );
-	scatter( 110, 1.3, 25, [ tinted( new THREE.IcosahedronGeometry( 1.1, 1 ).scale( 1, 0.9, 1 ).translate( 0, 0.35, 0 ) ), plain( new THREE.IcosahedronGeometry( 0.95, 1 ).scale( 1, 0.5, 1 ).translate( 0, 1, 0 ), frost ) ], [ C.pink, C.yellow, C.orange, C.blue, C.lime, '#c65bff' ], [ 0.4, 1.4 ] );
+	yield* scatter( 40, 1.6, 12, [ { geo: cane, material: mat( { map: wrap } ) } ], [ frost ], [ 0.8, 1.3 ], 0.15 );
+	yield* scatter( 110, 1.3, 25, [ tinted( new THREE.IcosahedronGeometry( 1.1, 1 ).scale( 1, 0.9, 1 ).translate( 0, 0.35, 0 ) ), plain( new THREE.IcosahedronGeometry( 0.95, 1 ).scale( 1, 0.5, 1 ).translate( 0, 1, 0 ), frost ) ], [ C.pink, C.yellow, C.orange, C.blue, C.lime, '#c65bff' ], [ 0.4, 1.4 ] );
 
 	// Lift: straight up from the finish to the start, right across the piste
 	const lift = track.def.lift;
@@ -642,7 +645,7 @@ function buildPretzel( add, rnd, x, z ) {
 
 // Sugar-free landscape: firs up to the tree line, rock and snow above it, a hut and a
 // cairn at the summit. Returns the distant mountains, which travel with the camera.
-function buildWilderness( track, scene, add, scatter, rnd, bark ) {
+function* buildWilderness( track, scene, add, scatter, rnd, bark ) {
 
 	const greens = [ '#2f5a37', '#38663d', '#274d33', '#426f3f', '#335c44' ], stones = [ '#9b8a80', '#877a74', '#a99789', '#75706d' ];
 	const lump = ( r, detail, squash ) => {   // irregular lump
@@ -663,15 +666,15 @@ function buildWilderness( track, scene, add, scatter, rnd, bark ) {
 	// Firs: stacked cones on a trunk, tall and slender below, small at the tree line
 	const tiers = ( list, sides ) => list.map( ( [ r, h, y ], i ) => ( { geo: new THREE.ConeGeometry( r, h, sides ).rotateY( i ).translate( 0, y, 0 ), material: mat( {} ), tint: true } ) );
 	const trunk = { geo: new THREE.CylinderGeometry( 0.22, 0.32, 2, 5 ).translate( 0, 0.6, 0 ), material: mat( { map: bark } ) };
-	scatter( 400, 1.7, 45, [ trunk, ...tiers( [ [ 2.1, 3, 2.7 ], [ 1.65, 2.7, 4.3 ], [ 1.1, 2.6, 6 ] ], 7 ) ], greens, [ 0.8, 1.9 ], 0.06, [ - 9, 64 ] );
-	scatter( 320, 1.2, 45, [ trunk, ...tiers( [ [ 1.45, 3.6, 3 ], [ 1.05, 3.6, 5.2 ] ], 6 ) ], greens, [ 0.8, 1.7 ], 0.06, [ - 9, 64 ] );
-	scatter( 60, 1.2, 20, tiers( [ [ 1.3, 2, 0.9 ], [ 0.9, 1.8, 2 ] ], 6 ), greens, [ 0.4, 0.8 ], 0.2, [ 56, 76 ] );
-	scatter( 70, 1, 20, [ { geo: lump( 1, 1, 0.7 ), material: mat( {} ), tint: true } ], [ '#5d8a3f', '#6f9447', '#4c7a3b' ], [ 0.5, 1.2 ], 0, [ - 9, 60 ] );
+	yield* scatter( 400, 1.7, 45, [ trunk, ...tiers( [ [ 2.1, 3, 2.7 ], [ 1.65, 2.7, 4.3 ], [ 1.1, 2.6, 6 ] ], 7 ) ], greens, [ 0.8, 1.9 ], 0.06, [ - 9, 64 ] );
+	yield* scatter( 320, 1.2, 45, [ trunk, ...tiers( [ [ 1.45, 3.6, 3 ], [ 1.05, 3.6, 5.2 ] ], 6 ) ], greens, [ 0.8, 1.7 ], 0.06, [ - 9, 64 ] );
+	yield* scatter( 60, 1.2, 20, tiers( [ [ 1.3, 2, 0.9 ], [ 0.9, 1.8, 2 ] ], 6 ), greens, [ 0.4, 0.8 ], 0.2, [ 56, 76 ] );
+	yield* scatter( 70, 1, 20, [ { geo: lump( 1, 1, 0.7 ), material: mat( {} ), tint: true } ], [ '#5d8a3f', '#6f9447', '#4c7a3b' ], [ 0.5, 1.2 ], 0, [ - 9, 60 ] );
 
 	// Granite boulders, denser higher up, where they also carry snow
-	scatter( 70, 1.4, 25, [ { geo: lump( 1.4, 1, 0.75 ), material: mat( {} ), tint: true } ], stones, [ 0.4, 1.5 ], 0.5 );
+	yield* scatter( 70, 1.4, 25, [ { geo: lump( 1.4, 1, 0.75 ), material: mat( {} ), tint: true } ], stones, [ 0.4, 1.5 ], 0.5 );
 	const boulder = lump( 1.7, 1, 0.8 );
-	scatter( 90, 1.8, 25, [ { geo: boulder, material: mat( {} ), tint: true }, { geo: boulder.clone().scale( 0.86, 0.6, 0.86 ).translate( 0.1, 0.72, 0 ), material: mat( { color: '#f6f9fb' } ) } ], stones, [ 0.4, 1.8 ], 0, [ 78, 999 ] );
+	yield* scatter( 90, 1.8, 25, [ { geo: boulder, material: mat( {} ), tint: true }, { geo: boulder.clone().scale( 0.86, 0.6, 0.86 ).translate( 0.1, 0.72, 0 ), material: mat( { color: '#f6f9fb' } ) } ], stones, [ 0.4, 1.8 ], 0, [ 78, 999 ] );
 
 	// Summit: hut of wood and stone, cairn, flag
 	const end = track.at( track.length ), put = ( geo, color, along, side, y, map ) => {
@@ -723,7 +726,7 @@ function buildWilderness( track, scene, add, scatter, rnd, bark ) {
 }
 
 // Green hell: mixed forest right up to the rails, castle ruin on its hill, wooded ridges in the haze
-function buildForest( track, scene, add, scatter, rnd, bark ) {
+function* buildForest( track, scene, add, scatter, rnd, bark ) {
 
 	const leaf = [ '#4f9a34', '#3f8a30', '#66ad3c', '#2f7a30', '#7db544', '#58a03a' ], fir = [ '#24502f', '#2d5d36', '#1f4629', '#35683a' ], fresh = [ '#8cc84a', '#79bb43', '#a2d158' ];
 	const tinted = ( geo ) => ( { geo, material: mat( {} ), tint: true } ), wood = ( geo, map ) => ( { geo, material: mat( { map } ) } );
@@ -745,12 +748,12 @@ function buildForest( track, scene, add, scatter, rnd, bark ) {
 	const oak = merge( [ blob( 2.6, 0.3, 5, 0, 0.75 ), blob( 2, - 1.8, 4.3, 0.6, 0.75 ), blob( 1.9, 1.6, 4.2, - 1, 0.75 ) ] );
 	const slim = merge( [ blob( 1.3, 0, 6.6, 0, 1.3 ), blob( 1.1, 0.5, 5, 0.4, 1.2 ), blob( 0.9, - 0.5, 4.4, - 0.3, 1.1 ) ] );
 	const spruce = merge( [ [ 2.1, 3, 2.7 ], [ 1.65, 2.7, 4.3 ], [ 1.1, 2.6, 6 ] ].map( ( [ r, h, y ], i ) => new THREE.ConeGeometry( r, h, 7 ).rotateY( i ).translate( 0, y, 0 ) ) );
-	scatter( 900, 1.1, 0, [ wood( stem( 0.26, 0.4, 5.4 ), bark ), tinted( beech ) ], leaf, [ 0.8, 1.6 ], 0.05 );
-	scatter( 620, 1.3, 20, [ wood( stem( 0.35, 0.5, 4.4 ), bark ), tinted( oak ) ], leaf, [ 0.8, 1.7 ], 0.05 );
-	scatter( 330, 0.8, 0, [ wood( stem( 0.15, 0.22, 6 ), birch ), tinted( slim ) ], fresh, [ 0.8, 1.4 ], 0.08 );
-	scatter( 560, 1.1, 40, [ wood( stem( 0.22, 0.32, 2.2 ), bark ), tinted( spruce ) ], fir, [ 0.9, 2 ], 0.05 );
-	scatter( 700, 0.7, - 8, [ tinted( merge( [ blob( 0.9, 0, 0.3, 0, 0.7 ), blob( 0.7, 0.8, 0.2, 0.4, 0.7 ) ] ) ) ], [ ...leaf, ...fir ], [ 0.6, 1.4 ] );
-	scatter( 420, 0.4, - 10, [ tinted( merge( [ 0, 1, 2, 3, 4 ].map( ( i ) => new THREE.ConeGeometry( 0.16, 1.3, 3 ).translate( 0, 0.55, 0 ).rotateX( 0.75 ).rotateY( i * 1.257 ) ) ) ) ], fresh, [ 0.6, 1.2 ] );
+	yield* scatter( 900, 1.1, 0, [ wood( stem( 0.26, 0.4, 5.4 ), bark ), tinted( beech ) ], leaf, [ 0.8, 1.6 ], 0.05 );
+	yield* scatter( 620, 1.3, 20, [ wood( stem( 0.35, 0.5, 4.4 ), bark ), tinted( oak ) ], leaf, [ 0.8, 1.7 ], 0.05 );
+	yield* scatter( 330, 0.8, 0, [ wood( stem( 0.15, 0.22, 6 ), birch ), tinted( slim ) ], fresh, [ 0.8, 1.4 ], 0.08 );
+	yield* scatter( 560, 1.1, 40, [ wood( stem( 0.22, 0.32, 2.2 ), bark ), tinted( spruce ) ], fir, [ 0.9, 2 ], 0.05 );
+	yield* scatter( 700, 0.7, - 8, [ tinted( merge( [ blob( 0.9, 0, 0.3, 0, 0.7 ), blob( 0.7, 0.8, 0.2, 0.4, 0.7 ) ] ) ) ], [ ...leaf, ...fir ], [ 0.6, 1.4 ] );
+	yield* scatter( 420, 0.4, - 10, [ tinted( merge( [ 0, 1, 2, 3, 4 ].map( ( i ) => new THREE.ConeGeometry( 0.16, 1.3, 3 ).translate( 0, 0.55, 0 ).rotateX( 0.75 ).rotateY( i * 1.257 ) ) ) ) ], fresh, [ 0.6, 1.2 ] );
 
 	// Castle ruin: round keep, square tower, broken walls on a mound
 	if ( track.def.castle ) {
@@ -877,7 +880,19 @@ function kicker( { x, z, yaw, width, length, height }, top, side ) {
 
 }
 
+// In one go, everything stands still meanwhile
 export function buildWorld( scene, track ) {
+
+	const work = raiseWorld( scene, track );
+	for ( ;; ) { const { done, value } = work.next(); if ( done ) return value; }
+
+}
+
+// How the time splits on tracks with a mountain: its share as measured, the rest goes by the number of plants asked for
+const EFFORT = { forest: [ 0.42, 3530 ], nature: [ 0.62, 1010 ], snow: [ 0.93, 515 ], hill: [ 0.82, 371 ] };
+
+// The same in small steps, for a progress bar: yields how far it is, 0 to 1, and returns the world in the end
+export function* raiseWorld( scene, track ) {
 
 	const C = palette( track ), nature = !! track.def.nature, desert = !! track.def.desert, snow = !! track.def.snow, spice = !! track.def.spice;
 	const hill = !! track.def.mountain, follow = track.def.mountain?.follow;   // follow: long mountain along the track
@@ -944,9 +959,11 @@ export function buildWorld( scene, track ) {
 
 	}
 
+	const [ rocky, crop ] = EFFORT[ track.def.forest ? 'forest' : nature ? 'nature' : snow ? 'snow' : 'hill' ];
 	if ( hill ) {
 
-		scene.add( buildMountain( track, rnd, box3 ) );
+		const work = buildMountain( track, rnd, box3 );
+		for ( ;; ) { const { done, value } = work.next(); if ( done ) { scene.add( value ); break; } yield value * rocky; }
 		for ( const side of [ - 1, 1 ] ) scene.add( skirt( track, side ) );
 
 	}
@@ -1251,7 +1268,10 @@ export function buildWorld( scene, track ) {
 	if ( track.def.castle ) spots.push( [ ...track.def.castle, 34 ] );
 	const free = ( x, z, r ) => track.inWater( x, z ) < - r - 2 && track.samples.every( ( p, i ) => i % 3 || ( p.x - x ) ** 2 + ( p.z - z ) ** 2 > ( p.h + r + roomy ) ** 2 ) && spots.every( ( q ) => ( q[ 0 ] - x ) ** 2 + ( q[ 1 ] - z ) ** 2 > ( q[ 2 ] + r ) ** 2 );
 	const yard = track.def.airfield?.fence;   // nothing grows within
-	const scatter = ( n, r, margin, parts, colors, scale, tilt = 0, zone = [ - 9, 999 ] ) => {
+	let grown = 0;
+	const scatter = function* ( n, r, margin, parts, colors, scale, tilt = 0, zone = [ - 9, 999 ] ) {
+
+		const share = hill ? n / crop : 0;   // on flat ground it takes no time worth mentioning
 
 		if ( yard ) margin += 62;
 
@@ -1259,6 +1279,7 @@ export function buildWorld( scene, track ) {
 		if ( follow ) n = Math.round( n * track.length / 1200 );
 		for ( let tries = 0; at.length < n && tries < n * 30; tries ++ ) {
 
+			if ( tries % 8 === 0 ) yield rocky + ( 1 - rocky ) * ( grown + share * Math.max( at.length / n, tries / n / 30 ) );
 			let x = box3.minX - margin + rnd() * ( box3.maxX - box3.minX + margin * 2 );
 			let z = box3.minZ - margin + rnd() * ( box3.maxZ - box3.minZ + margin * 2 );
 			if ( follow ) {   // left and right of the track instead of the whole box
@@ -1288,6 +1309,7 @@ export function buildWorld( scene, track ) {
 
 		}
 
+		grown += share;
 		const o = new THREE.Object3D();
 		// Dense forest: split into tiles, only those in view are drawn
 		const tiles = new Map(), TILE = 90;
@@ -1311,11 +1333,11 @@ export function buildWorld( scene, track ) {
 	};
 
 	let ridge = null, move = null, busy = null;
-	if ( spice ) busy = buildSpice( track, scene, add, scatter, rnd, pixels, lettering );
-	else if ( track.def.forest ) ridge = buildForest( track, scene, add, scatter, rnd, bark );
-	else if ( nature ) ridge = buildWilderness( track, scene, add, scatter, rnd, bark );
-	else if ( desert ) buildDesert( scatter );
-	else if ( snow ) { move = buildWinter( track, add, scatter, stripes ); move?.( 0 ); }
+	if ( spice ) busy = yield* buildSpice( track, scene, add, scatter, rnd, pixels, lettering );
+	else if ( track.def.forest ) ridge = yield* buildForest( track, scene, add, scatter, rnd, bark );
+	else if ( nature ) ridge = yield* buildWilderness( track, scene, add, scatter, rnd, bark );
+	else if ( desert ) yield* buildDesert( scatter );
+	else if ( snow ) { move = yield* buildWinter( track, add, scatter, stripes ); move?.( 0 ); }
 	else {
 
 		const swirl = pixels( 32, 32, ( px ) => {
@@ -1336,27 +1358,27 @@ export function buildWorld( scene, track ) {
 		// Ice cream cones as distant mountains
 		const cone = pixels( 16, 16, ( px ) => { px( '#ffb35c', 0, 0, 16, 16 ); for ( let i = 0; i < 16; i ++ ) { px( '#e8842e', i, i ); px( '#e8842e', 15 - i, i ); } } );
 		cone.repeat.set( 10, 5 );
-		scatter( 16, 9, 110, [
+		yield* scatter( 16, 9, 110, [
 			{ geo: new THREE.CylinderGeometry( 8, 5, 9, 12 ).translate( 0, 4.5, 0 ), material: mat( { map: cone } ) },
 			{ geo: new THREE.IcosahedronGeometry( 8.6, 1 ).translate( 0, 12, 0 ), material: mat( {} ), tint: true },
 			{ geo: new THREE.IcosahedronGeometry( 5.6, 1 ).translate( 0, 21, 0 ), material: white },
 			{ geo: new THREE.IcosahedronGeometry( 1.7, 1 ).translate( 0, 27.5, 0 ), material: mat( { color: C.red } ) },
 		], [ '#ff8fd0', '#8ff0d8', '#ffe88a', '#c9a0ff' ], [ 0.7, 1.7 ], 0, [ - 9, 0.5 ] );
 
-		scatter( 70, 1.8, 30, [ { geo: disc, material: mat( { map: swirl } ), tint: true }, { geo: stick, material: white } ], candy, [ 0.7, 1.4 ], 0.15, [ - 9, 40 ] );
+		yield* scatter( 70, 1.8, 30, [ { geo: disc, material: mat( { map: swirl } ), tint: true }, { geo: stick, material: white } ], candy, [ 0.7, 1.4 ], 0.15, [ - 9, 40 ] );
 
 		const cane = new THREE.TubeGeometry( new THREE.CatmullRomCurve3( [ [ 0, 0 ], [ 0, 3.2 ], [ 0.35, 4.1 ], [ 1.1, 4.4 ], [ 1.8, 4 ], [ 2, 3.2 ] ].map( ( [ x, y ] ) => new THREE.Vector3( x, y, 0 ) ) ), 14, 0.3, 6 );
 		const caneTex = stripes.clone(); caneTex.repeat.set( 6, 1 );
-		scatter( 45, 1.6, 25, [ { geo: cane, material: mat( { map: caneTex } ) } ], candy, [ 0.7, 1.3 ], 0.2, [ - 9, 95 ] );
+		yield* scatter( 45, 1.6, 25, [ { geo: cane, material: mat( { map: caneTex } ) } ], candy, [ 0.7, 1.3 ], 0.2, [ - 9, 95 ] );
 
 		const drop = new THREE.LatheGeometry( [ [ 0, 2 ], [ 0.6, 1.8 ], [ 0.95, 1.1 ], [ 1.25, 0 ] ].map( ( [ x, y ] ) => new THREE.Vector2( x, y ) ).reverse(), 9 );
-		scatter( 150, 1.3, 25, [ { geo: drop, material: mat( {} ), tint: true } ], candy, [ 0.4, 1.3 ], 0, [ - 9, 75 ] );
+		yield* scatter( 150, 1.3, 25, [ { geo: drop, material: mat( {} ), tint: true } ], candy, [ 0.4, 1.3 ], 0, [ - 9, 75 ] );
 
 		if ( hill ) {
 
 			// Dollops of cream in the snow and the cherry on the summit
 			const swirlGeo = new THREE.LatheGeometry( [ [ 1.5, 0 ], [ 1.6, 0.5 ], [ 1.1, 0.8 ], [ 1.2, 1.2 ], [ 0.7, 1.6 ], [ 0.75, 1.9 ], [ 0, 2.8 ] ].map( ( [ x, y ] ) => new THREE.Vector2( x, y ) ), 9 );
-			scatter( 90, 1.7, 0, [ { geo: swirlGeo, material: mat( { color: C.white, side: THREE.DoubleSide } ) } ], candy, [ 0.5, 1.8 ], 0, [ 62, 999 ] );
+			yield* scatter( 90, 1.7, 0, [ { geo: swirlGeo, material: mat( { color: C.white, side: THREE.DoubleSide } ) } ], candy, [ 0.5, 1.8 ], 0, [ 62, 999 ] );
 			const end = track.at( track.length ), cx = end.x + Math.sin( end.yaw ) * 17, cz = end.z + Math.cos( end.yaw ) * 17;
 			const put = ( geo, color, x, y, z, s ) => { const m = add( geo, mat( { color, side: THREE.DoubleSide } ) ); m.position.set( x, y, z ); m.scale.setScalar( s ); return m; };
 			put( swirlGeo, C.white, cx, end.y - 5, cz, 8 );

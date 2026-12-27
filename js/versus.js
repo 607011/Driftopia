@@ -5,7 +5,7 @@ import { STEP } from './car.js';
 import { TRACKS } from './track.js';
 import { padButton, showKeys, usePad } from './pads.js';
 import { VEHICLES, buildCar, disposeCar } from './cars.js';
-import { buildWorld, Effects, C } from './world.js';
+import { raiseWorld, Effects, C } from './world.js';
 import { Race, LEVELS, LEVEL } from './race.js';
 import { ArmsView } from './armsview.js';
 import { LootView, POWERS, showStack, usePower } from './loot.js';
@@ -226,16 +226,24 @@ export class Versus {
 	// ---------- Race ----------
 	start() {
 
+		if ( this.mode === 'loading' ) return;
 		this.stopRace();
+		this.mode = 'loading';
+		this.host.raise( TRACKS[ this.trackId ].name, this.prepare() );
+
+	}
+
+	*prepare() {
+
 		const { host } = this;
+		this.track = host.built[ this.trackId ];
+		this.scene = new THREE.Scene();
+		this.world = yield* raiseWorld( this.scene, this.track );
 		this.mode = 'race'; this.over = this.ending = this.acc = 0; this.flash = 0;
 		host.input.menu = false;
 		$( 'lobby' ).hidden = true;
 		document.body.classList.remove( 'inmenu' );
 		document.body.classList.add( 'versus' );
-		this.track = host.built[ this.trackId ];
-		this.scene = new THREE.Scene();
-		this.world = buildWorld( this.scene, this.track );
 		this.fx = new Effects( this.scene, this.track, 3 );
 		this.race = new Race( this.track, this.seats.map( ( s ) => ( { vehicle: s.vehicle, human: s.who !== null } ) ), ( kind, r, d ) => this.event( kind, r, d ), this.level, this.fight );
 		this.lootView = new LootView( this.scene, this.race.loot ); this.armsView = new ArmsView( this.scene, this.race.arms, this.fx ); this.gateView = new GateView( this.scene, this.race.track );
