@@ -378,6 +378,34 @@ function police( id, check, track, stock, seeded, open ) {
 
 	}
 
+	// Whoever drives in circles in front of them has no way to cut off: they all come straight, instead of dithering around the square
+	{
+
+		const plaza = city.yards.find( ( y ) => y.open ), { car, hunt } = chase( 'buggy' ), r = 7, v = 11, seen = new Map();
+		hunt.random = seeded( 77 ); hunt.running = true; hunt.bust = () => {};
+		for ( let t = 0; t < 60; t += STEP ) {
+
+			const w = t * v / r, dx = - Math.sin( w ), dz = Math.cos( w );
+			car.put( { x: plaza.x + dz * r, y: 0, z: plaza.z - dx * r, yaw: Math.atan2( dx, dz ), s: 0 } );
+			Object.assign( car, { vx: dx * v, vz: dz * v, speed: v } );   // round and round, whoever bumps into it
+			hunt.held = 0; hunt.clock = Math.max( hunt.clock, HUNT.start + hunt.sent * HUNT.every - 6 );   // the next one is only ever 6 s away
+			hunt.step();
+			for ( const c of hunt.out ) {
+
+				const d = Math.hypot( c.car.x - plaza.x, c.car.z - plaza.z );
+				if ( c.sees && d < 90 && ! seen.has( c ) ) seen.set( c, { from: t, took: 0 } );
+				if ( seen.has( c ) && d < 25 ) seen.get( c ).took ||= t - seen.get( c ).from;
+
+			}
+
+		}
+
+		const took = [ ...seen.values() ].filter( ( q ) => q.from < 45 ).map( ( q ) => q.took || 99 );
+		check( took.length > 3 && Math.max( ...took ) < 9, `${ id }: patrol cars dither in front of donuts, s to get there: ${ took.map( ( q ) => q.toFixed( 1 ) ).join( ', ' ) }` );
+		console.log( `  ${ took.length } patrol cars reach the donuts within ${ Math.max( ...took ).toFixed( 1 ) } s of seeing them` );
+
+	}
+
 	// No second sight: a car that was put elsewhere without a trace is not followed, the police look around the last clue.
 	// With tyre marks leading there they find it
 	const find = ( traces ) => {

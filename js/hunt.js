@@ -22,6 +22,7 @@ export const HUNT = {
 	sense: 14,            // m in which they notice a car behind them as well, if there is no wall in between
 	memory: 0.8,          // s they still know where the car went after losing sight of it
 	shake: [ 4, 250 ],    // s out of sight until they are shaken off, and points for it: times the patrol cars on the road, times the square of those that had seen the car
+	settle: [ 35, 3 ],    // whoever does not get further than so many m in so many s while they watch is going round in circles: nothing to cut off, they all come straight
 	cheek: 100,           // m, every patrol car that watches a donut from within doubles its points
 	patience: 10,         // donuts in one backyard until the neighbours call the police, and again with every further one
 	loiter: [ 30, 100 ],  // whoever drives less than so many m in so many s, unseen by the police, gets reported as well
@@ -78,7 +79,8 @@ export class Hunt {
 
 		Object.assign( this, { time: 0, clock: 0, ticks: 0, held: 0, still: 0, sent: 0, drowned: false, crashed: false, warned: null, mending: 0, retry: 0, wider: 0, running: false, done: false, paused: false, mixed: false } );
 		// known: the latest clue, { x, z, dx, dz, at }. unseen: s since anybody saw the car
-		Object.assign( this, { known: null, unseen: 99, shaken: false, trail: [], laid: 0, been: [], noise: new Map(), rolled: [ 0 ], saw: new Set() } );   // saw: who has seen the car since it was last shaken off
+		// spot: where the car was when it last got anywhere while being watched, { x, z, at }
+		Object.assign( this, { spot: null, known: null, unseen: 99, shaken: false, trail: [], laid: 0, been: [], noise: new Map(), rolled: [ 0 ], saw: new Set() } );   // saw: who has seen the car since it was last shaken off
 		for ( const c of this.cops ) this.rest( c );
 
 	}
@@ -89,6 +91,8 @@ export class Hunt {
 	get crowd() { return this.out.filter( ( c ) => c.sees && gap( c.car, this.player.car ) < HUNT.cheek ).length; }
 	// m to the closest patrol car
 	get far() { return Math.min( Infinity, ...this.out.map( ( c ) => gap( c.car, this.player.car ) ) ); }
+	// Going round in circles in front of them?
+	get circling() { return !! this.spot && this.clock - this.spot.at > HUNT.settle[ 1 ]; }
 	get close() { return this.seen && this.far < 25; }
 	// s until the police turn up
 	get wait() { return Math.max( 0, HUNT.start - this.clock ); }
@@ -217,11 +221,13 @@ export class Hunt {
 		if ( this.seen ) {
 
 			this.learn( car.x, car.z, car.vx, car.vz, this.clock );
+			if ( ! this.spot || gap( this.spot, car ) > HUNT.settle[ 0 ] ) this.spot = { x: car.x, z: car.z, at: this.clock };
 			if ( this.shaken ) { this.shaken = false; this.on( 'spotted' ); }
 			return;
 
 		}
 
+		this.spot = null;
 		if ( ! this.shaken && this.unseen > HUNT.shake[ 0 ] && this.saw.size ) {
 
 			const saw = this.saw.size;
@@ -248,9 +254,9 @@ export class Hunt {
 		const { car } = this.player, { car: c, pilot } = cop, { known } = this;
 		if ( this.seen ) {
 
-			// The closest one sticks to the car, the others cut off its way
+			// The closest one sticks to the car, the others cut off its way, if it is on its way anywhere
 			cop.clue = null;
-			if ( rank === 0 || gap( c, car ) < 30 || car.speed < 6 ) return cop.goal = car;
+			if ( rank === 0 || gap( c, car ) < 30 || car.speed < 6 || this.circling ) return cop.goal = car;
 			if ( cop.goal === car || ! cop.goal || ( this.ticks + cop.i * 5 ) % 30 === 0 ) cop.goal = this.beyond( 25 + 25 * rank );
 			return gap( cop.goal, c ) < 12 ? cop.goal = car : cop.goal;
 
