@@ -35,6 +35,7 @@ export const HUNT = {
 	free: [ 0.15, 40, 7 ], // while the hunted car burns nitro nothing holds it: mass of a patrol car as a share of that of the hunted one, m/s² it is pushed aside with, up to so many m/s
 	ram: [ 3, 150, 60, 2 ],  // ramming a patrol car from behind or from the side: from so many m/s on, points, points per m/s, s until the same car pays again
 	crash: 20,            // m/s, whoever is rammed harder than this by the police is out, but the first time is forgiven
+	threat: [ 1.6, 0.85, 2.6 ],   // such a crash is announced so many s ahead, from this share of its force on, if they would pass closer than so many m
 	repair: 5,            // s in one go in the workshop until that is forgotten
 	mercy: 2,             // s after that in which nothing counts, it is still the same crash
 	reach: 6.5,           // m, close enough for an arrest
@@ -94,6 +95,21 @@ export class Hunt {
 	get far() { return Math.min( Infinity, ...this.out.map( ( c ) => gap( c.car, this.player.car ) ) ); }
 	// Going round in circles in front of them?
 	get circling() { return !! this.spot && this.clock - this.spot.at > HUNT.settle[ 1 ]; }
+	// Is one of them about to ram the car dangerously, from anywhere but ahead?
+	get threat() {
+
+		const { car } = this.player, [ soon, share, wide ] = HUNT.threat;
+		return ! this.done && ! car.falling && this.out.some( ( { car: c } ) => {
+
+			const dx = c.x - car.x, dz = c.z - car.z, d = Math.hypot( dx, dz ) || 1, vx = car.vx - c.vx, vz = car.vz - c.vz, v = Math.hypot( vx, vz ) || 1;
+			if ( c.falling || dx * Math.sin( car.yaw ) + dz * Math.cos( car.yaw ) > d * 0.5 ) return false;
+			const closing = ( vx * dx + vz * dz ) / d;
+			return closing > HUNT.crash * share && ( d - 2.5 ) / closing < soon && Math.abs( vx * dz - vz * dx ) / v < wide && this.city.sight( car.x, car.z, c.x, c.z, 1 ) === 1;
+
+		} );
+
+	}
+
 	get close() { return this.seen && this.far < 25; }
 	// s until the police turn up
 	get wait() { return Math.max( 0, HUNT.start - this.clock ); }

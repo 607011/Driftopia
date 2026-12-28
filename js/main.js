@@ -26,6 +26,7 @@ import { padButton, showKeys } from './pads.js';
 import { Night, NIGHT } from './night.js';
 import { Rain, RAIN } from './rain.js';
 import { Hunt, HUNT, COP } from './hunt.js';
+import { Mirror } from './mirror.js';
 import { LIGHTS } from './lights.js';
 import { FOOT } from './footbridges.js';
 import { LAMPS, lampPoints } from './lamps.js';
@@ -1113,7 +1114,8 @@ document.addEventListener( 'visibilitychange', hum );
 showMute();
 
 // ---------- Camera and car ----------
-const chase = new Chase( camera );
+const chase = new Chase( camera ), mirror = new Mirror( renderer, $( 'mirror' ) );
+let mirrored = store.get( 'mirror' ) !== 'off';
 
 function draw( dt, t ) {
 
@@ -1138,6 +1140,7 @@ function draw( dt, t ) {
 	sound?.rain( rain ? 1 : 0 );
 	if ( photoDue ) takePhoto();
 	renderer.render( scene, camera );
+	mirror.draw( scene, mirrored && !! hunt?.out.length && ! hunt.done, at, chase.yaw, model.root, dt, hunt ? { seen: hunt.seen, threat: hunt.threat, cracked: hunt.warned !== null } : {} );
 
 }
 
@@ -1353,6 +1356,7 @@ const settings = new Settings( [
 	{ id: 'opt-fight', name: 'Fight mode', hint: 'Multiplayer: points for ramming, plus oil and missiles', hide: pausing, get: () => versus.fight, set( on ) { versus.fight = on; store.set( 'fight', on ? 'on' : 'off' ); } },
 	{ id: 'opt-rows', name: 'Resolution', ...PIXEL_ROWS, show: ( v ) => `${ v } rows`, get: () => pixels, set( v ) { pixels = v; store.set( 'rows', v ); resize(); },
 		hint: () => `Few are chunky, many are smooth but hard work. ${ finest() < PIXEL_ROWS.max ? `This window can show ${ finest() }` : '' }` },
+	{ id: 'opt-mirror', name: 'Rear-view mirror', hint: 'In a chase, as soon as the police are after you', get: () => mirrored, set( on ) { mirrored = on; store.set( 'mirror', on ? 'on' : 'off' ); } },
 	{ id: 'opt-volume', name: 'Volume', hint: 'Engines, tyres and everything else', min: 0, max: 100, step: 5, show: ( v ) => `${ v } %`, get: () => volume, set: setVolume },
 	{ id: 'opt-around', name: 'Surround sound', min: 0, max: 2, step: 1, show: ( v ) => [ 'Off', 'Pro Logic', '5.1' ][ v ], get: () => OUTPUTS.indexOf( around ), set: setAround, hint() {
 
@@ -1517,7 +1521,7 @@ function frame( now ) {
 }
 
 // For the console: game.TUNING.steer = 3 takes effect immediately
-const game = window.game = { style, badges, badgeCase, scores, board, TUNING, SOUND, NIGHT, RAIN, lap, tick, draw, hud, load, chooseVehicle, openMenu, menu, versus, HUNT, get hunt() { return hunt; }, paused: false };
+const game = window.game = { style, badges, badgeCase, scores, board, mirror, TUNING, SOUND, NIGHT, RAIN, lap, tick, draw, hud, load, chooseVehicle, openMenu, menu, versus, HUNT, get hunt() { return hunt; }, paused: false };
 menu.pick = TRACKS[ store.get( 'track' ) ] ? store.get( 'track' ) : 'eisgipfel';
 chooseVehicle( store.get( 'vehicle' ) );
 menu.mode = modeOf( TRACKS[ menu.pick ] );

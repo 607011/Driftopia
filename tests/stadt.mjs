@@ -679,6 +679,27 @@ function police( id, check, track, stock, seeded, open ) {
 
 	}
 
+	// The mirror warns of a dangerous crash from behind in time, and of nothing else
+	{
+
+		const from = ( pace, own, d = 25, aside = 0, a = Math.PI ) => {
+
+			const { car, hunt } = chase( 'buggy' ), cop = hunt.cops[ 0 ], w = road;
+			car.put( { ...w, y: 0, s: 0 } ); cop.here = true;
+			Object.assign( car, { vx: Math.sin( w.yaw ) * own, vz: Math.cos( w.yaw ) * own } );
+			const s = Math.sin( w.yaw + a ), c = Math.cos( w.yaw + a );
+			Object.assign( cop.car, { x: car.x + s * d - c * aside, z: car.z + c * d + s * aside, vx: - s * pace, vz: - c * pace, falling: 0 } );
+			return hunt.threat;
+
+		};
+		let road = null;
+		while ( ! road ) { const n = some(), yaw = rnd() * Math.PI * 2, s = Math.sin( yaw ), c = Math.cos( yaw ); if ( [ - 5, 0, 5 ].every( ( d ) => city.sight( n.x - c * d - s * 50, n.z + s * d - c * 50, n.x - c * d + s * 50, n.z + s * d + c * 50, 1 ) === 1 ) ) road = { x: n.x, z: n.z, yaw }; }
+		const fast = HUNT.crash + 2;
+		check( from( fast, 0 ) && from( fast + 5, 5 ), `${ id }: no warning of a hard ram from behind` );
+		check( ! from( 12, 0 ) && ! from( fast, 15 ) && ! from( fast, 0, 25, 4 ) && ! from( fast, 0, 48 ) && ! from( fast, 0, 25, 0, 0 ), `${ id }: warned of a hard ram that is none` );
+
+	}
+
 	// Wedged in between four patrol cars, bumper to bumper: stuck without nitro, free with it
 	{
 
