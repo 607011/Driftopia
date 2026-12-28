@@ -1,0 +1,160 @@
+// Realistic physics: does the car do what the real one does, and does it get through the city?
+import { Car, STEP } from '../js/car.js';
+import { REAL } from '../js/chassis.js';
+import { setupValues, Suspension } from '../js/setup.js';
+import { VEHICLES } from '../js/cars.js';
+import { drive } from '../js/driver.js';
+import { Style } from '../js/style.js';
+import { TRACKS, buildTrack } from '../js/track.js';
+
+// What there is to do in the Gymkhana can be done on four wheels
+export function wheelsOut( check ) {
+
+	const track = buildTrack( TRACKS.gymkhana ), { bays, rings, kickers } = track.stunt, id = 'ram';
+	const wrap = ( a ) => Math.atan2( Math.sin( a ), Math.cos( a ) ), clamp = ( v ) => Math.max( - 1, Math.min( 1, v ) );
+	const at = ( x, z, yaw, far = 0 ) => { const c = new Car( track, setupValues( VEHICLES[ id ].set, 'original' ), VEHICLES[ id ].hull ); c.mount( REAL[ id ] ); c.begin(); c.put( { x: x - Math.sin( yaw ) * far, y: 0, z: z - Math.cos( yaw ) * far, yaw, s: c.where.s } ); return c; };
+
+	// Donuts around the rings: first on open tarmac, to know where the middle of a drift held with small corrections
+	// ends up, then the same beside each ring. And spinning on the spot with stick and throttle simply held
+	const drift = ( x, z, yaw, hold, gas, seen ) => {
+
+		const c = at( x, z, yaw );
+		for ( let i = 0; i < 1500; i ++ ) { const beta = wrap( c.yaw - Math.atan2( c.vx, c.vz ) ); c.step( { x: i < 30 ? 0 : i < 60 ? - 1 : clamp( - 2 * ( hold - beta ) ), z: i < 60 ? 1 : gas } ); seen( c, i ); }
+
+	};
+	const around = rings.map( () => 0 ), wide = rings.findIndex( ( r ) => r.inner === 5 );   // the crate needs a wider drift than pedals held still give, that one is left to people
+	for ( const hold of [ 0.5, 0.7, 0.9 ] ) for ( const gas of [ 0.7, 1 ] ) {
+
+		let x = 0, z = 0, n = 0;
+		drift( - 180, - 30, Math.PI, hold, gas, ( c, i ) => { if ( i > 300 ) { x += c.x + 180; z += c.z + 30; n ++; } } );
+		x /= - n; z /= - n;   // as if it had set off with a yaw of 0
+		// From four sides, because something may be in the way of the run-up
+		rings.forEach( ( r, k ) => { if ( k !== wide ) for ( let yaw = 0; yaw < 6 && ! around[ k ]; yaw += Math.PI / 2 ) { let got = 0; const s = Math.sin( yaw ), c = Math.cos( yaw ), style = new Style( ( kind, d ) => { if ( kind === 'donut' && d.rock ) got ++; } ); drift( r.x - x * c - z * s, r.z + x * s - z * c, yaw, hold, gas, ( c ) => style.step( c, 0, STEP ) ); around[ k ] = got; } } );
+
+	}
+	check( around.every( ( n, k ) => n || k === wide ), `${ id } on four wheels: donuts around the rings ${ around.join( ', ' ) }` );
+	let spins = 0;
+	{ const c = at( - 240, - 60, Math.PI / 2, - 60 ), style = new Style( ( kind, d ) => { if ( kind === 'donut' && ! d.rock ) spins ++; } ); for ( let t = 0; t < 12; t += STEP ) { c.step( { x: 1, z: 1 } ); style.step( c, 0, STEP ); } }
+	check( spins > 1, `${ id } on four wheels: only ${ spins } donuts on the spot` );
+
+	// Into every bay
+	const parked = bays.filter( ( b ) => {
+
+		let got = false;
+		const c = at( b.x, b.z, b.yaw, 14 ), style = new Style( ( kind ) => { got ||= kind === 'park'; } ), S = Math.sin( b.yaw ), C = Math.cos( b.yaw );
+		for ( let t = 0; t < 14 && ! got; t += STEP ) {
+
+			const left = ( b.x - c.x ) * S + ( b.z - c.z ) * C, v = c.vx * S + c.vz * C, want = Math.abs( left ) < 0.4 ? 0 : clamp( left / 4 ) * 5;
+			c.step( { x: 0, z: ! want && Math.abs( v ) < 0.4 ? 0 : clamp( ( want - v ) * 0.5 ) } );
+			style.step( c, 0, STEP );
+
+		}
+		return got;
+
+	} ).length;
+	check( parked === bays.length, `${ id } on four wheels: parks in ${ parked } of ${ bays.length } bays` );
+
+	for ( const k of kickers ) { const c = at( k.x, k.z, k.yaw, 45 ); let air = 0; for ( let t = 0; t < 7; t += STEP ) { c.step( { x: 0, z: 1 } ); air = Math.max( air, c.airTime ); } check( air > 0.35, `${ id } on four wheels does not take off from the ramp, ${ air.toFixed( 2 ) } s` ); }
+
+	// Pizza boxes and football give way
+	{
+
+		const o = track.cartons[ 0 ], moved = Math.max( ...[ 0, 1, 2, 3 ].map( ( n ) => { const c = at( o.x, o.z, n * Math.PI / 2, 12 ), was = c.cartons.map( ( b ) => [ ...b.position ] ); for ( let t = 0; t < 2; t += STEP ) c.step( { x: 0, z: 1 } ); return c.cartons.filter( ( b, i ) => Math.hypot( b.position[ 0 ] - was[ i ][ 0 ], b.position[ 2 ] - was[ i ][ 2 ] ) > 1 ).length; } ) );
+		const { pitch } = track.stunt, c = at( pitch.x, pitch.z, 0, 8 ), [ x, , z ] = c.soccer.body.position;
+		for ( let t = 0; t < 1.5; t += STEP ) c.step( { x: 0, z: 1 } );
+		const [ bx, , bz ] = c.soccer.body.position, far = Math.hypot( bx - x, bz - z );
+		check( moved > 5 && far > 3, `${ id } on four wheels: ${ moved } boxes knocked over, the ball rolls ${ far.toFixed( 1 ) } m` );
+
+	}
+
+	// Once around, also through the secret
+	for ( const route of [ [], [ true ] ] ) {
+
+		const c = at( 0, 0, 0 ); let way = 0, last = 0;
+		c.route = route; c.placeAt( track.startS + 10 ); last = track.progress( c.where.s );
+		for ( let t = 0; t < 100 && way < track.length; t += STEP ) { c.step( drive( c, { courage: 10 } ) ); const p = track.progress( c.where.s ); let d = p - last; if ( d < - track.length / 2 ) d += track.length; if ( Math.abs( d ) < 50 ) way += d; last = p; }
+		check( way >= track.length, `${ id } on four wheels gets no further than ${ way.toFixed() } m` );
+
+	}
+	console.log( `  On four wheels, ${ VEHICLES[ id ].name }: donuts around the rings ${ around.join( ', ' ) }, ${ spins } on the spot, parks in ${ parked } bays` );
+
+}
+
+export function wheels( check ) {
+
+	const city = buildTrack( TRACKS.butterkeks ), field = buildTrack( TRACKS.gymkhana ), id = 'ram';
+	const make = ( track ) => { const c = new Car( track, setupValues( VEHICLES[ id ].set, 'original' ), VEHICLES[ id ].hull ); c.mount( REAL[ id ] ); c.begin(); return c; };
+	// On the flat, where nothing stands in the way
+	const lane = () => { const c = make( field ); c.put( { x: - 240, y: 0, z: - 60, yaw: Math.PI / 2, s: 0 } ); return c; };
+	const run = ( kmh ) => { const c = lane(); for ( let i = 0; i < 900 && c.speed * 9 < kmh; i ++ ) c.step( { x: 0, z: 1 } ); return c; };
+	const sane = ( c, what ) => check( [ c.x, c.y, c.z, c.yaw, c.yawRate, c.chassis.h, c.chassis.p, c.chassis.l ].every( Number.isFinite ), `${ id }: ${ what } ends in nonsense` );
+
+	let c = lane(), t = 0;
+	while ( c.speed * 9 < 100 && t < 9 ) { c.step( { x: 0, z: 1 } ); t += STEP; }
+	const x = c.x; let stop = 0;
+	while ( c.speed > 0.3 && stop < 9 ) { c.step( { x: 0, z: - 1 } ); stop += STEP; }
+	const way = c.x - x;
+	c = run( 120 );
+	for ( let i = 0; i < 150; i ++ ) c.step( { x: 1, z: c.speed * 9 < 120 ? 0.6 : 0.2 } );
+	const side = c.speed * Math.abs( c.yawRate ) / 14.7, roll = c.chassis.l;
+	check( c.yawRate < 0 && roll < - 0.03 && roll > - 0.2, `${ id }: turns or leans the wrong way: ${ c.yawRate.toFixed( 2 ) }, ${ roll.toFixed( 2 ) }` );
+	check( t > 1 && t < 1.6 && way > 4 && way < 6 && side > 0.62 && side < 0.82, `${ id }: 0 to 100 in ${ t.toFixed( 2 ) } s, stops within ${ way.toFixed( 1 ) } m, ${ side.toFixed( 2 ) } g in bends` );
+
+	// Flat out the tail comes round, off the throttle the car catches itself
+	c = run( 100 );
+	let slip = 0;
+	for ( let i = 0; i < 150; i ++ ) { c.step( { x: 1, z: 1 } ); slip = Math.max( slip, Math.abs( c.skid ) ); }
+	for ( let i = 0; i < 180; i ++ ) c.step( { x: 0, z: 0.2 } );
+	check( slip > 0.45 && Math.abs( c.skid ) < 0.1, `${ id }: drifts at ${ ( slip * 57 ).toFixed() } degrees, ${ ( c.skid * 57 ).toFixed() } after letting go` );
+
+	// The wheels never steer by themselves, also not in a drift: always to the side of the stick, straight on without it
+	let own = 0, against = 0;
+	for ( const kmh of [ 30, 60, 100, 150 ] ) for ( const z of [ 0, 0.5, 1 ] ) for ( const x of [ - 1, 0.5, 1 ] ) {
+
+		c = run( kmh );
+		for ( let i = 0; i < 180; i ++ ) { c.step( { x: i < 120 ? x : 0, z: i < 60 ? 1 : z } ); if ( i > 15 && ( i < 120 ? c.steer * x < 0 : i > 140 && Math.abs( c.steer ) > 0.01 ) ) own ++; if ( i > 15 && i < 120 && c.yawRate * x > 0.05 ) against ++; }
+
+	}
+	check( ! own && ! against, `${ id }: steers by itself in ${ own } steps, turns against the stick in ${ against }` );
+
+	// Standing still it stays where it is, whatever the steering does; backwards it goes as well
+	c = lane();
+	const from = c.x;
+	for ( let i = 0; i < 300; i ++ ) c.step( { x: 1, z: 0 } );
+	check( Math.abs( c.x - from ) < 0.02 && Math.abs( c.yaw - Math.PI / 2 ) < 0.02, `${ id }: moves while it stands` );
+	for ( let i = 0; i < 180; i ++ ) c.step( { x: 0, z: - 1 } );
+	check( c.x < from - 5 && c.throttle < 0, `${ id }: does not reverse` );
+	c.spinOut( 1.5, 2, 1 );
+	for ( let i = 0; i < 200; i ++ ) c.step( { x: 1, z: 1 } );
+	c.hurl( 5, 6, 5, 0.3 );
+	for ( let i = 0; i < 200; i ++ ) c.step( { x: - 1, z: 1, nitro: true } );
+	sane( c, 'oil and an explosion' );
+
+	// Over every river, with and without nitro
+	const short = [];
+	for ( const [ i, j ] of city.city.jumps.entries() ) for ( const nitro of [ false, true ] ) {
+
+		c = make( city );
+		const sin = Math.sin( j.yaw ), cos = Math.cos( j.yaw ), run = j.length + 22;
+		c.put( { x: j.x - sin * run, y: 0, z: j.z - cos * run, yaw: j.yaw, s: 0 } );
+		let there = false, wet = false, flown = false;
+		for ( let t = 0; t < 8 && ! there && ! wet; t += STEP ) {
+
+			const s = ( c.x - j.x ) * sin + ( c.z - j.z ) * cos;
+			c.step( { x: Math.max( - 1, Math.min( 1, Math.sin( c.yaw - j.yaw ) * 2 ) ), z: 1, nitro } );
+			flown ||= s > 1 && ! c.grounded; there = flown && c.grounded && s > 1; wet = c.event === 'fall';
+
+		}
+		if ( ! there ) short.push( i );
+
+	}
+	check( ! short.length, `${ id } on four wheels does not get over the river at ramp ${ short.join( ', ' ) }` );
+
+	// Wild driving into every wall of the neighbourhood
+	c = make( city );
+	const springs = new Suspension();
+	for ( let i = 0; i < 60 * 60; i ++ ) { c.step( { x: Math.sin( i / 37 ), z: i % 400 < 300 ? 1 : - 1, nitro: i % 900 < 120 } ); springs.step( c, STEP ); }
+	sane( c, 'a minute of wild driving' );
+	console.log( `  On four wheels, ${ VEHICLES[ id ].name }: 0 to 100 in ${ t.toFixed( 2 ) } s, stops within ${ way.toFixed( 1 ) } m, ${ side.toFixed( 2 ) } g, drifts at ${ ( slip * 57 ).toFixed() } degrees` );
+
+}

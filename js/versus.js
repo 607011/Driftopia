@@ -18,10 +18,12 @@ import { Rain } from './rain.js';
 import { padControls } from './input.js';
 import { Sound, SOUND, hear } from './sound.js';
 import { crowd } from './surround.js';
+import { Assist } from './assist.js';
+import { racingLine } from './driver.js';
 
 const $ = ( id ) => document.getElementById( id );
 const COLORS = [ C.pink, C.blue, C.lime, C.orange ], SEATS = 4;
-const cars = Object.keys( VEHICLES ), tracks = Object.keys( TRACKS ).filter( ( id ) => ! TRACKS[ id ].stunt && ! TRACKS[ id ].city && ! TRACKS[ id ].school );
+const tracks = Object.keys( TRACKS ).filter( ( id ) => ! TRACKS[ id ].stunt && ! TRACKS[ id ].city && ! TRACKS[ id ].school );
 const turn = ( list, now, by ) => list[ ( list.indexOf( now ) + by + list.length ) % list.length ];
 const label = ( who ) => who === null ? 'Computer' : who === 'keys' ? 'Keyboard' : `Gamepad ${ who + 1 }`;
 
@@ -37,7 +39,7 @@ export class Versus {
 	// host: what main.js provides (renderer, input, built, fmt, drawTrack, fitted, setRows, dispose, backdrop, sound, muted, leave, isNight, isWet, keep, level, setLevel, fight, setFight)
 	constructor( host ) {
 
-		Object.assign( this, { host, mode: '', held: {}, seats: [], sounds: [], rivals: [], race: null, level: LEVELS[ host.level ] ? host.level : LEVEL, fight: host.fight } );
+		Object.assign( this, { host, mode: '', held: {}, aided: new Map(), seats: [], sounds: [], rivals: [], race: null, level: LEVELS[ host.level ] ? host.level : LEVEL, fight: host.fight } );
 		$( 'seats' ).innerHTML = COLORS.map( ( c ) => `<div class="seat" style="--c:${ c }"><canvas width="150" height="96"></canvas><strong></strong><span class="who"></span><span class="how"></span></div>` ).join( '' );
 		$( 'vsback' ).addEventListener( 'click', () => this.close() );
 		$( 'vstrack' ).addEventListener( 'click', () => { this.trackId = turn( tracks, this.trackId, 1 ); this.showLobby(); $( 'vstrack' ).blur(); } );
@@ -46,6 +48,19 @@ export class Versus {
 		$( 'vsgo' ).addEventListener( 'click', () => { if ( ! this.humans().length ) this.join( 'keys' ); this.start(); $( 'vsgo' ).blur(); } );
 
 	}
+
+	// Driving aids in percent: { share, gas, brake }. Remembered per keyboard and gamepad, start out as in the settings
+	aids( who ) { return { ...this.host.aids(), ...this.aided.get( who ) }; }
+	assist( r, who ) { const { share, gas, brake } = this.aids( who ); r.aid = share || gas || brake ? new Assist( share / 100, gas / 100, brake / 100 ) : null; if ( r.aid ) racingLine( this.track ); }
+	aidText( who ) {
+
+		const { share, gas, brake } = this.aids( who ), say = ( v ) => v ? `${ v } %` : 'off', key = ( k, b ) => who === 'keys' ? k : padButton( b, this.padId( who ) );
+		return `${ key( 'L', 4 ) } steering assist: ${ say( share ) }, ${ key( 'G', 5 ) } throttle and brakes: ${ gas === brake ? say( gas ) : `${ say( gas ) } / ${ say( brake ) }` }`;
+
+	}
+
+	// One step up, after 100 back to off
+	turnAid( who, ...kinds ) { const now = this.aids( who )[ kinds[ 0 ] ], next = now >= 100 ? 0 : ( Math.floor( now / 25 ) + 1 ) * 25; this.aided.set( who, { ...this.aided.get( who ), ...Object.fromEntries( kinds.map( ( k ) => [ k, next ] ) ) } ); this.showLobby(); }
 
 	humans() { return this.seats.filter( ( s ) => s.who !== null ); }
 	seat( who ) { return this.seats.find( ( s ) => s.who === who ); }
@@ -58,7 +73,7 @@ export class Versus {
 	// ---------- Joining ----------
 	open( vehicle, trackId ) {
 
-		const rest = cars.filter( ( id ) => id !== vehicle ).sort( () => Math.random() - 0.5 );
+		const rest = this.host.cars().filter( ( id ) => id !== vehicle ).sort( () => Math.random() - 0.5 );
 		this.seats = [ vehicle, ...rest ].slice( 0, SEATS ).map( ( id ) => ( { vehicle: id, who: null } ) );
 		this.trackId = tracks.includes( trackId ) ? trackId : tracks[ 0 ];   // the Gymkhana is for one
 		this.lobby();
@@ -97,7 +112,7 @@ export class Versus {
 			g.drawImage( this.thumb( s.vehicle ), 0, 0 );
 			q( 'strong' ).textContent = VEHICLES[ s.vehicle ].name;
 			q( '.who' ).textContent = s.who === null ? 'Computer' : `Player ${ i + 1 }: ${ label( s.who ) }`;
-			q( '.how' ).textContent = s.who === null ? `Press ${ padButton( 9 ) } to join` : `◄ ► vehicle, ${ s.who === 'keys' ? 'Esc' : padButton( 1, this.padId( s.who ) ) } to leave`;
+			q( '.how' ).textContent = s.who === null ? `Press ${ padButton( 9 ) } to join` : `◄ ► vehicle, ${ s.who === 'keys' ? 'Esc' : padButton( 1, this.padId( s.who ) ) } to leave, ${ this.aidText( s.who ) }`;
 
 		} );
 		const n = this.humans().length;
@@ -147,7 +162,7 @@ export class Versus {
 
 		// In mid-race: take over the place of a computer driver
 		const r = this.race.racers[ this.seats.indexOf( s ) ];
-		r.human = true; r.input = { x: 0, z: 0, nitro: false };
+		r.human = true; r.input = { x: 0, z: 0, nitro: false }; this.assist( r, who );
 		this.say( r, 'You take over!' );
 		this.arrange();
 
@@ -174,12 +189,14 @@ export class Versus {
 			if ( what === 'select' ) this.close();
 			else if ( what === 'level' && ( keys || s ) ) this.nextLevel();
 			else if ( what === 'fight' && ( keys || s ) ) this.toggleFight();
+			else if ( what === 'aid' ) { if ( s ) this.turnAid( who, 'share' ); }
+			else if ( what === 'pedals' ) { if ( s ) this.turnAid( who, 'gas', 'brake' ); }
 			else if ( ! s ) {
 
 				if ( what === 'start' || ( keys && what === 'ok' ) ) this.join( who );
 				else if ( what === 'back' && ( keys || ! this.humans().length ) ) this.close();
 
-			} else if ( what === 'left' || what === 'right' ) { s.vehicle = turn( cars, s.vehicle, what === 'left' ? - 1 : 1 ); this.showLobby(); }
+			} else if ( what === 'left' || what === 'right' ) { s.vehicle = turn( this.host.cars(), s.vehicle, what === 'left' ? - 1 : 1 ); this.showLobby(); }
 			else if ( what === 'up' || what === 'down' ) { this.trackId = turn( tracks, this.trackId, what === 'up' ? - 1 : 1 ); this.showLobby(); }
 			else if ( what === 'ok' ) this.start();
 			else if ( what === 'back' ) this.drop( who );
@@ -190,6 +207,7 @@ export class Versus {
 			else if ( ! s ) { if ( what === 'start' && ! this.over ) this.join( who ); }
 			else if ( this.over ) { if ( what === 'ok' || what === 'start' ) this.start(); else if ( what === 'back' ) this.lobby(); }
 			else if ( what === 'start' && ! keys ) this.host.pause();
+			else if ( what === 'shot' ) this.race.racers[ this.seats.indexOf( s ) ].wants = true;
 			else if ( what === 'power' ) { const r = this.race.racers[ this.seats.indexOf( s ) ]; if ( ! this.race.wait && ! r.done ) usePower( r.car, r.style ); }
 			else if ( what === 'reset' ) { const r = this.race.racers[ this.seats.indexOf( s ) ]; if ( ! this.race.wait && ! r.done ) { r.style.lose(); r.car.placeAt( r.car.safeS ); this.jump( r ); } }
 
@@ -205,7 +223,7 @@ export class Versus {
 	buttons( p ) {
 
 		const b = ( i ) => ( p.buttons[ i ]?.value || 0 ) > 0.5, [ ax = 0, ay = 0 ] = p.axes;
-		return { left: b( 14 ) || ax < - 0.6, right: b( 15 ) || ax > 0.6, up: b( 12 ) || ay < - 0.6, down: b( 13 ) || ay > 0.6, ok: b( 0 ), back: b( 1 ), start: b( 9 ), select: b( 8 ), level: b( 3 ), power: b( 3 ), reset: b( 4 ), fight: b( 2 ) };
+		return { left: b( 14 ) || ax < - 0.6, right: b( 15 ) || ax > 0.6, up: b( 12 ) || ay < - 0.6, down: b( 13 ) || ay > 0.6, ok: b( 0 ), back: b( 1 ), start: b( 9 ), select: b( 8 ), level: b( 3 ), power: b( 3 ), reset: b( 4 ), aid: b( 4 ), shot: b( 5 ), pedals: b( 5 ), fight: b( 2 ) };
 
 	}
 
@@ -252,6 +270,7 @@ export class Versus {
 		this.lootView = new LootView( this.scene, this.race.loot ); this.armsView = new ArmsView( this.scene, this.race.arms, this.fx ); this.gateView = new GateView( this.scene, this.race.track );
 		for ( const r of this.race.racers ) {
 
+			if ( r.human ) this.assist( r, this.seats[ r.i ].who );
 			r.model = buildCar( r.vehicle ); r.car.wet = host.isWet( this.trackId );
 			r.chase = new Chase( new THREE.PerspectiveCamera( 60, 1, 0.1, 900 ) );
 			r.rumble = new Rumble();
@@ -460,6 +479,7 @@ export class Versus {
 
 			const pad = pads.find( ( p ) => p.index === s.who ), c = s.who === 'keys' ? this.host.input.keys() : padControls( pad );
 			race.racers[ this.seats.indexOf( s ) ].input = { x: c.x || 0, z: c.z || 0, nitro: c.nitro };
+			race.racers[ this.seats.indexOf( s ) ].peek = c.peek ?? null;
 
 		}
 
@@ -476,6 +496,7 @@ export class Versus {
 				if ( r.car.cut ) this.say( r, 'No shortcuts!' );
 				trails( r.car, r.model, fx, r.springs.trailer );
 				if ( r.human ) r.rumble.feel( r.car, r.model );
+				if ( r.human && r.aid && ! r.done ) r.rumble.aids( r.aid, STEP );
 				if ( r.car.splash ) ( r.sound || r.rival )?.splash( Math.min( 1, r.car.splash / 20 ) );
 				if ( r.car.landed ) r.sound?.thump( Math.min( 1, r.car.landed ) );
 
@@ -498,6 +519,7 @@ export class Versus {
 
 		if ( this.quiet !== this.host.muted() || ( ! race.racers.some( ( r ) => r.sound ) && this.host.sound() && people.length ) ) this.tune();
 		if ( this.flash > 0 && ( this.flash -= dt ) <= 0 ) this.world.flash( this.flashAt, false );
+		this.host.stepped();
 		this.draw( dt, this.acc / STEP );
 
 	}
@@ -535,19 +557,41 @@ export class Versus {
 
 		}
 
+		for ( const { r, box: [ , , bw, bh ] } of this.views ) {
+
+			r.chase.camera.aspect = innerWidth * bw / ( innerHeight * bh );
+			r.chase.follow( r.car, r.at, r.style, r.model.flare, dt );
+			if ( r.peek !== null && r.peek !== undefined ) r.chase.peek( r.model, r.peek );
+
+		}
+
+		const paint = ( r ) => {
+
+			world.follow( r.at.x, r.at.y, r.at.z );
+			this.rain?.fall( r.chase.camera );
+			r.tag.visible = false;
+			r.model.root.visible = r.peek === null || r.peek === undefined;
+			renderer.render( scene, r.chase.camera );
+			r.tag.visible = r.model.root.visible = true;
+
+		};
+
+		// Screenshots of a single pane, see gallery.js
+		for ( const { r, box: [ , , bw, bh ] } of this.views ) if ( r.wants ) {
+
+			r.wants = false;
+			this.host.gallery.take( renderer, { track: this.track.name, car: VEHICLES[ r.vehicle ].name }, innerWidth * bw * devicePixelRatio, innerHeight * bh * devicePixelRatio, () => paint( r ) );
+			r.sound?.shutter(); this.say( r, 'Click!' );
+
+		}
+
 		renderer.setScissorTest( true );
 		for ( const { r, box: [ bx, by, bw, bh ], el, fill } of this.views ) {
 
 			// The canvas counts from the bottom
-			const x = Math.round( bx * size.x ), w = Math.round( ( bx + bw ) * size.x ) - x, top = Math.round( by * size.y ), h = Math.round( ( by + bh ) * size.y ) - top, cam = r.chase.camera;
-			cam.aspect = innerWidth * bw / ( innerHeight * bh );
-			r.chase.follow( r.car, r.at, r.style, r.model.flare, dt );
-			world.follow( r.at.x, r.at.y, r.at.z );
-			this.rain?.fall( cam );
-			r.tag.visible = false;
+			const x = Math.round( bx * size.x ), w = Math.round( ( bx + bw ) * size.x ) - x, top = Math.round( by * size.y ), h = Math.round( ( by + bh ) * size.y ) - top;
 			renderer.setViewport( x, size.y - top - h, w, h ); renderer.setScissor( x, size.y - top - h, w, h );
-			renderer.render( scene, cam );
-			r.tag.visible = true;
+			paint( r );
 
 			el.pos.textContent = `${ order.indexOf( r ) + 1 }.`;
 			el.info.textContent = `${ this.track.open ? `${ Math.max( 0, Math.round( race.goal - r.progress ) ).toLocaleString( 'en-GB' ) } m to go` : `Lap ${ r.lap }/${ race.laps }` }   ${ this.host.fmt( r.done ? r.time : race.time ) }${ r.style.combo > 1 ? `   Combo ×${ r.style.combo }` : '' }${ r.car.coins ? `   ${ r.car.coins } ${ r.car.coins === 1 ? 'coin' : 'coins' }` : '' }${ r.car.rocket ? '   Rocket!' : r.car.magnet ? '   Magnet' : '' }`;

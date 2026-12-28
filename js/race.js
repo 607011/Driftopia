@@ -54,7 +54,7 @@ export class Race {
 		this.wait = COUNTDOWN; this.time = 0; this.finished = 0;
 		this.racers = entries.map( ( { vehicle, human }, i ) => {
 
-			const v = VEHICLES[ vehicle ], car = new Car( track, setupValues( v.set, 'original' ) );
+			const v = VEHICLES[ vehicle ], car = new Car( track, setupValues( v.set, 'original' ), v.hull );
 			const tail = v.trailer?.tail || 0, row = GRID[ i ][ 0 ] + ( tail && Math.max( 0, tail - ( i < 2 ? 3 - Math.max( 1, v.trailer.nose ) : 3.95 ) ) );   // room for a trailer, in front of the second row (and its noses) or of the start wall
 			car.free = human;
 			car.placeAt( track.startS + row, GRID[ i ][ 1 ] );
@@ -104,7 +104,7 @@ export class Race {
 
 		const { car, track } = { car: r.car, track: this.track }, from = car.where.s;
 		let input = r.input;
-		if ( ! r.human || r.done ) input = this.steer( r );
+		if ( ! r.human || r.done ) input = this.steer( r ); else if ( r.aid ) input = r.aid.help( car, input, STEP );
 		if ( r.done && track.open ) input = { x: input.x, z: car.speed > 2 ? - 1 : 0 };   // coast to a stop at the summit
 		r.pedals = input;   // also those of the computer, for the sound
 		car.step( input );

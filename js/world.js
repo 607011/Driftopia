@@ -161,12 +161,14 @@ function edges( track ) {
 
 }
 
-// Candy cane rail with cap, inside and outside
+// Candy cane rail with cap, inside and outside. It stands a little back from the edge of the road: the ball of
+// the physics stops there, but the wheels are wider
+const BACK = 0.3;
 function wall( track, side ) {
 
 	const pos = [], col = [], [ a, b ] = palette( track ).rail.map( ( c ) => new THREE.Color( c ) );
 	const S = track.samples;
-	const ring = ( p ) => [ [ p.h, - 0.05 ], [ p.h, 0.55 ], [ p.h + 0.6, 0.55 ], [ p.h + 0.6, p.b - p.y - 0.4 ] ].map( ( [ d, y ] ) => {
+	const ring = ( p ) => [ [ p.h, - 0.02 ], [ p.h + BACK, - 0.02 ], [ p.h + BACK, 0.55 ], [ p.h + 0.6, 0.55 ], [ p.h + 0.6, p.b - p.y - 0.4 ] ].map( ( [ d, y ] ) => {
 
 		const [ x, z ] = offset( p, d * side );
 		return [ x, p.y + y, z ];
@@ -179,7 +181,7 @@ function wall( track, side ) {
 		if ( ! next || ( p.gap && ! track.hasWall( next, side ) ) || track.lakeAt( ( p.s + next.s ) / 2, side * p.h ) ) return;
 		const r = ring( p ), q = ring( next );
 		const c = Math.floor( p.s / 2 ) % 2 ? a : b;
-		for ( let k = 0; k < 3; k ++ ) {
+		for ( let k = 0; k < 4; k ++ ) {
 
 			const quad = [ r[ k ], q[ k ], r[ k + 1 ], r[ k + 1 ], q[ k ], q[ k + 1 ] ];
 			for ( const v of quad ) { pos.push( ...v ); col.push( c.r, c.g, c.b ); }
@@ -195,19 +197,19 @@ function wall( track, side ) {
 
 }
 
-// Safety net on poles, for the piste: hangs exactly where the physics has its rail
+// Safety net on poles, for the piste: hangs as far back as the rails
 function net( track, side, add ) {
 
 	const S = track.samples, pos = [], uv = [], idx = [], poles = [], TALL = 1.7;
 	S.forEach( ( p, i ) => {
 
-		const [ x, z ] = offset( p, side * ( p.h + 0.05 ) );
+		const [ x, z ] = offset( p, side * ( p.h + BACK ) );
 		pos.push( x, p.y - 0.1, z, x, p.y + TALL, z );
 		uv.push( p.s / 1.7, 0, p.s / 1.7, 1 );
 		if ( ! track.hasWall( p, side ) || ! S[ i + 1 ] ) return;
 		const a = i * 2;
 		idx.push( a, a + 2, a + 1, a + 1, a + 2, a + 3 );
-		if ( i % 6 === 0 ) poles.push( [ ...offset( p, side * ( p.h + 0.15 ) ), p.y ] );
+		if ( i % 6 === 0 ) poles.push( [ ...offset( p, side * ( p.h + BACK + 0.1 ) ), p.y ] );
 
 	} );
 	const g = new THREE.BufferGeometry();
@@ -998,7 +1000,7 @@ export function* raiseWorld( scene, track ) {
 		const strips = [], flow = () => strips.forEach( ( [ t, axis, speed, n ] ) => { t.offset[ axis ] = Math.floor( clock * speed * n ) / n % 1; } );
 		new DashView( scene, track, { pixels, mat, glow, run: ( t, axis, speed ) => { strips.push( [ t, axis, speed, t.image.height ] ); return t; } } );
 		clouds();
-		return { sun, hemi, dome, eyes: [], roads: view.roads, lamps: view.lamps, flash() {}, update( dt ) { view.blink(); view.fall(); if ( ! still ) { flow( dt ); view.update( clock += dt ); } }, follow: chase };
+		return { sun, hemi, dome, eyes: [], roads: view.roads, lamps: view.lamps, flash() {}, update( dt ) { view.blink(); view.fall(); view.roll( dt ); if ( ! still ) { flow( dt ); view.update( clock += dt ); } }, follow: chase };
 
 	}
 

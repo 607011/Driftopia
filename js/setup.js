@@ -122,6 +122,8 @@ export class Suspension {
 		[ this.y, this.vy ] = spring( this.y, this.vy, - this.up * 0.9, 0.17 * T.travel );
 		[ this.pitch, this.vp ] = spring( this.pitch, this.vp, - this.along * 1.7, 0.16 * Math.sqrt( T.travel ) );
 		[ this.roll, this.vr ] = spring( this.roll, this.vr, - this.side * 1.9, 0.2 * Math.sqrt( T.travel ) );
+		// On four wheels the springs are real, see chassis.js
+		if ( car.chassis ) { const { h, p, l } = car.chassis; this.y = h; this.pitch = p; this.roll = l; this.vy = this.vp = this.vr = 0; }
 		this.wobble( car, dt );
 
 	}

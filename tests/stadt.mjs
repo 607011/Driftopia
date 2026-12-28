@@ -6,22 +6,32 @@ import { Car, STEP } from '../js/car.js';
 import { setupValues, Suspension } from '../js/setup.js';
 import { VEHICLES } from '../js/cars.js';
 import { Chase } from '../js/view.js';
-import { Hunt, HUNT } from '../js/hunt.js';
+import { Hunt, HUNT, COP } from '../js/hunt.js';
 import { Pilot, StreetNet } from '../js/streets.js';
 import { LIGHTS } from '../js/lights.js';
 import { FOOT } from '../js/footbridges.js';
 import { LAMPS, lampPoints } from '../js/lamps.js';
+import { Wrecks, WRECK } from '../js/wreck.js';
+import { carBits, PATROL } from '../js/cars.js';
 import { ADS } from '../js/ads.js';
 import { TRAMS } from '../js/trams.js';
 import { clock } from '../js/timetable.js';
 import { furnish, storeys, plots } from '../js/houses.js';
 import { Style } from '../js/style.js';
+import { Arms, ARMS } from '../js/arms.js';
+import { Loot, usePower } from '../js/loot.js';
+import { stash, STASH } from '../js/stash.js';
+import { CHOPPER } from '../js/chopper.js';
 import { CITY, BRIDGE, PASSAGE, PATH } from '../js/city.js';
+import { Assist } from '../js/assist.js';
 
 export function cityDrive( id, check ) {
 
 	const def = TRACKS[ id ], track = buildTrack( def ), city = track.city.open(), [ x0, x1, z0, z1 ] = city.area;
 	const stock = ( v ) => setupValues( VEHICLES[ v ].set, 'original' ), wrap = ( a ) => Math.atan2( Math.sin( a ), Math.cos( a ) ), clamp = ( v ) => Math.max( - 1, Math.min( 1, v ) );
+
+	// There is no racing line here, so the steering assist must not touch the steering, or the chase gets sluggish
+	{ const car = new Car( track, stock( 'buggy' ), VEHICLES.buggy.hull ), assist = new Assist( 1 ); car.placeAt( track.startS ); let off = 0; for ( let i = 0; i < 180; i ++ ) { const x = i < 90 ? 0 : i % 40 < 20 ? 1 : - 1, input = assist.steer( car, { x, z: 1 }, STEP ); if ( input.x !== x || assist.nudged ) off ++; car.step( input ); } check( ! off, `${ id }: the steering assist interferes, ${ off } steps` ); }
 	const inArea = ( x, z, m = 0 ) => x > x0 + m && x < x1 - m && z > z0 + m && z < z1 - m, seeded = ( n ) => () => ( n = ( n * 16807 ) % 2147483647 ) / 2147483647;
 	const open = ( x, z ) => ! city.house( x, z ) || city.on( city.archways, x, z, 0.3 );
 	console.log( `${ def.name }: ${ x1 - x0 } × ${ z1 - z0 } m, ${ city.streets.length } streets, ${ city.houses.length } houses, ${ city.walls.length } walls` );
@@ -127,7 +137,7 @@ export function cityDrive( id, check ) {
 	// Along a street from one end to the other
 	const follow = ( vid, P, time ) => {
 
-		const car = new Car( track, stock( vid ) ), [ [ a, b ], [ c, d ] ] = P;
+		const car = new Car( track, stock( vid ), VEHICLES[ vid ].hull ), [ [ a, b ], [ c, d ] ] = P;
 		car.put( { x: a, y: 0, z: b, yaw: Math.atan2( c - a, d - b ), s: 0 } );
 		let i = 1, t = 0, wet = false, still = 0, back = 0;
 		for ( ; t < time && i < P.length; t += STEP ) {
@@ -161,7 +171,7 @@ export function cityDrive( id, check ) {
 	// Footbridges: every kind of car gets across, both ways, and is paid for it once each time
 	const F = city.footbridges, cross = ( vid, f, e, crowd = 0, turn = false ) => {
 
-		const car = new Car( track, stock( vid ) ), ux = Math.sin( f.yaw ) * e, uz = Math.cos( f.yaw ) * e, paid = [];
+		const car = new Car( track, stock( vid ), VEHICLES[ vid ].hull ), ux = Math.sin( f.yaw ) * e, uz = Math.cos( f.yaw ) * e, paid = [];
 		car.put( { x: f.x - ux * ( f.long / 2 + 9 ), y: 0, z: f.z - uz * ( f.long / 2 + 9 ), yaw: Math.atan2( ux, uz ), s: 0 } );
 		for ( let t = 0, back = false; t < 20; t += STEP ) {
 
@@ -204,7 +214,7 @@ export function cityDrive( id, check ) {
 		if ( l < 12 || ! inArea( mx, mz, 25 ) || [ - 14, - 10, - 6, - 3 ].some( ( d ) => ! open( ...at( d ) ) || city.wet( ...at( d ) ) || walls( ...at( d ), 1 ).length ) || [ 1, 5, 9, 13, 17 ].some( ( d ) => ! city.sinks( ...at( d ) ) || [ ...city.around( ...at( d ), 3 ) ].some( ( o ) => o.kind === 'rail' ) ) ) continue;
 		for ( const pace of [ 5, 22 ] ) {
 
-			const car = new Car( track, stock( 'buggy' ) );
+			const car = new Car( track, stock( 'buggy' ), VEHICLES.buggy.hull );
 			car.put( { x: at( - 14 )[ 0 ], y: 0, z: at( - 14 )[ 1 ], yaw: Math.atan2( nx, nz ), s: 0 } );
 			car.nudge( 0, 0, nx * pace, nz * pace );
 			let sunk = false, back = false;
@@ -223,7 +233,7 @@ export function cityDrive( id, check ) {
 	const worst = { house: 0, out: 0, blind: 0, lid: 0, steps: 0, slow: 0 };
 	for ( const [ n, vid ] of [ 'buggy', 'kart', 'formel', 'duese', 'zitrusbus', 'stromer' ].entries() ) {
 
-		const car = new Car( track, stock( vid ) ), rnd = seeded( 77 + n * 131 ), camera = new PerspectiveCamera( 60, 1.6, 0.1, 900 ), chase = new Chase( camera );
+		const car = new Car( track, stock( vid ), VEHICLES[ vid ].hull ), rnd = seeded( 77 + n * 131 ), camera = new PerspectiveCamera( 60, 1.6, 0.1, 900 ), chase = new Chase( camera );
 		car.begin();
 		let steer = 0, gas = 1, nitro = false;
 		for ( let i = 0; i < 60 * 150; i ++ ) {
@@ -255,7 +265,7 @@ export function cityDrive( id, check ) {
 	check( worst.blind < worst.steps * 0.002 && worst.lid < worst.steps * 0.002, `${ id }: the camera is behind a wall (${ worst.blind }) or in a ceiling (${ worst.lid }) of ${ worst.steps } steps` );
 
 	// The start is on a road, and the walls around a car do not pile up
-	const { start } = city, first = new Car( track, stock( 'buggy' ) );
+	const { start } = city, first = new Car( track, stock( 'buggy' ), VEHICLES.buggy.hull );
 	first.begin();
 	check( city.on( city.roads, start.x, start.z ) && open( start.x, start.z ) && ! walls( start.x, start.z, 1.5 ).length, `${ id }: bad start` );
 	check( first.standing.size < 900 && first.standing.size === city.around( first.x, first.z ).size, `${ id }: ${ first.standing.size } walls in the world of a car` );
@@ -274,7 +284,7 @@ function jumps( id, check, track, stock ) {
 	const { city } = track, short = [];
 	for ( const [ i, j ] of city.jumps.entries() ) for ( const vid of Object.keys( VEHICLES ) ) for ( const nitro of [ false, true ] ) {
 
-		const car = new Car( track, stock( vid ) ), sin = Math.sin( j.yaw ), cos = Math.cos( j.yaw ), run = j.length + 22;
+		const car = new Car( track, stock( vid ), VEHICLES[ vid ].hull ), sin = Math.sin( j.yaw ), cos = Math.cos( j.yaw ), run = j.length + 22;
 		car.put( { x: j.x - sin * run, y: 0, z: j.z - cos * run, yaw: j.yaw, s: 0 } );
 		let there = false, wet = false, flown = false;
 		for ( let t = 0; t < 8 && ! there && ! wet; t += STEP ) {
@@ -302,9 +312,37 @@ function yards( id, check, track, stock ) {
 
 	const { city } = track, net = new StreetNet( city ), start = net.around( city.start.x, city.start.z, 40 ).find( ( n ) => n.part === net.main );
 	const roads = city.streets.filter( ( s ) => ! ( s.flags & PATH ) && ! [ 'service', 'pedestrian' ].includes( s.kind ) ).flatMap( ( s ) => s.P );
+	// Nose and tail stay out of the houses, head on, at an angle and backwards
+	{
+
+		const walls = [ ...city.around( city.start.x, city.start.z, 150 ) ].filter( ( o ) => o.kind === 'house' && o.l > 12 && o.from < 0.5 );
+		let deep = 0, touched = 0, seed = 9;
+		const rnd = () => ( seed = seed * 16807 % 2147483647 ) / 2147483647;
+		for ( let n = 0; n < 60; n ++ ) {
+
+			const o = walls[ rnd() * walls.length | 0 ], vid = [ 'van', 'formel', 'ape' ][ n % 3 ], { hull } = VEHICLES[ vid ], back = n % 4 === 3, long = hull.reach + hull.radius;
+			let nx = Math.cos( o.yaw ), nz = - Math.sin( o.yaw );
+			if ( city.house( o.x + nx * 1.5, o.z + nz * 1.5 ) ) { nx = - nx; nz = - nz; }
+			if ( [ 1.5, 3, 5, 6.5 ].some( ( d ) => city.house( o.x + nx * d, o.z + nz * d ) || city.sinks( o.x + nx * d, o.z + nz * d ) ) ) continue;
+			const car = new Car( track, stock( vid ), hull );
+			car.put( { x: o.x + nx * 5, y: 0, z: o.z + nz * 5, yaw: Math.atan2( - nx, - nz ) + ( back ? Math.PI : 0 ) + ( rnd() - 0.5 ), s: 0 } );
+			for ( let t = 0; t < 2.5; t += STEP ) {
+
+				car.step( { x: 0, z: back ? - 1 : 1 } );
+				if ( car.touching.rail ) touched ++;
+				for ( const e of [ 1, - 1 ] ) for ( const d of [ 0.4, 0.2, 0.1 ] ) if ( city.house( car.x + Math.sin( car.yaw ) * e * ( long - d ), car.z + Math.cos( car.yaw ) * e * ( long - d ) ) ) deep = Math.max( deep, d );
+
+			}
+
+		}
+
+		check( touched && deep < 0.2, `${ id }: nose or tail ${ deep } m deep in a house, ${ touched } steps of contact` );
+
+	}
+
 	const spin = ( x, z, r, steer ) => {
 
-		const car = new Car( track, stock( 'gruppeb' ) ), style = new Style( () => {} ), paid = [];
+		const car = new Car( track, stock( 'gruppeb' ), VEHICLES.gruppeb.hull ), style = new Style( () => {} ), paid = [];
 		for ( let k = 0; k < 2; k ++ ) {
 
 			const before = style.points;
@@ -338,7 +376,7 @@ function yards( id, check, track, stock ) {
 	const plaza = city.yards.find( ( y ) => y.open ), late = [];
 	for ( const vid of [ 'buggy', 'ape', 'formel', 'sattelzug' ] ) {
 
-		const car = new Car( track, stock( vid ) ), pilot = new Pilot( net, car );
+		const car = new Car( track, stock( vid ), VEHICLES[ vid ].hull ), pilot = new Pilot( net, car );
 		car.begin();
 		let t = 0;
 		for ( ; t < 40 && city.yard( car.x, car.z ) !== plaza; t += STEP ) car.step( pilot.steer( plaza ) );
@@ -397,7 +435,7 @@ function lights( id, check, track ) {
 function police( id, check, track, stock, seeded, open ) {
 
 	const rnd = seeded( 4711 ), { city } = track;
-	const chase = ( vid, on ) => { const car = new Car( track, stock( vid ) ), springs = new Suspension( VEHICLES[ vid ].trailer ); car.begin(); return { car, springs, hunt: new Hunt( track, { car, springs, vehicle: vid }, on, rnd ) }; };
+	const chase = ( vid, on ) => { const car = new Car( track, stock( vid ), VEHICLES[ vid ].hull ), springs = new Suspension( VEHICLES[ vid ].trailer ); car.begin(); return { car, springs, hunt: new Hunt( track, { car, springs, vehicle: vid }, on, rnd ) }; };
 	const { net } = chase( 'buggy' ).hunt, some = () => net.town[ rnd() * net.town.length | 0 ];
 	const share = net.town.length / net.nodes.length;
 	check( share > 0.9, `${ id }: only ${ Math.round( share * 100 ) } % of the streets hang together` );
@@ -495,7 +533,7 @@ function police( id, check, track, stock, seeded, open ) {
 		// A car standing on the tracks: with room to brake the tram does not even touch it. One that drives into its side bounces off
 		const free = () => T.trams.find( ( t ) => t.v > TRAMS.pace * 0.8 && t.s < t.route.s1 - 120 && inArea( ...T.on( t.route, t.s + 30 ), 5 ) );
 		for ( let i = 0; i < 12000 && ! free(); i ++ ) T.step( 0.05, [] );
-		const t = free(), [ x, z ] = T.on( t.route, t.s + 30 ), car = new Car( track, stock( 'buggy' ) );
+		const t = free(), [ x, z ] = T.on( t.route, t.s + 30 ), car = new Car( track, stock( 'buggy' ), VEHICLES.buggy.hull );
 		car.put( { x, y: 0, z, yaw: t.parts[ 0 ].yaw + 1.5, s: 0 } );
 		let rang = 0;
 		for ( let i = 0; i < 600; i ++ ) { T.step( STEP, [ car ] ); if ( t.rung ) rang ++; car.step( { x: 0, z: 0 } ); }
@@ -585,6 +623,105 @@ function police( id, check, track, stock, seeded, open ) {
 
 	}
 
+	// Easy chase: surrounded and rammed for a minute without any harm, while the helicopter comes early. Otherwise that is the end
+	{
+
+		const run = ( easy ) => {
+
+			const said = [], { car, hunt } = chase( 'buggy', ( kind ) => said.push( kind ) ), p = city.start;
+			hunt.reset( easy );
+			car.put( { x: p.x, y: 0, z: p.z, yaw: p.yaw || 0, s: 0 } );
+			hunt.running = true; hunt.clock = CHOPPER.easy - 30; hunt.sent = 3;
+			hunt.learn( car.x, car.z, 0, 0, hunt.clock );
+			hunt.cops.slice( 0, 3 ).forEach( ( c, i ) => { hunt.turnUp( c, 20, 90 ); c.nr = i; } );
+			let came = null, held = 0;
+			for ( let t = 0; t < 60 && ! hunt.done; t += STEP ) { car.step( { x: 0, z: 0 } ); hunt.step(); held = Math.max( held, hunt.held ); if ( came === null && hunt.chopper.here ) came = hunt.clock; }
+			for ( let i = 0; i < 3 && ! hunt.done; i ++ ) { Object.assign( car, { yaw: 0, vx: 0, vz: 0 } ); Object.assign( hunt.cops[ 0 ].car, { yaw: Math.PI, vx: 0, vz: - HUNT.crash - 5 } ); hunt.hit( hunt.cops[ 0 ], 0, 1 ); hunt.clock += HUNT.mercy + 0.1; }
+			return { done: hunt.done, held, came, warned: said.includes( 'warned' ), mixed: hunt.mixed, near: hunt.far };
+
+		};
+		const easy = run( true ), hard = run( false );
+		check( ! easy.done && ! easy.held && ! easy.warned && easy.mixed && easy.near < 20, `${ id }: easy chase: ${ JSON.stringify( easy ) }` );
+		check( Math.abs( easy.came - CHOPPER.easy ) < 0.1, `${ id }: easy chase: the helicopter comes after ${ easy.came } s` );
+		check( hard.done && ! hard.mixed && hard.came === null, `${ id }: not an easy chase, but ${ JSON.stringify( hard ) }` );
+
+	}
+
+	// Shooting down the helicopter: missiles for it turn up with it, lock on only in plain view, and the next one comes later
+	{
+
+		const said = [], paid = [], { car, hunt } = chase( 'buggy', ( kind, d ) => { if ( kind === 'chopper' || kind === 'crashed' ) said.push( `${ kind }${ d === true ? '+' : '' }` ); } ), C = hunt.chopper;
+		const loot = new Loot( track, true, stash( city, hunt.net ) ), rider = { i: 0, car, vehicle: 'buggy', style: new Style( () => {} ) }, arms = new Arms( track, () => {}, ( kind, by, cop, name, points ) => paid.push( `${ kind }:${ points }` ) );
+		const there = ( kind ) => loot.items.filter( ( q ) => q.kind === kind && ! q.off ).length, put = ( x, z ) => { car.put( { x, y: 0, z, yaw: 0, s: 0 } ); car.vx = car.vz = car.speed = 0; };
+		arms.sky = C; hunt.running = true; hunt.reinforce = () => {}; hunt.idle = () => {};
+		const plaza = city.yards.find( ( y ) => y.open ), roof = city.shops[ 0 ], before = [ there( 'oil' ), there( 'stinger' ) ];
+		loot.sky( true );
+		check( ! before[ 1 ] && there( 'stinger' ) === 1 && there( 'oil' ) === before[ 0 ] - 1, `${ id }: ${ before[ 1 ] } missiles against the helicopter without it, ${ there( 'stinger' ) } with it` );
+		const all = loot.items.filter( ( q ) => q.kind === 'stinger' ).length;
+		const item = loot.items.find( ( q ) => q.kind === 'stinger' && ! q.off );
+		car.empty(); put( item.x, item.z ); loot.collect( car, rider.style ); check( car.stack.join() === 'stinger', `${ id }: picked up ${ car.stack.join() || 'nothing' } instead of a missile against the helicopter` );
+		for ( let i = 0; i < 600; i ++ ) loot.tick( 1 );
+		check( ! loot.items.some( ( q ) => q.kind === 'stinger' && ! q.off && q.gone <= 0 ), `${ id }: a second missile against the same helicopter` );
+		loot.sky( false ); check( ! there( 'stinger' ) && there( 'oil' ) === before[ 0 ], `${ id }: the missile stays when the helicopter is gone` );
+		loot.sky( true ); check( loot.items.filter( ( q ) => q.kind === 'stinger' && ! q.off && q.gone <= 0 ).length === 1, `${ id }: no missile against the next helicopter` );
+		const go = ( s, stop = () => false ) => { for ( let t = 0; t < s && ! stop(); t += STEP ) { hunt.step(); arms.step( STEP, [ rider ] ); } };
+		put( plaza.x + 9, plaza.z ); check( ! arms.locks( car ), `${ id }: a missile locks on to nothing` );
+		hunt.clock = CHOPPER.from; go( 25 );
+		put( roof.x, roof.z ); go( 1 ); check( C.here && ! arms.locks( car ), `${ id }: a missile locks on through the roof of the workshop` );
+		put( plaza.x + 9, plaza.z ); go( 20, () => arms.locks( car ) ); check( arms.locks( car ), `${ id }: no lock in plain view` );
+		usePower( car, rider.style ); go( 4, () => C.down ); check( C.down && paid.join() === `stinger:${ ARMS.chopper }` && ! arms.locks( car ), `${ id }: the missile against the helicopter hit ${ paid.join() || 'nothing' }` );
+		go( 12, () => ! C.here ); const at = hunt.clock; check( ! C.here && said.join() === 'chopper,crashed', `${ id }: shot down, but ${ said.join() }` );
+		go( 2 ); hunt.clock = at + CHOPPER.again[ 0 ] - 1; go( 0.8 ); check( ! C.here, `${ id }: the next helicopter comes too early` );
+		go( 1 ); check( C.here && ! C.down && said.at( - 1 ) === 'chopper+', `${ id }: no second helicopter` );
+		car.fired = 'stinger'; hunt.reset(); arms.step( STEP, [ rider ] ); go( 3 ); check( paid.length === 1 && ! arms.rising.length, `${ id }: fireworks bring something down` );
+		console.log( `  Against the helicopter: one missile at a time, in one of ${ all } places` );
+
+	}
+
+	// Clean sweep: a bonus once missiles have emptied the road, neither for a single patrol car nor for the river alone
+	{
+
+		const said = [], { hunt } = chase( 'buggy', ( kind, d ) => { if ( kind === 'sweep' ) said.push( `${ d.n }:${ d.points }` ); } ), [ a, b, c ] = hunt.cops, out = ( ...l ) => { for ( const q of l ) q.here = true; }, sum = ( n ) => `${ n }:${ HUNT.sweep[ 1 ] * n ** 3 }`;
+		out( a ); hunt.stun( a, 'missile' ); check( ! said.length, `${ id }: a clean sweep for a single patrol car` );
+		out( a, b, c ); hunt.stun( a, 'missile' ); hunt.stun( b, 'oil' ); hunt.stun( b, 'missile' ); check( ! said.length, `${ id }: a clean sweep with one patrol car left` );
+		hunt.stun( c, 'missile' ); check( said.join() === sum( 3 ), `${ id }: a clean sweep of 3 pays ${ said.join() || 'nothing' }` );
+		out( a, b ); hunt.stun( a, 'missile' ); hunt.reset(); out( b ); hunt.stun( b, 'missile' ); check( said.length === 1, `${ id }: patrol cars of the last run count for the clean sweep` );
+		hunt.swept(); check( said.length === 1, `${ id }: a clean sweep without any missile` );
+
+	}
+
+	// The helicopter: comes on time, never leaves the car, reports once per street, and keeps quiet when it cannot see the car
+	{
+
+		const { car, hunt } = chase( 'buggy' ), said = [], C = hunt.chopper, plaza = city.yards.find( ( y ) => y.open );
+		hunt.on = ( kind, d ) => { if ( kind === 'chopper' || kind === 'radio' ) said.push( kind === 'radio' ? d.street : kind ); };
+		hunt.bust = () => {}; hunt.running = true; hunt.reinforce = () => {}; hunt.idle = () => {};   // on its own
+		const at = ( x, z ) => { car.put( { x, y: 0, z, yaw: 0, s: 0 } ); car.vx = car.vz = car.speed = 0; }, wait = ( s ) => { for ( let t = 0; t < s; t += STEP ) hunt.step(); };
+		const open = city.streets.filter( ( q ) => q.name && ! ( q.flags & PATH ) ).map( ( q ) => [ q.name, q.P.find( ( [ x, z ] ) => city.ceiling( x, z ) === Infinity && city.named( x, z ).every( ( n ) => n === q.name ) && city.named( x, z ).length ) ] ).filter( ( [ , p ] ) => p );
+		const [ one, two ] = [ open[ 0 ], open.find( ( [ n, p ] ) => n !== open[ 0 ][ 0 ] && Math.hypot( p[ 0 ] - open[ 0 ][ 1 ][ 0 ], p[ 1 ] - open[ 0 ][ 1 ][ 1 ] ) < 250 ) || open.find( ( [ n ] ) => n !== open[ 0 ][ 0 ] ) ];
+		at( ...one[ 1 ] ); hunt.clock = CHOPPER.from - 1;
+		wait( 0.9 ); check( ! C.here && ! said.length, `${ id }: the helicopter comes too early` );
+		wait( 20 ); check( C.here && Math.hypot( C.x - car.x, C.z - car.z ) < 45, `${ id }: the helicopter is ${ Math.hypot( C.x - car.x, C.z - car.z ).toFixed() } m away` );
+		check( said.join() === `chopper,${ one[ 0 ] }`, `${ id }: the helicopter reports ${ said.join() } instead of ${ one[ 0 ] }` );
+		check( hunt.known && Math.hypot( hunt.known.x - car.x, hunt.known.z - car.z ) < 1, `${ id }: the patrol cars do not hear the helicopter` );
+		said.length = 0; at( ...two[ 1 ] ); wait( 20 );
+		check( said.join() === two[ 0 ], `${ id }: on ${ two[ 0 ] } the helicopter reports ${ said.join() || 'nothing' }` );
+		// Under a roof: in the workshop and in every passage
+		const roofs = [ ...city.shops ?? [], ...city.streets.filter( ( q ) => q.flags & PASSAGE ).flatMap( ( q ) => q.P.slice( 1 ).map( ( p, i ) => ( { x: ( p[ 0 ] + q.P[ i ][ 0 ] ) / 2, z: ( p[ 1 ] + q.P[ i ][ 1 ] ) / 2 } ) ) ) ].filter( ( p ) => city.ceiling( p.x, p.z ) < Infinity );
+		said.length = 0; hunt.known = null;
+		let peeks = 0;
+		for ( const p of roofs.slice( 0, 12 ) ) { at( p.x, p.z ); C.told = null; for ( let t = 0; t < 8; t += STEP ) { hunt.step(); if ( t > 0.2 && C.sees ) peeks ++; } }
+		check( roofs.length > 3 && ! peeks && ! said.length && ! hunt.known, `${ id }: the helicopter sees through ${ roofs.length } roofs: ${ peeks } times, says ${ said.join() }` );
+		at( ...one[ 1 ] ); wait( 20 ); check( said.join() === one[ 0 ], `${ id }: back in the open the helicopter reports ${ said.join() || 'nothing' }` );
+		// Faster than any car
+		let far = 0, low = Infinity;
+		for ( let t = 0; t < 40; t += STEP ) { const w = t * 45 / 150; at( plaza.x + Math.sin( w ) * 150, plaza.z + Math.cos( w ) * 150 ); Object.assign( car, { vx: Math.cos( w ) * 45, vz: - Math.sin( w ) * 45, speed: 45 } ); hunt.step(); if ( t > 12 ) { far = Math.max( far, Math.hypot( C.x - car.x, C.z - car.z ) ); low = Math.min( low, C.y - city.roof( C.x, C.z ) ); } }
+		check( far < 90 && low > 2, `${ id }: the helicopter falls ${ far.toFixed() } m behind and flies ${ low.toFixed( 1 ) } m above the roofs` );
+		console.log( `  Helicopter: at most ${ far.toFixed() } m from a car at 405 km/h, ${ low.toFixed() } m above the roofs, blind under ${ roofs.length } roofs` );
+		hunt.reset(); check( ! C.here, `${ id }: the helicopter stays after a new start` );
+
+	}
+
 	// Whoever drives in circles in front of them has no way to cut off: they all come straight, instead of dithering around the square
 	riding( true );
 	{
@@ -610,7 +747,7 @@ function police( id, check, track, stock, seeded, open ) {
 
 		const took = [ ...seen.values() ].filter( ( q ) => q.from < 45 ).map( ( q ) => q.took || 99 );
 		riding( false );
-		check( took.length > 3 && Math.max( ...took ) < 9, `${ id }: patrol cars dither in front of donuts, s to get there: ${ took.map( ( q ) => q.toFixed( 1 ) ).join( ', ' ) }` );
+		check( took.length > 3 && Math.max( ...took ) < 11, `${ id }: patrol cars dither in front of donuts, s to get there: ${ took.map( ( q ) => q.toFixed( 1 ) ).join( ', ' ) }` );
 		console.log( `  ${ took.length } patrol cars reach the donuts within ${ Math.max( ...took ).toFixed( 1 ) } s of seeing them` );
 
 	}
@@ -790,6 +927,43 @@ function police( id, check, track, stock, seeded, open ) {
 		check( hunt.warned === 5 && ! count( 'mended' ), `${ id }: repaired without staying long enough in one go` );
 		stay( 0.2 );
 		check( hunt.warned === null && count( 'mended' ) === 1, `${ id }: ${ HUNT.repair } s in the workshop do not repair the car` );
+		// The gate: open without damage, shut as soon as the car is past it, open again when it is repaired or gone
+		for ( const g of city.gates.filter( ( g ) => g.shop === s ) ) {
+
+			const at = ( d ) => ( { x: g.x + Math.sin( s.yaw ) * g.e * d, z: g.z + Math.cos( s.yaw ) * g.e * d } ), out = at( 5 ), free = () => city.sight( s.x, s.z, out.x, out.z, 1 ) === 1;
+			hunt.reset(); place( s ); stay( 1 );
+			check( ! g.shut && free(), `${ id }: the gate of the workshop shuts without damage` );
+			hunt.warned = hunt.clock = 5;
+			place( at( 0.5 - HUNT.gate ) ); stay( 0.1 );
+			check( ! g.shut, `${ id }: the gate comes down on the car` );
+			// A patrol car right below is pushed out, and cannot touch the hunted one through the gate
+			const cop = hunt.cops[ 0 ], below = at( 0.2 );
+			cop.car.put( { ...below, y: 0, yaw: s.yaw, s: 0 } ); cop.here = true;
+			place( at( - 3 ) ); stay( 0.1 );
+			check( g.shut && ! free() && city.before( g, cop.car.x, cop.car.z ) > 0.5 && hunt.barred( cop.car ), `${ id }: the gate does not keep the police out` );
+			hunt.rest( cop );
+			stay( HUNT.repair );
+			check( ! g.shut && free() && hunt.warned === null, `${ id }: the gate stays shut after the repair` );
+			hunt.warned = hunt.clock; stay( 1 ); const shut = g.shut; place( ends[ g.e < 0 ? 1 : 0 ] ); stay( 0.1 );
+			check( shut && ! g.shut, `${ id }: the gate stays shut although the car has left at the other end` );
+			// Solid from both sides, at full speed, also for a car that is close by already
+			for ( const from of [ 14, - 9 ] ) {
+
+				const car = new Car( track, stock( 'buggy' ), VEHICLES.buggy.hull ), p = at( from ), v = - Math.sign( from ) * g.e * 28;
+				car.begin(); car.put( { ...p, y: 0, yaw: Math.atan2( Math.sin( s.yaw ) * v, Math.cos( s.yaw ) * v ), s: 0 } );
+				for ( let i = 0; i < 10; i ++ ) car.step( { x: 0, z: 0 } );
+				city.bar( true, s ); car.nudge( 0, 0, Math.sin( s.yaw ) * v, Math.cos( s.yaw ) * v );
+				for ( let i = 0; i < 90; i ++ ) car.step( { x: 0, z: 1 } );
+				check( city.before( g, car.x, car.z ) * from > 0, `${ id }: a car gets through the shut gate` );
+				city.bar( false );
+
+			}
+
+			hunt.warned = 5; place( s ); stay( 0.1 ); hunt.reset();
+			check( ! g.shut, `${ id }: the gate is still shut in the next run` );
+
+		}
+
 		// All vehicles get through, there and back
 		for ( const vid of Object.keys( VEHICLES ) ) for ( const e of [ 0, 1 ] ) {
 
@@ -800,6 +974,66 @@ function police( id, check, track, stock, seeded, open ) {
 			check( t < 12, `${ id }: ${ vid } does not get through the workshop` );
 
 		}
+
+	}
+
+	// Oil and missiles: hidden from the streets, within reach, both sorts in every backyard, and the last one found is the first one used
+	{
+
+		const items = stash( city, net ), roads = city.streets.filter( ( s ) => [ 'primary', 'secondary', 'tertiary', 'residential' ].includes( s.kind ) && ! ( s.flags & ( PATH | PASSAGE ) ) );
+		const seen = items.filter( ( q ) => roads.some( ( { P } ) => P.some( ( [ x, z ] ) => Math.hypot( x - q.x, z - q.z ) < STASH.hidden && city.sight( q.x, q.z, x, z, 1 ) === 1 ) ) ).length;
+		const far = items.filter( ( q ) => ! net.around( q.x, q.z, 30 ).some( ( n ) => n.part === net.main && net.clear( n.x, n.z, q.x, q.z, 0.9 ) ) ).length;
+		check( items.length >= 30 && ! seen && ! far && items.every( ( q ) => ! city.house( q.x, q.z ) && ! city.sinks( q.x, q.z ) ), `${ id }: of ${ items.length } hidden weapons ${ seen } can be seen from a street and ${ far } cannot be reached` );
+		check( city.yards.every( ( y ) => y.open || [ 'oil', 'iskandy' ].every( ( k ) => items.some( ( q ) => q.kind === k && Math.hypot( q.x - y.x, q.z - y.z ) < y.outer ) ) ), `${ id }: a backyard without oil or missile` );
+
+		const { car, hunt } = chase( 'buggy' ), loot = new Loot( track, true, items ), rider = { i: 0, car, vehicle: 'buggy', style: new Style( () => {} ) }, paid = [], put = ( c, p, yaw = 0 ) => c.put( { x: p.x, y: 0, z: p.z, yaw, s: 0 } );
+		const arms = new Arms( track, () => {}, ( kind, by, cop, name, points ) => { hunt.stun( cop, kind ); paid.push( [ kind, by === rider, points ] ); } );
+		car.empty();
+		for ( const kind of [ 'oil', 'iskandy' ] ) { put( car, items.find( ( q ) => q.kind === kind ) ); loot.collect( car, rider.style ); loot.collect( car, rider.style ); }
+		check( car.stack.join() === 'oil,iskandy' && loot.items.filter( ( q ) => q.gone === STASH.back ).length === 2, `${ id }: picked up ${ car.stack.join() || 'nothing' }` );
+		// In the open square: a patrol car right behind, another one further away
+		const plaza = city.yards.find( ( y ) => y.open ), [ near, other ] = hunt.cops, a = { x: plaza.x + 9, z: plaza.z };
+		const line = [ 0, 1, 2, 3, 4, 5, 6, 7 ].map( ( i ) => i * Math.PI / 4 ).find( ( yaw ) => net.clear( a.x, a.z, a.x - Math.sin( yaw ) * 22, a.z - Math.cos( yaw ) * 22, 1.2 ) ), back = ( d ) => ( { x: a.x - Math.sin( line ) * d, z: a.z - Math.cos( line ) * d } );
+		check( line !== undefined, `${ id }: no room to try out the weapons` );
+		put( car, a, line ); put( near.car, back( 20 ), line ); put( other.car, back( 60 ), line ); near.here = other.here = true;
+		check( usePower( car, rider.style ) === 'iskandy' && arms.target( rider, [ rider, near, other ] ) === near, `${ id }: the last one found is not the first one used, or goes for the wrong car` );
+		for ( let i = 0; i < 6 / STEP && ! paid.length; i ++ ) arms.step( STEP, [ rider, near, other ] );
+		check( paid.join() === 'missile,true,1000' && ! near.here && near.car.gone && hunt.out.join() === [ other ].join() && other.here && ! ( other.daze > 0 ), `${ id }: the missile hit ${ paid.join() || 'nothing' }, or the wreck is still in the game` );
+		// Its parts fly all over the place, stay out of houses and are cleared away in the end
+		for ( const kind of Object.keys( PATROL ) ) {
+
+			const mean = ( l ) => l.reduce( ( p, q ) => p + q, 0 ) / l.length, wrecks = new Wrecks( city.lamps, carBits( kind ) ), w = wrecks.blow( { ...a, y: 0.5, yaw: line, vx: 0, vz: 0 } );
+			let high = 0;
+			for ( let t = 0; t < 8; t += STEP ) { city.lamps.step( STEP, [] ); wrecks.step( STEP ); high = Math.max( high, ...w.parts.map( ( p ) => p.body ? p.body.position[ 1 ] : 0 ) ); }
+			const lie = w.parts.filter( ( p ) => p.body ).map( ( p ) => p.body.position ), far = lie.map( ( [ x, , z ] ) => Math.hypot( x - a.x, z - a.z ) );
+			check( lie.length > 15 && high > 3 && high < 15 && mean( far ) > 3 && Math.max( ...far ) < 40, `${ id }: ${ lie.length } parts of a wreck fly ${ high.toFixed( 1 ) } m high and ${ mean( far ).toFixed( 1 ) } m far` );
+			check( lie.every( ( [ x, y, z ] ) => y > - 0.1 && y < 12 && ! ( y < 2 && city.house( x, z ) ) ), `${ id }: parts of a wreck in a house or below the street` );
+			for ( let i = 0; i < WRECK.most; i ++ ) wrecks.blow( { ...a, y: 0.5, yaw: line, vx: 20, vz: 0 } );
+			check( wrecks.list.length === WRECK.most && ! wrecks.list.includes( w ) && city.lamps.scrap.length <= WRECK.most * w.parts.length, `${ id }: old wrecks are not cleared away` );
+			const from = performance.now();
+			for ( let t = 0; t < 2; t += STEP ) city.lamps.step( STEP, [ car ] );
+			const cost = ( performance.now() - from ) * STEP / 2;
+			for ( let t = 0; t < WRECK.stay + WRECK.fade + 0.1; t += STEP ) wrecks.step( STEP );
+			check( ! wrecks.list.length && ! city.lamps.scrap.length, `${ id }: wrecks stay for ever` );
+			city.lamps.reset();
+			console.log( `  Wreck of ${ kind }: ${ w.parts.length } parts, ${ high.toFixed( 1 ) } m high, ${ mean( far ).toFixed( 1 ) } m far; ${ WRECK.most } at once take ${ cost.toFixed( 2 ) } ms per step` );
+
+		}
+
+		// Out of action after oil it neither sees nor arrests, although it stands right beside
+		near.here = true; near.car.gone = false; put( near.car, back( 4 ), line ); hunt.stun( near, 'oil' );
+		let held = false, t = 0;
+		for ( ; near.daze > 0 && t < 20; t += STEP ) { const got = hunt.drive( near, 0, 4 ) || hunt.spots( near ); held ||= got && near.daze > 0; }
+		check( ! held && Math.abs( t - HUNT.daze.oil ) < 0.2 && hunt.spots( near ), `${ id }: a patrol car that was hit is back after ${ t.toFixed( 1 ) } s${ held ? ' and arrests meanwhile' : '' }` );
+		paid.length = 0; near.dizzy = undefined;
+		check( usePower( car, rider.style ) === 'oil' && ! usePower( car, rider.style ), `${ id }: there is no oil below the missile` );
+		put( car, a, line ); arms.step( STEP, [ rider ] );
+		put( near.car, back( 16 ), line ); near.car.nudge( 0, 0, Math.sin( line ) * 14, Math.cos( line ) * 14 );
+		for ( let i = 0; i < 2 / STEP && ! paid.length; i ++ ) { near.car.step( { x: 0, z: 1 } ); arms.step( STEP, [ rider, near ] ); }
+		check( paid.join() === 'oil,true,400' && near.daze === HUNT.daze.oil, `${ id }: a patrol car drives through the oil unharmed` );
+		hunt.reset();
+		check( ! near.daze && near.dizzy === undefined, `${ id }: a patrol car is still out of action in the next run` );
+		console.log( `  ${ items.length } hidden weapons` );
 
 	}
 

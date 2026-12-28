@@ -5,7 +5,9 @@ import { Car, STEP } from './car.js';
 import { setupValues, Suspension } from './setup.js';
 import { VEHICLES } from './cars.js';
 import { bump } from './race.js';
+import { CITY } from './city.js';
 import { Pilot, StreetNet } from './streets.js';
+import { Chopper, CHOPPER } from './chopper.js';
 
 export const HUNT = {
 	start: 10,            // s of head start until the first patrol car joins in
@@ -22,6 +24,7 @@ export const HUNT = {
 	sense: 14,            // m in which they notice a car behind them as well, if there is no wall in between
 	memory: 0.8,          // s they still know where the car went after losing sight of it
 	shake: [ 4, 250 ],    // s out of sight until they are shaken off, and points for it: times the patrol cars on the road, times the square of those that had seen the car
+	sweep: [ 2, 500 ],    // so many blown up at least before the last one on the road is gone, and points for it: times their number to the power of three, twice as much as shaking all of them off
 	settle: [ 35, 3 ],    // whoever does not get further than so many m in so many s while they watch is going round in circles: nothing to cut off, they all come straight
 	cheek: 100,           // m, every patrol car that watches a donut from within doubles its points
 	patience: 10,         // donuts in one backyard until the neighbours call the police, and again with every further one
@@ -37,7 +40,9 @@ export const HUNT = {
 	crash: 20,            // m/s, whoever is rammed harder than this by the police is out, but the first time is forgiven
 	threat: [ 1.6, 0.85, 2.6 ],   // such a crash is announced so many s ahead, from this share of its force on, if they would pass closer than so many m
 	repair: 5,            // s in one go in the workshop until that is forgotten
+	gate: 2.6,            // m the car has to be past the gate of the workshop before it shuts
 	mercy: 2,             // s after that in which nothing counts, it is still the same crash
+	daze: { oil: 3 },     // s a patrol car stays where it is after that: it sees nothing and arrests nobody
 	reach: 6.5,           // m, close enough for an arrest
 	slow: 5,              // m/s, slow enough for an arrest
 	hold: 3,              // s both have to last
@@ -47,18 +52,20 @@ export const HUNT = {
 };
 
 export const COP = 'streife';
+const CALM = { lose() {}, award() {} };   // patrol cars have no points to lose when oil or a missile gets them, see arms.js
 const nets = new WeakMap();   // the net only depends on the city
 const gap = ( a, b ) => Math.hypot( a.x - b.x, a.z - b.z );
 
 export class Hunt {
 
 	// player: { car, springs, vehicle }
-	// on( kind, data ): 'go' | 'come' (how many) | 'shaken' ({ points, out, saw }) | 'spotted' | 'marks' | 'neighbours' (the first call from a backyard) | 'loiter' (reported for hanging around) | 'warned' (rammed too hard for the first time) | 'mending' (s to go, every second) | 'mended' | 'busted' (time) | 'ram' ({ points, side, hit }) | 'sunk' (how many are left) | 'bump'
+	// on( kind, data ): 'go' | 'come' (how many) | 'shaken' ({ points, out, saw }) | 'sweep' ({ points, n }: nobody left on the road, n blown up) | 'spotted' | 'marks' | 'neighbours' (the first call from a backyard) | 'loiter' (reported for hanging around) | 'warned' (rammed too hard for the first time) | 'mending' (s to go, every second) | 'mended' | 'gate' (shut or not) | 'busted' (time) | 'ram' ({ points, side, hit }) | 'sunk' (how many are left) | 'bump' | 'chopper' (here it comes, is it another one?) | 'crashed' (it was shot down and hits the ground: { x, y, z }) | 'radio' ({ street, news }: the helicopter reports, news unless a patrol car sees the car anyway)
 	constructor( track, player, on = () => {}, random = Math.random ) {
 
 		const { city } = track;
 		if ( ! nets.has( city ) ) nets.set( city, new StreetNet( city.open() ) );
 		Object.assign( this, { track, city, player, on, random, net: nets.get( city ) } );
+		this.chopper = new Chopper( city );
 		this.cops = [];
 		while ( this.cops.length < HUNT.ready ) this.enlist();
 		this.reset();
@@ -68,27 +75,32 @@ export class Hunt {
 	// One more patrol car, waiting to be sent out
 	enlist() {
 
-		const car = new Car( this.track, { ...setupValues( VEHICLES[ COP ].set, 'original' ), grip: 5, steer: 3, steerResponse: 7, brakeForce: 14, nitroTime: 0 } );
-		const cop = { i: this.cops.length, vehicle: COP, car, hull: { ...VEHICLES[ COP ].hull, mass: HUNT.mass }, springs: new Suspension(), pilot: new Pilot( this.net, car ), pedals: { x: 0, z: 0 } };
+		const car = new Car( this.track, { ...setupValues( VEHICLES[ COP ].set, 'original' ), grip: 5, steer: 3, steerResponse: 7, brakeForce: 14, nitroTime: 0 }, VEHICLES[ COP ].hull );
+		const cop = { i: this.cops.length, vehicle: COP, style: CALM, car, hull: { ...VEHICLES[ COP ].hull, mass: HUNT.mass }, springs: new Suspension(), pilot: new Pilot( this.net, car ), pedals: { x: 0, z: 0 } };
 		this.cops.push( cop );
 		return this.rest( cop );
 
 	}
 
-	rest( cop ) { Object.assign( cop, { here: false, sunk: 0, goal: null, clue: null, hook: 0, shove: 0, sore: 0, sees: false } ); cop.car.siren = false; cop.car.gone = true; return cop; }
+	rest( cop ) { Object.assign( cop, { here: false, sunk: 0, goal: null, clue: null, hook: 0, shove: 0, sore: 0, sees: false, dizzy: undefined, hurt: null, daze: 0 } ); cop.car.siren = false; cop.car.gone = true; return cop; }
 
-	reset() {
+	// easy: just for looking around (debug mode). The police can do nothing to the car, the helicopter comes early, nothing counts
+	reset( easy = false ) {
 
-		Object.assign( this, { time: 0, clock: 0, ticks: 0, held: 0, still: 0, sent: 0, drowned: false, crashed: false, warned: null, mending: 0, retry: 0, wider: 0, running: false, done: false, paused: false, mixed: false } );
+		Object.assign( this, { time: 0, clock: 0, ticks: 0, held: 0, still: 0, sent: 0, drowned: false, crashed: false, warned: null, mending: 0, retry: 0, wider: 0, running: false, done: false, paused: false, easy, mixed: easy } );
 		// known: the latest clue, { x, z, dx, dz, at }. unseen: s since anybody saw the car
 		// spot: where the car was when it last got anywhere while being watched, { x, z, at }
-		Object.assign( this, { spot: null, known: null, unseen: 99, shaken: false, trail: [], laid: 0, been: [], noise: new Map(), rolled: [ 0 ], saw: new Set() } );   // saw: who has seen the car since it was last shaken off
+		Object.assign( this, { spot: null, known: null, unseen: 99, shaken: false, trail: [], laid: 0, been: [], noise: new Map(), rolled: [ 0 ], saw: new Set(), blown: 0 } );   // saw: who has seen the car since it was last shaken off. blown: blown up since the road was last empty
 		for ( const c of this.cops ) this.rest( c );
+		this.chopper.reset();
+		this.city.bar( false );
 
 	}
 
 	get out() { return this.cops.filter( ( c ) => c.here && ! c.sunk ); }
 	get seen() { return this.unseen < HUNT.memory; }
+	// Nothing holds the car
+	get loose() { return !! this.player.car.boost || this.easy; }
 	// How many patrol cars are watching from close by
 	get crowd() { return this.out.filter( ( c ) => c.sees && gap( c.car, this.player.car ) < HUNT.cheek ).length; }
 	// m to the closest patrol car
@@ -99,10 +111,10 @@ export class Hunt {
 	get threat() {
 
 		const { car } = this.player, [ soon, share, wide ] = HUNT.threat;
-		return ! this.done && ! car.falling && this.out.some( ( { car: c } ) => {
+		return ! this.done && ! this.easy && ! car.falling && this.out.some( ( { car: c } ) => {
 
 			const dx = c.x - car.x, dz = c.z - car.z, d = Math.hypot( dx, dz ) || 1, vx = car.vx - c.vx, vz = car.vz - c.vz, v = Math.hypot( vx, vz ) || 1;
-			if ( c.falling || dx * Math.sin( car.yaw ) + dz * Math.cos( car.yaw ) > d * 0.5 ) return false;
+			if ( c.falling || c.twirl || dx * Math.sin( car.yaw ) + dz * Math.cos( car.yaw ) > d * 0.5 ) return false;
 			const closing = ( vx * dx + vz * dz ) / d;
 			return closing > HUNT.crash * share && ( d - 2.5 ) / closing < soon && Math.abs( vx * dz - vz * dx ) / v < wide && this.city.sight( car.x, car.z, c.x, c.z, 1 ) === 1;
 
@@ -160,15 +172,53 @@ export class Hunt {
 	}
 
 	// The drive-thru workshop: after a while in there the hard ram is forgotten, and the next one is the first again.
-	// Whoever leaves early has to start all over
+	// Whoever leaves early has to start all over. Its gate is shut meanwhile
 	mend() {
 
-		const { car } = this.player;
-		if ( this.warned === null || car.falling || ! this.city.shop( car.x, car.z ) ) { this.mending = 0; return; }
+		const { car } = this.player, shop = this.city.shop( car.x, car.z );
+		if ( this.warned === null || car.falling || ! shop ) { this.mending = 0; this.gate( false ); return; }
+		this.gate( true, shop );
 		const left = Math.ceil( HUNT.repair - this.mending - 1e-6 );
 		this.mending += STEP;
-		if ( this.mending >= HUNT.repair - 1e-6 ) { this.warned = null; this.mending = 0; this.on( 'mended' ); }
+		if ( this.mending >= HUNT.repair - 1e-6 ) { this.warned = null; this.mending = 0; this.gate( false ); this.on( 'mended' ); }
 		else if ( Math.ceil( HUNT.repair - this.mending - 1e-6 ) < left || this.mending === STEP ) this.on( 'mending', Math.ceil( HUNT.repair - this.mending - 1e-6 ) );
+
+	}
+
+	// Down comes the gate as soon as the car is clear of it. A patrol car right below is pushed to the side it is on
+	gate( shut, shop = null ) {
+
+		const { city, player: { car } } = this;
+		for ( const g of city.gates ) {
+
+			if ( shut ? g.shop !== shop || g.shut || city.before( g, car.x, car.z ) > - HUNT.gate : ! g.shut ) continue;
+			city.bar( shut, g.shop );
+			this.on( 'gate', shut );
+			if ( shut ) for ( const { car: c } of this.out ) {
+
+				const d = city.before( g, c.x, c.z ), room = g.w / 2 + 0.6, side = d < 0 ? - 1 : 1, way = ( side * room - d ) * g.e;
+				if ( Math.abs( d ) < room && Math.hypot( c.x - g.x, c.z - g.z ) < CITY.hall.half + 1 ) c.nudge( Math.sin( g.shop.yaw ) * way, Math.cos( g.shop.yaw ) * way, 0, 0 );
+
+			}
+
+		}
+
+	}
+
+	// Is a shut gate between a patrol car and the hunted one? Then they cannot touch, however close they are
+	barred( c ) { const { city, player: { car } } = this; return city.gates.some( ( g ) => g.shut && Math.hypot( c.x - g.x, c.z - g.z ) < 12 && city.before( g, c.x, c.z ) > 0 !== city.before( g, car.x, car.z ) > 0 ); }
+
+	// The helicopter: from some time on it is always there, and calls whenever the car turns into another street
+	hover() {
+
+		const { chopper, player: { car } } = this;
+		if ( ! chopper.here ) { if ( this.done || this.clock < ( chopper.due ?? ( this.easy ? CHOPPER.easy : CHOPPER.from ) ) ) return; chopper.come( car ); this.on( 'chopper', chopper.due !== null ); }
+		if ( chopper.down ) { if ( chopper.fall() ) { chopper.due = this.clock + CHOPPER.again[ + this.easy ]; this.on( 'crashed', chopper ); } return; }
+		const street = chopper.step( car );
+		if ( ! street || this.done ) return;
+		const news = ! this.seen;
+		if ( news ) this.learn( car.x, car.z, car.vx, car.vz, this.clock );
+		this.on( 'radio', { street, news } );
 
 	}
 
@@ -194,10 +244,10 @@ export class Hunt {
 	}
 
 	// Does this patrol car see the hunted one? Not through walls, and not far to the back
-	spots( { car: c } ) {
+	spots( { car: c, daze } ) {
 
 		const { car } = this.player, d = gap( c, car );
-		if ( d > HUNT.sight || c.falling ) return false;
+		if ( d > HUNT.sight || c.falling || daze > 0 ) return false;
 		const aside = Math.atan2( car.x - c.x, car.z - c.z ) - c.yaw;
 		return ( d < HUNT.sense || Math.abs( Math.atan2( Math.sin( aside ), Math.cos( aside ) ) ) < HUNT.cone ) && this.city.sight( c.x, c.z, car.x, car.z, 1 ) === 1;
 
@@ -317,6 +367,7 @@ export class Hunt {
 		const { player } = this, { car } = player;
 		if ( ! this.running ) { if ( car.speed < 1 || this.done ) return; this.running = true; this.on( 'go' ); }
 		this.ticks ++; this.clock += STEP;
+		this.hover();
 		if ( ! this.done ) {
 
 			if ( car.sunk ) { car.drowned = this.drowned = true; this.bust(); return; }   // out of the game
@@ -331,7 +382,7 @@ export class Hunt {
 		}
 
 		for ( const c of this.cops ) if ( c.sunk ) this.sink( c );
-		const order = this.out.map( ( c ) => [ gap( c.car, car ), c ] ).sort( ( a, b ) => a[ 0 ] - b[ 0 ] );
+		const order = this.out.map( ( c ) => [ gap( c.car, car ), c ] ).sort( ( a, b ) => ( a[ 1 ].daze > 0 ) - ( b[ 1 ].daze > 0 ) || a[ 0 ] - b[ 0 ] );   // the closest one that can drive follows
 		let got = false, hooked = false;
 		order.forEach( ( [ far, cop ], rank ) => {
 
@@ -342,8 +393,8 @@ export class Hunt {
 		for ( let a = 0; a < order.length; a ++ ) for ( let b = a + 1; b < order.length; b ++ ) if ( gap( order[ a ][ 1 ].car, order[ b ][ 1 ].car ) < 6 ) bump( order[ a ][ 1 ], order[ b ][ 1 ] );
 		if ( this.done || ! order.length ) return;
 		// Otherwise a shove from behind would only help it along
-		if ( hooked && ! car.falling && ! car.boost ) car.nudge( 0, 0, - car.vx * HUNT.drag * STEP, - car.vz * HUNT.drag * STEP );
-		this.held = Math.max( 0, Math.min( 1, this.held + STEP / HUNT.hold * ( got ? 1 : - HUNT.ease ) ) );
+		if ( hooked && ! car.falling && ! this.loose ) car.nudge( 0, 0, - car.vx * HUNT.drag * STEP, - car.vz * HUNT.drag * STEP );
+		this.held = Math.max( 0, Math.min( 1, this.held + STEP / HUNT.hold * ( got && ! this.easy ? 1 : - HUNT.ease ) ) );
 		if ( this.held >= 1 ) this.bust();
 
 	}
@@ -354,7 +405,7 @@ export class Hunt {
 		const { car } = this.player, { car: c } = cop, mine = car.vx * nx + car.vz * nz, theirs = - c.vx * nx - c.vz * nz, hit = mine + theirs, [ least, base, per, rest ] = HUNT.ram;
 		if ( theirs > mine ) {
 
-			if ( hit <= HUNT.crash ) return;
+			if ( this.easy || hit <= HUNT.crash || c.twirl || cop.daze > 0 ) return;   // whoever spins on oil does not ram on purpose
 			if ( this.warned === null ) { this.warned = this.clock; this.on( 'warned' ); }   // when it was forgiven
 			else if ( this.clock - this.warned > HUNT.mercy ) { this.crashed = true; this.bust(); }
 			return;
@@ -375,6 +426,33 @@ export class Hunt {
 		if ( ( c.x - car.x ) * Math.sin( car.yaw ) + ( c.z - car.z ) * Math.cos( car.yaw ) < 0 ) return;   // behind it is no bother
 		const side = ( c.x - car.x ) * rx + ( c.z - car.z ) * rz < 0 ? - 1 : 1;
 		if ( ( c.vx * rx + c.vz * rz ) * side < most ) c.nudge( 0, 0, rx * side * push * STEP, rz * side * push * STEP );
+
+	}
+
+	// Oil got this patrol car (arms.js): out of action for a while. A missile blows it up, later ones take its place
+	stun( cop, kind ) {
+
+		if ( kind === 'missile' ) { this.wreck( cop ); return; }
+		cop.daze = Math.max( cop.daze, HUNT.daze[ kind ] ); cop.sees = false;
+
+	}
+
+	wreck( cop ) {
+
+		this.saw.delete( cop.nr );   // a wreck cannot be shaken off
+		this.rest( cop );
+		this.blown ++;
+		// Nobody left who knows where the car is
+		if ( ! this.out.length ) { this.unseen = 99; this.spot = null; this.held = 0; this.swept(); }
+
+	}
+
+	// The road is empty: a bonus if missiles did it. Just the river does not count
+	swept() {
+
+		const n = this.blown, [ least, points ] = HUNT.sweep;
+		this.blown = 0;
+		if ( ! this.done && n >= least ) this.on( 'sweep', { points: points * n ** 3, n } );
 
 	}
 
@@ -406,7 +484,7 @@ export class Hunt {
 	drive( cop, rank, far ) {
 
 		const { player } = this, { car } = player, { car: c, pilot } = cop, { seen } = this;
-		if ( this.done ) cop.pedals = { x: 0, z: c.speed > 1 ? - 1 : 0, nitro: false };
+		if ( this.done || cop.daze > 0 ) { cop.pedals = { x: 0, z: c.speed > 1 ? - 1 : 0, nitro: false }; if ( ! this.done && ( cop.daze -= STEP ) <= 0 ) pilot.reset(); if ( ! this.done ) c.siren = false; }
 		else {
 
 			// As fast as the car it is after allows, and a little faster as time goes by
@@ -423,16 +501,16 @@ export class Hunt {
 
 		c.step( cop.pedals );
 		cop.springs.step( c, STEP );
-		if ( c.sunk ) { cop.sunk = STEP; cop.sees = false; this.on( 'sunk', this.out.length ); return false; }
+		if ( c.sunk ) { cop.sunk = STEP; cop.sees = false; this.on( 'sunk', this.out.length ); if ( ! this.out.length ) this.swept(); return false; }
 		if ( c.event === 'respawn' ) { cop.springs.reset(); pilot.reset(); cop.snap = true; }
 		cop.hook -= STEP; cop.sore -= STEP;
-		cop.hull.mass = car.boost ? VEHICLES[ player.vehicle ].hull.mass * HUNT.free[ 0 ] : HUNT.mass;
-		bump( player, cop, ( p, q, closing ) => this.on( 'bump', closing ), ( p, q, i, j, nx, nz ) => { cop.hook = HUNT.hook; if ( ! this.done ) this.hit( cop, nx, nz ); if ( car.boost ) this.part( cop ); } );
+		cop.hull.mass = this.loose ? VEHICLES[ player.vehicle ].hull.mass * HUNT.free[ 0 ] : HUNT.mass;
+		if ( ! this.barred( c ) ) bump( player, cop, ( p, q, closing ) => this.on( 'bump', closing ), ( p, q, i, j, nx, nz ) => { cop.hook = HUNT.hook; if ( ! this.done ) this.hit( cop, nx, nz ); if ( this.loose ) this.part( cop ); } );
 		if ( this.done ) return false;
 		if ( pilot.lost > HUNT.lost ) this.unstick( cop, far );
 
 		// The arrest: nearly standing, with the police right beside it and no wall in between
-		return far < HUNT.reach && car.speed < HUNT.slow && ! car.falling && ! c.falling && this.city.sight( car.x, car.z, c.x, c.z, 1 ) === 1;
+		return far < HUNT.reach && car.speed < HUNT.slow && ! car.falling && ! c.falling && ! c.twirl && ! ( cop.daze > 0 ) && this.city.sight( car.x, car.z, c.x, c.z, 1 ) === 1;
 
 	}
 

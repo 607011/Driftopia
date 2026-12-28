@@ -11,7 +11,7 @@ const NAMES = {
 	wheelright: [ 'A', 'X', 'B', 'Y', 'R', 'SR', 'SL', 'A', 'Home', '+' ],
 	nintendo: [ 'B', 'A', 'Y', 'X', 'L', 'R', 'ZL', 'ZR', '−', '+' ],
 };
-const UP_DOWN = 12;
+const UP_DOWN = 12, STICK = 11;   // pressing the right stick
 
 // The id contains the maker's number, or at least a telling name
 export function padKind( id ) {
@@ -28,7 +28,7 @@ export function padKind( id ) {
 
 let current = '';   // id of the first connected gamepad, empty without one
 
-export const padButton = ( i, id = current ) => i === UP_DOWN ? '▲▼' : NAMES[ padKind( id ) ][ i ];
+export const padButton = ( i, id = current ) => i === UP_DOWN ? '▲▼' : i === STICK ? 'right stick' : NAMES[ padKind( id ) ][ i ];
 
 // data-key: badge on a button, only with a gamepad. data-name: button name in running text.
 export function showKeys() {

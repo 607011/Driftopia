@@ -10,12 +10,15 @@ import { LOOT } from './loot.js';
 import { WILD } from './wild.js';
 import { Soccer } from './soccer.js';
 import { dash } from './dash.js';
+import { keepOut } from './ends.js';
 import { CITY } from './city.js';
 import { TRAMS } from './trams.js';
+import { Chassis } from './chassis.js';
 
 const KMH = 92.3;   // displayed km/h per unit of engine power
 
 // All values that shape the driving feel live in setup.js
+const ROLL = 1.5;   // m/s from which on the steering bites fully
 export const STEP = 1 / 60;
 const WADE = 2.6;       // share of the speed that a river takes per second
 const REVERSE = 0.93;   // drive in reverse gear: about 100 km/h on the flat, less would not make it up the mountains
@@ -67,9 +70,11 @@ export function createPhysics( track, tuning, hull ) {
 
 	// Rails: frictionless and invisibly higher than drawn
 	const rails = new Set(), blocks = new Set(), rocks = new Set();   // for detecting contacts
+	const upright = [];   // the same once more for nose and tail, see ends.js
 	const barrier = ( ax, az, bx, bz, y ) => {
 
 		const yaw = Math.atan2( bx - ax, bz - az );
+		upright.push( { x: ( ax + bx ) / 2, z: ( az + bz ) / 2, yaw, w: 0.6, l: Math.hypot( bx - ax, bz - az ) + 0.1, low: y - 1, high: y + 7 } );
 		rails.add( rigidBody.create( world, {
 			...fixed,
 			shape: box.create( { halfExtents: [ 0.3, 4, Math.hypot( bx - ax, bz - az ) / 2 + 0.05 ] } ),
@@ -107,6 +112,10 @@ export function createPhysics( track, tuning, hull ) {
 		position: [ b.x, b.y + 0.4, b.z ], quaternion: [ 0, Math.sin( b.yaw / 2 ), 0, Math.cos( b.yaw / 2 ) ],
 		friction: 0, restitution: 0.2,
 	} ) );
+
+	for ( const n of track.noses ) upright.push( { ...n, w: 1.4, l: 2, low: n.y - 0.7, high: n.y + 2.3, sort: 'block' } );
+	for ( const b of track.blocks ) upright.push( { x: b.x, z: b.z, yaw: b.yaw, w: b.w, l: 1.2, low: b.y - 0.9, high: b.y + 1.7, sort: 'block' } );
+	for ( const o of track.solids ) upright.push( { x: o.x, z: o.z, yaw: o.yaw, w: o.w, l: o.l, low: - 1, high: o.h } );
 
 	// Airfield: whatever stands around
 	for ( const o of track.solids ) rails.add( rigidBody.create( world, {
@@ -155,13 +164,13 @@ export function createPhysics( track, tuning, hull ) {
 	};
 
 	// City: only the walls close by are solid, there are thousands of them
-	const standing = new Map(), looked = { x: Infinity, z: 0 };
+	const standing = new Map(), ahead = new Map(), looked = { x: Infinity, z: 0, turns: 0 };
 	const streets = track.city && ( ( x, z ) => {
 
-		if ( Math.hypot( x - looked.x, z - looked.z ) < CITY.stride ) return;
-		looked.x = x; looked.z = z;
+		if ( Math.hypot( x - looked.x, z - looked.z ) < CITY.stride && looked.turns === track.city.turns ) return;
+		looked.x = x; looked.z = z; looked.turns = track.city.turns;   // a gate has opened or shut
 		const near = track.city.around( x, z );
-		for ( const [ o, body ] of standing ) if ( ! near.has( o ) ) { rails.delete( body ); rigidBody.remove( world, body ); standing.delete( o ); }
+		for ( const [ o, body ] of standing ) if ( ! near.has( o ) ) { rails.delete( body ); rigidBody.remove( world, body ); standing.delete( o ); ahead.delete( o ); }
 		for ( const o of near ) if ( ! standing.has( o ) ) {
 
 			const to = o.kind === 'house' || o.kind === 'arch' ? CITY.tall : o.to, body = rigidBody.create( world, {
@@ -169,6 +178,7 @@ export function createPhysics( track, tuning, hull ) {
 				position: [ o.x, ( to + o.from ) / 2, o.z ], quaternion: [ 0, Math.sin( o.yaw / 2 ), 0, Math.cos( o.yaw / 2 ) ], friction: 0, restitution: 0.1,
 			} );
 			standing.set( o, body ); rails.add( body );
+			if ( o.kind !== 'stack' ) ahead.set( o, { x: o.x, z: o.z, yaw: o.yaw, w: o.w, l: o.l, low: o.from, high: to } );
 
 		}
 
@@ -192,7 +202,9 @@ export function createPhysics( track, tuning, hull ) {
 
 	} );
 
-	return { world, ball, floor, planks, tall, touching, cartons, shell, tramway, streets, standing, layers: { LOOSE }, listener: { onContactAdded: note, onContactPersisted: note } };
+	// Everything nose and tail can hit
+	const walls = () => track.city ? [ ...ahead.values(), ...[ ...riding.keys() ].map( ( b ) => ( { x: b.x, z: b.z, yaw: b.yaw, w: TRAMS.wide, l: b.l + TRAMS.gap, low: 0, high: CITY.tall } ) ) ] : upright;
+	return { walls, world, ball, floor, planks, tall, touching, cartons, shell, tramway, streets, standing, layers: { LOOSE }, listener: { onContactAdded: note, onContactPersisted: note } };
 
 }
 
@@ -214,6 +226,9 @@ export class Car {
 		this.placeAt( track.startS - 6 );
 
 	}
+
+	// Realistic physics, see chassis.js. spec: a row of REAL, or null for the ball
+	mount( spec ) { this.chassis = spec ? new Chassis( spec ) : null; }
 
 	get roving() { return this.free && this.track.wild ? this.astray ? 2 : 1 : 0; }
 
@@ -268,6 +283,7 @@ export class Car {
 			throttle: 0, lag: 0, spool: 0, slip: 0, skid: 0, sideways: 0, speed: 0, airTime: 0, grounded: true, landed: 0, steer: 0,
 			safeS: p.s, falling: 0, offroad: 0, astray: false, cut: false, twirl: null, wade: 0, sunk: false, drowned: false, event: '', boost: false, trail: [], hit: 0, dash: null, dashed: null,
 		} );
+		this.chassis?.reset();
 		if ( this.shell ) rigidBody.setTransform( this.world, this.shell, pos, [ 0, Math.sin( p.yaw / 2 ), 0, Math.cos( p.yaw / 2 ) ], false );   // no pushing on the way
 		this.where = this.track.ground( p.x, p.z, hint );
 		if ( this.track.city ) { const { x, z, yaw } = p; this.safe = [ { x, z, yaw }, { x, z, yaw } ]; this.streets( x, z ); }
@@ -293,7 +309,7 @@ export class Car {
 
 	// Shove from another car: offset and change of speed. The ball's roll is adjusted to match.
 	// Leaves tyre marks: drifting, in a city also braking, where the police read them
-	get marks() { return this.grounded && !! this.where.road && this.speed > 5 && ( Math.abs( this.skid ) > 0.38 || !! this.track.city && this.braking && this.speed > 8 ); }
+	get marks() { return this.grounded && !! this.where.road && this.speed > 5 && ( Math.abs( this.skid ) > 0.38 || !! this.track.city && this.braking && this.speed > 8 || this.chassis?.slide > 2.5 ); }
 
 	nudge( dx, dz, dvx, dvz ) {
 
@@ -372,7 +388,8 @@ export class Car {
 			if ( this.track.branches.length && wall && ( ! plank.wall || plank.half - g.half > 0.2 ) && out < 3 ) plank.give = Math.max( plank.give, out + R );
 			plank.wall = wall; plank.half = g.half;
 			const on = Math.abs( g.side ) < g.half + 0.2 + plank.give && wall && ! clear, d = side * ( g.half + 0.3 + plank.give ) - g.side;
-			const q = ( g.roadYaw - side * Math.atan( slim ) ) / 2;
+			const q = ( g.roadYaw - side * Math.atan( slim ) ) / 2, nx = side * Math.cos( q * 2 ), nz = - side * Math.sin( q * 2 );
+			Object.assign( plank, { on, nx, nz, x: x - Math.cos( g.roadYaw ) * d + nx * 0.3, z: z + Math.sin( g.roadYaw ) * d + nz * 0.3 } );   // its inner face, for ends.js
 			rigidBody.setTransform( this.world, body, on ? [ x - Math.cos( g.roadYaw ) * d, g.roadY + this.tall - 1, z + Math.sin( g.roadYaw ) * d ] : [ 0, - 500, 0 ], [ 0, Math.sin( q ), 0, Math.cos( q ) ], false );
 
 		}
@@ -417,6 +434,31 @@ export class Car {
 
 	}
 
+	// On four wheels: the ball only slides along below
+	roll4( input, T, slick, dt ) {
+
+		const m = this.ball.motionProperties, { twirl } = this, top = T.topSpeed / 9 * ( this.boost || this.rocket ? T.nitroSpeed : 1 );
+		this.ball.friction = this.floor.friction = 0; m.linearDamping = 0;
+		if ( twirl ) {
+
+			const u = ( twirl.t += dt ) / twirl.time, full = Math.PI * 2;
+			this.yaw += twirl.dir * dt / twirl.time * ( twirl.turns ? twirl.turns * full * ( 1 - Math.cos( u * full ) ) : 0.5 * full * Math.cos( u * full ) );
+			this.yawRate = 0;
+			if ( u >= 1 ) this.twirl = null;
+
+		}
+		const push = this.boost || this.rocket ? T.nitroPush * Math.max( 0, 1 - ( this.speed / top ) ** 4 ) * ( this.grounded ? 1 : 0.4 ) : 0;
+		if ( this.touching.rail ) this.yawRate *= 0.85;   // a wall holds the car
+		this.chassis.step( this, input, dt, { g: 9.81 * T.gravity, wet: slick ? slick.grip : 1, push, top } );
+		const u = this.throttle;
+		this.throttle = this.lag = u * 9 / KMH;
+		if ( this.wade ) { const k = 1 - Math.min( 1, this.wade / 0.3 ) * WADE * dt; this.vx *= k; this.vz *= k; } else if ( this.sunk ) { this.vx *= 1 - 3 * dt; this.vz *= 1 - 3 * dt; this.vy = Math.max( - 1.6, this.vy ); }
+		rigidBody.setLinearVelocity( this.world, this.ball, [ this.vx, this.vy, this.vz ] );
+		rigidBody.setAngularVelocity( this.world, this.ball, [ 0, 0, 0 ] );
+		if ( this.track.pads.length && ! this.falling ) dash( this, dt );
+
+	}
+
 	// input: { x: -1..1 (right positive), z: -1..1 (throttle positive), nitro: bool }
 	step( input ) {
 
@@ -444,8 +486,13 @@ export class Car {
 		else if ( ! T.nitroTime ) this.nitro = 0;
 		else this.nitro = Math.min( 1, this.nitro + dt / ( this.grounded && Math.abs( this.skid ) > 0.38 && this.speed > 5 ? T.nitroDrift : T.nitroRefill ) );
 
+		let fx = 0, fz = 0;
+		const point = () => { fx = Math.sin( this.yaw ); fz = Math.cos( this.yaw ); };
+		if ( this.chassis ) { this.roll4( input, T, slick, dt ); point(); } else {
+
 		const dir = Math.abs( this.throttle ) > 0.01 ? Math.sign( this.throttle ) : ( input.z < 0 ? - 1 : 1 );
-		const bite = clamp( Math.abs( this.throttle ), 0.2, 1 ) * ( this.grounded ? 1 : T.airSteer );
+		// On its wheels a car only turns as far as it rolls, never on the spot
+		const bite = clamp( Math.abs( this.throttle ), 0.2, 1 ) * ( this.grounded ? Math.min( 1, this.speed / ROLL ) : T.airSteer );
 		this.yawRate = lerp( this.yawRate, - input.x * bite * T.steer * dir, dt * T.steerResponse );
 		this.yaw += this.yawRate * dt;
 		if ( twirl ) {
@@ -483,7 +530,7 @@ export class Car {
 		this.lag = lerp( this.lag, this.throttle * ( 1 + 0.25 * Math.abs( this.throttle ) ), dt );
 
 		// Drive: angular momentum around the ball's lateral axis
-		const fx = Math.sin( this.yaw ), fz = Math.cos( this.yaw );
+		point();
 		const w = this.ball.motionProperties.angularVelocity, d = this.throttle * drive * dt;
 		rigidBody.setAngularVelocity( this.world, this.ball, [ w[ 0 ] + fz * d, w[ 1 ], w[ 2 ] - fx * d ] );
 
@@ -544,6 +591,8 @@ export class Car {
 
 		}
 
+		}
+
 		this.streets?.( this.x, this.z );
 		this.tramway?.( this.x, this.z, dt );
 		this.moveFloor( this.x + this.vx * dt, this.z + this.vz * dt );
@@ -560,6 +609,7 @@ export class Car {
 		this.speed = Math.hypot( this.vx, this.vz );
 		if ( this.touching.carton && this.speed > CARTON.burst ) this.burst();
 		if ( this.touching.carton && this.speed > 1 ) { const k = - Math.min( 0.06, this.touching.carton * CARTON.drag / this.speed ); this.nudge( 0, 0, this.vx * k, this.vz * k ); }
+		keepOut( this, R, this.walls(), this.track.city ? this.hull.radius : R );
 		this.roam();
 		this.hit = this.touching.rail || this.touching.block || this.touching.rock ? Math.hypot( this.vx - ox, this.vz - oz ) : 0;   // force in m/s
 

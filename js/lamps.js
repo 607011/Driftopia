@@ -21,7 +21,7 @@ export const LAMPS = {
 	night: 2,          // times as many while they shine
 };
 
-const LIT = new Set( [ 'primary', 'secondary', 'tertiary', 'residential', 'unclassified', 'living_street', 'primary_link', 'secondary_link', 'tertiary_link', 'trunk', 'trunk_link', 'pedestrian' ] );
+export const LIT = new Set( [ 'primary', 'secondary', 'tertiary', 'residential', 'unclassified', 'living_street', 'primary_link', 'secondary_link', 'tertiary_link', 'trunk', 'trunk_link', 'pedestrian' ] );
 
 export class Lamps {
 
@@ -100,7 +100,7 @@ export class Lamps {
 	// Off its foot. aside: where on the bumper, - 1 to 1
 	tear( p, car, aside ) {
 
-		const { world, layers, shape } = this.world ??= this.scrapyard(), { vx, vz, speed } = car, ux = vx / speed, uz = vz / speed, c = Math.cos( car.yaw ), s = Math.sin( car.yaw );
+		const { world, layers, shape } = this.yard, { vx, vz, speed } = car, ux = vx / speed, uz = vz / speed, c = Math.cos( car.yaw ), s = Math.sin( car.yaw );
 		// The bumper kicks the foot away, so the top comes back over the car. When slow it only tips over ahead
 		const { lift, spin, tip } = LAMPS, turn = speed > tip ? Math.min( spin[ 1 ], speed * spin[ 0 ] ) : - 0.9, off = aside * speed * 0.3;
 		p.down = 1;
@@ -116,14 +116,17 @@ export class Lamps {
 
 	}
 
+	get yard() { return this.world ??= this.scrapyard(); }
+	drop( p ) { rigidBody.remove( this.world.world, p.body ); p.body = null; this.scrap.splice( this.scrap.indexOf( p ), 1 ); }
+
 	// A world of their own for the torn off ones, because everybody shares them: every car has its own physics
 	scrapyard() {
 
 		const settings = createWorldSettings();
 		settings.gravity = [ 0, - 9.81, 0 ];
 		const moving = addBroadphaseLayer( settings ), still = addBroadphaseLayer( settings );
-		const LOOSE = addObjectLayer( settings, moving ), SHELL = addObjectLayer( settings, moving ), SUNK = addObjectLayer( settings, moving ), SOLID = addObjectLayer( settings, still ), FLOOR = addObjectLayer( settings, still );
-		for ( const [ a, b ] of [ [ LOOSE, LOOSE ], [ LOOSE, SHELL ], [ LOOSE, SOLID ], [ LOOSE, FLOOR ], [ SUNK, SOLID ] ] ) enableCollision( settings, a, b );
+		const LOOSE = addObjectLayer( settings, moving ), SHELL = addObjectLayer( settings, moving ), SUNK = addObjectLayer( settings, moving ), BITS = addObjectLayer( settings, moving ), SOLID = addObjectLayer( settings, still ), FLOOR = addObjectLayer( settings, still );
+		for ( const [ a, b ] of [ [ LOOSE, LOOSE ], [ LOOSE, SHELL ], [ LOOSE, SOLID ], [ LOOSE, FLOOR ], [ SUNK, SOLID ], [ BITS, SHELL ], [ BITS, SOLID ], [ BITS, FLOOR ] ] ) enableCollision( settings, a, b );
 		const world = createWorld( settings ), [ x0, x1, z0, z1 ] = this.city.area, { high, arm, thick } = LAMPS, straight = high / 2;
 		rigidBody.create( world, { motionType: MotionType.STATIC, objectLayer: FLOOR, shape: box.create( { halfExtents: [ ( x1 - x0 ) / 2 + 60, 1, ( z1 - z0 ) / 2 + 60 ] } ), position: [ ( x0 + x1 ) / 2, - 1, ( z0 + z1 ) / 2 ], friction: 0.7, restitution: 0.2 } );
 		// Post, hook and sweet. Its origin is the foot, as on screen
@@ -132,7 +135,7 @@ export class Lamps {
 			{ shape: box.create( { halfExtents: [ thick, thick, arm / 2 ] } ), position: [ 0, high - thick, arm / 2 ], quaternion: flat },
 			{ shape: sphere.create( { radius: 0.36 } ), position: [ 0, high - 0.85, arm ], quaternion: flat },
 		] } );
-		return { world, shape, layers: { LOOSE, SHELL, SUNK, SOLID }, shells: new Map(), walls: new Set() };
+		return { world, shape, layers: { LOOSE, SHELL, SUNK, SOLID, BITS }, shells: new Map(), walls: new Set() };
 
 	}
 
@@ -167,7 +170,7 @@ export class Lamps {
 
 			// The floor has no holes, so over a river they leave it, never to be seen again
 			if ( ! p.sunk && y < 1.5 && city.sinks( x, z ) ) { p.sunk = true; rigidBody.setObjectLayer( world, p.body, layers.SUNK ); }
-			if ( y < CITY.bed - 3 ) { rigidBody.remove( world, p.body ); p.body = null; p.gone = true; this.scrap.splice( this.scrap.indexOf( p ), 1 ); }
+			if ( y < CITY.bed - 3 ) { this.drop( p ); p.gone = true; }
 
 		}
 

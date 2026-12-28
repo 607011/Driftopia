@@ -248,7 +248,7 @@ export class BadgeCase {
 		if ( this.timer > 0 ) { if ( ( this.timer -= dt ) < 0.3 ) $( 'badge' ).classList.remove( 'on' ); return null; }
 		const b = this.queue.shift();
 		if ( ! b ) return null;
-		$( 'badge' ).innerHTML = `${ medal( b, true ) }<span><small>New badge</small><strong></strong><span></span></span>`;
+		$( 'badge' ).innerHTML = `${ medal( b, true ) }<span><small>${ b.title || 'New badge' }</small><strong></strong><span></span></span>`;
 		$( 'badge' ).querySelector( 'strong' ).textContent = b.name;
 		$( 'badge' ).querySelector( 'span span' ).textContent = b.hint;
 		$( 'badge' ).classList.add( 'on' );

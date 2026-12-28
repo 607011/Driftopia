@@ -1,6 +1,7 @@
-// Oil and Iskandy missiles: what happens after usePower (loot.js) has set one off. Rules only, without
+// Oil, Iskandy missiles and, against the helicopter of the police, Stingerbread missiles: what happens after usePower (loot.js) has set one off. Rules only, without
 // graphics, so that the test driver can check them; ArmsView in armsview.js shows them.
-// Racers are those of race.js; in single player there is just one, { i, car, style, vehicle }.
+// Racers are those of race.js; in single player there is just one, { i, car, style, vehicle }, in a city
+// also the patrol cars of hunt.js. There is no course there, everything goes by the place.
 import { VEHICLES } from './cars.js';
 import { offset } from './track.js';
 
@@ -22,15 +23,19 @@ export const ARMS = {
 	hitPoints: 1000,
 	nearPoints: 400,   // for others who were too close
 	show: 500,         // points for fireworks, when there is nobody to aim at
+	city: 120,         // m, the closest patrol car within is what a missile goes for
+	late: 0.25,        // the same as lock in a city: patrol cars do not dodge, but they take every corner
+	rise: [ 0.9, 55 ], // seconds a Stingerbread takes, plus one for every so many m
+	chopper: 5000,     // points for the helicopter
 	spare: 2,          // seconds after a spin during which neither oil nor missile does it again
 };
 
 export class Arms {
 
 	// on( kind, racer, data ): 'oil' | 'slip' | 'launch' | 'lock' | 'boom'. pay( kind, attacker, victim, name, base )
-	constructor( track, on = () => {}, pay = () => {} ) { Object.assign( this, { track, on, pay } ); this.reset(); }
+	constructor( track, on = () => {}, pay = () => {} ) { Object.assign( this, { track, on, pay, sky: null } ); this.reset(); }
 
-	reset() { this.slicks = []; this.missiles = []; this.time = 0; }   // time as in race.js, for fight.js
+	reset() { this.slicks = []; this.missiles = []; this.rising = []; this.time = 0; }   // time as in race.js, for fight.js
 
 	step( dt, racers ) {
 
@@ -39,7 +44,7 @@ export class Arms {
 
 			const kind = r.car.fired;
 			r.car.fired = null;
-			if ( kind === 'oil' ) this.spill( r ); else if ( kind === 'iskandy' ) this.launch( r, racers );
+			if ( kind === 'oil' ) this.spill( r ); else if ( kind === 'iskandy' ) this.launch( r, racers ); else if ( kind === 'stinger' ) this.shoot( r );
 
 		}
 
@@ -58,6 +63,37 @@ export class Arms {
 		this.slicks = this.slicks.filter( ( o ) => o.hits && this.time - o.time < ARMS.oilTime );
 		for ( const m of this.missiles ) this.fly( m, dt, racers );
 		this.missiles = this.missiles.filter( ( m ) => m.t < m.flight );
+		for ( const m of this.rising ) this.climb( m, dt );
+		this.rising = this.rising.filter( ( m ) => m.t < m.flight );
+
+	}
+
+	// sky: the helicopter (chopper.js). Can a missile lock on to it from this car? Only in plain view
+	locks( car ) { const c = this.sky; return !! c?.here && ! c.down && c.spots( car ); }
+
+	shoot( r ) {
+
+		const { car } = r, target = this.locks( car ) ? this.sky : null, from = { x: car.x, y: car.y + 1, z: car.z };
+		const aim = target ?? { x: car.x + car.vx * 1.5, y: car.y + 30, z: car.z + car.vz * 1.5 }, m = { by: r, target, t: 0, from, aim: { x: aim.x, y: aim.y, z: aim.z }, last: from, ...from };
+		m.flight = ARMS.rise[ 0 ] + Math.hypot( aim.x - from.x, aim.y - from.y, aim.z - from.z ) / ARMS.rise[ 1 ];
+		this.rising.push( m );
+		this.on( 'launch', r, m );
+
+	}
+
+	// Straight up at first, then faster and faster after the helicopter, there is no getting away from it
+	climb( m, dt ) {
+
+		m.t += dt;
+		const { from: a, aim: b, target: c } = m;
+		if ( c?.here ) { b.x = c.x; b.y = c.y + 1.5; b.z = c.z; }
+		const u = Math.min( 1, m.t / m.flight ), k = u ** 2.2, h = u ** 1.2;
+		m.last = { x: m.x, y: m.y, z: m.z };
+		m.x = a.x + ( b.x - a.x ) * k; m.y = a.y + ( b.y - a.y ) * h; m.z = a.z + ( b.z - a.z ) * k;
+		if ( u < 1 ) return;
+		if ( ! c ) m.by.style.award( 'Fireworks', ARMS.show, 0, m.by.car );
+		else if ( c.here && ! c.down ) { c.hit(); this.pay( 'stinger', m.by, null, 'Helicopter Down', ARMS.chopper ); }
+		this.on( 'boom', m.by, m );
 
 	}
 
@@ -77,9 +113,16 @@ export class Arms {
 	spill( r ) {
 
 		const { car } = r, d = 1.6 + ( VEHICLES[ r.vehicle ].trailer?.tail || VEHICLES[ r.vehicle ].hull.reach );
-		const g = this.track.ground( car.x - Math.sin( car.yaw ) * d, car.z - Math.cos( car.yaw ) * d, car.where.index ), p = this.track.at( g.s );
-		const side = Math.max( - g.half + 0.5, Math.min( g.half - 0.5, g.side ) ), [ x, z ] = offset( p, side );
-		const o = { by: r, x, y: p.y, z, s: g.s, side, yaw: p.yaw, slope: g.slope, time: this.time, hits: ARMS.oilHits };
+		const px = car.x - Math.sin( car.yaw ) * d, pz = car.z - Math.cos( car.yaw ) * d, g = this.track.ground( px, pz, car.where.index );
+		const o = { by: r, s: g.s, slope: g.slope, time: this.time, hits: ARMS.oilHits };
+		if ( this.track.city ) { Object.assign( o, { x: px, y: g.y, z: pz, side: 0, yaw: g.yaw } ); if ( g.lake ) o.hits = 0; }   // the river takes it
+		else {
+
+			const p = this.track.at( g.s ), side = Math.max( - g.half + 0.5, Math.min( g.half - 0.5, g.side ) ), [ x, z ] = offset( p, side );
+			Object.assign( o, { x, y: p.y, z, side, yaw: p.yaw } );
+
+		}
+
 		this.slicks.push( o );
 		this.on( 'oil', r, o );
 
@@ -87,6 +130,13 @@ export class Arms {
 
 	// The next one ahead, or the nearest pursuer for whoever is in the lead
 	target( r, racers ) {
+
+		if ( this.track.city ) {   // whoever is closest, but not the same one twice
+
+			const far = ( q ) => Math.hypot( q.car.x - r.car.x, q.car.z - r.car.z ) + ( this.missiles.some( ( m ) => m.target === q ) ? ARMS.city : 0 );
+			return racers.filter( ( q ) => q !== r && ! q.car.falling && ! q.car.twirl && far( q ) < ARMS.city * 1.5 ).sort( ( a, b ) => far( a ) - far( b ) )[ 0 ] || null;
+
+		}
 
 		const gap = ( q ) => q.progress - r.progress, near = racers.filter( ( q ) => q !== r && ! q.done && ! q.car.falling ).sort( ( a, b ) => Math.abs( gap( a ) ) - Math.abs( gap( b ) ) );
 		return near.find( ( q ) => gap( q ) > 0 && gap( q ) < ARMS.range ) || near.find( ( q ) => gap( q ) <= 0 && gap( q ) > - ARMS.range / 2 ) || null;
@@ -108,6 +158,7 @@ export class Arms {
 
 	ahead( car, d, side ) {
 
+		if ( this.track.city ) { const v = Math.hypot( car.vx, car.vz ), x = car.x + ( v > 1 ? car.vx / v : Math.sin( car.yaw ) ) * d, z = car.z + ( v > 1 ? car.vz / v : Math.cos( car.yaw ) ) * d; return { x, y: this.track.ground( x, z ).y, z }; }
 		const p = this.track.at( this.track.ahead( car.where.s, d, car.route ) ), [ x, z ] = offset( p, side );
 		return { x, y: p.y, z };
 
@@ -125,14 +176,15 @@ export class Arms {
 	fly( m, dt, racers ) {
 
 		m.t += dt;
+		if ( m.target?.car.gone && ! m.locked ) m.target = this.target( m.by, racers ) || m.target;   // another one was quicker
 		if ( m.target && ! m.locked ) {
 
 			const { car } = m.target, left = m.flight - m.t;
-			if ( left > ARMS.lock ) m.aim = { x: car.x, y: car.where.y, z: car.z };
+			if ( left > ( this.track.city ? ARMS.late : ARMS.lock ) ) m.aim = { x: car.x, y: car.where.y, z: car.z };
 			else {
 
 				// Now it bets on the car carrying on like this
-				const v = car.vx * Math.sin( car.where.roadYaw ?? car.where.yaw ) + car.vz * Math.cos( car.where.roadYaw ?? car.where.yaw );
+				const v = this.track.city ? car.speed : car.vx * Math.sin( car.where.roadYaw ?? car.where.yaw ) + car.vz * Math.cos( car.where.roadYaw ?? car.where.yaw );
 				m.aim = this.ahead( car, v * left, car.where.side ); m.locked = true;
 				this.on( 'lock', m.target, m );
 

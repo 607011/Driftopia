@@ -102,7 +102,7 @@ export function pose( car, model, springs, dt, t, snap ) {
 // Chase camera: looks between the car's nose and its direction of travel. snap = jump on the next frame
 export class Chase {
 
-	constructor( camera ) { Object.assign( this, { camera, snap: true, yaw: 0, y: 0, fov: 60, tilt: 0, calm: 0, room: 1, lid: null } ); }
+	constructor( camera ) { Object.assign( this, { camera, snap: true, yaw: 0, y: 0, fov: 60, tilt: 0, calm: 0, room: 1, lid: null, gaze: null, up: 0 } ); }   // gaze: something in the sky to look up to, { x, y, z }
 
 	follow( car, { x, y, z, yaw, tail = 0 }, style, flare, dt ) {
 
@@ -122,6 +122,8 @@ export class Chase {
 			let cy = Math.max( this.y + 3.9 + tail * 0.55 + this.calm * 4 - this.tilt * dist * 0.8, car.track.terrain( cx, cz )[ 0 ] + 1.6 );
 			cy += ( w.y + SPICE.eye - cy ) * ducking( car.track, car, dist );   // heads down, a lorry
 			camera.position.set( cx, cy, cz );
+			const up = this.up += ( ( this.gaze ? 1 : 0 ) - this.up ) * ease( 6, dt );
+			if ( up > 0.01 ) { this.raise( car, x, z, dist, up, dt ); return; }
 			if ( car.track.city ) this.squeeze( car.track.city, x, z, dt );
 			burrow( car.track, car, camera.position, dist );   // not out of the salami
 			camera.lookAt( x + Math.sin( this.yaw ) * 4.5, this.y + 0.7 + this.tilt * 4.5, z + Math.cos( this.yaw ) * 4.5 );
@@ -130,6 +132,40 @@ export class Chase {
 
 		const wide = camera.aspect < 1 ? 14 : 0;
 		this.fov += ( 56 + wide + pace * 14 + ( flare + ( car.dash ? 0.9 : 0 ) ) * 13 - this.fov ) * ease( 4, dt );
+		camera.fov = this.fov; camera.updateProjectionMatrix();
+		this.snap = false;
+
+	}
+
+	// Out of the car, turned by dir, rad to the left of ahead. After follow, which has the usual view back in the next frame.
+	// The car itself has to be hidden for it, one would look at its insides
+	peek( model, dir ) {
+
+		const { camera } = this, { root } = model;
+		if ( ! model.eye ) {   // where the eyes are: a good way up, measured once
+
+			root.updateMatrixWorld( true );
+			model.eye = Math.max( 0.8, Math.min( 2.4, new THREE.Box3().setFromObject( model.body ).getSize( up ).y * 0.75 ) );
+
+		}
+
+		camera.position.set( 0, model.eye, 0 ).applyQuaternion( root.quaternion ).add( root.position );
+		camera.up.set( 0, 1, 0 ).applyQuaternion( root.quaternion );
+		camera.lookAt( fwd.set( Math.sin( dir ), - 0.04, Math.cos( dir ) ).applyQuaternion( root.quaternion ).add( camera.position ) );
+		camera.up.set( 0, 1, 0 );
+		camera.fov = camera.aspect < 1 ? 85 : 70; camera.updateProjectionMatrix();
+
+	}
+
+	// Looks up from right behind the car, through a longer lens
+	raise( car, x, z, dist, up, dt ) {
+
+		const { camera } = this, p = camera.position, g = this.last = this.gaze || this.last, yaw = this.yaw + wrap( Math.atan2( g.x - x, g.z - z ) - this.yaw ) * up;
+		const high = Math.atan2( g.y + 1.5 - this.y - 1.4, Math.hypot( g.x - x, g.z - z ) + dist ), low = Math.atan2( this.y + 0.7 - p.y, dist + 4.5 ), tilt = low + ( high + 0.1 - low ) * up;   // below the messages
+		p.set( x - Math.sin( yaw ) * dist, p.y + ( this.y + 1.2 - p.y ) * up, z - Math.cos( yaw ) * dist );
+		if ( car.track.city ) this.squeeze( car.track.city, x, z, dt );
+		camera.lookAt( p.x + Math.sin( yaw ) * Math.cos( tilt ), p.y + Math.sin( tilt ), p.z + Math.cos( yaw ) * Math.cos( tilt ) );
+		this.fov += ( ( camera.aspect < 1 ? 50 : 36 ) - this.fov ) * ease( 4, dt );
 		camera.fov = this.fov; camera.updateProjectionMatrix();
 		this.snap = false;
 
@@ -162,7 +198,7 @@ export function trails( car, model, fx, trailer, clean = false ) {
 		if ( sliding ) {
 
 			if ( ! clean ) fx.mark( x, g.y, z, travel, car.speed * STEP, - Math.atan( g.slope * Math.cos( travel - g.yaw ) ) );
-			if ( Math.random() < 0.45 ) fx.puff( x, g.y, z, Math.min( 1, Math.abs( car.skid ) ) );
+			if ( Math.random() < 0.45 ) fx.puff( x, g.y, z, Math.min( 1, Math.max( Math.abs( car.skid ), ( car.chassis?.slide || 0 ) * 0.2 ) ) );
 
 		}
 

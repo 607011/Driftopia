@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sound to numbers</title>
+<meta name="viewport" content="width=device-width">
+<!-- Not part of the game: takes a recording apart into tones and bands of noise, plays the copy next to it
+and gives the numbers for js/sound.js. Everything stays in the browser. The work is done in klang.mjs. -->
+<style>
+@font-face{font-family:"Pixelify Sans";font-weight:500;src:url(../vendor/fonts/pixelify-sans-latin-500-normal.woff2) format("woff2")}
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:1080px;padding:24px;background:#35137a;color:#fff6fb;font:500 18px/1.4 "Pixelify Sans",monospace}
+h1{margin:0 0 8px;color:#ffe14d}h2{margin:0 0 6px;font-size:20px;color:#ffe14d}
+button,#pick{display:inline-block;min-height:48px;padding:8px 18px;margin:0 8px 8px 0;font:inherit;color:#35137a;background:#ffe14d;border:3px solid #fff6fb;cursor:pointer}
+button:disabled{opacity:.4;cursor:default}button.small{background:#fff6fb}
+:focus-visible,#pick:focus-within{outline:3px solid #5fd6ff;outline-offset:2px}
+#file{position:absolute;opacity:0;width:1px;height:1px}
+#drop{padding:16px;border:3px dashed #ff3fa4}#drop.over{background:#4b2499}
+#status{min-height:1.4em;margin:12px 0}
+#sides{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:16px}
+canvas{display:block;width:100%;height:260px;margin-bottom:8px;background:#1b0a45;border:3px solid #fff6fb;image-rendering:pixelated}
+#knobs{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px 20px;margin:16px 0}#knobs input{display:block;width:100%;accent-color:#ff3fa4}output{color:#ffe14d}
+textarea{width:100%;height:200px;padding:10px;font:14px/1.4 ui-monospace,Menlo,Consolas,monospace;color:#fff6fb;background:#1b0a45;border:3px solid #fff6fb}
+small{color:#ffb8e4}
+</style>
+</head>
+<body>
+<h1>Sound to numbers</h1>
+<div id="drop"><label id="pick">Choose a recording<input id="file" type="file" accept="audio/*"></label> or drop it here. Examples: <span id="examples"></span><br><small>It stays in your browser. At most 6 seconds are used, stereo becomes mono.</small></div>
+<p id="status" role="status">Short noises work best: bangs, clanks, horns.</p>
+<div id="sides">
+<section><h2>Original</h2><canvas id="was" width="480" height="200" aria-label="Spectrogram of the original"></canvas><button id="playwas" disabled>1: Play original</button></section>
+<section><h2>Copy</h2><canvas id="is" width="480" height="200" aria-label="Spectrogram of the copy"></canvas><button id="playis" disabled>2: Play copy</button><button id="both" class="small" disabled>3: One after the other</button></section>
+</div>
+<small>Time from left to right, pitch from 40 Hz to 16 kHz upwards, 70 dB from dark to light.</small>
+<div id="knobs">
+<label>Bands of noise: <output id="bandsout"></output><input id="bands" type="range" min="4" max="32" value="14"></label>
+<label>Tones, at most: <output id="tonesout"></output><input id="tones" type="range" min="0" max="32" value="8"></label>
+<label>Envelopes off by: <output id="detailout"></output><input id="detail" type="range" min="0.5" max="6" step="0.5" value="2"></label>
+<label>Start: <output id="fromout"></output><input id="from" type="range" min="0" max="0" step="0.01" value="0"></label>
+<label>Length: <output id="longout"></output><input id="long" type="range" min="0.1" max="6" step="0.05" value="6"></label>
+</div>
+<h2>Numbers for js/sound.js <span id="count"></span></h2>
+<textarea id="numbers" readonly spellcheck="false" aria-label="Numbers"></textarea>
+<button id="copy" disabled>Copy the numbers</button><button id="player" class="small">Copy the player</button>
+<script type="module">
+import { analyse, apart, count, example, EXAMPLES, KLANG, looks, replay, spectra } from './klang.mjs';
+
+const $ = ( id ) => document.getElementById( id ), RATE = 44100, MOST = 6;
+let ctx = null, whole = null, name = '', original = null, copy = null, model = null, job = 0, playing = [], waiting = 0;
+const say = ( text ) => { $( 'status' ).textContent = text; };
+
+// White noise as in the game
+const noise = ( c ) => { const b = c.createBuffer( 1, c.sampleRate * 2, c.sampleRate ), d = b.getChannelData( 0 ); for ( let i = 0; i < d.length; i ++ ) d[ i ] = Math.random() * 2 - 1; return b; };
+
+async function render( m, length ) {
+
+	const c = new OfflineAudioContext( 1, length, RATE );
+	replay( c, c.destination, noise( c ), m, 0 );
+	return ( await c.startRendering() ).getChannelData( 0 );
+
+}
+
+// ---------- Pictures ----------
+const RAMP = [ [ 27, 10, 69 ], [ 107, 38, 168 ], [ 255, 63, 164 ], [ 255, 225, 77 ], [ 255, 246, 251 ] ];
+// Loudest spot of a sound, so that both pictures share one scale
+function picture( canvas, x, peak = 0 ) {
+
+	const g = canvas.getContext( '2d' ), { width: w, height: h } = canvas, n = looks( x ), size = 2048, rows = Array.from( { length: h + 1 }, ( _, y ) => KLANG.low * ( KLANG.high / KLANG.low ) ** ( y / h ) * size / RATE ), P = new Float32Array( n * h );
+	spectra( x, size, ( f, re, im ) => { for ( let y = 0; y < h; y ++ ) { let m = 0; const a = Math.round( rows[ y ] ); for ( let k = a; k <= Math.max( a, rows[ y + 1 ] - 0.5 ); k ++ ) m = Math.max( m, re[ k ] ** 2 + im[ k ] ** 2 ); P[ f * h + y ] = m; } } );
+	if ( ! peak ) for ( const v of P ) peak = Math.max( peak, v );
+	const img = g.createImageData( w, h );
+	for ( let i = 0; i < w; i ++ ) for ( let y = 0; y < h; y ++ ) {
+
+		const u = Math.max( 0, Math.min( 0.9999, 1 + 10 * Math.log10( P[ Math.min( n - 1, i * n / w | 0 ) * h + y ] / ( peak || 1 ) + 1e-12 ) / 70 ) ) * ( RAMP.length - 1 ), a = RAMP[ u | 0 ], b = RAMP[ ( u | 0 ) + 1 ], o = ( ( h - 1 - y ) * w + i ) * 4;
+		for ( let c = 0; c < 3; c ++ ) img.data[ o + c ] = a[ c ] + ( b[ c ] - a[ c ] ) * ( u % 1 );
+		img.data[ o + 3 ] = 255;
+
+	}
+
+	g.putImageData( img, 0, 0 );
+	return peak;
+
+}
+
+// ---------- Listening ----------
+function hush() { for ( const s of playing ) try { s.stop(); } catch { /* over already */ } playing = []; }
+function play( ...sounds ) {
+
+	hush();
+	ctx ??= new AudioContext(); ctx.resume();
+	let t = ctx.currentTime + 0.03;
+	for ( const x of sounds ) {
+
+		if ( ! x ) continue;
+		const b = ctx.createBuffer( 1, x.length, RATE ), s = ctx.createBufferSource(), g = ctx.createGain();
+		b.copyToChannel( x, 0 ); s.buffer = b; g.gain.value = 0.8 / Math.max( 0.8, peakOf( original ), peakOf( copy || original ) );   // both alike, so they can be compared
+		s.connect( g ).connect( ctx.destination ); s.start( t ); t += b.duration + 0.35; playing.push( s );
+
+	}
+
+}
+const peakOf = ( x ) => x.reduce( ( a, v ) => Math.max( a, Math.abs( v ) ), 0 );
+
+// ---------- Work ----------
+const KNOBS = { bands: '', tones: '', detail: ' dB', from: ' s', long: ' s' };
+const show = () => { for ( const [ id, unit ] of Object.entries( KNOBS ) ) $( id + 'out' ).textContent = $( id ).value + unit; };
+
+// Where does it begin, where has it faded away?
+function take( x, called ) {
+
+	const top = peakOf( x );
+	if ( ! ( top > 1e-4 ) ) { say( 'There is only silence in there.' ); return; }
+	whole = x; name = called;
+	const a = Math.max( 0, x.findIndex( ( v ) => Math.abs( v ) > top * 0.01 ) / RATE - 0.002 ), b = x.findLastIndex( ( v ) => Math.abs( v ) > top * 0.003 ) / RATE + 0.02;
+	$( 'from' ).max = Math.max( 0, x.length / RATE - 0.1 ).toFixed( 2 ); $( 'from' ).value = Math.floor( a * 100 ) / 100;
+	$( 'long' ).max = Math.min( MOST, x.length / RATE ).toFixed( 2 ); $( 'long' ).value = Math.min( MOST, b - a + 0.05 );
+	work();
+
+}
+
+async function work() {
+
+	if ( ! whole ) return;
+	const mine = ++ job, from = Math.round( $( 'from' ).value * RATE ), x = whole.slice( from, from + Math.round( $( 'long' ).value * RATE ) );
+	show(); hush();
+	for ( const id of [ 'playwas', 'playis', 'both', 'copy' ] ) $( id ).disabled = true;
+	original = x; copy = null;
+	const peak = picture( $( 'was' ), x );
+	$( 'is' ).getContext( '2d' ).clearRect( 0, 0, 480, 200 );
+	$( 'playwas' ).disabled = false;
+	const gone = Symbol();
+	try {
+
+		const r = await analyse( x, RATE, { bands: + $( 'bands' ).value, tones: + $( 'tones' ).value, detail: + $( 'detail' ).value }, async ( m ) => { await new Promise( ( ok ) => setTimeout( ok ) ); if ( mine !== job ) throw gone; return render( m, x.length ); }, ( u, text ) => say( `${ name }: ${ text } …` ) );
+		const y = await render( r.model, x.length );
+		if ( mine !== job ) return;
+		model = r.model; copy = y;
+
+	} catch ( e ) { if ( e !== gone ) { say( `That went wrong: ${ e.message }` ); console.error( e ); } return; }
+
+	picture( $( 'is' ), copy, peak );
+	const id = name.toUpperCase().replace( /[^A-Z0-9]+/g, '_' ).replace( /^(?=\d)|^_+|_+$/g, '' ) || 'SOUND', row = ( v ) => '\t\t' + JSON.stringify( v ).replace( /,/g, ', ' ).replace( /\[/g, '[ ' ).replace( /\]/g, ' ]' ) + ',\n';
+	$( 'numbers' ).value = `const ${ /^\d/.test( id ) ? 'S_' + id : id } = {\n\tlong: ${ model.long },\n\tbands: [\n${ model.bands.map( row ).join( '' ) }\t],\n\ttones: [\n${ model.tones.map( row ).join( '' ) }\t],\n};\n`;
+	$( 'count' ).textContent = `(${ count( model ) } instead of ${ x.length.toLocaleString( 'en-GB' ) } samples)`;
+	say( `${ name }: ${ model.tones.length } tones and ${ model.bands.length } bands of noise, on average ${ apart( x, copy, RATE ).toFixed( 1 ) } dB off. Even the same noise made twice differs by up to 1.5 dB.` );
+	for ( const id of [ 'playis', 'both', 'copy' ] ) $( id ).disabled = false;
+
+}
+
+async function open( file ) {
+
+	if ( ! file ) return;
+	say( `Reading ${ file.name } …` );
+	try {
+
+		const b = await new OfflineAudioContext( 1, 1, RATE ).decodeAudioData( await file.arrayBuffer() ), x = new Float32Array( b.length );
+		for ( let c = 0; c < b.numberOfChannels; c ++ ) b.getChannelData( c ).forEach( ( v, i ) => { x[ i ] += v / b.numberOfChannels; } );
+		take( x, file.name.replace( /\.[^.]+$/, '' ) );
+
+	} catch { say( `The browser cannot read ${ file.name }. WAV, MP3 and OGG usually work.` ); }
+
+}
+
+async function clip( text, button ) {
+
+	const before = button.textContent;
+	try { await navigator.clipboard.writeText( text ); button.textContent = 'Copied'; } catch { button.textContent = 'Not allowed, please select and copy'; }
+	setTimeout( () => { button.textContent = before; }, 1500 );
+
+}
+
+for ( const [ id, e ] of Object.entries( EXAMPLES ) ) {
+
+	const b = Object.assign( document.createElement( 'button' ), { type: 'button', className: 'small', textContent: e.name } );
+	b.addEventListener( 'click', () => take( example( id, RATE ), e.name ) );
+	$( 'examples' ).append( b );
+
+}
+
+$( 'file' ).addEventListener( 'change', ( e ) => { open( e.target.files[ 0 ] ); e.target.value = ''; } );
+addEventListener( 'dragover', ( e ) => { e.preventDefault(); $( 'drop' ).classList.add( 'over' ); } );
+addEventListener( 'dragleave', () => $( 'drop' ).classList.remove( 'over' ) );
+addEventListener( 'drop', ( e ) => { e.preventDefault(); $( 'drop' ).classList.remove( 'over' ); open( e.dataTransfer.files[ 0 ] ); } );
+for ( const id in KNOBS ) $( id ).addEventListener( 'input', () => { show(); clearTimeout( waiting ); waiting = setTimeout( work, 250 ); } );
+$( 'playwas' ).addEventListener( 'click', () => play( original ) );
+$( 'playis' ).addEventListener( 'click', () => play( copy ) );
+$( 'both' ).addEventListener( 'click', () => play( original, copy ) );
+$( 'copy' ).addEventListener( 'click', () => clip( $( 'numbers' ).value, $( 'copy' ) ) );
+$( 'player' ).addEventListener( 'click', () => clip( replay.toString() + '\n', $( 'player' ) ) );
+addEventListener( 'keydown', ( e ) => { const b = { 1: 'playwas', 2: 'playis', 3: 'both' }[ e.key ]; if ( b && ! e.metaKey && ! e.ctrlKey && ! e.altKey ) $( b ).click(); } );
+show();
+</script>
+</body>
+</html>

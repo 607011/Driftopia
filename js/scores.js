@@ -17,6 +17,7 @@ export function readKey( key, vehicles ) {
 
 	const [ kind, id, rev, ...rest ] = key.split( '.' );
 	if ( ! [ 'best', 'escape', 'points' ].includes( kind ) || ! rev ) return null;
+	if ( rest.includes( 'aid' ) ) return null;   // from the first days of the steering assist, no longer counts
 	const d = { kind, id, rev: + rev, vehicle: 'buggy', setup: 'original' };
 	for ( const r of rest ) if ( [ 'night', 'rain', 'coast' ].includes( r ) ) d[ r ] = true; else if ( vehicles.includes( r ) ) d.vehicle = r; else d.setup = r;
 	return d;
@@ -38,7 +39,7 @@ export class Scores {
 	key( kind, id ) { return `top.${ kind.id }.${ id }.${ this.revOf( id ) }`; }
 
 	// Entries, best first: { v, o (the other value, null if unknown), who ('' if not signed), car, setup, night, rain, coast, at (ms, 0 if unknown), run }
-	list( kind, id ) { try { const l = JSON.parse( this.store.get( this.key( kind, id ) ) ); return Array.isArray( l ) ? l : []; } catch { return []; } }
+	list( kind, id ) { try { const l = JSON.parse( this.store.get( this.key( kind, id ) ) ); return Array.isArray( l ) ? l.filter( ( e ) => ! e?.aid ) : []; } catch { return []; } }
 
 	// The value first, then the other one, then whoever was first
 	sort( kind, id, list ) {

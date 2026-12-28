@@ -18,7 +18,7 @@ export const LOOT = {
 	stack: 5,          // power-ups that fit into the car, any more stay on the road
 };
 
-export const POWERS = { nitro: 'Full Tank', rocket: 'Rocket', magnet: 'Coin Magnet', oil: 'Oil Slick', iskandy: 'Iskandy Missile' };
+export const POWERS = { nitro: 'Full Tank', rocket: 'Rocket', magnet: 'Coin Magnet', oil: 'Oil Slick', iskandy: 'Iskandy Missile', stinger: 'Stingerbread Missile' };
 const PEACE = { oil: 'nitro', iskandy: 'rocket' };   // instead of weapons in races without fighting
 
 // Rows from the track data become single items with a position
@@ -42,8 +42,19 @@ export function placeLoot( track ) {
 
 export class Loot {
 
-	constructor( track, fight = true ) { this.items = placeLoot( track ); if ( ! fight ) for ( const q of this.items ) q.kind = PEACE[ q.kind ] || q.kind; }
+	// extra: more items, see stash.js. back: s until one is back, if not as usual
+	constructor( track, fight = true, extra = [] ) { this.items = [ ...placeLoot( track ), ...extra.map( ( q ) => ( { ...q } ) ) ]; if ( ! fight ) for ( const q of this.items ) q.kind = PEACE[ q.kind ] || q.kind; }
 	reset() { for ( const q of this.items ) q.gone = 0; }
+	// While the helicopter is up, one place in the city holds the only missile against it instead of oil (sky in stash.js)
+	sky( up, random = Math.random ) {
+
+		if ( up === !! this.up ) return;
+		this.up = up;
+		const all = this.items.filter( ( q ) => q.sky ), one = up && all[ random() * all.length | 0 ];
+		for ( const q of this.items ) if ( q.sky !== undefined ) { q.off = q.sky !== ( !! one && q.x === one.x && q.z === one.z ); if ( q.sky ) q.gone = 0; }
+
+	}
+
 	tick( dt ) { for ( const q of this.items ) if ( q.gone > 0 ) q.gone -= dt; }
 
 	// Everything within reach goes to this car. style books the points
@@ -52,11 +63,11 @@ export class Loot {
 		if ( car.falling ) return;
 		for ( const q of this.items ) {
 
-			if ( q.gone > 0 ) continue;
+			if ( q.gone > 0 || q.off ) continue;
 			const dx = q.x - car.x, dz = q.z - car.z, reach = q.kind === 'coin' && car.magnet > 0 ? LOOT.magnetReach : LOOT.reach;
 			if ( dx * dx + dz * dz > reach * reach || Math.abs( q.y - car.y ) > 3 ) continue;
 			if ( q.kind !== 'coin' && car.stack.length >= LOOT.stack ) continue;
-			q.gone = LOOT.back;
+			q.gone = q.back || LOOT.back;
 			const kind = q.kind === 'nitro' && ! car.tuning.nitroTime ? 'rocket' : q.kind;   // cars without a tank get a rocket instead
 			if ( kind === 'coin' ) car.coins ++; else car.stack.push( kind );
 			style.loot( kind, car );
@@ -101,9 +112,10 @@ export function showStack( el, { stack }, button ) {
 // Shows the items: spinning coins as one instanced mesh, power-ups as small models
 export class LootView {
 
-	constructor( scene, loot ) {
+	// far: m from the car within which power-ups are drawn
+	constructor( scene, loot, far = Infinity ) {
 
-		this.loot = loot; this.t = 0; this.o = new THREE.Object3D();
+		this.loot = loot; this.far = far; this.t = 0; this.o = new THREE.Object3D();
 		this.coins = loot.items.filter( ( q ) => q.kind === 'coin' );
 		this.powers = loot.items.filter( ( q ) => q.kind !== 'coin' ).map( ( q ) => { const m = model( q.kind ); m.position.set( q.x, q.y + 0.3, q.z ); scene.add( m ); return { q, m }; } );
 		if ( ! this.coins.length ) return;
@@ -114,7 +126,7 @@ export class LootView {
 
 	}
 
-	update( dt ) {
+	update( dt, car = null ) {
 
 		this.t += dt;
 		this.coins.forEach( ( q, i ) => {
@@ -127,7 +139,7 @@ export class LootView {
 
 		} );
 		if ( this.rim ) this.rim.instanceMatrix.needsUpdate = this.face.instanceMatrix.needsUpdate = true;
-		for ( const { q, m } of this.powers ) { m.visible = q.gone <= 0; m.rotation.y = this.t * 2; m.position.y = q.y + 0.35 + Math.sin( this.t * 2.5 ) * 0.15; }
+		for ( const { q, m } of this.powers ) { m.visible = q.gone <= 0 && ! q.off && ( ! car || Math.hypot( q.x - car.x, q.z - car.z ) < this.far ); m.rotation.y = this.t * 2; m.position.y = q.y + 0.35 + Math.sin( this.t * 2.5 ) * 0.15; }
 
 	}
 
@@ -167,6 +179,13 @@ export function model( kind ) {
 		put( new THREE.ConeGeometry( 0.31, 0.95, 9 ), '#a8f03a', 0, 1.26 );
 		for ( let a = 0; a < 4; a ++ ) { const f = put( new THREE.BoxGeometry( 0.08, 0.45, 0.4 ), '#a8f03a', Math.sin( a * Math.PI / 2 ) * 0.42, - 0.62, Math.cos( a * Math.PI / 2 ) * 0.42 ); f.rotation.y = a * Math.PI / 2; }
 		put( new THREE.ConeGeometry( 0.22, 0.6, 7 ).rotateX( Math.PI ), '#ff8a1f', 0, - 1.1 );
+
+	} else if ( kind === 'stinger' ) {
+
+		// Slim, of gingerbread with icing
+		put( new THREE.CylinderGeometry( 0.2, 0.2, 1.7, 8 ), '#b5652b' ); put( new THREE.ConeGeometry( 0.2, 0.45, 8 ), '#ff2f4e', 0, 1.07 );
+		for ( const y of [ - 0.5, 0.05, 0.6 ] ) put( new THREE.CylinderGeometry( 0.23, 0.23, 0.12, 8 ), '#fff6fb', 0, y );
+		for ( const [ y, r ] of [ [ - 0.75, 0.32 ], [ 0.75, 0.26 ] ] ) for ( let a = 0; a < 4; a ++ ) { const f = put( new THREE.BoxGeometry( 0.06, 0.28, 0.3 ), '#ffe135', Math.sin( a * Math.PI / 2 ) * r, y, Math.cos( a * Math.PI / 2 ) * r ); f.rotation.y = a * Math.PI / 2; }
 
 	} else {
 

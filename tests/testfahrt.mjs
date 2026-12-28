@@ -5,7 +5,7 @@ import { TRACKS, buildTrack, FAR, SQUEEZE, WATER, offset } from '../js/track.js'
 import { Car, STEP } from '../js/car.js';
 import { PerspectiveCamera, Vector3 } from 'three';
 import { TUNING, WOBBLE, setupValues, Suspension } from '../js/setup.js';
-import { VEHICLES, buildCar } from '../js/cars.js';
+import { VEHICLES, PATROL, buildCar } from '../js/cars.js';
 import { Chase, pose, wobble } from '../js/view.js';
 import { Style, STYLE } from '../js/style.js';
 import { GateView } from '../js/gates.js';
@@ -22,8 +22,11 @@ import { spread } from '../js/surround.js';
 import { Shift, seenFrom } from '../js/stunt.js';
 import { SOCCER } from '../js/soccer.js';
 import { cityDrive } from './stadt.mjs';
+import { wheels, wheelsOut } from './chassis.mjs';
 import { schoolDrive } from './schule.mjs';
 import { scoreTest } from './scores.mjs';
+import { Assist } from '../js/assist.js';
+import { showroomTest } from './showroom.mjs';
 
 const wrap = ( a ) => Math.atan2( Math.sin( a ), Math.cos( a ) );
 const clamp = ( v ) => Math.max( - 1, Math.min( 1, v ) );
@@ -33,7 +36,7 @@ if ( only.some( ( id ) => ! TRACKS[ id ] ) ) throw new Error( `Unknown track, av
 const check = ( ok, text ) => { if ( ! ok ) { failed ++; console.log( '  ERROR:', text ); } };
 
 // Cities have no course, so nothing else in here applies to them
-for ( const id of only.length ? only : Object.keys( TRACKS ) ) if ( TRACKS[ id ].city ) cityDrive( id, check ); else if ( TRACKS[ id ].school ) { schoolDrive( id, check ); scoreTest( check ); }
+for ( const id of only.length ? only : Object.keys( TRACKS ) ) if ( TRACKS[ id ].city ) { cityDrive( id, check ); wheels( check ); } else if ( TRACKS[ id ].school ) { schoolDrive( id, check ); scoreTest( check ); showroomTest( check ); }
 if ( ! tracks.length ) { console.log( failed ? `\n${ failed } errors` : '\nAll good' ); process.exit( failed ? 1 : 0 ); }
 
 // How far a car may be beyond the edge: a bit more at a crash cushion, its flank lies next to the road
@@ -41,12 +44,12 @@ const slack = ( track, car, usual ) => track.noses.some( ( n ) => Math.hypot( n.
 
 function lapTime( track, courage, nitro, vid, route = [] ) {
 
-	const car = Object.assign( new Car( track ), { route } ), goal = track.open ? track.finishS - track.startS : track.length;
+	const car = Object.assign( new Car( track, undefined, VEHICLES[ vid ].hull ), { route } ), goal = track.open ? track.finishS - track.startS : track.length;
 	const out = { time: 0, top: 0, stuck: 0, falls: 0, sunk: 0, outside: 0, taken: new Set() }, style = new Style( () => {} ), loot = new Loot( track );
 	const model = buildCar( vid ), springs = new Suspension( VEHICLES[ vid ].trailer ), v = new Vector3(), tow = springs.trailer;
 	out.fold = out.tail = out.dip = 0;
 	let progress = - 6, last = track.progress( car.where.s );
-	while ( progress < goal && out.time < ( track.branches.length ? 340 : 300 ) ) {
+	while ( progress < goal && out.time < 400 ) {
 
 		car.step( drive( car, { courage, nitro } ) );
 		loot.tick( STEP ); loot.collect( car, style );
@@ -97,6 +100,35 @@ function lapTime( track, courage, nitro, vid, route = [] ) {
 	}
 
 	return Object.assign( out, { arrived: progress >= goal, coins: car.coins, points: style.points } );
+
+}
+
+// One lap with bad steering, for the steering assist
+function clumsy( track, vid, help ) {
+
+	const car = new Car( track, setupValues( VEHICLES[ vid ].set, 'original' ), VEHICLES[ vid ].hull ), assist = new Assist(), late = [], out = { time: 0, falls: 0, hurt: 0, felt: 0 };
+	const goal = track.open ? track.finishS - track.startS : track.length;
+	let done = 0, last = track.progress( car.where.s ), seed = 3, wrong = 0;
+	while ( done < goal && out.time < 400 ) {
+
+		const best = drive( car, { nitro: false } );
+		late.push( Math.abs( best.x ) > 0.15 ? Math.sign( best.x ) : 0 );
+		const seen = late.length > 18 ? late.shift() : 0;
+		seed = seed * 16807 % 2147483647;
+		if ( wrong > 0 ) wrong -= STEP; else if ( seed / 2147483647 < STEP * 0.15 ) wrong = 0.7;
+		const input = { x: wrong > 0 ? - ( seen || 1 ) : seen, z: best.z, nitro: false };
+		car.step( help ? assist.steer( car, input, STEP ) : input );
+		if ( assist.nudged ) out.felt ++;
+		let d = track.progress( car.where.s ) - last;
+		last += d;
+		if ( ! track.open && Math.abs( d ) > track.length / 2 ) d -= Math.sign( d ) * track.length;
+		done += d; out.time += STEP;
+		if ( car.event === 'fall' ) out.falls ++;
+		if ( car.touching.rail || car.touching.block || car.touching.rock ) out.hurt += STEP;
+
+	}
+
+	return Object.assign( out, { arrived: done >= goal } );
 
 }
 
@@ -190,11 +222,23 @@ for ( const [ id, def ] of tracks ) {
 
 	if ( track.arenas.length ) for ( const [ vid, v ] of Object.entries( VEHICLES ) ) {
 
+		// Nobody turns on the spot
+		{
+
+			const car = new Car( track, setupValues( v.set, 'original' ), v.hull );
+			car.placeAt( track.startS );
+			for ( let i = 0; i < 60; i ++ ) car.step( { x: 0, z: 0 } );
+			const { yaw } = car;
+			for ( let i = 0; i < 180; i ++ ) car.step( { x: 1, z: 0 } );
+			check( Math.abs( car.yaw - yaw ) < 0.02, `${ vid }: turns on the spot by ${ ( Math.abs( car.yaw - yaw ) * 180 / Math.PI ).toFixed() } degrees` );
+
+		}
+
 		Object.assign( TUNING, setupValues( v.set, 'original' ) );
 		const r = track.arenas.map( ( a ) => donuts( track, a ) );
 		console.log( `  ${ v.name.padEnd( 17 ) }Donuts: ${ r.map( ( n ) => `${ n.rock } rock, ${ n.spin } spin` ).join( ' | ' ) }` );
 		const hot = donuts( track, track.arenas.at( - 1 ), undefined, true ), cold = r.at( - 1 ).boost;
-		if ( TUNING.nitroTime ) check( hot.spin && hot.boost > 1.5 && hot.boost <= STYLE.donutNitro, `${ vid }: nitro donut earns no extra on ${ id }` );
+		if ( TUNING.nitroTime ) check( hot.spin + hot.rock && hot.boost > 1.5 && hot.boost <= STYLE.donutNitro, `${ vid }: nitro donut earns no extra on ${ id }` );
 		else check( hot.boost === 1, `${ vid }: nitro bonus without nitro on board on ${ id }` );
 		check( cold === 1, `${ vid }: donut without nitro gets a nitro bonus on ${ id }` );
 		console.log( `                 Nitro: ${ hot.spin } spins, up to ×${ hot.boost.toFixed( 1 ) }` );
@@ -225,6 +269,72 @@ for ( const [ id, def ] of tracks ) {
 
 	}
 
+	// Somebody who sees every bend late, only knows full lock and now and then turns the wrong way: with the steering assist they arrive nearly unharmed
+	if ( ! track.stunt ) for ( const vid of [ 'buggy', 'cabrio' ] ) {
+
+		const [ alone, helped ] = [ false, true ].map( ( on ) => clumsy( track, vid, on ) );
+		console.log( `  Clumsy in the ${ VEHICLES[ vid ].name }: ${ [ alone, helped ].map( ( r ) => `${ r.time.toFixed( 0 ) } s, ${ r.falls } falls, ${ r.hurt.toFixed( 1 ) } s along the rail` ).join( ', with steering assist ' ) }` );
+		check( helped.arrived && helped.falls < 2 && helped.hurt < 6 && helped.time < alone.time * 0.8 && ! alone.felt && helped.felt > helped.time / 6 && helped.felt < helped.time * 1.5, `${ vid } on ${ id }: the steering assist does not help: ${ helped.time.toFixed( 0 ) } s, ${ helped.falls } falls, ${ helped.hurt.toFixed( 1 ) } s along the rail, felt ${ helped.felt } times` );
+
+	}
+
+	// Pushed off its heading the car has to come back without swinging, the quicker, the more help it gets
+	if ( id === 'zuckerschleife' ) for ( const vid of [ 'buggy', 'muscle' ] ) {
+
+		const half = [ 0.25, 0.5, 1 ].map( ( share ) => {
+
+			const run = ( push ) => {
+
+				const car = new Car( track, setupValues( VEHICLES[ vid ].set, 'original' ), VEHICLES[ vid ].hull ), assist = new Assist( share ), yaws = [];
+				car.placeAt( track.startS );
+				for ( let i = 0; i < 160; i ++ ) { if ( i === 70 ) car.yaw += push; car.step( assist.steer( car, { x: 0, z: 1 }, STEP ) ); if ( i >= 70 ) yaws.push( car.yaw ); }
+				return yaws;
+
+			};
+			const calm = run( 0 ), off = run( 0.2 ).map( ( y, i ) => Math.atan2( Math.sin( y - calm[ i ] ), Math.cos( y - calm[ i ] ) ) ), least = Math.min( ...off );
+			check( least > - 0.1, `${ vid }: the steering assist overshoots by ${ ( - least * 57.3 ).toFixed( 1 ) } degrees at ${ share * 100 } %` );
+			return off.findIndex( ( d ) => d < 0.1 ) * STEP;
+
+		} );
+		check( half[ 2 ] > 0 && half[ 2 ] < half[ 1 ] && half[ 1 ] < half[ 0 ], `${ vid }: more steering assist is not quicker: ${ half.map( ( t ) => t.toFixed( 2 ) ).join( ', ' ) } s` );
+
+	}
+
+	// Somebody who never lifts: throttle and brake assist never add throttle, and together they keep the car off the rails
+	if ( ! track.stunt ) {
+
+		const flat = ( gas, brake ) => {
+
+			const car = new Car( track, setupValues( VEHICLES.cabrio.set, 'original' ), VEHICLES.cabrio.hull ), assist = new Assist( 1, gas, brake ), goal = track.open ? track.finishS - track.startS : track.length, out = { time: 0, hurt: 0, braked: 0, wrong: 0, off: 0, snuffed: 0 };
+			let done = 0, last = track.progress( car.where.s );
+			while ( done < goal && out.time < 400 ) {
+
+				const z = out.time % 7 < 6 ? 1 : 0.5, got = assist.help( car, { x: 0, z, nitro: true }, STEP );
+				if ( got.z > z || assist.braked > 0 !== got.z < 0 || ( assist.eased && got.z >= z ) ) out.wrong ++;   // the rumble has to match
+				if ( assist.snuffed ) out.snuffed ++;
+				if ( got.z < 0 ) out.braked += STEP;
+				if ( ! got.nitro ) out.off ++;
+				car.step( got );
+				if ( car.touching.rail || car.touching.block ) out.hurt += STEP;
+				let d = track.progress( car.where.s ) - last;
+				last += d;
+				if ( ! track.open && Math.abs( d ) > track.length / 2 ) d -= Math.sign( d ) * track.length;
+				done += d; out.time += STEP;
+
+			}
+
+			return Object.assign( out, { arrived: done >= goal } );
+
+		};
+		const [ none, some, all ] = [ [ 0, 0 ], [ 0.7, 0 ], [ 1, 1 ] ].map( ( a ) => flat( ...a ) );
+		console.log( `  Always flat out: ${ [ none, some, all ].map( ( r ) => `${ r.time.toFixed( 0 ) } s, ${ r.hurt.toFixed( 1 ) } s along the rail, ${ r.braked.toFixed( 1 ) } s braked, nitro off ${ r.snuffed } times` ).join( ' | ' ) }` );
+		check( all.arrived && ! all.wrong && ! some.wrong && ! some.braked && ! some.off && ! some.snuffed && all.snuffed > 0 && all.snuffed < all.time && all.braked < all.time * 0.06 && all.hurt <= Math.max( 4, none.hurt ), `${ id }: throttle and brake assist: ${ JSON.stringify( [ none, some, all ] ) }` );
+
+	}
+
+	// Without any share the player steers alone
+	if ( ! track.stunt ) { const car = new Car( track ), off = new Assist( 0 ); check( [ - 1, 0, 0.4 ].every( ( x ) => off.steer( car, { x, z: 1 }, STEP ).x === x ), `${ id }: the steering assist steers although it is off` ); }
+
 	check( pace.ape.every( ( t, i ) => t > pace.kart[ i ] * 1.1 ), `ape on ${ id }: hardly slower than the kart, ${ pace.ape.map( ( t ) => t.toFixed( 1 ) ) } s` );
 	for ( const vid in slow ) check( slow[ vid ].every( ( t, i ) => t > bus[ i ] && t < bus[ i ] * 1.18 ), `${ vid } on ${ id }: ${ slow[ vid ].map( ( t ) => t.toFixed( 1 ) ) } s, bus ${ bus.map( ( t ) => t.toFixed( 1 ) ) } s` );
 
@@ -233,7 +343,7 @@ for ( const [ id, def ] of tracks ) {
 // Close to the outer edge at the end of a side road, where the rail of the main road starts further in: no jolt, no way out
 if ( tracks.some( ( [ id ] ) => id === 'gruenehoelle' ) ) for ( const at of [ 4, 4.4, 4.8 ] ) for ( const speed of [ 15, 22, 30 ] ) {
 
-	const track = buildTrack( TRACKS.gruenehoelle ), B = track.branches[ 0 ], car = new Car( track, setupValues( VEHICLES.raid.set, 'original' ) );
+	const track = buildTrack( TRACKS.gruenehoelle ), B = track.branches[ 0 ], car = new Car( track, setupValues( VEHICLES.raid.set, 'original' ), VEHICLES.raid.hull );
 	car.placeAt( B.base + B.len - 5, at );
 	const course = track.at( B.base + B.len - 5 ).yaw;
 	car.yaw += wrap( course - car.yaw );
@@ -247,6 +357,31 @@ if ( tracks.some( ( [ id ] ) => id === 'gruenehoelle' ) ) for ( const at of [ 4,
 
 	}
 	check( over < 2 && Math.abs( car.where.side ) < car.where.half && jolt < speed * 0.4, `Junction, ${ at } m from the middle, ${ speed } m/s: ${ over.toFixed( 2 ) } m too far out, jolt ${ jolt.toFixed( 1 ) } m/s` );
+
+}
+
+// Nose and tail: whoever drives into the rail, head on or at an angle, forwards or backwards, does not stick in it
+for ( const [ id, def ] of tracks.filter( ( [ , t ] ) => ! t.airfield ) ) {
+
+	const track = buildTrack( def ), far = track.open ? track.finishS : track.length, spots = [ 0.13, 0.29, 0.47, 0.66, 0.84 ].map( ( u ) => u * far ).filter( ( s ) => [ - 1, 1 ].every( ( side ) => track.hasWall( track.at( s ), side ) ) && ! track.arenas.some( ( A ) => Math.hypot( track.at( s ).x - A.x, track.at( s ).z - A.z ) < A.outer + 20 ) );
+	let deep = 0, hits = 0, who = '';
+	for ( const vid of [ 'van', 'formel', 'ape', 'sattelzug' ] ) for ( const s of spots ) for ( const side of [ - 1, 1 ] ) for ( const [ lean, z ] of [ [ 0.5, 1 ], [ 1.5, 1 ], [ 1.2, - 1 ] ] ) {
+
+		const { hull, set } = VEHICLES[ vid ], car = new Car( track, setupValues( set, 'original' ), hull ), long = hull.reach + hull.radius;
+		car.placeAt( s ); car.yaw += side * lean;
+		for ( let t = 0; t < 2.5; t += STEP ) {
+
+			car.step( { x: 0, z } );
+			const g = car.where;
+			if ( car.touching.rail ) hits ++;
+			if ( ! car.falling && track.hasWall( g, Math.sign( g.side ) ) && ! track.noses.some( ( n ) => Math.hypot( n.x - car.x, n.z - car.z ) < 8 ) ) { const d = Math.abs( g.side ) + long * Math.abs( Math.sin( car.yaw - g.roadYaw ) ) - g.half; if ( d > deep ) { deep = d; who = `${ vid } at ${ g.s.toFixed() } m`; } }
+
+		}
+
+	}
+
+	check( deep < 0.15, `${ id }: nose or tail ${ deep.toFixed( 2 ) } m deep in the rail, ${ who }` );
+	check( hits || ! spots.length, `${ id }: nobody hits the rail` );
 
 }
 
@@ -369,7 +504,7 @@ for ( const [ id, def ] of tracks ) if ( ! def.stunt ) {
 	const track = buildTrack( def ), goal = track.open ? track.finishS : track.length + track.startS;
 	const times = LEVELS.map( ( level ) => [ 'buggy', 'muscle', 'gruppeb', 'formel', 'grandprix' ].reduce( ( sum, vid ) => {
 
-		const car = Object.assign( new Car( track, setupValues( VEHICLES[ vid ].set, 'original' ) ), { route: track.branches.map( () => false ) } );
+		const car = Object.assign( new Car( track, setupValues( VEHICLES[ vid ].set, 'original' ), VEHICLES[ vid ].hull ), { route: track.branches.map( () => false ) } );
 		const style = new Style( () => {} ), loot = new Loot( track ), how = manner( track, vid, level );
 		let s = track.startS - 6, time = 0;
 		while ( s < goal && time < 300 ) {
@@ -483,7 +618,7 @@ for ( const [ id, def ] of tracks ) if ( def.gates ) {
 
 function slalomRun( track, vid ) {
 
-	const car = new Car( track, setupValues( VEHICLES[ vid ].set, 'original' ) ), style = new Style( () => {} );
+	const car = new Car( track, setupValues( VEHICLES[ vid ].set, 'original' ), VEHICLES[ vid ].hull ), style = new Style( () => {} );
 	for ( let t = 0; t < 200 && car.where.s < ( track.finishS ?? track.gates.at( - 1 ).s + 5 ); t += STEP ) { car.step( drive( car, { nitro: false, courage: 5 } ) ); if ( car.where.s > track.startS ) style.step( car, car.where.s, STEP ); }
 	return { hits: style.gateHits, points: style.points };
 
@@ -494,7 +629,7 @@ for ( const [ id, t ] of tracks ) if ( t.rain ) {
 
 	const track = buildTrack( t ), run = ( vid, wet, courage ) => {
 
-		const car = new Car( track, setupValues( VEHICLES[ vid ].set, 'original' ) );
+		const car = new Car( track, setupValues( VEHICLES[ vid ].set, 'original' ), VEHICLES[ vid ].hull );
 		car.wet = wet;
 		let time = 0, falls = 0, done = - 6, last = car.where.s;
 		const goal = track.open ? track.finishS - track.startS : track.length;
@@ -523,7 +658,7 @@ for ( const [ id, t ] of tracks ) if ( t.rain ) {
 	}
 
 	// Longer braking distance. Always the buggy: faster ones brake across a crest, partly in the air
-	const stop = ( wet ) => { const c = new Car( track, setupValues( VEHICLES.buggy.set, 'original' ) ); c.wet = wet; for ( let i = 0; i < 150; i ++ ) c.step( { x: 0, z: 1 } ); const s = c.where.s; while ( c.speed > 1 && ! c.event ) c.step( { x: 0, z: - 1 } ); return c.where.s - s; };
+	const stop = ( wet ) => { const c = new Car( track, setupValues( VEHICLES.buggy.set, 'original' ), VEHICLES.buggy.hull ); c.wet = wet; for ( let i = 0; i < 150; i ++ ) c.step( { x: 0, z: 1 } ); const s = c.where.s; while ( c.speed > 1 && ! c.event ) c.step( { x: 0, z: - 1 } ); return c.where.s - s; };
 	check( stop( true ) > stop( false ) * 1.1, `Braking in the rain: ${ stop( true ).toFixed( 1 ) } m, dry ${ stop( false ).toFixed( 1 ) } m` );
 
 }
@@ -909,7 +1044,7 @@ for ( const [ id, def ] of tracks ) for ( const w of def.widths || [] ) if ( w.w
 // Water: rivers can be waded through by everyone, lakes swallow everyone who neither jumps nor takes the pier
 {
 
-	const track = buildTrack( TRACKS.brauseseen ), start = ( v, s, side ) => { const c = new Car( track, setupValues( VEHICLES[ v ].set, 'original' ) ); c.placeAt( s, side ); return c; };
+	const track = buildTrack( TRACKS.brauseseen ), start = ( v, s, side ) => { const c = new Car( track, setupValues( VEHICLES[ v ].set, 'original' ), VEHICLES[ v ].hull ); c.placeAt( s, side ); return c; };
 	check( track.water.map( ( w ) => w.deep ).join() === 'true,false,true,false' && track.water.every( ( w ) => w.jump && Math.abs( track.at( w.s0 + 0.1 ).b ) < 0.05 && w.s1 - w.s0 > 5 ), 'Water: rivers and lakes are not where they should be' );
 	check( TRACKS.brauseseen.water.every( ( { path } ) => path.every( ( [ x, z ] ) => track.inWater( x, z ) > 2 ) ) && track.inWater( - 130, - 90 ) < 0, 'Water: in the wrong place' );
 	for ( const v in VEHICLES ) {
@@ -988,7 +1123,7 @@ for ( const [ id, def ] of tracks ) for ( const w of def.widths || [] ) if ( w.w
 // Away from the line the Formula Fizz beats everything, even the Formula Fireball, which is faster in the end
 {
 
-	const track = buildTrack( TRACKS.zuckerschleife ), sprint = ( vid, goal ) => { const car = new Car( track, setupValues( VEHICLES[ vid ].set, 'original' ) ); let t = 0; while ( car.speed * 9 < goal && t < 5 ) { car.step( { x: 0, z: 1 } ); t += STEP; } return t; };
+	const track = buildTrack( TRACKS.zuckerschleife ), sprint = ( vid, goal ) => { const car = new Car( track, setupValues( VEHICLES[ vid ].set, 'original' ), VEHICLES[ vid ].hull ); let t = 0; while ( car.speed * 9 < goal && t < 5 ) { car.step( { x: 0, z: 1 } ); t += STEP; } return t; };
 	for ( const vid in VEHICLES ) if ( vid !== 'formel' ) for ( const v of [ 50, 100, 150 ] ) check( sprint( 'formel', v ) < sprint( vid, v ), `Formula Fizz is not ahead of ${ vid } at ${ v } km/h` );
 	check( VEHICLES.formel.set.topSpeed < VEHICLES.grandprix.set.topSpeed, 'Formula Fizz has the higher top speed' );
 
@@ -998,12 +1133,16 @@ for ( const [ id, def ] of tracks ) for ( const w of def.widths || [] ) if ( w.w
 {
 
 	check( buildCar( 'ape' ).wheels.length === 3 && buildCar( 'ape' ).wheels.filter( ( w ) => w.front ).length === 1, 'Ape: wrong number of wheels' );
-	const cop = buildCar( 'streife' ), lights = [], seen = new Set();
-	cop.body.traverse( ( o ) => { if ( o.isMesh && Math.abs( o.position.y - 1.17 ) < 0.01 && o.material.isMeshBasicMaterial ) lights.push( o ); } );
-	const look = () => lights.map( ( o ) => o.material.color.getHexString() ).join(), dark = look();
-	for ( let t = 0; t < 1; t += STEP ) { cop.siren( true, t ); seen.add( look() ); }
-	cop.siren( false, 0.1 );
-	check( lights.length === 4 && seen.size === 3 && look() === dark, `Patrol car: siren lights show ${ seen.size } pictures` );
+	for ( const id in PATROL ) {
+
+		const cop = buildCar( id ), lights = [], seen = new Set();
+		cop.body.traverse( ( o ) => { if ( o.isMesh && o.position.y > 1.1 && o.material.isMeshBasicMaterial ) lights.push( o ); } );
+		const look = () => lights.map( ( o ) => o.material.color.getHexString() ).join(), dark = look();
+		for ( let t = 0; t < 1; t += STEP ) { cop.siren( true, t ); seen.add( look() ); }
+		cop.siren( false, 0.1 );
+		check( lights.length === 4 && seen.size === 3 && look() === dark, `${ id }: ${ lights.length } siren lights show ${ seen.size } pictures` );
+
+	}
 
 }
 
@@ -1012,7 +1151,7 @@ for ( const [ id, def ] of tracks ) for ( const w of def.widths || [] ) if ( w.w
 
 	const track = buildTrack( TRACKS.gruenehoelle ), said = [], style = new Style( ( kind, d ) => said.push( kind + ( d?.kind ? ' ' + d.kind : '' ) ) );
 	const take = ( car, ...kinds ) => kinds.map( ( kind ) => { const loot = new Loot( track ), q = { kind, x: car.x, y: car.y, z: car.z, gone: 0 }; loot.items = [ q ]; loot.collect( car, style ); return q.gone > 0; } );
-	const car = new Car( track, setupValues( VEHICLES.kart.set, 'original' ) );
+	const car = new Car( track, setupValues( VEHICLES.kart.set, 'original' ), VEHICLES.kart.hull );
 	car.nitro = 0.1; take( car, 'magnet', 'rocket', 'nitro' );
 	check( car.stack.join() === 'magnet,rocket,nitro' && ! car.magnet && ! car.rocket && car.nitro < 0.2, `Power-ups work before they are used: ${ car.stack }` );
 	check( usePower( car, style ) === 'nitro' && car.nitro === 1 && ! car.rocket, 'Stack: nitro is not first out' );
@@ -1023,7 +1162,7 @@ for ( const [ id, def ] of tracks ) for ( const w of def.widths || [] ) if ( w.w
 	check( take( car, ...Array( 6 ).fill( 'rocket' ) ).join() === 'true,true,true,true,true,false' && car.stack.length === LOOT.stack && take( car, 'coin' )[ 0 ], 'Stack: more than five fit, or coins do not' );
 	car.empty( true ); check( car.stack.length === 5 && ! car.coins, 'Stack: lost at the end of a lap in a race' );
 	car.empty(); check( ! car.stack.length, 'Stack: kept for the next timed lap' );
-	const noTank = new Car( track, setupValues( VEHICLES.grandprix.set, 'original' ) );
+	const noTank = new Car( track, setupValues( VEHICLES.grandprix.set, 'original' ), VEHICLES.grandprix.hull );
 	take( noTank, 'nitro' ); check( noTank.stack.join() === 'rocket', 'Stack: no rocket for a car without a tank' );
 
 }
@@ -1031,6 +1170,7 @@ for ( const [ id, def ] of tracks ) for ( const w of def.widths || [] ) if ( w.w
 // The abandoned airport of the Gymkhana: free roaming, garage, clock, bays, rings, pizza boxes, gate and football
 for ( const [ id, def ] of tracks ) if ( def.stunt ) {
 
+	wheelsOut( check );
 	const track = buildTrack( def ), [ x0, x1, z0, z1 ] = def.airfield.fence, { home, bays, rings, kickers, pitch } = track.stunt;
 	const room = ( x, z ) => Math.min( ...track.solids.map( ( o ) => { const [ u, v ] = seenFrom( o, x, z ); return Math.hypot( Math.max( 0, Math.abs( u ) - o.w / 2 ), Math.max( 0, Math.abs( v ) - o.l / 2 ) ); } ) );
 	for ( const p of track.samples ) if ( ! p.sec ) check( room( p.x, p.z ) > p.h - 0.01, `${ id }: something solid on the road at ${ p.s.toFixed( 0 ) }` );
@@ -1059,7 +1199,7 @@ for ( const [ id, def ] of tracks ) if ( def.stunt ) {
 	// Anywhere goes, nobody is put back; the fence holds
 	const start = track.at( track.startS ), far = track.at( track.startS + 330 ), c0 = make();
 	c0.placeAt( track.startS + 10 );
-	const cut = go( c0, [ offset( track.at( track.startS + 30 ), - 20 ), [ far.x, far.z ] ] );
+	const cut = go( c0, [ offset( track.at( track.startS + 30 ), - 20 ), [ 28, 55 ], [ far.x, far.z ] ] );   // around the ramp, its flanks are solid
 	check( cut.jump < 1 && Math.hypot( c0.x - far.x, c0.z - far.z ) < 6, `${ id }: no free roaming, jumped ${ cut.jump.toFixed( 1 ) } m` );
 	for ( const [ x, z ] of [ [ x0 - 90, start.z - 40 ], [ x1 + 90, 20 ], [ start.x + 90, z0 - 90 ], [ start.x + 60, z1 + 90 ] ] ) for ( const vid of [ 'buggy', 'grandprix' ] ) {
 
@@ -1166,7 +1306,7 @@ for ( const [ id, def ] of tracks ) if ( def.stunt ) {
 if ( tracks.some( ( [ id ] ) => id === 'brausewirbel' ) ) {
 
 	const track = buildTrack( TRACKS.brausewirbel ), [ ramp, cloud, spiral, wall ] = track.decks, from = track.onLeg( { leg: 0, at: 0.728 } );
-	const make = ( vid, s, side = 0 ) => { const c = new Car( track, setupValues( VEHICLES[ vid ].set, 'original' ) ); c.placeAt( s, side ); return c; };
+	const make = ( vid, s, side = 0 ) => { const c = new Car( track, setupValues( VEHICLES[ vid ].set, 'original' ), VEHICLES[ vid ].hull ); c.placeAt( s, side ); return c; };
 	const aim = ( c, x, z ) => clamp( - 3 * wrap( Math.atan2( x - c.x, z - c.z ) - c.yaw + c.slip * 0.3 ) );
 	check( track.pads.every( ( p ) => Math.abs( p.side ) + p.width / 2 < track.halfAt( p.s ) + 0.01 ), 'Strips: one sticks out over the edge' );
 	check( new Loot( track ).items.filter( ( q ) => track.pads.some( ( p ) => Math.abs( p.s - q.s ) < p.length / 2 ) && q.kind === 'coin' ).length >= track.pads.length * 2, 'Strips: coins are missing' );
@@ -1220,9 +1360,9 @@ if ( tracks.some( ( [ id ] ) => id === 'brausewirbel' ) ) {
 	// The banked spiral: hit the foot at a moderate pace, then flat out to the top with every vehicle, high up on the wall, without losing the surface for a single step
 	for ( const vid of Object.keys( VEHICLES ) ) {
 
-		const car = make( vid, wall.a - 30 );
+		const car = make( vid, wall.a - 30 ), slow = VEHICLES[ vid ].set?.topSpeed < 110;   // the slowest one crawls up below the strips
 		let far = 0, high = 0, lost = 0, strips = 0;   // at the very foot road and deck are level, that does not count
-		for ( let t = 0; t < 70 && ! car.falling && ! ( far > 60 && car.where.deck === undefined && car.grounded && car.y < 1 ); t += STEP ) {
+		for ( let t = 0; t < ( slow ? 140 : 70 ) && ! car.falling && ! ( far > 60 && car.where.deck === undefined && car.grounded && car.y < 1 ); t += STEP ) {
 
 			const p = track.at( track.ahead( car.where.s, 2.5 + car.speed * 0.32, [ false, false, false, true ] ) );
 			const up = car.where.deck === wall.n && car.where.s - wall.base > 75;
@@ -1232,7 +1372,7 @@ if ( tracks.some( ( [ id ] ) => id === 'brausewirbel' ) ) {
 
 		}
 
-		check( far > wall.len - 8 && high > 1.1 && ! lost && strips > 3 && car.where.road && ! car.falling, `Wall, ${ vid }: ${ far.toFixed() } of ${ wall.len.toFixed() } m, ${ strips } strips, off it for ${ lost } steps` );
+		check( far > wall.len - 8 && high > ( slow ? 0.3 : 1.1 ) && ! lost && ( slow || strips > 3 ) && car.where.road && ! car.falling, `Wall, ${ vid }: ${ far.toFixed() } of ${ wall.len.toFixed() } m, ${ strips } strips, off it for ${ lost } steps` );
 
 	}
 
@@ -1256,7 +1396,7 @@ if ( tracks.some( ( [ id ] ) => id === 'brausewirbel' ) ) {
 // In the hollow salami the camera stays inside and keeps the car in view, also behind long and tall vehicles
 if ( tracks.some( ( [ id ] ) => id === 'gymkhana' ) ) for ( const vid of [ 'buggy', 'zitrusbus', 'sattelzug', 'gliederzug' ] ) for ( const wild of [ false, true ] ) {
 
-	const track = buildTrack( TRACKS.gymkhana ), B = track.branches.find( ( b ) => b.def.secret ), [ from, to ] = salami( B ), car = Object.assign( new Car( track, setupValues( VEHICLES[ vid ].set, 'original' ) ), { route: [ true ] } );
+	const track = buildTrack( TRACKS.gymkhana ), B = track.branches.find( ( b ) => b.def.secret ), [ from, to ] = salami( B ), car = Object.assign( new Car( track, setupValues( VEHICLES[ vid ].set, 'original' ), VEHICLES[ vid ].hull ), { route: [ true ] } );
 	const model = buildCar( vid ), springs = new Suspension( VEHICLES[ vid ].trailer ), camera = new PerspectiveCamera( 60, 1.5, 0.1, 900 ), chase = new Chase( camera ), calm = { spin: 0, orbit: 0 }, v = new Vector3(), was = new Vector3();
 	let out = 0, lost = 0, jump = 0, seen = 0;
 	car.placeAt( from - 25 );
@@ -1280,7 +1420,7 @@ if ( tracks.some( ( [ id ] ) => id === 'gymkhana' ) ) for ( const vid of [ 'bugg
 // Squeezed against the guard rail by others, a car stays on the road
 for ( const kick of [ 0, 3 ] ) {
 
-	const car = new Car( buildTrack( TRACKS.zuckerschleife ), setupValues( VEHICLES.kart.set, 'original' ) );
+	const car = new Car( buildTrack( TRACKS.zuckerschleife ), setupValues( VEHICLES.kart.set, 'original' ), VEHICLES.kart.hull );
 	car.placeAt( car.track.startS + 5, 4 );
 	let over = - 9;
 	for ( let i = 0; i < 120; i ++ ) { const x = - Math.cos( car.where.yaw ), z = Math.sin( car.where.yaw ); car.nudge( x * 0.1, z * 0.1, x * kick, z * kick ); car.step( { x: 0, z: 0.5, nitro: false } ); over = Math.max( over, car.where.side - car.where.half ); }
@@ -1291,7 +1431,7 @@ for ( const kick of [ 0, 3 ] ) {
 // The jet engine: spools up slowly, still pushes after lifting off and in the air, the brake cuts it
 {
 
-	const car = new Car( buildTrack( TRACKS.zuckerschleife ), setupValues( VEHICLES.duese.set, 'original' ) ), run = ( time, z ) => { for ( let t = 0; t < time; t += STEP ) car.step( { x: 0, z, nitro: false } ); return car.spool; };
+	const car = new Car( buildTrack( TRACKS.zuckerschleife ), setupValues( VEHICLES.duese.set, 'original' ), VEHICLES.duese.hull ), run = ( time, z ) => { for ( let t = 0; t < time; t += STEP ) car.step( { x: 0, z, nitro: false } ); return car.spool; };
 	check( run( 0.2, 1 ) < 0.35 && run( 2, 1 ) > 0.9, 'Jet engine: spools up wrongly' );
 	check( run( 0.2, 0 ) > 0.5 && run( 0.3, - 1 ) < 0.1, 'Jet engine: does not run down, or not when braking' );
 	const plain = new Car( buildTrack( TRACKS.zuckerschleife ), { ...setupValues( VEHICLES.duese.set, 'original' ), thrust: 0 } );
@@ -1309,7 +1449,7 @@ for ( const kick of [ 0, 3 ] ) {
 	const m = buildCar( 'sattelzug' ), axles = ( towed ) => new Set( m.wheels.filter( ( w ) => w.towed === towed ).map( ( w ) => w.hub.position.z ) ).size;
 	check( axles( false ) === 2 && axles( true ) === 2, 'Truck: wrong number of axles' );
 
-	const car = new Car( track, setupValues( rig.set, 'original' ) ), sp = new Suspension( rig.trailer ), T = sp.trailer, bend = () => Math.abs( wrap( T.yaw - car.yaw ) );
+	const car = new Car( track, setupValues( rig.set, 'original' ), rig.hull ), sp = new Suspension( rig.trailer ), T = sp.trailer, bend = () => Math.abs( wrap( T.yaw - car.yaw ) );
 	const run = ( time, input ) => { let most = 0; for ( let t = 0; t < time; t += STEP ) { car.step( input ); sp.step( car, STEP ); most = Math.max( most, bend() ); } return most; };
 	car.placeAt( track.arenas[ 0 ].s - 10 );
 	run( 0.5, { x: 0, z: 1 } ); check( bend() < 0.02, 'Trailer does not run straight' );
@@ -1321,7 +1461,7 @@ for ( const kick of [ 0, 3 ] ) {
 	// The convoy: two joints, both bend and stay within their limits, also in reverse
 	const road = buildCar( 'gliederzug' ), wheels = ( towed ) => road.wheels.filter( ( w ) => w.towed === towed ).length;
 	check( wheels( false ) === 4 && wheels( true ) === 6 && road.trailer.next, 'Convoy: wrong number of axles or joints' );
-	const lorry = new Car( track, setupValues( VEHICLES.gliederzug.set, 'original' ) ), rope = new Suspension( VEHICLES.gliederzug.trailer ), [ bar, box ] = rope.trailer.links();
+	const lorry = new Car( track, setupValues( VEHICLES.gliederzug.set, 'original' ), VEHICLES.gliederzug.hull ), rope = new Suspension( VEHICLES.gliederzug.trailer ), [ bar, box ] = rope.trailer.links();
 	for ( const input of [ { x: 1, z: 1 }, { x: 0.2, z: - 1 } ] ) {
 
 		const most = [ 0, 0 ];

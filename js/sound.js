@@ -34,6 +34,9 @@ const FIRING = {
 	v8: { fires: [ 0, 1, 1, 0, 1, 0, 0, 1 ].map( ( bank, i ) => [ i / 8 + bank * 0.055, bank ? 0.34 : 1 ] ), decay: 34, jitter: 0.012, wild: 0.5 },
 	five: { fires: [ 0, 1, 2, 3, 4 ].map( ( i ) => [ i / 5 + [ 0, 0.012, - 0.01, 0.016, 0 ][ i ], [ 1, 0.6, 0.85, 0.5, 0.75 ][ i ] ] ), decay: 26, jitter: 0.007, wild: 0.3 },
 	v10: { fires: [ 0, 1, 2, 3, 4, 5, 6, 7, 8, 9 ].map( ( i ) => [ i / 10, i % 2 ? 0.72 : 1 ] ), decay: 46, jitter: 0.003, wild: 0.14 },
+	// Road-going V10, 90 degrees between the banks and two rods per crankpin: fires after 54 and 90 degrees in
+	// turn, so there is a hoarse growl an octave below the scream
+	odd10: { fires: [ 0, 1, 2, 3, 4, 5, 6, 7, 8, 9 ].map( ( i ) => [ i / 10 - ( i % 2 ) * 0.025, i % 2 ? 0.7 : 1 ] ), decay: 40, jitter: 0.004, wild: 0.18 },
 	// Flat six: even firing, one bank a touch louder, which gives the hoarse edge to the howl
 	flat6: { fires: [ 0, 1, 2, 3, 4, 5 ].map( ( i ) => [ i / 6 + ( i % 2 ) * 0.008, i % 2 ? 0.66 : 1 ] ), decay: 32, jitter: 0.004, wild: 0.2 },
 	// Old straight six: perfectly even and soft, a hum rather than a bark
@@ -521,7 +524,32 @@ export class Sound {
 
 	}
 
-	// Its bell, twice
+	// Helicopter: chopped wind and a faint turbine. h: see hear, null = none
+	rotor( h ) {
+
+		if ( ! h && ! this.blades ) return;
+		const c = this.ctx, t = c.currentTime;
+		if ( ! this.blades ) {
+
+			const level = ( g ) => { const n = c.createGain(); n.gain.value = g; return n; }, low = c.createBiquadFilter(); low.type = 'lowpass'; low.frequency.value = 420;
+			const r = this.blades = { out: level( 0 ), pan: c.createStereoPanner(), chop: level( 0.5 ), beat: c.createOscillator(), whine: c.createOscillator(), low };
+			const deep = level( 0.5 ), thin = level( 0.018 );
+			r.beat.type = 'sawtooth'; r.beat.frequency.value = 13; r.beat.start(); r.beat.connect( deep ).connect( r.chop.gain );   // every blade is a blow of its own
+			r.whine.type = 'triangle'; r.whine.frequency.value = 1150; r.whine.start(); r.whine.connect( thin ).connect( r.out );
+			this.loop( this.noise ).connect( low ).connect( r.chop ).connect( r.out ); r.out.connect( r.pan ).connect( this.master );
+
+		}
+
+		const r = this.blades;
+		r.out.gain.setTargetAtTime( h ? h.gain : 0, t, 0.15 );
+		if ( ! h ) return;
+		r.pan.pan.setTargetAtTime( Math.max( - 1, Math.min( 1, h.pan ) ), t, 0.1 );
+		r.beat.frequency.setTargetAtTime( 13 * h.pitch, t, 0.1 ); r.whine.frequency.setTargetAtTime( 1150 * h.pitch, t, 0.1 );
+		r.low.frequency.setTargetAtTime( 180 + 420 * h.gain, t, 0.15 );
+
+	}
+
+	// Bell of a tram, twice
 	gong() {
 
 		const c = this.ctx;
@@ -573,6 +601,9 @@ export class Sound {
 		this.burst( this.master, 0.3 * power, 0.12, 900 );
 
 	}
+
+	// The gate of the workshop rattles down with a bang, or up again
+	rollgate( down ) { for ( let i = 0; i < 9; i ++ ) this.burst( this.master, 0.2, 0.05, down ? 2600 - i * 130 : 1500 + i * 130, i * ( down ? 0.03 : 0.06 ) ); if ( down ) { this.burst( this.master, 0.6, 0.25, 700, 0.28 ); this.slide( 'sine', 120, 40, 0.25, 0.5, 0.28 ); } }
 
 	// Weapons (arms.js): something wet, a missile taking off, the alarm of whoever it is after, and the bang
 	splat() { this.burst( this.master, 0.5, 0.12, 700 ); this.burst( this.master, 0.35, 0.3, 380, 0.07 ); this.slide( 'sine', 420, 90, 0.22, 0.22 ); }
@@ -645,9 +676,10 @@ export class Sound {
 
 	combust( dt, car, gas, v, S ) {
 
-		// Automatic gearbox
-		const top = S.gears[ this.gear ];
-		if ( car.grounded && v > top * 0.96 && this.gear < S.gears.length - 1 ) { this.gear ++; this.shift = S.shift || 0.16; }
+		// Automatic gearbox. On four wheels there is a real one, see chassis.js
+		const top = S.gears[ this.gear ], real = car.chassis;
+		if ( real ) { if ( real.gear !== this.gear ) this.shift = S.shift || 0.16; this.gear = real.gear; }
+		else if ( car.grounded && v > top * 0.96 && this.gear < S.gears.length - 1 ) { this.gear ++; this.shift = S.shift || 0.16; }
 		else if ( this.gear && v < S.gears[ this.gear - 1 ] * 0.72 ) { this.gear --; this.shift = 0.08; }
 		// Kickdown instead of nitro: the gearbox drops a gear and the engine revs up, no hiss
 		const kick = S.kickdown && car.boost ? 1 : 0;
@@ -658,6 +690,7 @@ export class Sound {
 		target = Math.max( target, S.idle + gas * ( S.redline - S.idle ) * 0.33 );
 		if ( ! car.grounded && gas ) target = S.redline * 1.1;      // wheels spin freely in the air
 		target += Math.min( 1, Math.abs( car.skid ) ) * gas * 500;   // and a little while sliding
+		if ( real ) target = S.idle + ( real.rpm - 650 ) / 6050 * ( S.redline - S.idle );
 		this.rpm += ( target - this.rpm ) * ( 1 - Math.exp( - ( S.revs || 9 ) * dt ) );
 
 		const before = this.load;
@@ -708,7 +741,8 @@ export class Sound {
 
 	tyres( car, v, S ) {
 
-		const slide = car.grounded && car.speed > 4 ? clamp( ( Math.abs( car.skid ) - S.squealFrom ) / ( S.squealFull - S.squealFrom ) ) * ( car.track?.def.snow ? 0.15 : car.wet ? 0.45 : 1 ) : 0;   // wet tyres hardly squeal, on snow even less
+		const spin = car.chassis ? clamp( ( car.chassis.slide - 1.3 ) / 3 ) * 0.8 : 0;   // also wheels that spin or slide straight on
+		const slide = car.grounded && ( car.speed > 4 || spin ) ? Math.max( spin, clamp( ( Math.abs( car.skid ) - S.squealFrom ) / ( S.squealFull - S.squealFrom ) ) ) * ( car.track?.def.snow ? 0.15 : car.wet ? 0.45 : 1 ) : 0;   // wet tyres hardly squeal, on snow even less
 		this.set( this.squeal.gain, S.squeal * slide ** 0.8 * clamp( car.speed / 10, 0.3 ), slide ? 0.05 : 0.08 );
 		const pitch = 930 + slide * 330 + Math.min( 1, v ) * 200;
 		for ( const t of this.tones ) { this.set( t.osc.frequency, pitch * t.ratio, 0.06 ); this.set( t.band.frequency, pitch * t.ratio, 0.06 ); }

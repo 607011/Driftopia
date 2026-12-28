@@ -1,6 +1,7 @@
 // The rear-view mirror of the chase: what comes from behind, the wrong way round like in a real one.
 // Folds down as soon as the police are on the road. The rim flashes blue while they see the car and red
 // before a dangerous crash (Hunt.threat), and the glass is cracked while the car is damaged (hunt.warned).
+// In its corner stands how many patrol cars are after the car.
 import * as THREE from 'three';
 
 export const MIRROR = {
@@ -44,7 +45,7 @@ export class Mirror {
 	}
 
 	// on: whether it should be there. at: { x, y, z } of the car on the screen, yaw: where it is heading. hide: the car itself
-	draw( scene, on, at, yaw, hide, dt, { seen = false, threat = false, cracked = false } = {} ) {
+	draw( scene, on, at, yaw, hide, dt, { seen = false, threat = false, cracked = false, cops = 0 } = {} ) {
 
 		const { renderer, frame, cam, target, size } = this;
 		this.down = Math.max( 0, Math.min( 1, this.down + ( ( on ? 1.02 : - 0.02 ) - this.down ) * ( 1 - Math.exp( - MIRROR.fold * dt ) ) ) );
@@ -54,13 +55,15 @@ export class Mirror {
 		// On the same coarse pixels as the rest of the picture
 		renderer.getSize( size );
 		const k = innerHeight / size.y, w = Math.round( Math.min( MIRROR.wide[ 0 ] * innerWidth, MIRROR.wide[ 1 ] * innerHeight ) / k ), h = Math.round( w / MIRROR.shape ), x = Math.round( ( size.x - w ) / 2 ), y = Math.round( MIRROR.gap / k - ( 1 - this.down ) * ( h + 2 * MIRROR.gap / k ) );
-		const blink = ( ms ) => performance.now() % ms < ms / 2, rim = threat ? blink( MIRROR.blink[ 1 ] ) ? 'red' : '' : seen && blink( MIRROR.blink[ 0 ] ) ? 'blue' : '', look = [ x, y, w, h, k, rim, cracked ].join();
+		const blink = ( ms ) => performance.now() % ms < ms / 2, rim = threat ? blink( MIRROR.blink[ 1 ] ) ? 'red' : '' : seen && blink( MIRROR.blink[ 0 ] ) ? 'blue' : '', look = [ x, y, w, h, k, rim, cracked, cops ].join();
 		if ( look !== this.look ) {
 
 			this.look = look;
 			Object.assign( frame.style, { left: `${ x * k }px`, top: `${ y * k }px`, width: `${ w * k }px`, height: `${ h * k }px` } );
 			frame.className = `hud ${ rim }`;
 			frame.firstElementChild.hidden = ! cracked;
+			if ( cops ) frame.lastElementChild.textContent = `${ cops }🚓`;   // the last number stays while it folds up
+			frame.style.fontSize = `${ Math.max( 14, h * k * 0.24 ) }px`;
 
 		}
 

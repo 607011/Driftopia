@@ -2,6 +2,7 @@
 // look, so a good jump clears them. Outside they are solid as well, and only ramps lead back onto the road.
 // Without graphics and without physics engine: it only corrects the car after a step.
 import { seenFrom } from './stunt.js';
+import { ENDS } from './ends.js';
 
 export const WILD = {
 	rail: 0.55,      // height of the rail above the road, as drawn in world.js
@@ -59,9 +60,10 @@ export class Wild {
 	collide( car ) {
 
 		const g = car.where, low = car.y - R, side = Math.sign( g.side ), gap = Math.abs( g.side ) - g.half - WILD.wide;
-		if ( gap < R ) {
+		const long = car.hull.reach + car.hull.radius - R, ends = ENDS.on ? long * Math.abs( Math.sin( car.yaw - g.roadYaw ) ) : 0;   // how far nose or tail stick out towards the road, see ends.js
+		if ( gap < R + ends ) {
 
-			if ( low < g.roadY + WILD.over ) this.push( car, - Math.cos( g.roadYaw ) * side, Math.sin( g.roadYaw ) * side, R - gap );
+			if ( low < g.roadY + WILD.over ) this.push( car, - Math.cos( g.roadYaw ) * side, Math.sin( g.roadYaw ) * side, R + ends - gap );
 			else if ( gap <= 0 ) return true;
 
 		}

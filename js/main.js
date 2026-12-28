@@ -3,7 +3,8 @@ import { TRACKS, buildTrack, FAR } from './track.js';
 import { Car, STEP } from './car.js';
 import { TUNING, PRESETS, SLIDERS, setupValues, Suspension } from './setup.js';
 import { raiseWorld, Effects, C } from './world.js';
-import { VEHICLES, buildCar, packCar, buildGhost, disposeCar } from './cars.js';
+import { Showroom, copFor } from './showroom.js';
+import { VEHICLES, PATROL, buildCar, packCar, carBits, buildGhost, disposeCar } from './cars.js';
 import { Style, STYLE } from './style.js';
 import { Shift, STUNT } from './stunt.js';
 import { buildGarage } from './garage.js';
@@ -15,18 +16,27 @@ import { Chase, pose, trails } from './view.js';
 import { Album } from './album.js';
 import { Photo } from './photo.js';
 import { Arms } from './arms.js';
-import { ArmsView } from './armsview.js';
+import { ArmsView, WreckView } from './armsview.js';
+import { Wrecks } from './wreck.js';
+import { stash, STASH } from './stash.js';
 import { Loot, LootView, LOOT, POWERS, showStack, usePower } from './loot.js';
 import { GateView } from './gates.js';
 import { Rumble } from './rumble.js';
 import { Badges, BadgeCase } from './badges.js';
 import { Settings } from './settings.js';
+import { Assist } from './assist.js';
+import { REAL } from './chassis.js';
+import { Gallery } from './gallery.js';
+import { racingLine } from './driver.js';
 import { Versus } from './versus.js';
 import { padButton, showKeys } from './pads.js';
 import { Night, NIGHT } from './night.js';
 import { Rain, RAIN } from './rain.js';
 import { Hunt, HUNT, COP } from './hunt.js';
+import { CHOPPER } from './chopper.js';
+import { ChopperView } from './chopperview.js';
 import { Mirror } from './mirror.js';
+import { Debug } from './debug.js';
 import { LIGHTS } from './lights.js';
 import { FOOT } from './footbridges.js';
 import { LAMPS, lampPoints } from './lamps.js';
@@ -53,7 +63,7 @@ renderer.shadowMap.type = THREE.BasicShadowMap;
 const camera = new THREE.PerspectiveCamera( 60, 1, 0.1, 900 );
 const springs = new Suspension(), ghostTow = new Suspension(), rumble = new Rumble();
 const garage = buildGarage();
-let vehicleId, model, ghostCar;
+let vehicleId, model, ghostCar, mine;   // mine: the last one chosen that is not locked
 let trackId, track, car, scene, world, fx, night, rain, loot, lootView, arms, armsView, rider, gateView, wasAt = '';
 
 // pixels: chosen in the settings. least: the split screen needs some more
@@ -75,12 +85,17 @@ resize();
 // ---------- Timing ----------
 // Circuit: count laps. Hill climb: one run with split times.
 const album = new Album( store );
-const badges = new Badges( store, ( b ) => badgeCase.announce( b ) ), badgeCase = new BadgeCase( badges, Object.fromEntries( Object.entries( VEHICLES ).map( ( [ id, v ] ) => [ id, v.name ] ) ) );
+// Screenshots, see gallery.js
+const gallery = new Gallery( { close() { if ( pausing() ) pauseList.show( 'shots' ); else if ( menu.page === 'main' ) mainList.show( 'shots' ); }, full: () => toast( 'No room for the screenshot' ) } );
+let shotDue = false;
+const badges = new Badges( store, ( b ) => { badgeCase.announce( b ); doors.check(); } ), badgeCase = new BadgeCase( badges, Object.fromEntries( Object.entries( VEHICLES ).map( ( [ id, v ] ) => [ id, v.name ] ) ) );
 const lap = {};
 let ranked = [], boardIn = 0;   // places of the latest run in the highscores, s until they are shown
+const doors = new Showroom( store, badges, Object.keys( VEHICLES ), () => badgeCase.announce( { title: 'Showroom open', tone: 'ring', mark: '★', name: 'All vehicles unlocked!', hint: 'The fine ones are waiting at the end of the list' } ) );
 let school = null, blackboard = null, parked = null;   // the tutorial: rules, signs, the vehicle that waits meanwhile
 let shift = null;   // the clock of the Gymkhana, see stunt.js
-let hunt = null, patrol = [], longest = 0, wailers = null, hush = null;   // the police in the city: rules, models, record, sounds, output of the sounds
+let wrecks = null, wreckView = null, bits = {};   // what missiles leave of patrol cars, parts per kind
+let hunt = null, copId = '', patrol = [], longest = 0, wailers = null, hush = null, chopperView = null;   // the police in the city: rules, kind of car, models, record, sounds, output of the sounds, helicopter on screen
 const LOUD = 3;   // so many patrol cars are heard and have headlights, the closest ones
 let best = Infinity, bestSplits = [];
 const fmt = ( t ) => t === null || ! isFinite( t ) ? '–:––.––' : `${ Math.floor( t / 60 ) }:${ ( t % 60 ).toFixed( 2 ).padStart( 5, '0' ) }`;
@@ -89,7 +104,19 @@ const diff = ( d ) => `${ d < 0 ? '–' : '+' }${ Math.abs( d ).toFixed( 2 ) }`;
 let toastTimer = 0;
 function toast( text, time = 1.6 ) { $( 'toast' ).textContent = text; $( 'toast' ).classList.add( 'on' ); toastTimer = time; }
 
-function resetTimer() { ranked = []; boardIn = 0; Object.assign( lap, { run: Date.now(), progress: - 6, n: 0, t: 0, last: null, splits: [], done: false, mixed: false } ); tape = []; shift = track.stunt ? new Shift( track ) : null; hunt?.reset(); track.city?.lights?.reset(); relight( track.city?.lamps?.reset() ); track.city?.trams?.reset(); track.city?.footbridges?.reset(); style.reset(); badges.reset(); school?.reset(); hidePhoto(); feedTimer = 0.01; }
+// Oil or a missile got a patrol car
+function struck( kind, by, cop, name, points ) {
+
+	if ( kind === 'stinger' ) { if ( ! lap.done ) { style.award( name, points, 0, car, 'The crew bailed out. The next one is on its way' ); style.timer = LIGHTS.combo; } return; }
+	if ( kind === 'missile' ) { wrecks.blow( cop.car ); sound?.crash( 1, false ); }
+	const n = hunt.out.length - ( kind === 'missile' ? 1 : 0 );
+	if ( ! lap.done ) style.award( name, points, 0, car, kind === 'missile' ? `Patrol car blown to bits, ${ n || 'none' } left${ n ? '' : ' for now' }` : `Patrol car out of action for ${ HUNT.daze[ kind ] } s` );
+	if ( ! lap.done ) style.timer = LIGHTS.combo;
+	hunt.stun( cop, kind );   // last, the bonus for the last one goes on top
+
+}
+
+function resetTimer() { assist.reset(); ranked = []; boardIn = 0; Object.assign( lap, { run: Date.now(), progress: - 6, n: 0, t: 0, last: null, splits: [], done: false, mixed: false } ); tape = []; shift = track.stunt ? new Shift( track ) : null; hunt?.reset( debug.on && gentle ); if ( car.chassis ) { lap.mixed = PROTOTYPE; if ( hunt ) hunt.mixed = PROTOTYPE; } track.city?.lights?.reset(); relight( track.city?.lamps?.reset() ); wrecks?.reset(); track.city?.trams?.reset(); track.city?.footbridges?.reset(); style.reset(); badges.reset(); school?.reset(); hidePhoto(); feedTimer = 0.01; }
 
 function restart() {
 
@@ -107,9 +134,10 @@ function finish() {
 
 	lap.last = lap.t;
 	if ( school ) { graduate(); return; }
+	doors.drove( 'race' );
 	if ( lap.mixed ) {
 
-		toast( `${ fmt( lap.t ) }\nNot counted: setup changed` + ( track.open ? `\nAgain: Enter or ${ padButton( 9 ) }` : '' ), track.open ? 1e9 : 2.5 );
+		toast( `${ fmt( lap.t ) }\nNot counted: ${ lap.mixed }` + ( track.open ? `\nAgain: Enter or ${ padButton( 9 ) }` : '' ), track.open ? 1e9 : 2.5 );
 		return;
 
 	}
@@ -171,7 +199,7 @@ function muster() {
 
 	while ( patrol.length < hunt.cops.length ) {
 
-		const m = packCar( buildCar( COP ) );
+		const m = packCar( buildCar( copId ) );
 		m.root.visible = false; scene.add( m.root ); patrol.push( m );
 		night?.lamps( m );
 
@@ -183,7 +211,7 @@ function muster() {
 const chased = ( id ) => !! TRACKS[ id ].city && store.get( 'police' ) !== '0';
 function hunted( kind, d ) {
 
-	if ( kind === 'go' ) toast( `${ HUNT.start } seconds head start!`, 2.4 );
+	if ( kind === 'go' ) toast( `${ HUNT.start } seconds head start!${ hunt.easy ? '\nEasy chase: nothing counts' : '' }`, 2.4 );
 	else if ( kind === 'come' ) { muster(); toast( d === 1 ? 'Here come the police!' : `Reinforcements!\n${ d } patrol cars`, 2 ); sound?.alarm(); }
 	else if ( kind === 'shaken' ) {
 
@@ -192,12 +220,23 @@ function hunted( kind, d ) {
 		style.on( 'award', { name: 'Shaken off', gain: d.points, combo: 1, nitro: 0, detail: `${ d.saw } of ${ Math.max( d.saw, d.out ) } patrol car${ d.saw > 1 || d.out > 1 ? 's' : '' } had seen you` } );
 
 	}
+	else if ( kind === 'sweep' ) {
+
+		toast( 'All gone!', 1.8 ); sound?.chime( 7 );
+		style.points += d.points;   // without combo as well
+		style.on( 'award', { name: 'Clean Sweep', gain: d.points, combo: 1, nitro: 0, detail: `${ d.n } patrol cars blown to bits. Fresh ones are on their way` } );
+
+	}
 	else if ( kind === 'spotted' ) { toast( 'Spotted!', 1.2 ); sound?.alarm( true ); }
+	else if ( kind === 'chopper' ) { toast( 'Look up!', 3 ); feed( d ? 'Another helicopter' : 'Police helicopter', `${ input.padName ? `Hold ${ padButton( 4 ) }` : 'Hold V' } to see it. Get under a roof, or find the Stingerbread missile!`, 5, 1, false, true ); sound?.alarm(); }
+	else if ( kind === 'crashed' ) { armsView.boom( d ); sound?.boom( 1 ); }
+	else if ( kind === 'radio' ) { if ( d.news ) { toast( `Helicopter: “${ d.street }!”`, 1.6 ); sound?.alarm( true ); } }
 	else if ( kind === 'marks' ) toast( 'They found your tyre marks!', 1.8 );
 	else if ( kind === 'neighbours' ) { toast( 'A neighbour called the police!', 3 ); feed( 'Disturbing the peace!', 'And dangerous interference with road traffic', 3, 1, false, true ); sound?.alarm(); }
 	else if ( kind === 'loiter' ) { toast( 'Somebody called the police!', 3 ); feed( 'Suspicious vehicle!', 'Hanging around in the same place for too long', 3, 1, false, true ); sound?.alarm(); }
 	else if ( kind === 'warned' ) { toast( 'Ouch! That was a hard one\nAnother one and you are busted!\nThe workshop can fix it', 3.5 ); sound?.alarm(); }
 	else if ( kind === 'mending' ) sound?.thump( 0.35 );   // hammering
+	else if ( kind === 'gate' ) sound?.rollgate( d );
 	else if ( kind === 'mended' ) { toast( 'Good as new!', 2 ); feed( 'Damage repaired', 'The police may ram you once more', 2.4 ); sound?.chime( 5 ); }
 	else if ( kind === 'ram' ) { style.award( d.side ? d.hit > 8 ? 'Body Slam' : 'Side Swipe' : 'Rear-Ender', d.points, 0, car, 'Right into the police!' ); style.timer = LIGHTS.combo; }
 	else if ( kind === 'bump' ) sound?.crash( Math.min( 0.7, d / 14 ), false );
@@ -205,10 +244,11 @@ function hunted( kind, d ) {
 	else if ( kind === 'busted' ) {
 
 		lap.done = true; lap.mixed = hunt.mixed;
+		if ( ! hunt.easy ) doors.drove( 'chase' );
 		const points = savePoints(), places = hunt.mixed ? '' : rank( { escape: d } );
 		const record = ! hunt.mixed && d > longest;
 		if ( record ) { longest = d; store.set( recordKey( 'escape' ), d ); sound?.fanfare( 5 ); } else sound?.fanfare( 1 );
-		toast( [ hunt.drowned ? 'Splash! Fished out and busted!' : hunt.crashed ? 'Crash! Rammed and busted!' : 'Busted!', `On the run for ${ fmt( d ) }`, points, places, hunt.mixed ? 'Not counted: setup changed' : record && 'Longest escape yet!', `Again: Enter or ${ padButton( 9 ) }` ].filter( Boolean ).join( '\n' ), 1e9 );
+		toast( [ hunt.drowned ? 'Splash! Fished out and busted!' : hunt.crashed ? 'Crash! Rammed and busted!' : 'Busted!', `On the run for ${ fmt( d ) }`, points, places, hunt.easy ? 'Not counted: easy chase' : hunt.mixed ? `Not counted: ${ hunt.mixed }` : record && 'Longest escape yet!', `Again: Enter or ${ padButton( 9 ) }` ].filter( Boolean ).join( '\n' ), 1e9 );
 
 	}
 
@@ -260,15 +300,16 @@ function stunts() {
 
 	const now = shift.step( car, STEP );
 	lap.t = track.stunt.time - shift.left;
-	if ( now === 'go' ) { lap.n = 1; lap.mixed = false; style.newLap(); badges.newLap(); car.empty(); toast( 'Show them!' ); }
+	if ( now === 'go' ) { lap.n = 1; lap.mixed = car.chassis ? PROTOTYPE : false; style.newLap(); badges.newLap(); car.empty(); toast( 'Show them!' ); }
 	else if ( now === 'warn' ) { toast( `${ STUNT.warn } seconds left\nBack to the garage!`, 2.6 ); sound?.fanfare( 2 ); }
 	else if ( now ) {
 
 		lap.done = true;
+		doors.drove( 'gymkhana' );
 		style.endDonuts();
 		const home = now === 'home', again = `Again: Enter or ${ padButton( 9 ) }`;
 		if ( ! home ) { sound?.crash( 0.5, false ); toast( `Too late, the garage is shut!\n${ thousands( style.points ) } points gone\n${ again }`, 1e9 ); return; }
-		if ( lap.mixed ) { toast( `${ thousands( style.points ) } points\nNot counted: setup changed\n${ again }`, 1e9 ); return; }
+		if ( lap.mixed ) { toast( `${ thousands( style.points ) } points\nNot counted: ${ lap.mixed }\n${ again }`, 1e9 ); return; }
 		const points = savePoints(), places = rank( {} ), medal = setup === 'original' && medalFor( style.points );
 		if ( points ) sound?.fanfare( 6 );
 		toast( [ 'Home in time!', points || 'Not a single point?', places, medal && `${ medal } medal!`, again ].filter( Boolean ).join( '\n' ), 1e9 );
@@ -374,6 +415,15 @@ let pouring = store.get( 'rain' ) === '1';
 const isWet = ( id ) => !! TRACKS[ id ].rain && weather( 'rain', id, pouring );   // only with rain: true or 'on'
 // Coasting, a prototype: off the throttle the car rolls on, so corners need the brake
 let coasting = store.get( 'coast' ) === '1';
+// Steering, throttle and brake assist in percent, single player; in multiplayer everybody chooses for themselves. With any of them no lap counts
+const percent = ( key ) => store.get( key ) === 'on' ? 100 : Math.min( 100, Math.max( 0, parseInt( store.get( key ) ) || 0 ) );
+const aids = { share: percent( 'aid' ), gas: percent( 'aid.gas' ), brake: percent( 'aid.brake' ) }, aided = () => aids.share || aids.gas || aids.brake;
+const assist = new Assist( aids.share / 100, aids.gas / 100, aids.brake / 100 );
+let realistic = store.get( 'real' ) === 'on';
+const PROTOTYPE = 'realistic physics is a prototype';
+// A slider for one of them
+const aidRow = ( kind, key, row ) => ( { min: 0, max: 100, step: 5, show: ( v ) => v ? `${ v } %` : 'Off', get: () => aids[ kind ],
+	set( v ) { aids[ kind ] = v; assist[ kind ] = v / 100; store.set( key, v ); if ( v && track && Assist.leads( car ) ) racingLine( track ); }, ...row } );
 // Key for best time, splits and ghost: track, vehicle, setup, night, rain, coasting
 const recordKey = ( kind, id = trackId, tune = setup ) => `${ kind }.${ id }.${ TRACKS[ id ].rev || 1 }${ vehicleId === 'buggy' ? '' : '.' + vehicleId }${ tune === 'original' ? '' : '.' + tune }${ isNight( id ) ? '.night' : '' }${ isWet( id ) ? '.rain' : '' }${ coasting ? '.coast' : '' }`;
 const setupKey = () => vehicleId === 'buggy' ? 'setup' : 'setup.' + vehicleId;
@@ -413,8 +463,8 @@ function showSetup() {
 function useSetup( id, values ) {
 
 	// The current run no longer counts, otherwise the best time would be a mix
-	if ( track && lap.n && ! lap.done ) lap.mixed = true;
-	if ( hunt?.running ) hunt.mixed = true;
+	if ( track && lap.n && ! lap.done ) lap.mixed = 'setup changed';
+	if ( hunt?.running ) hunt.mixed = 'setup changed';
 	const other = id !== setup;
 	setup = id;
 	Object.assign( TUNING, values );
@@ -438,8 +488,8 @@ for ( const [ key ] of SLIDERS ) {
 const showCoast = () => { $( 'coastbtn' ).textContent = `Off the throttle: ${ coasting ? 'rolls on (hard)' : 'slows down (easy)' }`; $( 'coastbtn' ).setAttribute( 'aria-pressed', String( coasting ) ); };
 $( 'coastbtn' ).addEventListener( 'click', () => {
 
-	if ( track && lap.n && ! lap.done ) lap.mixed = true;
-	if ( hunt?.running ) hunt.mixed = true;
+	if ( track && lap.n && ! lap.done ) lap.mixed = 'setup changed';
+	if ( hunt?.running ) hunt.mixed = 'setup changed';
 	coasting = ! coasting;
 	store.set( 'coast', coasting ? '1' : '0' );
 	if ( car ) car.coast = coasting;
@@ -449,7 +499,7 @@ $( 'coastbtn' ).addEventListener( 'click', () => {
 } );
 showCoast();
 
-function toggleShop() { if ( school && ! menu.open ) return; $( 'shop' ).hidden = ! $( 'shop' ).hidden; $( 'help' ).hidden = true; }
+function toggleShop() { if ( school && ! menu.open || doors.locked( vehicleId ) ) return; $( 'shop' ).hidden = ! $( 'shop' ).hidden; $( 'help' ).hidden = true; }
 $( 'shopbtn' ).addEventListener( 'click', () => { toggleShop(); $( 'shopbtn' ).blur(); } );
 $( 'shopclose' ).addEventListener( 'click', toggleShop );
 // ---------- Sugar points ----------
@@ -505,7 +555,7 @@ const style = new Style( ( kind, d ) => {
 	} else if ( kind === 'gatecrash' ) { if ( d.torn ) sound?.boom( 0.7 ); sound?.crash( d.torn ? 1 : 0.4, true ); }
 	else if ( kind === 'coin' ) sound?.coin( d.coins );
 	else if ( kind === 'dash' ) { sound?.fizz( d.hot ); if ( ! d.wide && feedTimer < 0.9 ) feed( d.hot ? 'MEGA SHERBET!' : 'Sherbet!', `+${ d.gain }`, 0.7 ); }
-	else if ( kind === 'used' ) { feed( `${ POWERS[ d.kind ] }!`, { nitro: 'Go, go, go!', rocket: `${ LOOT.rocketTime } s of thrust`, magnet: 'Coins come flying', oil: 'Do not go back there', iskandy: 'Nobody to aim at? Fireworks!' }[ d.kind ] ); sound?.fanfare( 4 ); }
+	else if ( kind === 'used' ) { feed( `${ POWERS[ d.kind ] }!`, { nitro: 'Go, go, go!', rocket: `${ LOOT.rocketTime } s of thrust`, magnet: 'Coins come flying', oil: 'Do not go back there', iskandy: hunt && arms.target( rider, [ rider, ...hunt.out ] ) ? 'Straight for the closest patrol car' : 'Nobody to aim at? Fireworks!', stinger: arms.locks( car ) ? 'Locked on to the helicopter' : 'Nobody up there? Fireworks!' }[ d.kind ] ); sound?.fanfare( 4 ); }
 	else if ( kind === 'gate' ) {
 
 		if ( d.hit ) { feed( `Gate${ d.row > 1 ? ' ×' + d.row : '!' } +${ thousands( d.gain ) }`, d.combo > 1 ? `Combo ×${ d.combo }` : '', 1, 1 + Math.min( 10, d.row ) * 0.05 ); sound?.tick( d.row ); }
@@ -572,7 +622,7 @@ function chooseVehicle( id, keep = true ) {
 	model = buildCar( id );
 	ghostCar = buildGhost( id );
 	springs.tow( VEHICLES[ id ].trailer ); ghostTow.tow( VEHICLES[ id ].trailer );
-	if ( keep ) store.set( 'vehicle', id );
+	if ( keep ) { mine = id; store.set( 'vehicle', id ); }
 
 	let saved = null;
 	try { saved = JSON.parse( store.get( setupKey() ) ); } catch { /* never mind */ }
@@ -605,6 +655,10 @@ function disposeScene( s ) {
 // In one go, for the console
 function load( id ) { for ( const work = prepare( id ); ! work.next().done; ); }
 
+// Realistic physics, a prototype (chassis.js): only some vehicles, only in a chase and in the Gymkhana. Its runs do not count
+const lifelike = () => realistic && ( chased( trackId ) || TRACKS[ trackId ].stunt ) && REAL[ vehicleId ];
+function mount() { car.mount( lifelike() || null ); }
+
 // In small steps, see loader
 function* prepare( id ) {
 
@@ -615,16 +669,19 @@ function* prepare( id ) {
 	track = built[ id ];
 	car = new Car( track, TUNING, VEHICLES[ vehicleId ].hull );
 	car.free = true;
+	mount();
 	car.begin();
 	springs.reset();
 	scene = new THREE.Scene();
 	world = yield* raiseWorld( scene, track );
 	scene.add( model.root, ghostCar.root );
 	hunt = chased( id ) ? new Hunt( track, { car, springs, vehicle: vehicleId }, hunted ) : null;
-	patrol = []; night = null;
+	patrol = []; night = null; copId = copFor( vehicleId );
+	wailers?.forEach( ( w ) => { if ( w.voice.spec !== PATROL[ copId ].sound ) w.voice.voice( PATROL[ copId ].sound ); } );
 	if ( hunt ) muster();
-	night = isNight( id ) ? new Night( scene, world, [ { model, vehicle: vehicleId, beams: 2 }, ...patrol.slice( 0, LOUD ).map( ( m ) => ( { model: m, vehicle: COP, beams: 1 } ) ) ], track.city?.lamps ) : null;
+	night = isNight( id ) ? new Night( scene, world, [ { model, vehicle: vehicleId, beams: 2 }, ...patrol.slice( 0, LOUD ).map( ( m ) => ( { model: m, vehicle: copId, beams: 1 } ) ) ], track.city?.lamps ) : null;
 	if ( night ) patrol.forEach( ( m ) => night.lamps( m ) );
+	chopperView = hunt ? new ChopperView( scene, hunt.chopper, !! night, copId !== COP, fx ) : null;
 	fx = new Effects( scene, track, hunt ? HUNT.trail * 2 / 700 : 1 );   // the marks have to stay as long as the police can read them
 	if ( night ) fx.marks.material.color.multiplyScalar( 0.12 );   // marks are unlit and would glow
 	rain = isWet( id ) ? new Rain( scene, world, track, fx, !! night ) : null;
@@ -633,9 +690,12 @@ function* prepare( id ) {
 	blackboard = school && new SchoolView( scene, track, school );
 	$( 'shopbtn' ).hidden = !! school;
 	car.coast = coasting && ! school;
+	if ( aided() && Assist.leads( car ) ) racingLine( track );   // work it out now, not while driving
 	loadRecords();
 	if ( ! school ) store.set( 'track', id );
-	loot = new Loot( track ); lootView = new LootView( scene, loot ); arms = new Arms( track, armed ); rider = { i: 0, car, style, vehicle: vehicleId, progress: 0 }; armsView = new ArmsView( scene, arms, fx ); gateView = new GateView( scene, track ); wasAt = '';
+	loot = new Loot( track, true, hunt ? stash( track.city, hunt.net ) : [] ); lootView = new LootView( scene, loot, track.city ? STASH.seen : Infinity ); arms = new Arms( track, armed, struck ); rider = { i: 0, car, style, vehicle: vehicleId, progress: 0 }; arms.sky = hunt?.chopper; armsView = new ArmsView( scene, arms, fx ); wrecks = hunt ? new Wrecks( track.city.lamps, bits[ copId ] ??= carBits( copId ) ) : null; wreckView = hunt && new WreckView( scene, wrecks, fx );
+	if ( hunt ) night?.streets?.touch( { traverse: ( f ) => f( { material: wreckView.skin } ) } );
+	 gateView = new GateView( scene, track ); wasAt = '';
 	$( 'license' ).hidden = true;
 	resetTimer();
 	toast( track.name + ( night || rain ? '\n' + [ night && 'by night', rain && 'in the rain' ].filter( Boolean ).join( ', ' ) : '' ) );
@@ -703,8 +763,8 @@ function armed( kind, r, d ) {
 
 	if ( kind === 'launch' ) sound?.launch();
 	else if ( kind === 'boom' ) { armsView.boom( d.aim, ! d.target ); sound?.boom( 0.6 ); }
-	else sound?.splat();
-	if ( kind === 'slip' ) feed( 'Slipped on your own oil!', 'Serves you right', 1, 1, false, true );
+	else if ( kind !== 'lock' ) sound?.splat();
+	if ( kind === 'slip' && r === rider ) feed( 'Slipped on your own oil!', 'Serves you right', 1, 1, false, true );
 
 }
 
@@ -720,18 +780,29 @@ $( 'cards' ).innerHTML = ids.map( ( id ) => `<button type="button" data-track="$
 
 function showCar( turn ) {
 
-	const i = ( cars.indexOf( vehicleId ) + turn + cars.length ) % cars.length;
-	if ( turn ) { chooseVehicle( cars[ i ] ); menu.rev = 0.9; }
+	// Locked ones can only be looked at, on the page of the vehicles
+	const list = menu.page === 'track' ? doors.cars : cars, next = list[ ( list.indexOf( vehicleId ) + turn + list.length ) % list.length ];
+	if ( turn ) { chooseVehicle( next, ! doors.locked( next ) ); menu.rev = 0.9; }
+	const locked = doors.locked( vehicleId );
+	if ( locked ) $( 'shop' ).hidden = true;
+	$( 'carbox' ).classList.toggle( 'locked', locked );
+	$( 'lock' ).innerHTML = locked ? doors.tasks.map( ( t ) => `<li class="${ t.done ? 'done' : '' }">${ t.name }</li>` ).join( '' ) : '';
+	$( 'go' ).disabled = locked;
+	$( 'go' ).textContent = locked ? 'Locked' : menu.page === 'track' ? 'Go!' : menu.mode ? 'Continue' : 'Tune';
 	garage.show( model );
 	const v = VEHICLES[ vehicleId ];
 	album.fill( vehicleId );
 	$( 'carname' ).textContent = v.name;
+	$( 'barname' ).textContent = v.name;
 	$( 'cartext' ).textContent = v.text;
 	$( 'carrec' ).textContent = menu.mode ? `${ TRACKS[ menu.pick ].name }: ${ bestOf( menu.pick ) || 'no record yet' }` : '';
 	document.querySelectorAll( '#stats i' ).forEach( ( bar, k ) => bar.style.width = `${ v.stats[ k ] * 100 }%` );
-	for ( const b of document.querySelectorAll( '[data-car]' ) ) b.setAttribute( 'aria-pressed', String( b.dataset.car === vehicleId ) );
+	for ( const b of document.querySelectorAll( '[data-car]' ) ) { b.setAttribute( 'aria-pressed', String( b.dataset.car === vehicleId ) ); b.classList.toggle( 'locked', doors.locked( b.dataset.car ) ); }
 
 }
+
+// Another vehicle while choosing the track: records and medals are its own
+function swapCar( turn ) { showCar( turn ); showTracks(); }
 
 // The record of this vehicle, '' without one
 function bestOf( id ) {
@@ -830,9 +901,10 @@ function openMenu( page = 'main' ) {
 	pause( false );
 	$( 'license' ).hidden = true;
 	if ( parked ) { chooseVehicle( parked ); parked = null; }
+	if ( page !== 'car' && doors.locked( vehicleId ) ) chooseVehicle( doors.locked( mine ) ? 'buggy' : mine );
 	if ( page === 'track' && ! menu.mode ) page = 'car';
 	input.enter();
-	sound?.scratch( 0 ); sound?.rain( 0 ); sound?.tram( null, 0 ); listen( 0, true );
+	sound?.scratch( 0 ); sound?.rain( 0 ); sound?.tram( null, 0 ); sound?.rotor( null ); listen( 0, true );
 	menu.open = true;
 	menu.page = page;
 	document.body.classList.add( 'inmenu' );
@@ -845,8 +917,7 @@ function openMenu( page = 'main' ) {
 	badgeCase.show( false ); settings.show( false );
 	$( 'badgecount' ).textContent = badgeCase.tally();
 	const mode = MODES[ menu.mode ];
-	$( 'step' ).textContent = page === 'main' ? '' : ! mode ? 'Garage: have a look around' : `${ mode.name }: ${ page === 'car' ? 'Choose your vehicle' : `${ mode.ask } for: ${ VEHICLES[ vehicleId ].name }` }`;
-	$( 'go' ).textContent = page === 'track' ? 'Go!' : mode ? 'Continue' : 'Tune';
+	$( 'step' ).textContent = page === 'main' ? '' : ! mode ? 'Garage: have a look around' : `${ mode.name }: ${ page === 'car' ? 'Choose your vehicle' : mode.ask }`;
 	$( 'go' ).hidden = $( 'back' ).hidden = $( 'setbtn' ).hidden = page === 'main';
 	showKeys();
 	showCar( 0 );
@@ -869,7 +940,7 @@ function goOn() {
 
 	if ( loader.work ) return;
 	if ( ! $( 'help' ).hidden ) { $( 'help' ).hidden = true; return; }
-	if ( menu.page === 'car' ) { if ( menu.mode ) openMenu( 'track' ); else toggleShop(); }
+	if ( menu.page === 'car' ) { if ( doors.locked( vehicleId ) ) return; if ( menu.mode ) openMenu( 'track' ); else toggleShop(); }
 	else {
 
 		store.set( `pick.${ menu.mode }`, menu.pick );
@@ -910,6 +981,7 @@ const mainList = new List( 'mainlist', [
 	...Object.entries( MODES ).map( ( [ id, m ] ) => ( { id, name: m.name, note: m.note, run: enterMode( id ) } ) ),
 	{ id: 'versus', name: 'Multiplayer', note: 'Up to four on one screen, the computer fills up', run() { menu.last = 'versus'; openVersus(); } },
 	{ id: 'garage', name: 'Garage', note: 'Vehicles, tuning and speed camera photos', run: enterMode( '' ) },
+	{ id: 'shots', name: 'Screenshots', note: () => `Take one while driving: P${ input.padName && ! input.wheel.pad ? ` or ${ padButton( 5 ) }` : '' }`, run: () => showGallery() },
 	{ id: 'badges', name: 'Badges', note: () => badgeCase.tally(), key: 4, run: () => nav( 'badges' ) },
 	{ id: 'settings', name: 'Settings', key: 5, run: () => settings.show( true ) },
 	{ id: 'controls', name: 'Controls', key: 2, run: () => toggleHelp() },
@@ -950,10 +1022,13 @@ const pauseList = new List( 'pauselist', [
 	{ id: 'car', name: 'Change vehicle', hide: () => !! versus.mode || !! school, run() { menu.mode = modeOf( track.def ); menu.pick = trackId; openMenu( 'car' ); } },
 	{ id: 'lobby', name: 'Back to the lobby', note: 'Other vehicles, track or players', hide: () => ! versus.mode, run() { pause( false ); versus.lobby(); } },
 	{ id: 'scores', name: 'Highscores', hide: () => !! versus.mode || !! school, run: () => openBoard( trackId, true ) },
+	{ id: 'shots', name: 'Screenshots', run: () => showGallery() },
 	{ id: 'settings', name: 'Settings', run: () => settings.show( true ) },
 	{ id: 'controls', name: 'Controls', run: () => toggleHelp() },
 	{ id: 'quit', name: 'Main menu', run() { pause( false ); if ( versus.mode ) versus.close(); else openMenu(); } },
 ] );
+
+function showGallery() { input.enter(); $( 'help' ).hidden = true; gallery.show(); }
 
 function nav( dir ) {
 
@@ -961,6 +1036,7 @@ function nav( dir ) {
 	if ( licenseOpen() ) { if ( dir === 'ok' || dir === 'back' ) openMenu(); return; }
 	if ( settings.open ) { settings.nav( dir ); return; }
 	if ( board.open ) { board.nav( dir ); return; }
+	if ( gallery.open ) { gallery.nav( dir ); return; }
 	if ( dir === 'scores' ) { if ( ! versus.mode && ! pausing() && ! badgeCase.open && menu.page === 'track' ) openBoard( menu.pick ); return; }
 	if ( pausing() ) {
 
@@ -983,7 +1059,7 @@ function nav( dir ) {
 
 	}
 
-	if ( dir === 'level' || dir === 'fight' ) return;   // only in the lobby
+	if ( [ 'level', 'fight', 'aid', 'pedals', 'delete' ].includes( dir ) ) return;   // only in the lobby
 	if ( menu.page === 'main' && $( 'help' ).hidden && mainList.nav( dir ) ) return;
 	if ( dir === 'settings' ) settings.show( true );
 	else if ( dir === 'badges' ) { if ( menu.page !== 'track' ) { $( 'help' ).hidden = true; const d = license(); $( 'licensekept' ).hidden = ! d; if ( d ) showLicense( $( 'licensekept' ), d ); badgeCase.show( true ); } else toggleRain(); }
@@ -995,7 +1071,8 @@ function nav( dir ) {
 	else if ( menu.page === 'car' ) { if ( dir === 'left' ) showCar( - 1 ); if ( dir === 'right' ) showCar( 1 ); if ( dir === 'down' ) album.step( 1 ); if ( dir === 'up' ) album.step( - 1 ); }
 	else if ( menu.page === 'track' ) {
 
-		const d = dir === 'left' || dir === 'up' ? - 1 : 1, L = levels();
+		if ( dir === 'up' || dir === 'down' ) { swapCar( dir === 'up' ? - 1 : 1 ); return; }
+		const d = dir === 'left' ? - 1 : 1, L = levels();
 		menu.pick = L[ ( L.indexOf( menu.pick ) + d + L.length ) % L.length ];
 		showTracks();
 
@@ -1006,6 +1083,8 @@ function nav( dir ) {
 const press = ( id, fn ) => $( id ).addEventListener( 'click', ( e ) => { fn(); if ( e.detail ) $( id ).blur(); } );
 press( 'prev', () => showCar( - 1 ) );
 press( 'next', () => showCar( 1 ) );
+press( 'barprev', () => swapCar( - 1 ) );
+press( 'barnext', () => swapCar( 1 ) );
 press( 'go', goOn );
 press( 'back', goBack );
 press( 'licensego', () => openMenu() );
@@ -1026,7 +1105,14 @@ const input = new Input( {
 	start() { $( 'help' ).hidden = true; },
 	wheel( text ) { $( 'wheelsay' ).textContent = text; },
 	reset() { if ( versus.mode ) { versus.act( 'keys', 'reset' ); return; } if ( hunt?.done ) return; if ( hunt?.close ) { toast( 'No beaming away from the police!' ); return; } style.lose(); car.rescue(); chase.snap = true; },
-	power: () => { if ( versus.mode ) versus.act( 'keys', 'power' ); else if ( ! lap.done ) usePower( car, style ); },
+	power: () => { if ( versus.mode ) versus.act( 'keys', 'power' ); else if ( ! lap.done ) {
+
+		// Without a clear view of the helicopter the missile stays in the car
+		if ( car.stack.at( - 1 ) === 'stinger' && hunt?.chopper.here && ! hunt.chopper.down && ! arms.locks( car ) ) { toast( 'No lock!\nThe helicopter has to be in plain view', 1.8 ); return; }
+		usePower( car, style );
+
+	} },
+	shot() { if ( versus.mode ) versus.act( 'keys', 'shot' ); else shotDue = true; },
 	restart: () => versus.mode ? versus.act( 'keys', 'start' ) : restart(),
 	toggleGhost: () => versus.mode || toggleGhost(),
 	toggleShop: () => versus.mode || toggleShop(),
@@ -1116,17 +1202,24 @@ showMute();
 // ---------- Camera and car ----------
 const chase = new Chase( camera ), mirror = new Mirror( renderer, $( 'mirror' ) );
 let mirrored = store.get( 'mirror' ) !== 'off';
+let gentle = store.get( 'easy' ) === 'on';   // easy chase, only in debug mode, from the next start on
+const debug = new Debug( renderer, $( 'debug' ), $( 'times' ) );
+debug.set( store.get( 'debug' ) === 'on' );
+const whereabouts = () => `${ trackId }${ track.city ? '' : ` ${ car.where.s.toFixed( 0 ) } m` }\nx ${ car.x.toFixed( 1 ) }  z ${ car.z.toFixed( 1 ) }\nheight ${ car.y.toFixed( 1 ) }  heading ${ Math.round( ( car.yaw * 180 / Math.PI % 360 + 360 ) % 360 ) }°`;
 
 function draw( dt, t ) {
 
 	const at = pose( car, model, springs, dt, t, chase.snap );
-	hunt?.cops.forEach( ( cop, i ) => { patrol[ i ].root.visible = cop.here; if ( cop.here ) { pose( cop.car, patrol[ i ], cop.springs, dt, t, cop.snap ); cop.snap = false; } } );
+	hunt?.cops.forEach( ( cop, i ) => { if ( ! patrol[ i ] ) return; /* still looking for a place to turn up */ patrol[ i ].root.visible = cop.here; if ( cop.here ) { pose( cop.car, patrol[ i ], cop.springs, dt, t, cop.snap ); cop.snap = false; } } );
+	input.sky = !! hunt?.chopper.here;
+	chase.gaze = input.look && hunt?.chopper.here ? hunt.chopper : null;
 	chase.follow( car, at, style, model.flare, dt );
+	chopperView?.update( dt, car );
 	showGhost( dt );
 	world.follow( at.x, at.y, at.z );
 	world.update( dt, [ { car, vehicle: vehicleId } ] );
 	fx.update( dt );
-	lootView.update( dt ); armsView.update( dt );
+	lootView.update( dt, car ); armsView.update( dt ); wreckView?.update();
 	gateView.update( dt, [ car ], style.gateLog );
 	blackboard?.update( dt, car, keysNow( input.padOn ?? !! input.padName, !! input.wheel.pad ) );
 	if ( night && hunt ) {
@@ -1139,8 +1232,12 @@ function draw( dt, t ) {
 	rain?.update( car, camera, dt );
 	sound?.rain( rain ? 1 : 0 );
 	if ( photoDue ) takePhoto();
+	const out = input.peek ?? null;
+	if ( out !== null ) { chase.peek( model, out ); model.root.visible = false; }
+	if ( shotDue ) { shotDue = false; gallery.take( renderer, { track: track.name, car: VEHICLES[ vehicleId ].name }, innerWidth * devicePixelRatio, innerHeight * devicePixelRatio, () => renderer.render( scene, camera ) ); sound?.shutter(); toast( 'Click!', 0.6 ); }
 	renderer.render( scene, camera );
-	mirror.draw( scene, mirrored && !! hunt?.out.length && ! hunt.done, at, chase.yaw, model.root, dt, hunt ? { seen: hunt.seen, threat: hunt.threat, cracked: hunt.warned !== null } : {} );
+	model.root.visible = true;
+	mirror.draw( scene, mirrored && !! hunt?.out.length && ! hunt.done, at, chase.yaw, model.root, dt, hunt ? { seen: hunt.seen, threat: hunt.threat, cracked: hunt.warned !== null, cops: hunt.out.length } : {} );
 
 }
 
@@ -1154,6 +1251,7 @@ function afterStep() {
 	if ( car.event === 'respawn' ) { chase.snap = true; springs.reset(); }
 	trails( car, model, fx, springs.trailer );
 	if ( hunt && hunt.warned !== null && ! car.sunk && Math.random() < 0.3 ) fx.puff( car.x + Math.sin( car.yaw ) * 0.9, car.y + 0.3, car.z + Math.cos( car.yaw ) * 0.9, 0.9 );   // steam from under the bonnet
+	if ( hunt ) for ( const { car: c, daze } of hunt.out ) if ( daze > 0 && Math.random() < 0.3 ) fx.puff( c.x + Math.sin( c.yaw ) * 0.9, c.y + 0.3, c.z + Math.cos( c.yaw ) * 0.9, 1.4 );
 	if ( hunt ) for ( const c of closest() ) trails( c.car, patrol[ c.i ], fx, null, true );
 	rumble.feel( car, model );
 	if ( car.dashed && track.city ) sound?.fizz( car.boost );
@@ -1263,6 +1361,8 @@ function drawAround() {
 
 	}
 
+	// Oil and missiles, in the colours of the stack
+	for ( const q of loot.items ) if ( q.gone <= 0 && ! q.off && q.kind in STASH.map && q.kind !== 'stinger' ) { const x = Math.round( w + ( q.x - car.x ) * k ), y = Math.round( h + ( q.z - car.z ) * k ); mg.fillStyle = C.white; mg.fillRect( x - 4, y - 4, 8, 8 ); mg.fillStyle = STASH.map[ q.kind ]; mg.fillRect( x - 3, y - 3, 6, 6 ); }
 	mg.save(); mg.translate( w, h ); mg.rotate( Math.PI - car.yaw );
 	for ( const [ s, c ] of [ [ 9, C.night ], [ 6.5, C.red ] ] ) { mg.fillStyle = c; mg.beginPath(); mg.moveTo( 0, - s ); mg.lineTo( s * 0.75, s * 0.8 ); mg.lineTo( - s * 0.75, s * 0.8 ); mg.fill(); }
 	mg.restore();
@@ -1272,6 +1372,28 @@ function drawAround() {
 		const x = Math.max( 5, Math.min( map.width - 5, w + ( q.x - car.x ) * k ) ), y = Math.max( 5, Math.min( map.height - 5, h + ( q.z - car.z ) * k ) );
 		mg.fillStyle = C.night; mg.fillRect( x - 5, y - 5, 10, 10 );
 		mg.fillStyle = hunt.seen && performance.now() % 500 < 250 ? C.yellow : C.blue; mg.fillRect( x - 4, y - 4, 8, 8 );
+
+	}
+
+	// The helicopter: a spinning cross, yellow while it sees the car
+	if ( hunt?.chopper.here ) {
+
+		const c = hunt.chopper;
+		mg.save(); mg.translate( Math.max( 8, Math.min( map.width - 8, w + ( c.x - car.x ) * k ) ), Math.max( 8, Math.min( map.height - 8, h + ( c.z - car.z ) * k ) ) ); mg.rotate( performance.now() / 120 );
+		for ( const [ l, t, tone ] of [ [ 18, 6, C.night ], [ 15, 3, c.sees ? C.yellow : C.white ] ] ) { mg.fillStyle = tone; mg.fillRect( - l / 2, - t / 2, l, t ); mg.fillRect( - t / 2, - l / 2, t, l ); }
+		mg.restore();
+
+	}
+
+	// The missile against it, on top of everything and at the edge of the map if it is further away, because there is just one
+	const one = loot.items.find( ( q ) => q.kind === 'stinger' && ! q.off && q.gone <= 0 );
+	if ( one ) {
+
+		const put = ( v, size ) => Math.round( Math.max( 10, Math.min( size - 10, v ) ) ), on = performance.now() % 800 < 500;
+		mg.save(); mg.translate( put( w + ( one.x - car.x ) * k, map.width ), put( h + ( one.z - car.z ) * k, map.height ) );
+		mg.fillStyle = C.night; mg.fillRect( - 9, - 9, 18, 18 ); mg.fillStyle = on ? STASH.map.stinger : C.white; mg.fillRect( - 8, - 8, 16, 16 );
+		mg.fillStyle = on ? C.white : STASH.map.stinger; mg.beginPath(); for ( const [ x, y ] of [ [ 0, - 7 ], [ 3, - 2 ], [ 3, 3 ], [ 6, 7 ], [ - 6, 7 ], [ - 3, 3 ], [ - 3, - 2 ] ] ) mg.lineTo( x, y ); mg.fill();
+		mg.restore();
 
 	}
 
@@ -1300,7 +1422,7 @@ function hud( dt, controls = { z: 0 } ) {
 	$( 'lap' ).textContent = school ? school.now ? `Lesson ${ school.at + 1 } of ${ school.lessons.length }: ${ school.now.name }` : 'Off you go' : track.city ? track.city.street( car.x, car.z ) : shift ? ! lap.n ? 'Off you go' : shift.left <= STUNT.warn ? 'Back to the garage!' : 'Time left' : track.open ? `Altitude ${ altitude( track, Math.max( 0, car.y - 0.5 ) ) } m` : `Lap ${ Math.max( 1, lap.n ) }${ place ? ` · ${ place }` : '' }`;
 	$( 'coins' ).textContent = [ track.gates.length && `Gates ${ style.gateHits }/${ track.gates.length }`, car.coins && `${ car.coins } ${ car.coins === 1 ? 'coin' : 'coins' }` ].filter( Boolean ).join( ' · ' );
 	if ( school?.now ) $( 'coins' ).textContent = school.now.miss && school.done ? 'Done!' : `${ school.now.goal }${ school.progress && ` · ${ school.progress }` }`;
-	if ( hunt?.running && ! hunt.done ) $( 'coins' ).textContent = hunt.still > 1 ? 'Faster! The clock only runs from 50 km/h' : hunt.out.length ? `${ hunt.out.length > 1 ? hunt.out.length + ' patrol cars' : 'Police' } ${ Math.round( hunt.far ) } m · ${ hunt.seen ? 'They see you!' : 'Out of sight' }${ hunt.warned !== null ? ' · Damaged!' : '' }` : `Police in ${ Math.ceil( hunt.wait ) }`;
+	if ( hunt?.running && ! hunt.done ) $( 'coins' ).textContent = hunt.still > 1 ? 'Faster! The clock only runs from 50 km/h' : hunt.out.length ? `${ hunt.out.length > 1 ? hunt.out.length + ' patrol cars' : 'Police' } ${ Math.round( hunt.far ) } m · ${ hunt.seen ? 'They see you!' : hunt.chopper.sees ? 'Watched from above' : 'Out of sight' }${ hunt.warned !== null ? ' · Damaged!' : '' }` : `Police in ${ Math.ceil( hunt.wait ) }`;
 	$( 'power' ).textContent = [ car.rocket && `Rocket ${ Math.ceil( car.rocket ) }`, car.magnet && `Magnet ${ Math.ceil( car.magnet ) }` ].filter( Boolean ).join( '   ' );
 	showStack( $( 'stack' ), car, input.pad ? padButton( 3 ) : 'Q' );
 	if ( place !== wasAt && ( ! track.stunt || Math.abs( car.where.side ) < car.where.half + 1 ) ) { wasAt = place; const B = ( track.decks || track.branches )[ Math.round( car.where.s / FAR ) - 1 ]; if ( B ) toast( B.name ); }
@@ -1340,21 +1462,26 @@ const versus = new Versus( {
 	sound: () => sound, muted: () => muted,
 	setRows( n = 0 ) { least = n; resize(); },
 	leave() { openMenu(); },
-	pause: () => pause( true ), pausing, nav,
+	pause: () => pause( true ), pausing, nav, stepped: () => debug.stepped(),
 	raise: ( name, work ) => loader.start( name, work ),
 	// Rain only where it belongs to the track: on the others the computer has not learnt to drive in the wet
 	isNight, isWet: ( id ) => TRACKS[ id ].rain === 'on' && isWet( id ),
-	keep: ( vehicle, shot ) => album.add( vehicle, shot ),
+	keep: ( vehicle, shot ) => album.add( vehicle, shot ), gallery,
+	cars: () => doors.cars, aids: () => aids,
 	level: parseInt( store.get( 'level' ) ), setLevel( n ) { store.set( 'level', n ); },
 	fight: store.get( 'fight' ) !== 'off', setFight( on ) { store.set( 'fight', on ? 'on' : 'off' ); },
 } );
 
 // ---------- Settings ----------
 const settings = new Settings( [
-	{ id: 'opt-night', name: 'Night mode', get: () => dark, set: setNight, hide: pausing,   // would change the record this run counts for
+	{ id: 'opt-night', head: 'Game', name: 'Night mode', get: () => dark, set: setNight, hide: pausing,   // would change the record this run counts for
 		hint: () => `All tracks in the dark, with best times of their own. ${ ids.filter( ( id ) => TRACKS[ id ].night === 'on' ).map( ( id ) => TRACKS[ id ].name ).join( ', ' ) } has its own switch` },
+	{ id: 'opt-real', name: 'Realistic physics', hint: 'Prototype: four wheels with springs, tyres and gears. Only for the Hellcandy Ram, only in the chase and the Gymkhana. Those runs do not count', hide: pausing, get: () => realistic, set( on ) { realistic = on; store.set( 'real', on ? 'on' : 'off' ); if ( car ) mount(); } },
 	{ id: 'opt-fight', name: 'Fight mode', hint: 'Multiplayer: points for ramming, plus oil and missiles', hide: pausing, get: () => versus.fight, set( on ) { versus.fight = on; store.set( 'fight', on ? 'on' : 'off' ); } },
-	{ id: 'opt-rows', name: 'Resolution', ...PIXEL_ROWS, show: ( v ) => `${ v } rows`, get: () => pixels, set( v ) { pixels = v; store.set( 'rows', v ); resize(); },
+	aidRow( 'share', 'aid', { id: 'opt-aid', head: 'Driving aids', name: 'Steering assist', hint: 'Pulls the car to the racing line, the gamepad gives a short rumble when it steps in' } ),
+	aidRow( 'gas', 'aid.gas', { id: 'opt-gas', name: 'Throttle assist', hint: 'Lifts off where you are too fast for the bend. From 75 % it switches off the nitro there as well. It never steps on it for you. The gamepad buzzes faintly meanwhile and rumbles hard when the nitro goes out' } ),
+	aidRow( 'brake', 'aid.brake', { id: 'opt-brake', name: 'Brake assist', hint: 'Hits the brakes when things look really grim, with a stronger buzz. Best times and highscores only count with all three off. In the city and at the Gymkhana they do nothing. In multiplayer everybody chooses in the lobby' } ),
+	{ id: 'opt-rows', head: 'Picture and sound', name: 'Resolution', ...PIXEL_ROWS, show: ( v ) => `${ v } rows`, get: () => pixels, set( v ) { pixels = v; store.set( 'rows', v ); resize(); },
 		hint: () => `Few are chunky, many are smooth but hard work. ${ finest() < PIXEL_ROWS.max ? `This window can show ${ finest() }` : '' }` },
 	{ id: 'opt-mirror', name: 'Rear-view mirror', hint: 'In a chase, as soon as the police are after you', get: () => mirrored, set( on ) { mirrored = on; store.set( 'mirror', on ? 'on' : 'off' ); } },
 	{ id: 'opt-volume', name: 'Volume', hint: 'Engines, tyres and everything else', min: 0, max: 100, step: 5, show: ( v ) => `${ v } %`, get: () => volume, set: setVolume },
@@ -1367,6 +1494,8 @@ const settings = new Settings( [
 		return r.able ? 'Playing in 5.1, with a beep from every speaker when you switch' : `Stereo for now: 5.1 needs six channels, this audio output has ${ r.most }. If you have just changed it, reload the page`;
 
 	} },
+	{ id: 'opt-debug', head: 'Testing', name: 'Debug info', hint: 'Frame rate, memory, position and more while driving', get: () => debug.on, set( on ) { debug.set( on ); store.set( 'debug', on ? 'on' : 'off' ); } },
+	{ id: 'opt-easy', name: 'Easy chase', hint: () => `For trying things out: the police can do nothing to you, the helicopter comes after ${ CHOPPER.easy / 60 } minutes, and nothing counts`, hide: () => ! debug.on || pausing(), get: () => gentle, set( on ) { gentle = on; store.set( 'easy', on ? 'on' : 'off' ); } },
 ], ( on ) => { if ( on ) { plugged(); $( 'help' ).hidden = true; album.show( - 1 ); } else if ( pausing() ) pauseList.show( 'settings' ); else if ( menu.page === 'track' ) showTracks(); else if ( menu.page === 'main' ) mainList.show( 'settings' ); } );
 
 function openVersus() {
@@ -1381,6 +1510,14 @@ function openVersus() {
 function tick( controls ) {
 
 	const s = car.where.s;
+	if ( aided() ) {
+
+		controls = assist.help( car, controls, STEP );
+		if ( ! lap.done ) rumble.aids( assist, STEP );
+		if ( ! lap.done && Assist.leads( car ) ) { lap.mixed ||= 'driving aids'; }
+
+	}
+
 	track.city?.trams?.step( STEP, [ car, ...hunt ? hunt.out.map( ( c ) => c.car ) : [] ] );
 	if ( track.city?.trams?.trams.some( ( t ) => t.rung && Math.hypot( t.parts[ 0 ].x - car.x, t.parts[ 0 ].z - car.z ) < 60 ) ) sound?.gong();
 	car.step( lap.done ? { x: controls.x, z: car.speed > 2 ? - 1 : 0 } : controls );   // coast to a stop after the finish
@@ -1411,8 +1548,10 @@ function tick( controls ) {
 
 	loot.tick( STEP );
 	if ( ! lap.done ) loot.collect( car, style );
-	arms.step( STEP, [ rider ] );
-	badges.ctx = { vehicle: vehicleId, custom: setup === 'eigen', track: trackId, night: !! night };
+	wrecks?.step( STEP );
+	if ( hunt ) loot.sky( hunt.chopper.here && ! hunt.chopper.down );
+	arms.step( STEP, hunt ? [ rider, ...hunt.out ] : [ rider ] );
+	badges.ctx = { vehicle: vehicleId, custom: setup === 'eigen' || !! car.chassis, track: trackId, night: !! night };
 	if ( hunt && ! hunt.mixed ) badges.escape( hunt.time );
 	if ( lap.n && ! lap.done ) {
 
@@ -1452,13 +1591,23 @@ function ride() {
 
 }
 
+// The helicopter, from high up and far away
+function whirr() {
+
+	const c = hunt?.chopper;
+	if ( ! c?.here ) { sound?.rotor( null ); return; }
+	const d = Math.hypot( c.x - car.x, c.y - car.y, c.z - car.z );
+	sound?.rotor( { ...hear( { x: car.x, z: car.z, vx: car.vx, vz: car.vz, yaw: chase.yaw }, c ), gain: 0.8 / ( 1 + ( d / 45 ) ** 1.6 ) * Math.max( 0, Math.min( 1, ( 380 - d ) / 120 ) ) } );
+
+}
+
 // They are heard from where they are. The siren carries much further than the engine
 function listen( dt, off = false ) {
 
 	const near = hunt && ! off ? closest() : [];
 	if ( ! sound || ! near.length && ! wailers ) return;
 	hush ??= crowd( sound.ctx );
-	wailers ??= Array.from( { length: LOUD }, () => ( { voice: new Sound( sound.ctx, VEHICLES[ COP ].sound, hush ), cop: null, state: '' } ) );
+	wailers ??= Array.from( { length: LOUD }, () => ( { voice: new Sound( sound.ctx, PATROL[ copId ].sound, hush ), cop: null, state: '' } ) );
 	// Whoever has a voice keeps it, otherwise the sirens would jump about
 	for ( const w of wailers ) if ( ! near.includes( w.cop ) ) w.cop = null;
 	for ( const c of near ) if ( ! wailers.some( ( w ) => w.cop === c ) ) wailers.find( ( w ) => ! w.cop ).cop = c;
@@ -1480,12 +1629,21 @@ function frame( now ) {
 
 	requestAnimationFrame( frame );
 	if ( game.paused ) return;
-	const dt = Math.min( 0.1, ( now - then ) / 1000 );
+	const dt = Math.min( 0.1, ( now - then ) / 1000 ), before = then;
 	then = now;
 
 	if ( gate.waiting ) { pollGate(); showroom( dt ); return; }
 	if ( loader.work ) return;
-	if ( versus.mode ) { versus.frame( dt ); return; }
+	if ( versus.mode ) {
+
+		const racing = versus.mode === 'race' && ! pausing();
+		if ( racing ) debug.begin( now, before );
+		versus.frame( dt );
+		if ( racing ) debug.end();
+		return;
+
+	}
+
 	if ( pausing() ) {
 
 		input.pollMenu();
@@ -1508,12 +1666,16 @@ function frame( now ) {
 	if ( over ) input.pollMenu();
 	const controls = over ? { x: 0, z: 0, nitro: false } : input.poll();
 	if ( menu.open || pausing() ) return;   // the gamepad has just opened it
+	debug.begin( now, before );
 	while ( acc >= STEP ) { tick( controls ); acc -= STEP; }
+	debug.stepped();
 	draw( dt, acc / STEP );
+	debug.end( debug.on && whereabouts() );
 	hud( dt, controls );
 	rumble.send( input.pad );
 	sound?.update( dt, car, controls );
 	if ( track.city?.trams ) ride();
+	whirr();
 	listen( dt );
 	scrapeTimer -= dt;
 	sound?.scratch( scrapeTimer > 0 ? 0.1 + Math.min( 1, car.speed / 20 ) * 0.4 : 0 );
@@ -1521,9 +1683,21 @@ function frame( now ) {
 }
 
 // For the console: game.TUNING.steer = 3 takes effect immediately
-const game = window.game = { style, badges, badgeCase, scores, board, mirror, TUNING, SOUND, NIGHT, RAIN, lap, tick, draw, hud, load, chooseVehicle, openMenu, menu, versus, HUNT, get hunt() { return hunt; }, paused: false };
+const game = window.game = { style, badges, badgeCase, scores, board, mirror, TUNING, SOUND, NIGHT, RAIN, lap, doors, tick, draw, hud, get wrecks() { return wrecks; }, load, chooseVehicle, openMenu, menu, versus, HUNT, get hunt() { return hunt; }, paused: false };
 menu.pick = TRACKS[ store.get( 'track' ) ] ? store.get( 'track' ) : 'eisgipfel';
-chooseVehicle( store.get( 'vehicle' ) );
+// The name of a locked vehicle behind the address (#Trabonbon%20601) opens just this one, as long as it stands there
+function trick() {
+
+	const id = doors.unlock( location.hash.slice( 1 ) );
+	if ( ! menu.open || versus.mode ) return;
+	if ( menu.page !== 'car' ) { if ( doors.locked( vehicleId ) ) openMenu( menu.page ); return; }
+	if ( vehicleId === id ) chooseVehicle( id );
+	showCar( 0 );
+
+}
+trick();
+addEventListener( 'hashchange', trick );
+chooseVehicle( doors.locked( store.get( 'vehicle' ) ) ? 'buggy' : store.get( 'vehicle' ) );
 menu.mode = modeOf( TRACKS[ menu.pick ] );
 openMenu();
 

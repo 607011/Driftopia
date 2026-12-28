@@ -16,6 +16,7 @@ export const CITY = {
 	stride: 8,        // m driven until those are looked up again
 	lawn: 0.3,        // share of the usual drag beside the road
 	hall: { long: 14, half: 3.2, wall: 0.4, high: 5.4 },   // m, the drive-thru workshop: length, half its width inside, walls, height
+	gate: [ 0.3, 0.25 ],   // m, its gate: thickness, how far inside the end
 	stack: 1.3,       // m, radius of the stack of donuts in a backyard
 	tall: 40,         // m, nobody jumps over a wall
 };
@@ -63,7 +64,7 @@ export class City {
 	// jumps: ramps on the bank, { x, z, yaw } of the lip, height, length, pace of the strip that leads up
 	// yards: places to drive donuts, { x, z, outer } with a stack of donuts in the middle, firm ground and no trees.
 	// Hidden from the streets, except with open
-	// shops: drive-thru workshops, { x, z, yaw } of the middle, open at both ends
+	// shops: drive-thru workshops, { x, z, yaw } of the middle, open at both ends. gate: the end with a gate, 1 ahead or - 1 behind
 	// rails, trams: tracks and lines, see trams.js
 	constructor( { data, start, jumps = [], yards = [], shops = [], rails = null, trams = [], places = [] } ) {
 
@@ -180,10 +181,18 @@ export class City {
 	// Name of the street here, the last one if there is none
 	street( x, z ) {
 
-		const o = this.roads.at( x, z ).filter( ( o ) => o.street.name && away( x, z, o.a, o.b ) < o.half + 1 ).sort( ( p, q ) => ( p.street.flags & PATH ) - ( q.street.flags & PATH ) )[ 0 ];
-		return this.last = o ? o.street.name : this.last || 'Hannover';
+		return this.last = this.named( x, z )[ 0 ] || this.last || 'Hannover';
 
 	}
+
+	// The names of all streets here, several on a crossing, none in a backyard
+	named( x, z ) { return this.roads.at( x, z ).filter( ( o ) => o.street.name && away( x, z, o.a, o.b ) < o.half + 1 ).sort( ( p, q ) => ( p.street.flags & PATH ) - ( q.street.flags & PATH ) ).map( ( o ) => o.street.name ); }
+
+	// Height of the highest roof above a place, 0 on the street
+	roof( x, z ) { return this.housing.at( x, z ).reduce( ( y, h ) => h.high > y && within( h, x, z ) ? h.high : y, 0 ); }
+
+	// Is a car at (x, z) in view from up in the air at (hx, hz), hy m high?
+	overlooks( hx, hz, hy, x, z, y = 0 ) { return this.ceiling( x, z ) > hy && this.sight( x, z, hx, hz, y + 1, hy ) === 1; }
 
 	// The stretches of a line on which test holds, as [ from, to ] in m
 	stretches( a, b, test, step = 0.1 ) {
@@ -307,6 +316,18 @@ export class City {
 
 		}
 
+		// Their gates: walls that are not there while they are open
+		this.gates = []; this.turns = 0;
+		for ( const shop of this.shops ) if ( shop.gate ) {
+
+			const { x, z, yaw, gate: e } = shop, [ thick, deep ] = CITY.gate, s = Math.sin( yaw ), c = Math.cos( yaw ), u = e * ( long / 2 - deep - thick / 2 ), at = ( t ) => [ x + s * u + c * t, z + c * u - s * t ];
+			put( at( - half ), at( half ), thick, 0, high, 'gate', 0 );
+			this.gates.push( Object.assign( this.walls.at( - 1 ), { shop, e, u } ) );
+
+		}
+
+		this.bar( false );
+
 		// The edge of the world
 		const C = [ [ x0, z0 ], [ x1, z0 ], [ x1, z1 ], [ x0, z1 ] ];
 		this.edge = C.map( ( a, i ) => [ a, C[ ( i + 1 ) % 4 ] ] );
@@ -314,23 +335,30 @@ export class City {
 
 	}
 
+	// Shuts or opens the gate of a workshop, or all. turns: tells the cars that their walls have changed
+	bar( shut, shop = null ) { for ( const g of this.gates || [] ) if ( ( ! shop || g.shop === shop ) && g.shut !== shut ) { g.shut = shut; g.to = shut ? CITY.hall.high : - 1; this.turns ++; } }
+
+	// m from a gate, negative inside the workshop
+	before( g, x, z ) { return ( ( x - g.shop.x ) * Math.sin( g.shop.yaw ) + ( z - g.shop.z ) * Math.cos( g.shop.yaw ) - g.u ) * g.e; }
+
 	// Walls that are solid for a car here
-	around( x, z, r = CITY.reach ) { return this.near.around( x - r, x + r, z - r, z + r ); }
+	around( x, z, r = CITY.reach ) { const near = this.near.around( x - r, x + r, z - r, z + r ); for ( const g of this.gates ) if ( ! g.shut ) near.delete( g ); return near; }
 
 	// How much of the way from the car (x, z) to the camera at height y is free, 0 to 1
-	sight( x, z, tx, tz, y ) {
+	// ty: height of the other end, if the line of sight rises or falls
+	sight( x, z, tx, tz, y, ty = y ) {
 
 		let free = 1;
 		const dx = tx - x, dz = tz - z;
-		const cross = ( a, b ) => {
+		const cross = ( { a, b, to } ) => {
 
 			const ex = b[ 0 ] - a[ 0 ], ez = b[ 1 ] - a[ 1 ], n = dx * ez - dz * ex;
 			if ( Math.abs( n ) < 1e-9 ) return;
 			const u = ( ( a[ 0 ] - x ) * ez - ( a[ 1 ] - z ) * ex ) / n, v = ( ( a[ 0 ] - x ) * dz - ( a[ 1 ] - z ) * dx ) / n;
-			if ( u > 0 && u < free && v >= 0 && v <= 1 ) free = u;
+			if ( u > 0 && u < free && v >= 0 && v <= 1 && to > y + ( ty - y ) * u - 0.4 ) free = u;
 
 		};
-		for ( const o of this.near.around( Math.min( x, tx ), Math.max( x, tx ), Math.min( z, tz ), Math.max( z, tz ) ) ) if ( o.to > y - 0.4 && ! [ 'tree', 'jump', 'pole', 'stack' ].includes( o.kind ) ) cross( o.a, o.b );
+		for ( const o of this.near.around( Math.min( x, tx ), Math.max( x, tx ), Math.min( z, tz ), Math.max( z, tz ) ) ) if ( o.to > y - 0.4 && ! [ 'tree', 'jump', 'pole', 'stack' ].includes( o.kind ) ) cross( o );
 		return free;
 
 	}

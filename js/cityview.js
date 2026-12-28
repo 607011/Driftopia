@@ -220,6 +220,7 @@ export function* buildCity( city, scene, { add, mat, pixels, rnd, C, land } ) {
 	many( new THREE.TorusGeometry( CITY.stack - 0.36, 0.34, 7, 16 ).rotateX( Math.PI / 2 ), mat( {} ), pile, ( p ) => { lay( p, 0.09 ); return [ C.pink, '#6d3f3a', C.white ][ p[ 1 ] ]; } );
 
 	// ---------- Workshops: a hall like a sugar cube box, open at both ends ----------
+	const shutters = [];
 	for ( const { x, z, yaw } of city.shops ) {
 
 		const { long, half, wall, high } = CITY.hall, hall = new THREE.Group(), W = half + wall;
@@ -250,6 +251,16 @@ export function* buildCity( city, scene, { add, mat, pixels, rnd, C, land } ) {
 		const spanner = new THREE.Group();
 		for ( const [ w, h, px, py ] of [ [ 0.5, 3, 0, 0 ], [ 1.7, 0.6, 0, 1.6 ], [ 0.55, 1, - 0.58, 2.2 ], [ 0.55, 1, 0.58, 2.2 ] ] ) { const q = new THREE.Mesh( new THREE.BoxGeometry( w, h, 0.4 ), mat( { color: C.yellow } ) ); q.position.set( px, py, 0 ); q.castShadow = true; spanner.add( q ); }
 		spanner.position.set( 0, high + 2.1, 0 ); spanner.rotation.z = - 0.5; hall.add( spanner );
+		// The gate rolls down from the ceiling
+		for ( const g of city.gates ) if ( g.shop.x === x && g.shop.z === z ) {
+
+			const slats = pixels( 32, 36, ( px ) => { for ( let i = 0; i < 9; i ++ ) { px( i % 2 ? C.pink : C.white, 0, i * 4, 32, 4 ); px( C.night, 0, i * 4 + 3, 32, 1 ); } } );
+			const m = new THREE.Mesh( new THREE.BoxGeometry( half * 2, CITY.arch, g.w ), mat( { map: slats } ) );
+			m.position.set( 0, CITY.arch * 1.5, g.u ); m.castShadow = m.receiveShadow = true; m.visible = false; hall.add( m );
+			shutters.push( { g, m, down: 0 } );
+
+		}
+
 		hall.position.set( x, 0, z ); hall.rotation.y = yaw; scene.add( hall );
 
 	}
@@ -277,6 +288,6 @@ export function* buildCity( city, scene, { add, mat, pixels, rnd, C, land } ) {
 	yield 0.97;
 	const blinkers = buildAds( city.ads, { add, mat } ), trams = city.trams && buildTrams( city.trams, scene, { add, mat, pixels, C } );
 
-	return { roads: [ ground ], lamps: posts, blink, fall() { trams?.(); const now = city.lamps.flying; if ( now.length || moving.length ) posts.move( [ ...now, ...moving ] ); moving = now; }, update: ( t ) => { blinkers( t ); soda.offset.y = Math.floor( t * 0.06 * 48 ) / 48 % 1; } };
+	return { roads: [ ground ], lamps: posts, blink, roll( dt ) { for ( const s of shutters ) { s.down = Math.max( 0, Math.min( 1, s.down + ( s.g.shut ? dt / 0.28 : - dt / 0.6 ) ) ); s.m.visible = s.down > 0; s.m.scale.y = Math.max( 0.01, s.down ); s.m.position.y = CITY.arch * ( 1 - s.down / 2 ); } }, fall() { trams?.(); const now = city.lamps.flying; if ( now.length || moving.length ) posts.move( [ ...now, ...moving ] ); moving = now; }, update: ( t ) => { blinkers( t ); soda.offset.y = Math.floor( t * 0.06 * 48 ) / 48 % 1; } };
 
 }

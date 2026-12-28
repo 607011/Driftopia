@@ -22,7 +22,7 @@ const TRIES = + ( option( 'tries' ) || 200 );
 // Time for one run, with those at the way marks in between. Gives up as soon as it is clearly slower than rival
 function run( track, vid, how, own, rival ) {
 
-	const car = Object.assign( new Car( track, setupValues( VEHICLES[ vid ].set, 'original' ) ), { route: track.branches.map( () => false ) } );
+	const car = Object.assign( new Car( track, setupValues( VEHICLES[ vid ].set, 'original' ), VEHICLES[ vid ].hull ), { route: track.branches.map( () => false ) } );
 	const goal = track.open ? track.finishS - track.startS : track.length * ( track.length < 1500 ? 2 : 1 ), style = new Style( () => {} ), loot = new Loot( track ), marks = [];
 	car.placeAt( track.startS - 6, own );
 	let done = - 6, time = 0, lap = 1;
@@ -66,6 +66,13 @@ function train( id, vid ) {
 	};
 	const fill = [ 0, 0, 0, 0, 0, 0, 0.05, 28, 2.5, 0, 0, 0 ], full = ( row ) => fill.map( ( v, i ) => row[ i ] ?? v );
 	for ( const row of rows ) if ( row ) attempt( full( row ) );
+	// None of them arrives: look further around, and more timidly
+	for ( let n = 0; n < TRIES && ! best; n ++ ) {
+
+		const row = full( rows[ 1 + n % ( rows.length - 1 ) ] );
+		attempt( row.map( ( v, i ) => { const [ much, least, most ] = KNOBS[ i ]; return + Math.min( most, Math.max( least, ADDED.includes( i ) ? Math.round( ( i > 8 ? random() * 0.4 : v + bell() * much ) * 10 ) / 10 : v * Math.exp( bell() * much * 1.5 ) * ( i === 2 ? 0.6 : 1 ) ) ).toPrecision( 3 ); } ) );
+
+	}
 	const first = time;
 	// The same again, drifting into the bends and catching it with nitro
 	if ( best && ! best[ 10 ] && ! best[ 11 ] ) for ( const [ scrub, rescue ] of [ [ 0.6, 0 ], [ 0, 0.6 ], [ 0.6, 0.6 ], [ 0.9, 0.9 ] ] ) attempt( [ ...best.slice( 0, 10 ), scrub, rescue ] );
@@ -94,20 +101,27 @@ else {
 	// --cars=a,b: only these vehicles, the others keep what they have
 	const named = process.argv.slice( 2 ).filter( ( a ) => ! a.startsWith( '--' ) ), ids = ( named.length ? named : Object.keys( TRACKS ) ).filter( ( id ) => ! TRACKS[ id ].stunt && ! TRACKS[ id ].city && ! TRACKS[ id ].school ), cars = option( 'cars' )?.split( ',' ) || Object.keys( VEHICLES );
 	const jobs = ids.map( ( id ) => [ id, buildTrack( TRACKS[ id ] ).length ] ).sort( ( a, b ) => b[ 1 ] - a[ 1 ] ).flatMap( ( [ id ] ) => cars.map( ( vid ) => [ id, vid ] ) );
+	const lost = [];
+	// After every result, so that nothing is lost when it is interrupted
+	const save = () => {
+
+		const table = Object.keys( TRACKS ).filter( ( id ) => TRAINED[ id ] ).map( ( id ) => `	${ id }: {\n${ Object.keys( VEHICLES ).filter( ( v ) => TRAINED[ id ][ v ] ).map( ( v ) => `		${ v }: [ ${ TRAINED[ id ][ v ].join( ', ' ) } ],` ).join( '\n' ) }\n	},` ).join( '\n' );
+		writeFileSync( FILE, readFileSync( FILE, 'utf8' ).replace( /export const TRAINED = \{[\s\S]*\};\n$/, () => `export const TRAINED = {\n${ table }\n};\n` ) );
+
+	};
 	const worker = async () => {
 
-		for ( let job; job = jobs.shift(); ) await new Promise( ( done, fail ) => {
+		for ( let job; job = jobs.shift(); ) await new Promise( ( done ) => {
 
 			const [ id, vid ] = job, p = spawn( process.execPath, [ process.argv[ 1 ], '--one', id, vid, `--tries=${ TRIES }` ], { stdio: [ 'ignore', 'pipe', 'inherit' ] } );
 			let text = '';
 			p.stdout.on( 'data', ( d ) => { text += d; } );
-			p.on( 'close', ( code ) => { if ( code ) return fail( new Error( `${ id } ${ vid }` ) ); TRAINED[ id ] = { ...TRAINED[ id ], [ vid ]: JSON.parse( text ) }; done(); } );
+			p.on( 'close', ( code ) => { if ( code ) lost.push( `${ id } ${ vid }` ); else { TRAINED[ id ] = { ...TRAINED[ id ], [ vid ]: JSON.parse( text ) }; save(); } done(); } );
 
 		} );
 
 	};
 	await Promise.all( Array.from( { length: Math.max( 1, availableParallelism() - 1 ) }, worker ) );
-	const table = Object.keys( TRACKS ).filter( ( id ) => TRAINED[ id ] ).map( ( id ) => `	${ id }: {\n${ Object.keys( VEHICLES ).filter( ( v ) => TRAINED[ id ][ v ] ).map( ( v ) => `		${ v }: [ ${ TRAINED[ id ][ v ].join( ', ' ) } ],` ).join( '\n' ) }\n	},` ).join( '\n' );
-	writeFileSync( FILE, readFileSync( FILE, 'utf8' ).replace( /export const TRAINED = \{[\s\S]*\};\n$/, () => `export const TRAINED = {\n${ table }\n};\n` ) );
+	if ( lost.length ) { console.error( `No way found, unchanged: ${ lost.join( ', ' ) }` ); process.exitCode = 1; }
 
 }

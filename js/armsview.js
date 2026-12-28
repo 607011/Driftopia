@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { model } from './loot.js';
 import { ARMS } from './arms.js';
+import { WRECK } from './wreck.js';
 
 const UP = new THREE.Vector3( 0, 1, 0 );
 
@@ -9,7 +10,7 @@ export class ArmsView {
 
 	constructor( scene, arms, fx ) {
 
-		Object.assign( this, { scene, arms, fx, t: 0, oil: new Map(), missiles: new Map(), booms: [], way: new THREE.Vector3() } );
+		Object.assign( this, { scene, arms, fx, t: 0, oil: new Map(), missiles: new Map(), rising: new Map(), booms: [], way: new THREE.Vector3() } );
 		// A puddle with a wavy edge and a rainbow sheen
 		const blob = ( r, n, y, seed ) => {
 
@@ -84,6 +85,17 @@ export class ArmsView {
 
 		}
 
+		// The ones against the helicopter
+		this.sync( this.rising, arms.rising, () => { const g = model( 'stinger' ); return { parts: [ g ], g }; } );
+		for ( const [ m, { g } ] of this.rising ) {
+
+			g.position.set( m.x, m.y, m.z );
+			this.way.set( m.x - m.last.x, m.y - m.last.y, m.z - m.last.z );
+			if ( this.way.lengthSq() > 1e-6 ) g.quaternion.setFromUnitVectors( UP, this.way.normalize() );
+			this.fx.puff( m.x, m.y - 0.8, m.z, 1.2 );
+
+		}
+
 		this.booms = this.booms.filter( ( b ) => {
 
 			const u = Math.max( 0, ( b.t += dt ) / 0.55 );
@@ -93,6 +105,58 @@ export class ArmsView {
 			return false;
 
 		} );
+
+	}
+
+}
+
+// The parts of patrol cars that were blown up: one mesh per wreck, its corners are moved along with the parts
+export class WreckView {
+
+	constructor( scene, wrecks, fx ) { Object.assign( this, { scene, wrecks, fx, shown: new Map(), q: new THREE.Quaternion(), v: new THREE.Vector3(), skin: new THREE.MeshLambertMaterial( { vertexColors: true, flatShading: true, side: THREE.DoubleSide } ) } ); }
+
+	make( w ) {
+
+		const { bits } = this.wrecks, col = [], geo = new THREE.BufferGeometry();
+		for ( const b of bits ) { const soot = Math.random() < 0.4 ? 0.3 : 1; for ( const c of b.col ) col.push( c * soot ); }
+		geo.setAttribute( 'position', new THREE.BufferAttribute( new Float32Array( col.length ), 3 ) ); geo.setAttribute( 'color', new THREE.Float32BufferAttribute( col, 3 ) );
+		const m = new THREE.Mesh( geo, this.skin );
+		m.castShadow = true; m.frustumCulled = false;
+		this.scene.add( m );
+		return m;
+
+	}
+
+	update() {
+
+		const { shown, wrecks: { list, bits }, q, v } = this;
+		for ( const [ w, m ] of shown ) if ( ! list.includes( w ) ) { m.removeFromParent(); m.geometry.dispose(); shown.delete( w ); }
+		for ( const w of list ) {
+
+			const fresh = ! shown.has( w ), fade = Math.min( 1, ( WRECK.stay + WRECK.fade - w.t ) / WRECK.fade );
+			if ( fresh ) shown.set( w, this.make( w ) );
+			if ( ! fresh && fade === 1 && w.parts.every( ( p ) => ! p.body || p.body.sleeping ) && w.still ) continue;
+			w.still = w.parts.every( ( p ) => ! p.body || p.body.sleeping );
+			const at = shown.get( w ).geometry.attributes.position;
+			let k = 0;
+			w.parts.forEach( ( { body }, i ) => {
+
+				const { pos } = bits[ i ], size = body ? Math.max( 0, fade ) : 0;
+				if ( body ) q.fromArray( body.quaternion );
+				for ( let j = 0; j < pos.length; j += 3 ) {
+
+					if ( body ) v.set( pos[ j ] * size, pos[ j + 1 ] * size, pos[ j + 2 ] * size ).applyQuaternion( q ).add( { x: body.position[ 0 ], y: body.position[ 1 ], z: body.position[ 2 ] } ); else v.set( 0, - 50, 0 );
+					at.array[ k ++ ] = v.x; at.array[ k ++ ] = v.y; at.array[ k ++ ] = v.z;
+
+				}
+
+				// Some of them trail smoke
+				if ( body && i % 3 === 0 && w.t < 1.6 && Math.random() < 0.5 ) this.fx.puff( ...body.position, 1.3 );
+
+			} );
+			at.needsUpdate = true;
+
+		}
 
 	}
 

@@ -173,8 +173,10 @@ export function craves( { track, stack, nitro, route, grounded, skid, where: { s
 // tighter than bold. brake: how late it brakes. look: how far it looks ahead, in s. cut: see racingLine.
 // turn: how hard it steers. save: how full the tank has to be before it fires. scrub: goes into bends too fast
 // and lets the drift do the braking, the more, the smaller the angle that is enough for it. rescue: catches
-// understeer with nitro, the more, the sooner. Both from 0 (never) to 1
-export function drive( car, { courage = 10, nitro = true, own = 0, line = 0, slide = 0, eager = false, brake = 14, look = 0.45, reach = 40, bold = 0.035, cut = null, turn = 2.5, save = 0, scrub = 0, rescue = 0 } = {} ) {
+// understeer with nitro, the more, the sooner. Both from 0 (never) to 1. lead: 1 takes into account how far the car
+// will go on turning after the steering has been let go, then it does not overshoot; 0 as the computer drivers learnt it
+// Also returns pace, the speed in m/s it thinks right for what is coming
+export function drive( car, { courage = 10, nitro = true, own = 0, line = 0, slide = 0, eager = false, brake = 14, look = 0.45, reach = 40, bold = 0.035, cut = null, turn = 2.5, save = 0, scrub = 0, rescue = 0, lead = 0 } = {} ) {
 
 	const track = car.track, s = wanted( car ), on = ( d ) => track.ahead( s, d, car.route ), S = on( 3 + car.speed * look ), p = track.at( S );
 	const G = weaves( track, S ), w = ( d ) => weave( track, s + d ), best = line && ! G ? racingLine( track, cut ) : null;
@@ -184,7 +186,7 @@ export function drive( car, { courage = 10, nitro = true, own = 0, line = 0, sli
 	const close = track.halfAt( on( 3 ) ), room = Math.max( 0, Math.min( track.halfAt( S ), close < 3 ? close : 99 ) - 1.4 ), mine = own + ( best ? best.side( S ) * line : 0 );
 	const boat = ferry( car, s, S, nitro );
 	const o = boat ? boat.side : G ? weave( track, S ) + own * 0.4 : lane( track, S ) || Math.max( best && cut ? Math.min( - room, best.lo( S ) ) : - room, Math.min( best && cut ? Math.max( room, best.hi( S ) ) : room, mine + shy( track, p ) ) );
-	const to = Math.atan2( p.x - Math.cos( p.yaw ) * o - car.x, p.z + Math.sin( p.yaw ) * o - car.z ) - car.yaw, e = wrap( to + ( car.grounded ? car.slip * slide : 0 ) );
+	const to = Math.atan2( p.x - Math.cos( p.yaw ) * o - car.x, p.z + Math.sin( p.yaw ) * o - car.z ) - car.yaw, e = wrap( to - ( lead ? car.yawRate * lead / car.tuning.steerResponse : 0 ) + ( car.grounded ? car.slip * slide : 0 ) );
 	// Sliding wide with the nose already pointing inwards: now the engine pulls it round the bend
 	const wide = wrap( to + car.slip ), pulls = car.grounded && car.slip * wide > 0;
 	const near = bend( 0, 18 );
@@ -196,6 +198,6 @@ export function drive( car, { courage = 10, nitro = true, own = 0, line = 0, sli
 	const [ far, limit ] = eager && calm ? [ reach, bold ] : [ 70, 0.02 ];
 	const clear = nitro && bend( 0, far ) < limit && ! track.blocks.some( ( b ) => b.s > s && b.s - s < 70 );
 	const slides = scrub && pulls && Math.abs( car.slip ) > 1 - scrub * 0.9, caught = nitro && rescue && pulls && Math.abs( car.slip ) > 0.12 && Math.abs( wide ) > ( 1 - rescue ) * 0.6;
-	return { x: clamp( - e * turn ), z: car.speed > v && ! slides && ! caught ? ( car.speed > v + 2 ? - 1 : 0 ) : 1, nitro: boat ? nitro && ( boat.nitro || ( car.leap && clear ) ) : ( clear || caught ) && ( car.boost || car.nitro > save ) };
+	return { x: clamp( - e * turn ), pace: v, z: car.speed > v && ! slides && ! caught ? ( car.speed > v + 2 ? - 1 : 0 ) : 1, nitro: boat ? nitro && ( boat.nitro || ( car.leap && clear ) ) : ( clear || caught ) && ( car.boost || car.nitro > save ) };
 
 }

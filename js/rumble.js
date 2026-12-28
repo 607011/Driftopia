@@ -5,6 +5,10 @@ export const RUMBLE = {
 	kerb: [ 0.55, 0.8 ],   // strength of the slow, heavy and of the fast, light motor
 	strip: [ 0.12, 0.4 ],  // painted line, gravel edge
 	full: 16,              // m/s from which it shakes at full strength
+	aid: [ 0.9, 0.3 ],     // the steering assist steps in: a short dull thump, stronger with its share
+	snuff: [ 1, 1, 0.35 ], // the throttle assist switches off the nitro: a hard rumble, for so many s
+	ease: [ 0, 0.25 ],     // it takes throttle: a faint buzz as long as it lasts, at full strength from half the throttle on
+	brake: [ 0.35, 0.5 ],  // the brake assist brakes: clearly more
 	pulse: 140,            // ms per effect, renewed every
 	renew: 90,             // ms, so that it never breaks off in between
 };
@@ -49,7 +53,7 @@ export function under( car, { tx, tz } ) {
 
 export class Rumble {
 
-	constructor() { this.heavy = this.light = this.last = 0; }
+	constructor() { this.heavy = this.light = this.last = this.snuffed = 0; }
 
 	// Every physics step: a fast car may cross the strip between two frames
 	feel( car, wheels ) {
@@ -61,6 +65,19 @@ export class Rumble {
 		if ( ! hit ) return;
 		this.heavy = Math.max( this.heavy, RUMBLE[ hit ][ 0 ] * pace );
 		this.light = Math.max( this.light, RUMBLE[ hit ][ 1 ] * pace );
+
+	}
+
+	add( [ heavy, light ], k = 1 ) { this.heavy = Math.max( this.heavy, heavy * k ); this.light = Math.max( this.light, light * k ); }
+
+	// Every physics step: what the driving aids are doing, see assist.js
+	aids( { nudged, share, snuffed, eased, braked }, dt ) {
+
+		if ( nudged ) this.add( RUMBLE.aid, 0.4 + 0.6 * share );
+		this.snuffed = snuffed ? RUMBLE.snuff[ 2 ] : Math.max( 0, this.snuffed - dt );
+		if ( this.snuffed ) this.add( RUMBLE.snuff );
+		if ( braked ) this.add( RUMBLE.brake, 0.6 + 0.4 * braked );
+		else if ( eased > 0.05 ) this.add( RUMBLE.ease, 0.5 + 0.5 * Math.min( 1, eased * 2 ) );
 
 	}
 

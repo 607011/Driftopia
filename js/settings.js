@@ -3,12 +3,12 @@ const $ = ( id ) => document.getElementById( id );
 
 export class Settings {
 
-	// rows: { id, name, hint, get(), set( v ), show( v ), hide(), min, max, step }; without min it is a switch.
+	// rows: { id, head (starts a section with this title), name, hint, get(), set( v ), show( v ), hide(), min, max, step }; without min it is a switch.
 	// hint and show may be functions. toggled( on ) reports opening and closing
 	constructor( rows, toggled ) {
 
 		Object.assign( this, { rows, toggled } );
-		$( 'setrows' ).innerHTML = rows.map( ( r ) => `<div class="row"><label id="${ r.id }-name" for="${ r.id }">${ r.name }</label>${ r.min === undefined
+		$( 'setrows' ).innerHTML = rows.map( ( r ) => `${ r.head ? `<h3 id="${ r.id }-head">${ r.head }</h3>` : '' }<div class="row"><label id="${ r.id }-name" for="${ r.id }">${ r.name }</label>${ r.min === undefined
 			? `<button id="${ r.id }" type="button" role="switch" aria-labelledby="${ r.id }-name" aria-describedby="${ r.id }-hint"></button>`
 			: `<output for="${ r.id }"></output><input id="${ r.id }" type="range" min="${ r.min }" max="${ r.max }" step="${ r.step }" aria-describedby="${ r.id }-hint">` }<small id="${ r.id }-hint"></small></div>` ).join( '' );
 		for ( const r of rows ) {
@@ -26,6 +26,8 @@ export class Settings {
 
 	fill() {
 
+		// A section without any row to be seen has no title either
+		this.rows.forEach( ( r, i ) => { if ( r.head ) { const end = this.rows.findIndex( ( q, k ) => k > i && q.head ); $( r.id + '-head' ).hidden = this.rows.slice( i, end < 0 ? undefined : end ).every( ( q ) => q.hide?.() ); } } );
 		for ( const r of this.rows ) {
 
 			const el = $( r.id ), v = r.get();
