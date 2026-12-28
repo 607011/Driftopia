@@ -40,7 +40,7 @@ import { Debug } from './debug.js';
 import { LIGHTS } from './lights.js';
 import { FOOT } from './footbridges.js';
 import { LAMPS, lampPoints } from './lamps.js';
-import { List, MODES, modeOf } from './lists.js';
+import { List, MODES, modeOf, rulesOf } from './lists.js';
 import { Scores, nth } from './scores.js';
 import { ScoreBoard } from './scoreview.js';
 import { School, SCHOOL, LINES } from './school.js';
@@ -160,7 +160,7 @@ function finish() {
 }
 
 // ---------- Highscores ----------
-const scores = new Scores( store, Object.keys( VEHICLES ), ( id ) => TRACKS[ id ] && modeOf( TRACKS[ id ] ), ( id ) => TRACKS[ id ].rev || 1 );
+const scores = new Scores( store, Object.keys( VEHICLES ), ( id ) => TRACKS[ id ] && rulesOf( TRACKS[ id ] ), ( id ) => TRACKS[ id ].rev || 1 );
 const board = new ScoreBoard( scores, {
 	show: ( kind, v ) => kind.id === 'points' ? `${ thousands( v ) }${ kind === scores.kinds( board.track.id )[ 0 ] ? '' : ' points' }` : fmt( v ),
 	names: Object.fromEntries( Object.entries( VEHICLES ).map( ( [ id, v ] ) => [ id, v.name ] ) ),
@@ -345,7 +345,7 @@ function timing( from, to ) {
 
 	if ( lap.progress < lap.n * track.length ) return;
 	if ( lap.n ) finish(); else { badges.start( car ); toast( 'Go!' ); }
-	lap.n ++; lap.t = 0; lap.mixed = false; tape = [];
+	lap.n ++; lap.t = 0; lap.mixed = car.chassis ? PROTOTYPE : false; tape = [];
 	style.newLap(); badges.newLap();
 	car.empty();
 
@@ -655,8 +655,8 @@ function disposeScene( s ) {
 // In one go, for the console
 function load( id ) { for ( const work = prepare( id ); ! work.next().done; ); }
 
-// Realistic physics, a prototype (chassis.js): only some vehicles, only in a chase and in the Gymkhana. Its runs do not count
-const lifelike = () => realistic && ( chased( trackId ) || TRACKS[ trackId ].stunt ) && REAL[ vehicleId ];
+// Realistic physics, a prototype (chassis.js): only some vehicles, only in a chase, in the Gymkhana and in Donut School. Its runs do not count
+const lifelike = () => realistic && ( chased( trackId ) || modeOf( TRACKS[ trackId ] ) === 'gymkhana' ) && REAL[ vehicleId ];
 function mount() { car.mount( lifelike() || null ); }
 
 // In small steps, see loader
@@ -807,7 +807,7 @@ function swapCar( turn ) { showCar( turn ); showTracks(); }
 // The record of this vehicle, '' without one
 function bestOf( id ) {
 
-	const kind = { race: 'best', chase: 'escape', gymkhana: 'points' }[ modeOf( TRACKS[ id ] ) ], v = parseFloat( store.get( recordKey( kind, id ) ) );
+	const kind = { race: 'best', chase: 'escape', gymkhana: 'points' }[ rulesOf( TRACKS[ id ] ) ], v = parseFloat( store.get( recordKey( kind, id ) ) );
 	return ! v ? '' : kind === 'points' ? `${ thousands( v ) } points` : fmt( v );
 
 }
@@ -1476,7 +1476,7 @@ const versus = new Versus( {
 const settings = new Settings( [
 	{ id: 'opt-night', head: 'Game', name: 'Night mode', get: () => dark, set: setNight, hide: pausing,   // would change the record this run counts for
 		hint: () => `All tracks in the dark, with best times of their own. ${ ids.filter( ( id ) => TRACKS[ id ].night === 'on' ).map( ( id ) => TRACKS[ id ].name ).join( ', ' ) } has its own switch` },
-	{ id: 'opt-real', name: 'Realistic physics', hint: 'Prototype: four wheels with springs, tyres and gears. Only for the Hellcandy Ram, only in the chase and the Gymkhana. Those runs do not count', hide: pausing, get: () => realistic, set( on ) { realistic = on; store.set( 'real', on ? 'on' : 'off' ); if ( car ) mount(); } },
+	{ id: 'opt-real', name: 'Realistic physics', hint: 'Prototype: four wheels with springs, tyres and gears. Only for the Hellcandy Ram, only in the chase, the Gymkhana and Donut School. Those runs do not count', hide: pausing, get: () => realistic, set( on ) { realistic = on; store.set( 'real', on ? 'on' : 'off' ); if ( car ) mount(); } },
 	{ id: 'opt-fight', name: 'Fight mode', hint: 'Multiplayer: points for ramming, plus oil and missiles', hide: pausing, get: () => versus.fight, set( on ) { versus.fight = on; store.set( 'fight', on ? 'on' : 'off' ); } },
 	aidRow( 'share', 'aid', { id: 'opt-aid', head: 'Driving aids', name: 'Steering assist', hint: 'Pulls the car to the racing line, the gamepad gives a short rumble when it steps in' } ),
 	aidRow( 'gas', 'aid.gas', { id: 'opt-gas', name: 'Throttle assist', hint: 'Lifts off where you are too fast for the bend. From 75 % it switches off the nitro there as well. It never steps on it for you. The gamepad buzzes faintly meanwhile and rumbles hard when the nitro goes out' } ),
@@ -1552,7 +1552,7 @@ function tick( controls ) {
 	if ( hunt ) loot.sky( hunt.chopper.here && ! hunt.chopper.down );
 	arms.step( STEP, hunt ? [ rider, ...hunt.out ] : [ rider ] );
 	badges.ctx = { vehicle: vehicleId, custom: setup === 'eigen' || !! car.chassis, track: trackId, night: !! night };
-	if ( hunt && ! hunt.mixed ) badges.escape( hunt.time );
+	if ( hunt && ! hunt.mixed ) { badges.escape( hunt.time ); badges.lurk( hunt.lurk?.t || 0 ); }
 	if ( lap.n && ! lap.done ) {
 
 		style.step( car, lap.progress, STEP );

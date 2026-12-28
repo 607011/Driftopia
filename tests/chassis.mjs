@@ -1,6 +1,6 @@
 // Realistic physics: does the car do what the real one does, and does it get through the city?
 import { Car, STEP } from '../js/car.js';
-import { REAL } from '../js/chassis.js';
+import { CHASSIS, REAL } from '../js/chassis.js';
 import { setupValues, Suspension } from '../js/setup.js';
 import { VEHICLES } from '../js/cars.js';
 import { drive } from '../js/driver.js';
@@ -80,6 +80,38 @@ export function wheelsOut( check ) {
 
 }
 
+// Donut School: laps without touching anything, and donuts around the two smaller rocks
+export function wheelsSchool( check ) {
+
+	const track = buildTrack( TRACKS.kringelschule ), id = 'ram', laps = [], around = [];
+	const make = () => { const c = new Car( track, setupValues( VEHICLES[ id ].set, 'original' ), VEHICLES[ id ].hull ); c.mount( REAL[ id ] ); c.begin(); return c; };
+	const c = make(); let way = 0, from = 0, touched = false;
+	c.placeAt( track.startS - 6 );
+	for ( let t = 0, last = track.progress( c.where.s ); t < 60 && laps.length < 2; t += STEP ) {
+
+		c.step( drive( c ) );
+		const p = track.progress( c.where.s ), d = p - last;
+		way += d - track.length * Math.round( d / track.length ); last = p;
+		touched ||= c.touching.rail || c.touching.rock;
+		if ( way >= ( laps.length + 1 ) * track.length ) { laps.push( t - from ); from = t; }
+
+	}
+	check( laps.length === 2 && ! touched, `${ id } on four wheels: ${ laps.length } of 2 laps in Donut School${ touched ? ', not without touching something' : '' }` );
+
+	for ( const [ i, R ] of [ 4, 6.5 ].entries() ) {
+
+		const a = track.arenas[ i ], c = make(), wrap = ( v ) => Math.atan2( Math.sin( v ), Math.cos( v ) ); let n = 0;
+		const style = new Style( ( kind, d ) => { if ( kind === 'donut' && d.rock ) n ++; } );
+		c.put( { x: a.x - R, y: 0, z: a.z - 6, yaw: 0, s: a.s } );
+		for ( let k = 0; k < 900; k ++ ) { c.step( { x: k < 30 ? 0 : k < 60 ? - 1 : Math.max( - 1, Math.min( 1, - 2 * ( 0.7 - wrap( c.yaw - Math.atan2( c.vx, c.vz ) ) ) ) ), z: 1 } ); style.step( c, track.progress( c.where.s ), STEP ); }
+		around.push( n );
+
+	}
+	check( around.every( Boolean ), `${ id } on four wheels: donuts around the rocks ${ around.join( ', ' ) }` );
+	console.log( `  On four wheels in Donut School: laps ${ laps.map( ( t ) => t.toFixed( 1 ) ).join( ', ' ) } s, donuts around the rocks ${ around.join( ', ' ) }` );
+
+}
+
 export function wheels( check ) {
 
 	const city = buildTrack( TRACKS.butterkeks ), field = buildTrack( TRACKS.gymkhana ), id = 'ram';
@@ -116,6 +148,11 @@ export function wheels( check ) {
 
 	}
 	check( ! own && ! against, `${ id }: steers by itself in ${ own } steps, turns against the stick in ${ against }` );
+
+	// Stick held over is full lock, at any speed and on any throttle
+	let least = 9;
+	for ( const kmh of [ 40, 90, 160 ] ) for ( const z of [ 0, 0.5, 1 ] ) { c = run( kmh ); for ( let i = 0; i < 60; i ++ ) { c.step( { x: 1, z } ); if ( i > 15 ) least = Math.min( least, c.chassis.steer / CHASSIS.lock ); } }
+	check( least > 0.99, `${ id }: only ${ ( least * 100 ).toFixed() } % of full lock` );
 
 	// Standing still it stays where it is, whatever the steering does; backwards it goes as well
 	c = lane();

@@ -36,6 +36,7 @@ export const CHASSIS = {
 	lock: 0.6,       // rad, front wheels at most
 	turn: 4,         // rad/s, how fast they turn
 	margin: 1.15,    // steering angle at speed: so many times the angle of best grip, on top of what the bend needs
+	last: 4,         // how late on the way of the stick the rest up to full lock comes. Held over, the wheels are always at full lock
 	brake: 1.05,     // brakes against grip
 	bias: 0.12,      // slip at which the anti-lock brakes let go
 	coast: 0.9,      // m/s², engine braking at high revs
@@ -112,11 +113,12 @@ export class Chassis {
 		const drag = gas < 0.05 ? C.coast * Math.min( 1, rpm / 3500 ) : 0;
 		const heavy = 0.02 + S.inertia * ( ratio / S.tyre ) ** 2 / S.mass / 4;   // what has to be spun up with every wheel
 
-		// Steering: at speed only as far as the tyres can use it, against a slide that much further. The wheels always
+		// Steering: at speed most of the way of the stick covers what the tyres can use, against a slide that much further,
+		// and only the last bit goes on to full lock. The wheels always
 		// point to the side the player steers to and straight ahead without steering, never anywhere by themselves
 		const speed = Math.hypot( f, r ), grip = S.grip * wet;
 		const most = Math.min( C.lock, Math.atan( S.base * grip * g / Math.max( 1, speed * speed ) ) + C.across * C.margin );
-		const loose = speed > 3 && f > 0 ? Math.atan2( r, f ) : 0, x = input.x || 0, want = clamp( x * ( most + ( x * loose > 0 ? Math.abs( loose ) : 0 ) ), - C.lock, C.lock );
+		const loose = speed > 3 && f > 0 ? Math.atan2( r, f ) : 0, x = input.x || 0, useful = Math.min( C.lock, most + ( x * loose > 0 ? Math.abs( loose ) : 0 ) ), want = x * ( useful + ( C.lock - useful ) * Math.abs( x ) ** C.last );
 		this.steer += clamp( want - this.steer, - C.turn * dt, C.turn * dt );
 		const sin = Math.sin( this.steer ), cos = Math.cos( this.steer );
 

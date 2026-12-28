@@ -8,6 +8,7 @@ import { under } from './rumble.js';
 
 const TONES = { air: '#3ad8ff', drift: '#ff3fa4', reverse: '#a8f03a', donut: '#ff9a3c', speed: '#ff5a6e', clean: '#fff6fb', ring: '#5fce5a', scrape: '#ffd84a', silly: '#c79bff', chase: '#6f8cff' };
 export const ESCAPES = [ 1, 2, 3, 5, 8, 13, 21, 34 ];   // min on the run from the police, Fibonacci
+export const STEALTH = 120;   // s in one place unseen by them, see lurk in hunt.js
 
 // mark: text on the medal. any: also with a custom setup. secret: hint only once won
 // The ids are stored in the browser: never rename them.
@@ -60,6 +61,7 @@ export const BADGES = [
 	{ id: 'escape13', tone: 'chase', mark: '13\'', name: 'Lucky for Some', hint: 'Stay on the run from the police for 13 minutes' },
 	{ id: 'escape21', tone: 'chase', mark: '21\'', name: 'Most Wanted', hint: 'Stay on the run from the police for 21 minutes' },
 	{ id: 'escape34', tone: 'chase', mark: '34\'', name: 'The One That Got Away', hint: 'Stay on the run from the police for 34 minutes' },
+	{ id: 'stealth', tone: 'chase', mark: 'Zz', name: 'Stealth Mode', hint: 'Lie low from the police in one place for 2 minutes without being seen. Park there and somebody will call them, so keep rolling' },
 	{ id: 'scrape100', tone: 'scrape', mark: '100m', name: 'Chipped Paint', hint: 'Scrape along the rail for 100 m in one go' },
 	{ id: 'scrape200', tone: 'scrape', mark: '200m', name: 'Wall Hugger', hint: 'Scrape along the rail for 200 m in one go' },
 	{ id: 'scrape500', tone: 'scrape', mark: '500m', name: 'Cheese Grater', hint: 'Scrape along the rail for 500 m in one go. Who needs doors?' },
@@ -197,6 +199,9 @@ export class Badges {
 
 	// On the run from the police for so many seconds (hunt.time)
 	escape( time ) { for ( const m of ESCAPES ) if ( time >= m * 60 ) this.win( 'escape' + m ); }
+
+	// So many seconds in one place while the police search elsewhere (hunt.lurk)
+	lurk( time ) { if ( time >= STEALTH ) this.win( 'stealth' ); }
 
 	// The tutorial is over
 	graduate() { this.win( 'license' ); }

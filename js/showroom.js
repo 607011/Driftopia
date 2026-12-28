@@ -1,6 +1,6 @@
 // The showroom: the round, detailed vehicles stay locked until the player has won a few badges
 // and has driven every mode once. Without graphics; the list of what is missing is in main.js.
-import { MODES, modeOf } from './lists.js';
+import { MODES, rulesOf } from './lists.js';
 import { TRACKS } from './track.js';
 import { VEHICLES } from './cars.js';
 import { BADGES } from './badges.js';
@@ -26,7 +26,7 @@ export class Showroom {
 		// Records from before count as well
 		for ( const key of store.keys() ) {
 
-			const d = readKey( key, vehicles ), mode = d && TRACKS[ d.id ] && modeOf( TRACKS[ d.id ] );
+			const d = readKey( key, vehicles ), mode = d && TRACKS[ d.id ] && rulesOf( TRACKS[ d.id ] );
 			if ( mode && ! this.driven.includes( mode ) ) this.driven.push( mode );
 
 		}

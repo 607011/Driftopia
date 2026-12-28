@@ -23,6 +23,7 @@ import { Loot, usePower } from '../js/loot.js';
 import { stash, STASH } from '../js/stash.js';
 import { CHOPPER } from '../js/chopper.js';
 import { CITY, BRIDGE, PASSAGE, PATH } from '../js/city.js';
+import { Badges, STEALTH } from '../js/badges.js';
 import { Assist } from '../js/assist.js';
 
 export function cityDrive( id, check ) {
@@ -598,6 +599,43 @@ function police( id, check, track, stock, seeded, open ) {
 
 	console.log( `  police in the backyards ${ visits.join( ', ' ) } s after the call` );
 
+	// Lying low for the stealth badge: rolling quietly around the stack of a backyard it can be won, parked it cannot,
+	// because passers-by call the police. Being seen or moving on starts it all over, and without police it does not count
+	{
+
+		const lie = ( y, seed, roll ) => {
+
+			const b = new Badges( { get: () => null, set() {} } ), { car, hunt } = chase( 'buggy' ), r = ( y.rock + y.outer ) / 2, clamp = ( v ) => Math.max( - 1, Math.min( 1, v ) );
+			b.ctx = { vehicle: 'buggy', custom: false };
+			hunt.random = seeded( seed ); hunt.running = true;
+			hunt.clock = Math.max( HUNT.start, Math.hypot( y.x - city.start.x, y.z - city.start.z ) / 15 );   // as long as it takes to get there
+			hunt.learn( city.start.x, city.start.z, 0, 0, 0, 0 );
+			car.put( { x: y.x + r, y: 0, z: y.z, yaw: Math.PI, s: 0 } );
+			let t = 0, most = 0;
+			for ( ; t < STEALTH + 10 && ! hunt.done && ! b.got.stealth; t += STEP ) {
+
+				const dx = car.x - y.x, dz = car.z - y.z, e = Math.atan2( dx, dz ) + Math.PI / 2 + clamp( ( Math.hypot( dx, dz ) - r ) * 0.25 ) - car.yaw;
+				car.step( roll ? { x: clamp( - 3 * Math.atan2( Math.sin( e ), Math.cos( e ) ) ), z: clamp( ( 4.4 - car.speed ) * 0.6 ) } : { x: 0, z: 0 } );
+				hunt.step(); b.lurk( hunt.lurk?.t || 0 ); most = Math.max( most, hunt.lurk?.t || 0 );
+
+			}
+			return { won: !! b.got.stealth, most, t };
+
+		};
+		const quiet = city.yards.filter( ( y ) => ! y.open ), runs = [];
+		for ( let seed = 1; seed <= 4 && ! runs.some( ( q ) => q.won ); seed ++ ) for ( const y of quiet ) { runs.push( lie( y, seed, true ) ); if ( runs.at( - 1 ).won ) break; }
+		check( runs.some( ( q ) => q.won ), `${ id }: nobody can lie low for ${ STEALTH } s, at most ${ Math.max( ...runs.map( ( q ) => q.most ) ).toFixed() }` );
+		const parked = quiet.map( ( y, i ) => lie( y, i + 1, false ) );
+		check( ! parked.some( ( q ) => q.won ), `${ id }: parked in a backyard the police never come` );
+
+		const { car, hunt } = chase( 'buggy' ), at = ( x ) => { car.x = x; hunt.hide(); return hunt.lurk?.t || 0; }, x = car.x;
+		hunt.unseen = 99; at( x ); check( ! at( x ), `${ id }: lying low counts without police` );
+		hunt.cops[ 0 ].here = true; at( x + HUNT.lurk - 1 ); check( at( x ) > 0 && ! at( x + HUNT.lurk + 1 ), `${ id }: lying low goes on elsewhere, or not in one place` );
+		at( car.x ); hunt.unseen = 0; check( ! at( car.x ) && ! hunt.lurk, `${ id }: lying low in front of the police` );
+		console.log( `  lying low for ${ STEALTH } s: won in run ${ runs.length }, parked for ${ Math.max( ...parked.map( ( q ) => q.most ) ).toFixed() } s at most` );
+
+	}
+
 	// Donuts under their eyes: double for every patrol car that sees them from close by, not for those far off or behind a house
 	{
 
@@ -990,7 +1028,7 @@ function police( id, check, track, stock, seeded, open ) {
 		const arms = new Arms( track, () => {}, ( kind, by, cop, name, points ) => { hunt.stun( cop, kind ); paid.push( [ kind, by === rider, points ] ); } );
 		car.empty();
 		for ( const kind of [ 'oil', 'iskandy' ] ) { put( car, items.find( ( q ) => q.kind === kind ) ); loot.collect( car, rider.style ); loot.collect( car, rider.style ); }
-		check( car.stack.join() === 'oil,iskandy' && loot.items.filter( ( q ) => q.gone === STASH.back ).length === 2, `${ id }: picked up ${ car.stack.join() || 'nothing' }` );
+		check( car.stack.join() === 'oil,iskandy' && [ 'oil', 'iskandy' ].every( ( kind ) => loot.items.filter( ( q ) => q.kind === kind && q.gone === STASH.back[ kind ] ).length === 1 ), `${ id }: picked up ${ car.stack.join() || 'nothing' }` );
 		// In the open square: a patrol car right behind, another one further away
 		const plaza = city.yards.find( ( y ) => y.open ), [ near, other ] = hunt.cops, a = { x: plaza.x + 9, z: plaza.z };
 		const line = [ 0, 1, 2, 3, 4, 5, 6, 7 ].map( ( i ) => i * Math.PI / 4 ).find( ( yaw ) => net.clear( a.x, a.z, a.x - Math.sin( yaw ) * 22, a.z - Math.cos( yaw ) * 22, 1.2 ) ), back = ( d ) => ( { x: a.x - Math.sin( line ) * d, z: a.z - Math.cos( line ) * d } );

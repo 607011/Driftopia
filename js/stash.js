@@ -11,7 +11,7 @@ export const STASH = {
 	hidden: 45,      // m, no street this close may have a clear view of it
 	reach: 24,       // m to a way the car can take
 	room: 1.7,       // m without walls and trees around it
-	back: 60,        // s until a place is filled again
+	back: { oil: 60, iskandy: 90 },   // s until a place is filled again
 	seen: 130,       // m from which they are drawn, there are many of them
 	map: { oil: '#b98cff', iskandy: '#a8f03a', stinger: '#ff8a1f' },   // on the small map, as in the stack
 };
@@ -27,8 +27,8 @@ export function stash( city, net ) {
 	const yards = city.yards.filter( ( y ) => ! y.open ).length * 2;
 	return nets.get( net ).flatMap( ( [ x, z ], i ) => {
 
-		const q = { s: 0, x, y: 0.95, z, gone: 0, back: STASH.back };
-		return i % 2 ? { ...q, kind: 'iskandy' } : i < yards ? { ...q, kind: 'oil' } : [ { ...q, kind: 'oil', sky: false, off: false }, { ...q, kind: 'stinger', sky: true, off: true, back: Infinity } ];
+		const q = { s: 0, x, y: 0.95, z, gone: 0, back: STASH.back.oil };
+		return i % 2 ? { ...q, kind: 'iskandy', back: STASH.back.iskandy } : i < yards ? { ...q, kind: 'oil' } : [ { ...q, kind: 'oil', sky: false, off: false }, { ...q, kind: 'stinger', sky: true, off: true, back: Infinity } ];
 
 	} );
 

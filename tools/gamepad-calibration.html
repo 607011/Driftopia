@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Gamepad check</title>
+<meta name="viewport" content="width=device-width">
+<!-- Not part of the game: shows what the left stick of a gamepad reports and what the game makes of it
+(padControls in js/input.js, the very same function). It changes nothing, neither here nor in the game. -->
+<style>
+@font-face{font-family:"Pixelify Sans";font-weight:500;src:url(../vendor/fonts/pixelify-sans-latin-500-normal.woff2) format("woff2")}
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:980px;padding:24px;background:#35137a;color:#fff6fb;font:500 18px/1.4 "Pixelify Sans",monospace}
+h1{margin:0 0 8px;color:#ffe14d}h2{margin:0 0 6px;font-size:20px;color:#ffe14d}
+button{min-height:48px;padding:0 18px;font:inherit;color:#35137a;background:#ffe14d;border:3px solid #fff6fb;cursor:pointer}
+:focus-visible{outline:3px solid #5fd6ff;outline-offset:2px}
+#sides{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:24px;margin:16px 0}
+canvas{display:block;width:100%;max-width:400px;aspect-ratio:1;background:#1b0a45;border:3px solid #fff6fb}
+.bar{position:relative;height:28px;margin-bottom:12px;border:3px solid #fff6fb;background:#1b0a45}
+.bar i{position:absolute;top:0;bottom:0;background:#ff3fa4}.bar b{position:absolute;top:0;bottom:0;width:3px;margin-left:-1px;background:#ffe14d}
+#car{display:block;width:150px;margin:0 auto 12px}
+dl{display:grid;grid-template-columns:max-content 1fr;gap:4px 20px;margin:0 0 12px}dd{margin:0;color:#ffe14d;font-variant-numeric:tabular-nums}
+#verdicts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:16px}
+#verdicts section{padding:12px 16px;border:3px solid #5fd6ff}#verdicts p{margin:0}#verdicts .good{border-color:#a8f03a}#verdicts .bad{border-color:#ff5a6e}
+#scroll{overflow-x:auto}table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}th,td{padding:4px 12px 4px 0;text-align:left;border-bottom:2px solid #5a35a8}th{color:#ffb8e4;font-weight:500}td.bad{color:#ff8a97}td.good{color:#a8f03a}
+small{color:#ffb8e4}
+</style>
+</head>
+<body>
+<h1>Gamepad check</h1>
+<p id="status" role="status">Connect a gamepad and press any of its buttons.</p>
+<p>Push the left stick all the way to the left and let go, then to the right, at least five times each. Do it the way you do when driving.</p>
+<button id="again" type="button">Start over</button>
+<div id="sides">
+<div><h2>Left stick</h2><canvas id="stick" width="400" height="400" aria-hidden="true"></canvas>
+<small>Pink: everywhere it has been. Yellow lines: from here on the game steers fully. Dark strip: dead zone, no steering.</small></div>
+<div>
+<h2>What the game makes of it</h2>
+<svg id="car" viewBox="-50 -60 100 120" aria-hidden="true"><rect x="-24" y="-52" width="48" height="104" rx="8" fill="#5fd6ff"/><rect x="-18" y="-22" width="36" height="20" fill="#1b0a45"/><g fill="#fff6fb"><rect x="-36" y="22" width="12" height="24"/><rect x="24" y="22" width="12" height="24"/><g transform="translate(-30 -32)"><rect class="wheel" x="-6" y="-12" width="12" height="24"/></g><g transform="translate(30 -32)"><rect class="wheel" x="-6" y="-12" width="12" height="24"/></g></g></svg>
+<div class="bar" id="steerbar"><i></i></div>
+<dl>
+<dt>Steering</dt><dd id="steer">–</dd>
+<dt>Stick reports</dt><dd id="raw">–</dd>
+<dt>Farthest left</dt><dd id="left">–</dd>
+<dt>Farthest right</dt><dd id="right">–</dd>
+<dt>Let go, it rests at</dt><dd id="rest">–</dd>
+</dl>
+<h2>Throttle</h2><div class="bar" id="gas"><i></i></div>
+<h2>Brake</h2><div class="bar" id="brake"><i></i></div>
+</div>
+</div>
+<h2>Result</h2>
+<div id="verdicts"><section id="vleft" role="status"></section><section id="vright" role="status"></section></div>
+<h2 style="margin-top:20px">The last pushes</h2>
+<div id="scroll"><table><thead><tr><th>Side</th><th>Reached</th><th>Off the level</th><th>Steering</th></tr></thead><tbody id="pushes"></tbody></table></div>
+<script type="module">
+import { padControls } from '../js/input.js';
+
+const $ = ( id ) => document.getElementById( id );
+const PUSH = 0.5, HOME = 0.25;   // a push begins beyond the first and is over below the second
+const ENOUGH = 3;                // pushes to a side before anything is said about it
+const SLANT = 15;                // degrees off the level from which that is the likely reason
+const KEEP = 12, TRACE = 4000;
+const steering = ( x ) => padControls( { axes: [ x, 0 ], buttons: [] } ).x || 0;
+// Where full steering begins and the dead zone ends, asked from the game itself
+const edge = ( done ) => { for ( let v = 0; v <= 1; v += 0.001 ) if ( done( v ) ) return v; return 1; };
+const FULL = edge( ( v ) => steering( v ) >= 0.999 ), DEAD = edge( ( v ) => steering( v ) > 0 );
+const pct = ( v ) => `${ Math.round( v * 100 ) } %`, num = ( v ) => v.toFixed( 2 );
+
+let trace, most, pushes, push, still, rest, id = '';
+
+function reset() {
+
+	trace = []; most = { left: 0, right: 0 }; pushes = []; push = null; still = []; rest = null;
+	table(); verdict( 'left' ); verdict( 'right' );
+
+}
+
+function table() {
+
+	$( 'pushes' ).replaceChildren( ...pushes.slice( - KEEP ).reverse().map( ( p ) => {
+
+		const row = document.createElement( 'tr' ), full = p.far >= FULL;
+		row.append( ...[ p.side, num( p.far ), `${ Math.round( p.slant ) }° ${ p.slant < 3 ? '' : p.up ? 'up' : 'down' }`, pct( steering( p.far ) ) ].map( ( t ) => Object.assign( document.createElement( 'td' ), { textContent: t } ) ) );
+		row.lastChild.className = full ? 'good' : 'bad';
+		return row;
+
+	} ) );
+
+}
+
+// The judgement about one side
+function verdict( side ) {
+
+	const all = pushes.filter( ( p ) => p.side === side ), short = all.filter( ( p ) => p.far < FULL ), box = $( 'v' + side ), name = side === 'left' ? 'Left' : 'Right';
+	const best = Math.max( 0, ...all.map( ( p ) => p.far ) ), slanted = short.filter( ( p ) => p.slant >= SLANT ).length;
+	let kind = '', text;
+	if ( all.length < ENOUGH ) text = `${ ENOUGH - all.length } more ${ ENOUGH - all.length === 1 ? 'push' : 'pushes' } to go.`;
+	else if ( ! short.length ) { kind = 'good'; text = `All ${ all.length } pushes give full steering.`; }
+	else {
+
+		kind = 'bad';
+		text = `${ short.length } of ${ all.length } pushes fall short of full steering. `;
+		if ( slanted > short.length / 2 ) text += 'Most of them went off at an angle, up or down. That costs steering, the stick itself may be fine. Try again straight to the side.';
+		else if ( best < FULL ) text += `Not one got beyond ${ num( best ) }, the game needs ${ num( FULL ) }. If you pushed as far as it goes, the stick does not get there: calibrate it.`;
+		else text += `The farthest got to ${ num( best ) }, so the stick can do it. Either you did not push all the way, or the stick is worn and unreliable.`;
+
+	}
+
+	box.className = kind;
+	box.replaceChildren( Object.assign( document.createElement( 'h2' ), { textContent: name } ), Object.assign( document.createElement( 'p' ), { textContent: text } ) );
+
+}
+
+function read( pad ) {
+
+	const [ x = 0, y = 0 ] = pad.axes, m = Math.abs( x ), side = x < 0 ? 'left' : 'right';
+	const last = trace.at( - 1 );
+	if ( ! last || Math.hypot( last[ 0 ] - x, last[ 1 ] - y ) > 0.01 ) { trace.push( [ x, y ] ); if ( trace.length > TRACE ) trace.shift(); }
+	most[ side ] = Math.max( most[ side ], m );
+
+	if ( push && ( m < HOME || push.side !== side ) ) { pushes.push( push ); push = null; table(); verdict( pushes.at( - 1 ).side ); }
+	if ( ! push && m > PUSH ) push = { side, far: 0 };
+	if ( push && m > push.far ) Object.assign( push, { far: m, slant: Math.atan2( Math.abs( y ), m ) * 180 / Math.PI, up: y < 0 } );
+
+	// Let go: near the middle and not moving for a while
+	still.push( [ x, y ] ); if ( still.length > 20 ) still.shift();
+	if ( still.length === 20 && Math.hypot( x, y ) < 0.4 && still.every( ( [ a, b ] ) => Math.hypot( a - x, b - y ) < 0.02 ) ) rest = [ x, y ];
+
+}
+
+function draw( pad ) {
+
+	const cv = $( 'stick' ), g = cv.getContext( '2d' ), R = 180, at = ( v ) => 200 + v * R;
+	g.clearRect( 0, 0, 400, 400 );
+	g.fillStyle = '#0d0424'; g.fillRect( at( - DEAD ), 0, DEAD * 2 * R, 400 );
+	g.strokeStyle = '#5a35a8'; g.lineWidth = 2;
+	g.beginPath(); g.arc( 200, 200, R, 0, Math.PI * 2 ); g.moveTo( 0, 200 ); g.lineTo( 400, 200 ); g.moveTo( 200, 0 ); g.lineTo( 200, 400 ); g.stroke();
+	g.strokeStyle = '#ffe14d'; g.beginPath(); for ( const e of [ - FULL, FULL ] ) { g.moveTo( at( e ), 0 ); g.lineTo( at( e ), 400 ); } g.stroke();
+	g.fillStyle = '#ff3fa4'; for ( const [ x, y ] of trace ) g.fillRect( at( x ) - 2, at( y ) - 2, 4, 4 );
+	const [ x = 0, y = 0 ] = pad?.axes || [];
+	g.fillStyle = '#fff6fb'; g.beginPath(); g.arc( at( x ), at( y ), 9, 0, Math.PI * 2 ); g.fill();
+
+	const c = pad ? padControls( pad ) : { x: 0, z: 0 }, s = c.x || 0, bar = $( 'steerbar' ).firstElementChild.style;
+	bar.left = `${ 50 + Math.min( 0, s ) * 50 }%`; bar.width = `${ Math.abs( s ) * 50 }%`;
+	for ( const w of document.querySelectorAll( '.wheel' ) ) w.setAttribute( 'transform', `rotate(${ s * 34 })` );
+	$( 'gas' ).firstElementChild.style.width = `${ Math.max( 0, c.z || 0 ) * 100 }%`; $( 'brake' ).firstElementChild.style.width = `${ Math.max( 0, - ( c.z || 0 ) ) * 100 }%`;
+	$( 'steer' ).textContent = ! s ? 'straight on' : `${ pct( Math.abs( s ) ) } ${ s < 0 ? 'left' : 'right' }`;
+	$( 'raw' ).textContent = pad ? `${ num( Math.abs( x ) ) } ${ x < 0 ? 'left' : 'right' }, ${ num( Math.abs( y ) ) } ${ y < 0 ? 'up' : 'down' }` : '–';
+	for ( const e of [ 'left', 'right' ] ) $( e ).textContent = most[ e ] > DEAD ? `${ num( most[ e ] ) }${ most[ e ] >= FULL ? '' : `, full steering needs ${ num( FULL ) }` }` : '–';
+	$( 'rest' ).textContent = rest ? `${ num( rest[ 0 ] ) }, ${ num( rest[ 1 ] ) }${ Math.abs( rest[ 0 ] ) > DEAD ? ': outside the dead zone, the car pulls to one side' : ': fine' }` : '–';
+
+}
+
+function loop() {
+
+	let pads = [];
+	try { pads = [ ...navigator.getGamepads() ].filter( ( p ) => p && p.connected ); } catch { /* blocked in frames */ }
+	const pad = pads[ 0 ];   // the game takes the first one as well
+	const now = pad ? pad.id : '';
+	if ( now !== id ) { if ( now ) reset(); id = now; }
+	const text = ! pad ? 'Connect a gamepad and press any of its buttons.' : pad.id + ( pads.length > 1 ? `. ${ pads.length } gamepads are connected, the game listens to this one.` : '' );
+	if ( $( 'status' ).textContent !== text ) $( 'status' ).textContent = text;
+	if ( pad ) read( pad );
+	draw( pad );
+	requestAnimationFrame( loop );
+
+}
+
+$( 'again' ).addEventListener( 'click', reset );
+reset();
+loop();
+</script>
+</body>
+</html>

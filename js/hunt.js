@@ -29,6 +29,7 @@ export const HUNT = {
 	cheek: 100,           // m, every patrol car that watches a donut from within doubles its points
 	patience: 10,         // donuts in one backyard until the neighbours call the police, and again with every further one
 	loiter: [ 30, 100 ],  // whoever drives less than so many m in so many s, unseen by the police, gets reported as well
+	lurk: 15,             // m, whoever stays within these, unseen by the police on the road, lies low
 	marks: 16,            // m from which they notice tyre marks
 	trail: 2000,          // physics steps of tyre marks that stay on the road, see Effects in main.js
 	spread: [ 35, 7 ],    // m around the last clue that are searched, and m more per second
@@ -89,8 +90,9 @@ export class Hunt {
 
 		Object.assign( this, { time: 0, clock: 0, ticks: 0, held: 0, still: 0, sent: 0, drowned: false, crashed: false, warned: null, mending: 0, retry: 0, wider: 0, running: false, done: false, paused: false, easy, mixed: easy } );
 		// known: the latest clue, { x, z, dx, dz, at }. unseen: s since anybody saw the car
+		// lurk: lying low since, { x, z, t }
 		// spot: where the car was when it last got anywhere while being watched, { x, z, at }
-		Object.assign( this, { spot: null, known: null, unseen: 99, shaken: false, trail: [], laid: 0, been: [], noise: new Map(), rolled: [ 0 ], saw: new Set(), blown: 0 } );   // saw: who has seen the car since it was last shaken off. blown: blown up since the road was last empty
+		Object.assign( this, { spot: null, known: null, unseen: 99, shaken: false, lurk: null, trail: [], laid: 0, been: [], noise: new Map(), rolled: [ 0 ], saw: new Set(), blown: 0 } );   // saw: who has seen the car since it was last shaken off. blown: blown up since the road was last empty
 		for ( const c of this.cops ) this.rest( c );
 		this.chopper.reset();
 		this.city.bar( false );
@@ -243,6 +245,16 @@ export class Hunt {
 
 	}
 
+	// Lying low: in one place, rolling or not, while the police look for it elsewhere. Without any of them on the road the time stands still
+	hide() {
+
+		const { car } = this.player;
+		if ( this.seen || car.falling ) this.lurk = null;
+		else if ( ! this.lurk || gap( this.lurk, car ) > HUNT.lurk ) this.lurk = { x: car.x, z: car.z, t: 0 };
+		else if ( this.out.length ) this.lurk.t += STEP;
+
+	}
+
 	// Does this patrol car see the hunted one? Not through walls, and not far to the back
 	spots( { car: c, daze } ) {
 
@@ -376,6 +388,7 @@ export class Hunt {
 			if ( ! this.paused ) this.time += STEP;
 			this.reinforce();
 			this.watch();
+			this.hide();
 			this.mend();
 			this.idle();
 

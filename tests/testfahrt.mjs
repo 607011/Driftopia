@@ -22,7 +22,7 @@ import { spread } from '../js/surround.js';
 import { Shift, seenFrom } from '../js/stunt.js';
 import { SOCCER } from '../js/soccer.js';
 import { cityDrive } from './stadt.mjs';
-import { wheels, wheelsOut } from './chassis.mjs';
+import { wheels, wheelsOut, wheelsSchool } from './chassis.mjs';
 import { schoolDrive } from './schule.mjs';
 import { scoreTest } from './scores.mjs';
 import { Assist } from '../js/assist.js';
@@ -36,7 +36,7 @@ if ( only.some( ( id ) => ! TRACKS[ id ] ) ) throw new Error( `Unknown track, av
 const check = ( ok, text ) => { if ( ! ok ) { failed ++; console.log( '  ERROR:', text ); } };
 
 // Cities have no course, so nothing else in here applies to them
-for ( const id of only.length ? only : Object.keys( TRACKS ) ) if ( TRACKS[ id ].city ) { cityDrive( id, check ); wheels( check ); } else if ( TRACKS[ id ].school ) { schoolDrive( id, check ); scoreTest( check ); showroomTest( check ); }
+for ( const id of only.length ? only : Object.keys( TRACKS ) ) if ( TRACKS[ id ].city ) { cityDrive( id, check ); wheels( check ); } else if ( TRACKS[ id ].school ) { schoolDrive( id, check ); scoreTest( check ); showroomTest( check ); } else if ( TRACKS[ id ].practice ) wheelsSchool( check );
 if ( ! tracks.length ) { console.log( failed ? `\n${ failed } errors` : '\nAll good' ); process.exit( failed ? 1 : 0 ); }
 
 // How far a car may be beyond the edge: a bit more at a crash cushion, its flank lies next to the road
