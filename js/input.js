@@ -71,7 +71,7 @@ export class Input {
 	}
 
 	// What is held down when a menu opens does not count for it
-	enter() { this.menu = true; this.fresh.clear(); this.navHeld = Object.fromEntries( [ 'left', 'right', 'up', 'down', 'ok', 'back', 'help', 'badges', 'settings', 'scores' ].map( ( k ) => [ k, true ] ) ); this.sticky = true; }
+	enter() { this.menu = true; this.fresh.clear(); this.navHeld = Object.fromEntries( [ 'left', 'right', 'up', 'down', 'ok', 'back', 'help', 'badges', 'settings', 'scores' ].map( ( k ) => [ k, true ] ) ); this.sticky = true; this.side = null; this.stale = true; }
 
 	// Menu control with the gamepad: d-pad or stick, A = continue, B = back, X = controls, LB = badges or rain, RB = settings, Y = highscores
 	pollMenu() {
@@ -91,10 +91,10 @@ export class Input {
 
 		}
 
-		// A slider goes on moving while the button is held
-		const side = now.left ? 'left' : now.right ? 'right' : '', t = performance.now();
-		if ( side !== this.side ) Object.assign( this, { side, again: t + 400 } );
-		else if ( side && this.menu && t > this.again ) { this.again = t + 50; this.on.hold?.( side ); }
+		// Whoever holds a direction goes on: sliders quickly, lists at a pace one can follow
+		const side = [ 'left', 'right', 'up', 'down' ].find( ( k ) => now[ k ] ) || '', t = performance.now();
+		if ( side !== this.side ) Object.assign( this, { side, again: this.stale && side ? Infinity : t + 400, stale: false } );
+		else if ( side && this.menu && t > this.again ) { this.again = t + ( side === 'up' || side === 'down' ? 140 : 50 ); this.on.hold?.( side ); }
 		this.navHeld = now;
 		this.padHeld = { 8: b( 8 ), 9: b( 9 ), 3: b( 3 ), 4: b( 4 ), 5: b( 5 ), 11: b( 11 ) };
 

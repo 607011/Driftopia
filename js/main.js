@@ -1131,7 +1131,14 @@ for ( const b of document.querySelectorAll( '[data-track]' ) ) b.addEventListene
 
 // ---------- Input ----------
 const input = new Input( {
-	hold( side ) { if ( settings.open ) settings.nav( side ); },
+	hold( side ) {
+
+		if ( side === 'left' || side === 'right' ) { if ( settings.open ) settings.nav( side ); return; }
+		// Up and down only in the main menu and the pause (the user's wish)
+		if ( loader.work || licenseOpen() || settings.open || board.open || gallery.open || badgeCase.open || ! $( 'help' ).hidden ) return;
+		if ( pausing() ) pauseList.nav( side ); else if ( menu.open && menu.page === 'main' && ! versus.mode ) mainList.nav( side );
+
+	},
 	start() { $( 'help' ).hidden = true; },
 	wheel( text ) { $( 'wheelsay' ).textContent = text; },
 	reset() { if ( versus.mode ) { versus.act( 'keys', 'reset' ); return; } if ( hunt?.done ) return; if ( hunt?.close ) { toast( 'No beaming away from the police!' ); return; } style.lose(); car.rescue(); chase.snap = true; },
