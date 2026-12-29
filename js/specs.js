@@ -36,8 +36,6 @@ export const REAL = {
 	buggy: spec( { mass: 800, front: 0.43, redline: 6000, nm: 220, from: 2800, to: 4000, ps: 150, at: 5300, gears: [ 3.5, 2.06, 1.39, 1, 0.8 ], axle: 3.9, tyre: 0.33, drag: 1.05, grip: 1, rear: 0.88, stiff: 0.62, base: 1.24, track: 1.16 } ),
 	// Dodge Charger R/T 440, 1969
 	muscle: spec( { mass: 1750, front: 0.56, redline: 5600, nm: 650, from: 2800, to: 3600, ps: 380, at: 4800, auto: true, gears: [ 2.66, 1.91, 1.39, 1 ], axle: 3.23, tyre: 0.35, drag: 1, grip: 0.82, rear: 0.98, stiff: 0.58, base: 1.58, track: 1.22 } ),
-	// Racing kart with a 125 cc engine and a single gear, driver included
-	kart: spec( { mass: 165, front: 0.43, idle: 2500, redline: 14000, nm: 24, from: 8000, to: 10000, ps: 36, at: 12000, inertia: 0.003, gears: [ 1 ], axle: 4.4, tyre: 0.14, drag: 0.45, grip: 1.7, lock: 8, rate: 3.5, stiff: 0.6, base: 1.02, track: 1.08, height: 0.16 } ),
 	eiswagen: spec( { mass: 2300, front: 0.54, idle: 750, redline: 4600, nm: 320, from: 1700, to: 2600, ps: 140, at: 3800, gears: [ 4.2, 2.3, 1.45, 1, 0.78 ], axle: 3.9, tyre: 0.33, drag: 1.35, grip: 0.76, stiff: 0.6, base: 1.44, track: 1.2, height: 0.42 } ),
 	// City bus, engine in the back
 	zitrusbus: spec( { tc: true, esp: 0.08, mass: 12000, front: 0.38, idle: 550, redline: 2400, nm: 1650, from: 1100, to: 1700, ps: 360, at: 2100, inertia: 2.5, auto: true, gears: [ 3.43, 2.01, 1.42, 1, 0.83, 0.59 ], axle: 5.2, tyre: 0.48, drag: 4.5, grip: 0.76, rear: 1.12, stiff: 0.6, base: 2.04, track: 1.24, height: 0.46 } ),

@@ -78,7 +78,7 @@ In Soda Springs, straight on at the first bend: over the ramp, turn round, and b
 ## Parking
 
 - *Proven, in reverse:* line up straight in front of the bay, roll back gently, and let go of everything one car length early.
-- *Proven, sideways, in the Gummy Kart:* come along at about 80 km/h, full lock with half throttle, let go of everything once the car stands across. It slides about the same way every time, so practise beside the bay first.
+- *Proven, sideways, in the Formula Fizz:* come along at about 80 km/h, full lock with half throttle, let go of everything once the car stands across. It slides about the same way every time, so practise beside the bay first.
 - Looking back while you reverse (d-pad down) pays double.
 
 ## Running from the police
@@ -98,7 +98,7 @@ In Soda Springs, straight on at the first bend: over the ramp, turn round, and b
 
 - Street lamps stand on alternating sides, "no entry" signs in pairs at the wrong end of one-way streets. Take both signs of a pair before you move on.
 - Always go for the next one that needs the least turning, not for the closest. Turning costs more time than driving.
-- **20 lamps in a minute:** the Gummy Kart needs about 45 seconds.
+- **20 lamps in a minute:** the Group Bonbon does it in 45 to 59 seconds, but not every time.
 - **16 signs in a minute:** there are only 55 in all of Butter Biscuit City, so plan your way. The Group Bonbon does it with a few seconds to spare, but not every time.
 - **5 lamps on one tank:** what counts is the nitro you burn between the first and the fifth, all of them hit while it burns, with breaks of no more than 3 seconds. The Rocky Road Rig has a tank for 22 seconds, the Candy Buggy one for 2.4.
 

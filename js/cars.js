@@ -21,13 +21,6 @@ export const VEHICLES = {
 		set: { topSpeed: 225, accel: 1.7, grip: 3.2, steer: 2.75, brakeForce: 6.5, nitroPush: 10, springRate: 1.9, springDamping: 0.22 },
 		sound: { type: 'v8', idle: 500, redline: 3300, gears: [ 0.3, 0.55, 0.85, 1.4 ], tone: 0.8, pops: 1.7, level: 0.98 },
 	},
-	kart: {
-		name: 'Gummy Kart', text: 'Small, light, sticks to the road. The price: it tops out early.', par: 0.94, wetPar: 1.06,
-		hull: { reach: 0.32, radius: 0.56, mass: 0.6 },
-		stats: [ 0.4, 0.75, 0.9, 0.35 ],
-		set: { topSpeed: 158, accel: 2.4, grip: 8.5, steer: 3.1, steerResponse: 8, brakeForce: 9, nitroTime: 1.8, springRate: 6, springDamping: 0.7 },
-		sound: { type: 'kart', idle: 1900, redline: 10500, gears: [ 1.0 ], tone: 2.6, pops: 0, level: 0.6 },
-	},
 	eiswagen: {
 		name: 'Ice Cream Truck', text: 'Heavy, soft and sluggish. But the nitro tank is huge, and it plays music.', par: 1.02, wetPar: 1.16,
 		hull: { reach: 0.6, radius: 0.64, mass: 1.6 },
@@ -573,26 +566,6 @@ const BODIES = {
 		axle( 0.8, 0.6, 0.3, 0.26, dark, C.white, true );
 		axle( - 0.78, 0.62, 0.36, 0.4, dark, C.white );
 		jets( 0.32, 0.34, - 1.34, 1.15 );
-
-	},
-
-	kart( { box, ball, axle, jets, lamp } ) {
-
-		const g = '#8cf02e', dg = '#54c21c';
-		box( 0.62, 0.14, 1.4, 0, 0.26, 0, g );
-		box( 0.86, 0.2, 0.26, 0, 0.28, 0.74, dg );
-		box( 0.24, 0.22, 0.7, - 0.42, 0.3, 0, dg );
-		box( 0.24, 0.22, 0.7, 0.42, 0.3, 0, dg );
-		box( 0.4, 0.26, 0.24, 0, 0.42, 0.42, C.yellow );
-		box( 0.46, 0.5, 0.12, 0, 0.55, - 0.34, dg );
-		box( 0.4, 0.3, 0.28, 0, 0.42, - 0.56, C.white );       // engine
-		ball( 0.23, 0, 0.62, - 0.12, C.orange, 1.15 );          // driver: a jelly bean
-		ball( 0.21, 0, 1, - 0.1, C.pink );
-		box( 0.32, 0.1, 0.08, 0, 1.02, 0.08, '#7fe3ff' );
-		for ( const x of [ - 0.15, 0.15 ] ) lamp( 0.17, 0.13, x, 0.71, - 0.43 );
-		axle( 0.52, 0.52, 0.2, 0.22, '#2b1650', C.pink, true );
-		axle( - 0.5, 0.56, 0.24, 0.32, '#2b1650', C.pink );
-		jets( 0.16, 0.4, - 0.74, 0.8 );
 
 	},
 

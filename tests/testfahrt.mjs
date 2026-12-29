@@ -283,7 +283,7 @@ for ( const [ id, def ] of courses ) {
 
 	}
 
-	if ( pace.ape ) check( pace.ape.every( ( t, i ) => t > pace.kart[ i ] * 1.1 ), `ape on ${ id }: hardly slower than the kart, ${ pace.ape.map( ( t ) => t.toFixed( 1 ) ) } s` );
+	if ( pace.ape ) check( pace.ape.every( ( t, i ) => t > pace.buggy[ i ] * 1.1 ), `ape on ${ id }: hardly slower than the buggy, ${ pace.ape.map( ( t ) => t.toFixed( 1 ) ) } s` );
 	for ( const vid in slow ) check( slow[ vid ].every( ( t, i ) => t > bus[ i ] && t < bus[ i ] * 1.18 ), `${ vid } on ${ id }: ${ slow[ vid ].map( ( t ) => t.toFixed( 1 ) ) } s, bus ${ bus.map( ( t ) => t.toFixed( 1 ) ) } s` );
 	if ( ! share.rest ) continue;
 	Object.assign( TUNING, setupValues( Object.values( VEHICLES ).at( - 1 ).set, 'original' ) );   // as after the laps, also when another part drives them
@@ -600,7 +600,7 @@ for ( const [ id, def ] of tracks ) if ( ! def.stunt ) {
 // Race: four computer drivers, every vehicle takes part, on the easiest, a middle and the hardest level
 console.log( '\nRaces' );
 const attacks = {}, levels = [ 0, 2, 5, 6 ].filter( ( l, i ) => share.has( 'races', i, 4 ) );
-for ( const [ id, def ] of courses.filter( ( [ , t ] ) => ! t.stunt ) ) for ( const level of levels ) for ( const field of [ [ 'buggy', 'muscle', 'kart', 'eiswagen' ], [ 'zitrusbus', 'formel', 'kart', 'grandprix' ], [ 'raid', 'gruppeb', 'buggy', 'muscle' ], [ 'sattelzug', 'gliederzug', 'gliederzug', 'kart' ], [ 'pfefferpony', 'rauchlaster', 'nachtschicht', 'formel' ], [ 'ape', 'streife', 'duese', 'elfer' ], [ 'stromer', 'kirsche', 'ram', 'cabrio' ], [ 'pappe', 'marmelade', 'familie', 'kaefer' ] ] ) {
+for ( const [ id, def ] of courses.filter( ( [ , t ] ) => ! t.stunt ) ) for ( const level of levels ) for ( const field of [ [ 'buggy', 'muscle', 'kirsche', 'eiswagen' ], [ 'zitrusbus', 'formel', 'kirsche', 'grandprix' ], [ 'raid', 'gruppeb', 'buggy', 'muscle' ], [ 'sattelzug', 'gliederzug', 'gliederzug', 'buggy' ], [ 'pfefferpony', 'rauchlaster', 'nachtschicht', 'formel' ], [ 'ape', 'streife', 'duese', 'elfer' ], [ 'stromer', 'kirsche', 'ram', 'cabrio' ], [ 'pappe', 'marmelade', 'familie', 'kaefer' ] ] ) {
 
 	const track = buildTrack( def );
 	let bumps = 0, falls = 0, fights = { ram: 0, off: 0, rail: 0, fall: 0, oil: 0, missile: 0 }, resets = 0, outside = '', seen = [];
@@ -852,13 +852,13 @@ const runs = {
 		// Parking in reverse and sideways, the gate, a goal
 		const { bays, pitch } = track.stunt, o = { at: 100, time: 12 }, from = ( car, x, z, yaw ) => car.put( { x, y: 0, z, yaw, s: car.where.s } ), all = [ 'parkback', 'parkside', 'gatecrash', 'goal' ], but = ( id ) => all.filter( ( a ) => a !== id );
 		const tail = ( c, t ) => { if ( ! t ) from( c, bays[ 1 ].x, bays[ 1 ].z + 14, bays[ 1 ].yaw ); return { x: 0, z: c.z - bays[ 1 ].z > 4.2 ? - 0.6 : 0, nitro: false }; };
-		has( badgeRun( 'gymkhana', 'kart', tail, o ), [ 'parkback' ], but( 'parkback' ) );
-		has( badgeRun( 'gymkhana', 'kart', tail, { ...o, custom: true } ), [], all );
+		has( badgeRun( 'gymkhana', 'formel', tail, o ), [ 'parkback' ], but( 'parkback' ) );
+		has( badgeRun( 'gymkhana', 'formel', tail, { ...o, custom: true } ), [], all );
 		// First on open ground to see how far the slide goes, then the same into the bay
 		let end = [ 0, 0 ], bay = bays[ 6 ];
 		const slide = ( c, t ) => { if ( ! t ) { from( c, bay.x - end[ 0 ], bay.z - end[ 1 ] - 30, 0 ); c.slid = false; } if ( c.speed > 9 ) c.slid = true; return ! c.slid ? { x: 0, z: 1, nitro: false } : Math.abs( c.yaw ) < 1.2 ? { x: 1, z: 0.6, nitro: false } : { x: 0, z: 0, nitro: false }; };
-		badgeRun( 'gymkhana', 'kart', ( c, t ) => { const i = slide( c, t ); if ( t > 11.9 ) end = [ c.x - bay.x, c.z - bay.z + 0 ]; return i; }, o );
-		has( badgeRun( 'gymkhana', 'kart', slide, o ), [ 'parkside' ], but( 'parkside' ) );
+		badgeRun( 'gymkhana', 'formel', ( c, t ) => { const i = slide( c, t ); if ( t > 11.9 ) end = [ c.x - bay.x, c.z - bay.z + 0 ]; return i; }, o );
+		has( badgeRun( 'gymkhana', 'formel', slide, o ), [ 'parkside' ], but( 'parkside' ) );
 		const crash = ( z ) => ( c, t ) => { if ( ! t ) from( c, pitch.gate.x, pitch.gate.z - 60, 0 ); return { x: 0, z: c.z > pitch.gate.z + 8 ? - ( c.speed > 1 ) : c.speed > z ? 0 : 1, nitro: false }; };
 		has( badgeRun( 'gymkhana', 'buggy', crash( 99 ), o ), [ 'gatecrash' ], but( 'gatecrash' ) );
 		has( badgeRun( 'gymkhana', 'buggy', crash( 9 ), o ), [], all );
@@ -898,7 +898,7 @@ const runs = {
 		for ( const v of [ 'buggy', 'gruppeb' ] ) has( badgeRun( 'gruenehoelle', v, swing, o ), loot );
 		has( badgeRun( 'gruenehoelle', 'buggy', swing, { ...o, custom: true } ), [], loot );
 		let coins = 0;
-		has( badgeRun( 'gruenehoelle', 'kart', ( c ) => { coins = Math.max( coins, c.coins ); return drive( c, { courage: 6, nitro: false } ); }, o ), [], loot );
+		has( badgeRun( 'gruenehoelle', 'formel', ( c ) => { coins = Math.max( coins, c.coins ); return drive( c, { courage: 6, nitro: false } ); }, o ), [], loot );
 		check( coins >= 5, `Tidy drive picks up only ${ coins } coins` );
 
 		// Only what is picked up in the same drift counts, power-ups included; a short twitch is no drift
@@ -1012,15 +1012,15 @@ new Rumble().send( null ); new Rumble().send( {} );   // no gamepad, no motor
 
 }
 
-// Bumping: the bus pushes the kart, not the other way round
+// Bumping: the bus pushes the buggy, not the other way round
 {
 
-	const race = new Race( buildTrack( TRACKS.zuckerschleife ), [ { vehicle: 'zitrusbus', human: true }, { vehicle: 'kart', human: true } ] ), [ bus, kart ] = race.racers.map( ( r ) => r.car );
-	bus.placeAt( 30 ); kart.placeAt( 31.8 );
+	const race = new Race( buildTrack( TRACKS.zuckerschleife ), [ { vehicle: 'zitrusbus', human: true }, { vehicle: 'buggy', human: true } ] ), [ bus, buggy ] = race.racers.map( ( r ) => r.car );
+	bus.placeAt( 30 ); buggy.placeAt( 31.8 );
 	bus.nudge( 0, 0, Math.sin( bus.yaw ) * 10, Math.cos( bus.yaw ) * 10 );
 	race.bump( ...race.racers );
-	check( kart.speed > 9 && bus.speed > 7 && bus.speed < 10, `Bump: bus ${ bus.speed.toFixed( 1 ) }, kart ${ kart.speed.toFixed( 1 ) } m/s` );
-	check( Math.abs( bus.speed * 3 + kart.speed * 0.6 - 30 ) < 0.01, 'Bump: momentum is not conserved' );
+	check( buggy.speed > 9 && bus.speed > 6 && bus.speed < 10, `Bump: bus ${ bus.speed.toFixed( 1 ) }, buggy ${ buggy.speed.toFixed( 1 ) } m/s` );
+	check( Math.abs( bus.speed * 3 + buggy.speed - 30 ) < 0.01, 'Bump: momentum is not conserved' );
 
 }
 
@@ -1221,7 +1221,7 @@ if ( tracks.some( ( [ id ] ) => id === 'brauseseen' ) ) flipTest( check );
 
 	const track = buildTrack( TRACKS.gruenehoelle ), said = [], style = new Style( ( kind, d ) => said.push( kind + ( d?.kind ? ' ' + d.kind : '' ) ) );
 	const take = ( car, ...kinds ) => kinds.map( ( kind ) => { const loot = new Loot( track ), q = { kind, x: car.x, y: car.y, z: car.z, gone: 0 }; loot.items = [ q ]; loot.collect( car, style ); return q.gone > 0; } );
-	const car = new Car( track, setupValues( VEHICLES.kart.set, 'original' ), VEHICLES.kart.hull );
+	const car = new Car( track, setupValues( VEHICLES.buggy.set, 'original' ), VEHICLES.buggy.hull );
 	car.nitro = 0.1; take( car, 'magnet', 'rocket', 'nitro' );
 	check( car.stack.join() === 'magnet,rocket,nitro' && ! car.magnet && ! car.rocket && car.nitro < 0.2, `Power-ups work before they are used: ${ car.stack }` );
 	check( usePower( car, style ) === 'nitro' && car.nitro === 1 && ! car.rocket, 'Stack: nitro is not first out' );
@@ -1558,7 +1558,7 @@ if ( tracks.some( ( [ id ] ) => id === 'gymkhana' ) ) for ( const vid of [ 'bugg
 // Squeezed against the guard rail by others, a car stays on the road
 for ( const kick of [ 0, 3 ] ) {
 
-	const car = new Car( buildTrack( TRACKS.zuckerschleife ), setupValues( VEHICLES.kart.set, 'original' ), VEHICLES.kart.hull );
+	const car = new Car( buildTrack( TRACKS.zuckerschleife ), setupValues( VEHICLES.buggy.set, 'original' ), VEHICLES.buggy.hull );
 	car.placeAt( car.track.startS + 5, 4 );
 	let over = - 9;
 	for ( let i = 0; i < 120; i ++ ) { const x = - Math.cos( car.where.yaw ), z = Math.sin( car.where.yaw ); car.nudge( x * 0.1, z * 0.1, x * kick, z * kick ); car.step( { x: 0, z: 0.5, nitro: false } ); over = Math.max( over, car.where.side - car.where.half ); }
@@ -1609,7 +1609,7 @@ for ( const kick of [ 0, 3 ] ) {
 
 	}
 
-	for ( const field of [ [ 'sattelzug', 'kart', 'sattelzug', 'sattelzug' ], [ 'gliederzug', 'gliederzug', 'gliederzug', 'gliederzug' ] ] ) {
+	for ( const field of [ [ 'sattelzug', 'buggy', 'sattelzug', 'sattelzug' ], [ 'gliederzug', 'gliederzug', 'gliederzug', 'gliederzug' ] ] ) {
 
 		const grid = new Race( buildTrack( TRACKS.eisgipfel ), field.map( ( vehicle ) => ( { vehicle, human: true } ) ) ), was = grid.racers.map( ( { car: c } ) => [ c.x, c.z ] );
 		for ( const r of grid.racers ) r.springs.step( r.car, STEP );
@@ -1618,14 +1618,14 @@ for ( const kick of [ 0, 3 ] ) {
 
 	}
 
-	const race = new Race( buildTrack( TRACKS.zuckerschleife ), [ 'sattelzug', 'kart', 'sattelzug', 'sattelzug' ].map( ( vehicle ) => ( { vehicle, human: true } ) ) ), [ a, k ] = race.racers;
+	const race = new Race( buildTrack( TRACKS.zuckerschleife ), [ 'sattelzug', 'buggy', 'sattelzug', 'sattelzug' ].map( ( vehicle ) => ( { vehicle, human: true } ) ) ), [ a, k ] = race.racers;
 	for ( const r of race.racers ) r.springs.step( r.car, STEP );
 	let bumped = 0; race.on = ( kind ) => { if ( kind === 'bump' ) bumped ++; };
 	const spots = race.racers.map( ( r ) => [ r.car.x, r.car.z ] );
 	for ( let i = 0; i < 4; i ++ ) for ( let j = i + 1; j < 4; j ++ ) race.bump( race.racers[ i ], race.racers[ j ] );
 	check( race.racers.every( ( r, i ) => Math.hypot( r.car.x - spots[ i ][ 0 ], r.car.z - spots[ i ][ 1 ] ) < 1e-9 ), 'Trucks touch on the starting grid' );
 	const t = a.springs.trailer; k.car.nudge( t.x - k.car.x + Math.cos( t.yaw ) * 1.1, t.z - k.car.z - Math.sin( t.yaw ) * 1.1, - Math.cos( t.yaw ) * 6, Math.sin( t.yaw ) * 6 );
-	race.bump( a, k ); check( bumped === 2, 'Kart drives through the trailer' );
+	race.bump( a, k ); check( bumped === 2, 'Buggy drives through the trailer' );
 
 }
 

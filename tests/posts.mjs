@@ -57,7 +57,7 @@ export function postTest( id, check ) {
 	};
 
 	const won = [];
-	for ( const [ badge, vid, aim, hot ] of [ [ 'signs8', 'gruppeb', 'signs' ], [ 'signs16', 'gruppeb', 'signs' ], [ 'lamps20', 'kart', 'lamps' ], [ 'lamps5', 'sattelzug', 'lamps', true ] ] ) {
+	for ( const [ badge, vid, aim, hot ] of [ [ 'signs8', 'gruppeb', 'signs' ], [ 'signs16', 'gruppeb', 'signs' ], [ 'lamps20', 'gruppeb', 'lamps' ], [ 'lamps5', 'sattelzug', 'lamps', true ] ] ) {
 
 		let r = null, tries = 0;
 		while ( ! r?.b.got[ badge ] && tries < 25 ) r = minute( vid, aim, 1000 + 77 * ++ tries, { hot, enough: badge } );

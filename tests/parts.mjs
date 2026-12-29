@@ -44,7 +44,7 @@ export class Share {
 	// These are compared with each other and stay together
 	get laps() {
 
-		const first = [ 'kart', 'ape', 'zitrusbus', ...Object.keys( VEHICLES ).filter( ( id ) => VEHICLES[ id ].trailer ) ], all = [ ...first, ...Object.keys( VEHICLES ).filter( ( id ) => ! first.includes( id ) ) ];
+		const first = [ 'buggy', 'ape', 'zitrusbus', ...Object.keys( VEHICLES ).filter( ( id ) => VEHICLES[ id ].trailer ) ], all = [ ...first, ...Object.keys( VEHICLES ).filter( ( id ) => ! first.includes( id ) ) ];
 		const mine = all.filter( ( id, i ) => this.has( 'laps', i, all.length ) ), torn = first.filter( ( id ) => mine.includes( id ) ).length;
 		if ( torn && torn < first.length ) throw new Error( 'Too many parts, vehicles that are compared got separated' );
 		return Object.entries( VEHICLES ).filter( ( [ id ] ) => mine.includes( id ) );

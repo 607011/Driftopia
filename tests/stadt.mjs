@@ -287,7 +287,7 @@ export function cityDrive( id, check ) {
 
 	// Wild driving with several cars: never inside a house, never out of the area, camera with a clear view
 	const worst = { house: 0, out: 0, blind: 0, lid: 0, steps: 0, slow: 0 };
-	for ( const [ n, vid ] of [ 'buggy', 'kart', 'formel', 'duese', 'zitrusbus', 'stromer' ].entries() ) {
+	for ( const [ n, vid ] of [ 'buggy', 'muscle', 'formel', 'duese', 'zitrusbus', 'stromer' ].entries() ) {
 
 		const car = new Car( track, stock( vid ), VEHICLES[ vid ].hull ), rnd = seeded( 77 + n * 131 ), camera = new THREE.PerspectiveCamera( 60, 1.6, 0.1, 900 ), chase = new Chase( camera );
 		car.begin();
