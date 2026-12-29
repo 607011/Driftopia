@@ -64,6 +64,9 @@ export const BADGES = [
 	{ id: 'escape21', tone: 'chase', mark: '21\'', name: 'Most Wanted', hint: 'Stay on the run from the police for 21 minutes' },
 	{ id: 'escape34', tone: 'chase', mark: '34\'', name: 'The One That Got Away', hint: 'Stay on the run from the police for 34 minutes' },
 	{ id: 'stealth', tone: 'chase', mark: 'Zz', name: 'Stealth Mode', hint: 'Lie low from the police in one place for 2 minutes without being seen. Park there and somebody will call them, so keep rolling' },
+	{ id: 'fog1', tone: 'chase', mark: '1 s', name: 'Patchy Fog', hint: 'Drive through the fog of a candle on nitro for 1 second. Turn round and take your own trail' },
+	{ id: 'fog2', tone: 'chase', mark: '2 s', name: 'Pea Soup', hint: 'Drive through the fog of a candle on nitro for 2 seconds in one go' },
+	{ id: 'fog3', tone: 'chase', mark: '3 s', name: 'Fog of War', hint: 'Drive through the fog of a candle on nitro for 3 seconds in one go. Small tanks need a refill from the stack on the way' },
 	// One for every city, see explore.js
 	...Object.entries( TRACKS ).filter( ( [ , t ] ) => t.city ).map( ( [ id, t ] ) => ( { id: 'explore.' + id, area: id, tone: 'chase', mark: '▦', name: `Explored all of ${ t.name }`, hint: 'Drive through every square of it with the police on your heels. As many chases as you like, the map remembers' } ) ),
 	{ id: 'scrape100', tone: 'scrape', mark: '100m', name: 'Chipped Paint', hint: 'Scrape along the rail for 100 m in one go' },
@@ -214,6 +217,9 @@ export class Badges {
 
 	// So many seconds in one place while the police search elsewhere (hunt.lurk)
 	lurk( time ) { if ( time >= STEALTH ) this.win( 'stealth' ); }
+
+	// So many seconds on nitro through fog in one go (hunt.fogged)
+	fog( time ) { for ( const t of [ 1, 2, 3 ] ) if ( time >= t - 1e-6 ) this.win( 'fog' + t ); }
 
 	// In this square of a city (explore.js), open: all that count. The squares seen are kept across all chases.
 	// Returns { seen, of } if it is a new one

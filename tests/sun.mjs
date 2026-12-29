@@ -1,5 +1,5 @@
 // Where the sun stands (sun.js), checked against almanacs, and the tables that make light of it.
-import { SUN, along, dayOf, moment, monday, rise, showDate, showHour, showLat, sunlight, weeksIn } from '../js/sun.js';
+import { SUN, along, dateIn, dayOf, moment, monday, rise, showDate, showHour, showLat, sunlight, weeksIn } from '../js/sun.js';
 import { clock, kind, local } from '../js/timetable.js';
 
 export function sunTest( check ) {
@@ -25,7 +25,9 @@ export function sunTest( check ) {
 
 	}
 
-	check( weeksIn( 2026 ) === 53 && weeksIn( 2027 ) === 52 && showDate( monday( 25, 2027 ) ) === '21 June' && showDate( monday( 1, 2026 ) ) === '29 December' && dayOf( monday( 25, 2027 ) ) === SUN.usual.day, 'Sun: wrong calendar weeks' );
+	check( weeksIn( 2026 ) === 53 && weeksIn( 2027 ) === 52 && showDate( monday( 25, 2027 ) ) === 'Mon 21 June' && showDate( monday( 1, 2026 ) ) === 'Mon 29 December' && dayOf( monday( 25, 2027 ) ) === SUN.usual.day, 'Sun: wrong calendar weeks' );
+	// The weekday of today, whatever the week
+	for ( let i = 0; i < 400; i += 3 ) { const now = new Date( 2026, 5, i, 13 ), d = new Date( dateIn( 1 + i % 52, now ) ); check( d.getUTCDay() === now.getDay() && d >= monday( 1 + i % 52, now.getFullYear() ) && d - monday( 1 + i % 52, now.getFullYear() ) < 7 * 864e5, `Sun: ${ d.toUTCString() } on ${ now }` ); }
 	// The clocks in Hannover, summer time included, and holidays on a Monday
 	for ( const hour of [ 0, 3.5, 12, 23.5 ] ) for ( const y of [ 2026, 2027 ] ) for ( let w = 1; w <= weeksIn( y ); w ++ ) { const t = moment( { hour, date: monday( w, y ) } ); check( clock( t ) === showHour( hour ).replace( ':', '.' ), `Sun: the clocks say ${ clock( t ) } instead of ${ showHour( hour ) } in week ${ w }` ); }
 	check( kind( monday( 25, 2027 ) ) === 'week' && kind( monday( 13, 2027 ) ) === 'sun', 'Sun: wrong kind of day' );

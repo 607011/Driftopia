@@ -95,9 +95,9 @@ export class Hunt {
 
 		Object.assign( this, { time: 0, clock: 0, ticks: 0, held: 0, still: 0, sent: 0, drowned: false, crashed: false, warned: null, mending: 0, retry: 0, wider: 0, running: false, done: false, paused: false, easy, mixed: this.calm ? 'police on patrol only' : easy } );
 		// known: the latest clue, { x, z, dx, dz, at }. unseen: s since anybody saw the car
-		// lurk: lying low since, { x, z, t }
+		// lurk: lying low since, { x, z, t }. fogged: s on nitro through the fog of a candle in one go
 		// spot: where the car was when it last got anywhere while being watched, { x, z, at }
-		Object.assign( this, { spot: null, known: null, unseen: 99, shaken: false, lurk: null, trail: [], laid: 0, been: [], noise: new Map(), rolled: [ 0 ], saw: new Set(), blown: 0 } );   // saw: who has seen the car since it was last shaken off. blown: blown up since the road was last empty
+		Object.assign( this, { spot: null, known: null, unseen: 99, shaken: false, lurk: null, fogged: 0, trail: [], laid: 0, been: [], noise: new Map(), rolled: [ 0 ], saw: new Set(), blown: 0 } );   // saw: who has seen the car since it was last shaken off. blown: blown up since the road was last empty
 		for ( const c of this.cops ) this.rest( c );
 		this.smoke.reset(); this.chopper.reset();
 		this.city.bar( false );
@@ -392,6 +392,7 @@ export class Hunt {
 
 			if ( car.sunk ) { car.drowned = this.drowned = true; this.bust(); return; }   // out of the game
 			this.paused = !! car.falling || car.speed < HUNT.brisk;
+			this.fogged = car.boost && ! this.paused && this.smoke.at( car.x, car.z ) >= SMOKE.haze ? this.fogged + STEP : 0;
 			this.still = this.paused ? this.still + STEP : 0;
 			if ( ! this.paused ) this.time += STEP;
 			this.reinforce();

@@ -4,9 +4,10 @@ import { TRACKS, buildTrack } from '../js/track.js';
 import { Car, STEP } from '../js/car.js';
 import { setupValues, Suspension } from '../js/setup.js';
 import { VEHICLES } from '../js/cars.js';
-import { Hunt } from '../js/hunt.js';
+import { HUNT, Hunt } from '../js/hunt.js';
 import { Arms } from '../js/arms.js';
 import { Loot, LOOT, POWERS, usePower } from '../js/loot.js';
+import { BADGES, Badges } from '../js/badges.js';
 import { STASH } from '../js/stash.js';
 import { Style } from '../js/style.js';
 import { StreetNet, Pilot } from '../js/streets.js';
@@ -59,6 +60,40 @@ export function fogTest( id, check ) {
 	const within = [ hunt.spots( cop ), chopper.spots( car ), arms.locks.call( { sky: chopper }, car ) ];
 	for ( let t = 0; t < SMOKE.burn + SMOKE.stay; t += STEP ) hunt.smoke.step( STEP, car );
 	check( before.every( Boolean ) && ! within.some( Boolean ) && hunt.spots( cop ), `${ id }: seen before ${ before }, in the fog ${ within }` );
+
+	// The badges for driving through it: laying the trail wins none, coming back through it on nitro wins them all, one
+	// after the other, without nitro none
+	const through = ( vid, hot ) => {
+
+		const c = make( vid ), H = new Hunt( track, { car: c, springs: new Suspension(), vehicle: vid }, () => {}, rnd ), b = new Badges( { get: () => null, set() {} } ), pilot = new Pilot( net, c ), when = {};
+		b.ctx = { vehicle: vid, custom: false, track: id };
+		c.begin(); c.put( { x: city.start.x, y: 0, z: city.start.z, yaw: city.start.yaw, s: 0 } );
+		const from = net.town.reduce( ( p, q ) => Math.hypot( q.x - c.x, q.z - c.z ) < Math.hypot( p.x - c.x, p.z - c.z ) ? q : p ), to = net.town.filter( ( n ) => { const d = Math.hypot( n.x - c.x, n.z - c.z ); return d > 180 && d < 300; } ).sort( ( p, q ) => p.x - q.x )[ 0 ];
+		let laid = 0, back = false, refilled = false, most = 0;
+		for ( let t = 0; t < 60 && ! b.got.fog3; t += STEP ) {
+
+			const pedals = pilot.steer( back ? from : to );
+			c.step( { ...pedals, nitro: hot && ( ! back || H.smoke.at( c.x, c.z ) >= SMOKE.haze && c.speed > HUNT.brisk ) && ( back || laid > 0 && t < laid + 1 ) } ); H.clock = 0; H.step(); H.held = 0;
+			if ( ! laid && c.speed > HUNT.brisk * 1.2 && t > 1 ) { H.smoke.light(); laid = t; }
+			if ( laid && t > laid + SMOKE.burn && ! back ) { if ( b.got.fog1 ) return { early: true, when }; back = true; }
+			if ( back && c.boost && c.nitro < 0.1 && ! refilled ) { refilled = true; c.stack.push( 'nitro' ); usePower( c, new Style( () => {} ) ); }   // the buggy has 2.4 s in its tank
+			most = Math.max( most, H.fogged ); b.fog( H.fogged );
+			for ( const q of [ 'fog1', 'fog2', 'fog3' ] ) if ( b.got[ q ] ) when[ q ] ??= t;
+
+		}
+
+		return { when, early: false, most };
+
+	};
+	for ( const vid of [ 'buggy', 'sattelzug' ] ) {
+
+		const { when: w, early, most } = through( vid, true ), dull = through( vid, false );
+		check( ! early && w.fog3 > w.fog2 && w.fog2 > w.fog1, `${ id }, ${ vid }: badges for fog at ${ JSON.stringify( w ) }, ${ most?.toFixed( 1 ) } s at most${ early ? ', already while laying it' : '' }` );
+		check( ! dull.early && ! Object.keys( dull.when ).length, `${ id }, ${ vid }: badges for fog without nitro` );
+
+	}
+
+	check( [ 1, 2, 3 ].every( ( t ) => BADGES.some( ( q ) => q.id === 'fog' + t ) ), 'No badges for fog' );
 
 	// Does it pay? The same flights with a candle whenever somebody is close behind, and without
 	const flee = ( fog, k ) => {

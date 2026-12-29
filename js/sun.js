@@ -53,6 +53,8 @@ export function monday( week, year = new Date().getFullYear() ) {
 
 }
 
+// The day of this week that has the weekday of today, as midnight UTC, in the running year
+export const dateIn = ( week, now = new Date() ) => monday( week, now.getFullYear() ) + ( now.getDay() + 6 ) % 7 * 864e5;
 export const weeksIn = ( year = new Date().getFullYear() ) => Math.round( ( monday( 1, year + 1 ) - monday( 1, year ) ) / 6048e5 );   // 52 or 53
 export const dayOf = ( date ) => ( date - Date.UTC( new Date( date ).getUTCFullYear(), 0, 1 ) ) / 864e5 + 1;
 
@@ -67,7 +69,7 @@ export function moment( { hour, date } ) {
 }
 
 export const showHour = ( h ) => `${ Math.floor( Math.round( h * 60 ) / 60 ) }:${ String( Math.round( h * 60 ) % 60 ).padStart( 2, '0' ) }`;
-export const showDate = ( date ) => new Intl.DateTimeFormat( 'en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' } ).format( date );
-export const showWeek = ( week ) => `${ week } (Mon, ${ showDate( monday( week ) ) })`;
+export const showDate = ( date ) => new Intl.DateTimeFormat( 'en-GB', { weekday: 'short', day: 'numeric', month: 'long', timeZone: 'UTC' } ).format( date );
+export const showWeek = ( week, now ) => `${ week } (${ showDate( dateIn( week, now ) ) })`;
 export const showLat = ( lat ) => lat ? `${ Math.abs( lat ) }° ${ lat > 0 ? 'N' : 'S' }` : 'Equator';
 export function placeAt( lat ) { return PLACES.reduce( ( a, b ) => Math.abs( b[ 0 ] - lat ) < Math.abs( a[ 0 ] - lat ) ? b : a )[ 1 ]; }

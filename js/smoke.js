@@ -14,6 +14,7 @@ export const SMOKE = {
 	stay: 30,          // s until it is gone
 	fade: 9,           // s of these during which it clears
 	dense: 0.27,       // how much of the view one takes through its middle, 1 is all of it
+	haze: 0.25,        // the same all around a car, from which on it drives through fog (badges)
 	near: 5,           // m, so close anybody sees anything
 	grope: 9,          // m/s a patrol car dares inside
 	field: 125,        // m, one candle in every square of this size: nobody should have to look for them
@@ -73,14 +74,16 @@ export class Smoke {
 	// Can a car or anything else at a not make out what is at b?
 	hides( a, b, ay = 1, by = 1 ) { return this.between( a.x, ay, a.z, b.x, by, b.z ) >= 1; }
 
-	// Is it impossible to see where one is going here?
-	thick( x, z ) {
+	// How much fog there is in a place. From 0.6 on it is impossible to see where one is going
+	at( x, z ) {
 
 		let sum = 0;
 		for ( const p of this.puffs ) { const d = ( p.x - x ) ** 2 + ( p.z - z ) ** 2, r = this.radius( p ); if ( d < r * r ) sum += SMOKE.dense * this.strength( p ) * ( 1 - d / ( r * r ) ); }
-		return sum >= 0.6;
+		return sum;
 
 	}
+
+	thick( x, z ) { return this.at( x, z ) >= 0.6; }
 
 }
 
