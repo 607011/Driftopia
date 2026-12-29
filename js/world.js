@@ -1,7 +1,7 @@
 // Everything visible: track, candy landscape, car, sugar dust.
 // All textures are painted in code as small pixel images.
 import * as THREE from 'three';
-import { offset, FAR, EDGE, ARCH, SQUEEZE, MEADOW } from './track.js';
+import { offset, FAR, EDGE, ARCH, SQUEEZE, MEADOW, WATER, sugared } from './track.js';
 import { DECK, rise } from './decks.js';
 import { DashView } from './dash.js';
 import { WILD } from './wild.js';
@@ -156,7 +156,7 @@ function follower( track, i ) {
 // Edges for tracks with forks: kerbs in corners, a white line elsewhere, nothing in the mouths
 function edges( track ) {
 
-	const pos = [], col = [], tones = Object.fromEntries( Object.entries( { red: '#d23a2e', white: '#eeeeea', dirt: '#6b5234', yellow: '#ffc21f' } ).map( ( [ k, v ] ) => [ k, new THREE.Color( v ) ] ) );
+	const pos = [], col = [], tones = Object.fromEntries( Object.entries( { red: '#d23a2e', white: '#eeeeea', pink: C.pink, dirt: '#6b5234', yellow: '#ffc21f' } ).map( ( [ k, v ] ) => [ k, new THREE.Color( v ) ] ) );
 	track.samples.forEach( ( p, i ) => {
 
 		const q = follower( track, i );
@@ -164,8 +164,8 @@ function edges( track ) {
 		for ( const side of [ - 1, 1 ] ) {
 
 			if ( ! track.edged( p, side ) || ! track.edged( q, side ) ) continue;
-			const kerb = Math.abs( p.k ) > EDGE.bend, tone = track.looseAt( p.s ) ? tones.dirt : kerb && Math.floor( p.s / 2 ) % 2 ? tones.red : track.def.airfield && ! kerb ? tones.yellow : tones.white;
-			const [ m, n ] = kerb ? [ 0, EDGE.kerb ] : track.def.airfield ? [ 0, EDGE.line[ 1 ] ] : EDGE.line, put = ( r, d ) => { const [ x, z ] = offset( r, side * ( r.h - d ) ); return [ x, r.y + 0.035, z ]; };
+			const sweet = sugared( track.def ), kerb = sweet || Math.abs( p.k ) > EDGE.bend, tone = sweet ? Math.floor( p.s ) % 2 ? tones.pink : tones.white : track.looseAt( p.s ) ? tones.dirt : kerb && Math.floor( p.s / 2 ) % 2 ? tones.red : track.def.airfield && ! kerb ? tones.yellow : tones.white;
+			const [ m, n ] = sweet ? [ 0, p.h / 8 ] : kerb ? [ 0, EDGE.kerb ] : track.def.airfield ? [ 0, EDGE.line[ 1 ] ] : EDGE.line, put = ( r, d ) => { const [ x, z ] = offset( r, side * ( r.h - d ) ); return [ x, r.y + 0.035, z ]; };
 			const a = put( p, m ), b = put( p, n ), c = put( q, m ), d = put( q, n );
 			for ( const v of side > 0 ? [ a, c, b, b, c, d ] : [ a, b, c, b, d, c ] ) { pos.push( ...v ); col.push( tone.r, tone.g, tone.b ); }
 
@@ -833,7 +833,7 @@ function lettering( w, h, paint ) {
 function buildForks( track, scene, add ) {
 
 	const FONT = '"Pixelify Sans", monospace', coin = ( g, x, y ) => { g.fillStyle = '#ffc21f'; g.beginPath(); g.arc( x, y, 9, 0, 7 ); g.fill(); g.fillStyle = '#fff08a'; g.fillRect( x - 2, y - 5, 4, 10 ); };
-	const steel = '#8f979c';
+	const steel = '#8f979c', board = sugared( track.def ) ? '#a3286f' : '#1c5f38';
 	for ( const n of track.noses ) {
 
 		const cushion = pixels( 16, 12, ( px ) => { px( '#ffe135', 0, 0, 16, 12 ); for ( let y = 0; y < 12; y ++ ) { const x = Math.abs( y - 5.5 ) | 0; px( '#c8372d', x, y, 3, 1 ); px( '#c8372d', 13 - x, y, 3, 1 ); } } );
@@ -843,7 +843,7 @@ function buildForks( track, scene, add ) {
 		const B = track.branches[ n.branch ], s = B.a - 14, p = track.at( s ), h = track.halfAt( s ), g = new THREE.Group();
 		const sign = lettering( 256, 48, ( px, c ) => {
 
-			px( '#1c5f38', 0, 0, 256, 48 ); px( '#f1f2ee', 2, 2, 252, 2 ); px( '#f1f2ee', 2, 44, 252, 2 ); px( '#f1f2ee', 127, 4, 2, 40 );
+			px( board, 0, 0, 256, 48 ); px( '#f1f2ee', 2, 2, 252, 2 ); px( '#f1f2ee', 2, 44, 252, 2 ); px( '#f1f2ee', 127, 4, 2, 40 );
 			for ( const [ side, name, rich ] of [ [ n.side, B.name, ! B.def.short ], [ - n.side, B.def.other, !! B.def.short ] ] ) {
 
 				const x = side < 0 ? 64 : 192, tip = side < 0 ? 10 : 246;
@@ -854,7 +854,7 @@ function buildForks( track, scene, add ) {
 			}
 
 		} );
-		const face = add( new THREE.BoxGeometry( h * 2 + 2, 2.4, 0.25 ), glow( 0.5, { color: '#1c5f38' } ) );
+		const face = add( new THREE.BoxGeometry( h * 2 + 2, 2.4, 0.25 ), glow( 0.5, { color: board } ) );
 		face.position.y = 6.6;
 		const front = new THREE.Mesh( new THREE.PlaneGeometry( h * 2 + 1.8, 2.25 ).rotateY( Math.PI ), glow( 0.6, { map: sign, flatShading: false } ) );
 		front.position.set( 0, 6.6, - 0.14 );
@@ -864,6 +864,51 @@ function buildForks( track, scene, add ) {
 		scene.add( g );
 
 	}
+
+}
+
+// The square behind a jump where one has to turn round (landing in the track data): surface with a painted arrow, rails,
+// the edge above the lake with buoys, and signs that say what is wanted
+function buildSquare( track, { base, square: Q }, scene, add, { rnd } ) {
+
+	const W = Q.left + Q.right, mid = ( Q.right - Q.left ) / 2, FONT = '"Pixelify Sans", monospace', g = new THREE.Group();
+	g.position.set( Q.x, 0, Q.z ); g.rotation.y = Q.yaw; scene.add( g );   // z is u, x is - v
+	const put = ( geo, m, u, v, y ) => { const q = add( geo, m ); q.position.set( - v, y, u ); g.add( q ); return q; };
+	const plain = grain( 64, 64, ( px, speck ) => { px( C.road, 0, 0, 64, 64 ); for ( let i = 0; i < 80; i ++ ) speck( i % 2 ? C.roadDark : C.roadLight, rnd() * 62 | 0, rnd() * 62 | 0, 2, 2 ); } );
+	plain.repeat.set( W / 13, Q.length / 13 );
+	const flat = ( w, l, m, u, v, y ) => { const q = put( new THREE.PlaneGeometry( w, l ).rotateX( - Math.PI / 2 ).rotateY( Math.PI ), m, u, v, y ); q.castShadow = false; return q; };
+	flat( W, Q.length, mat( { map: plain, flatShading: false } ), Q.length / 2, mid, 0 );
+
+	// Out on the left, round, and back on the right
+	const turn = pixels( 48, 48, ( px ) => { for ( const [ x, y, w, h ] of [ [ 6, 10, 7, 38 ], [ 6, 6, 34, 7 ], [ 33, 6, 7, 28 ] ] ) px( C.yellow, x, y, w, h ); for ( let i = 0; i < 10; i ++ ) px( C.yellow, 27 + i, 32 + i, 19 - i * 2, 1 ); } );
+	flat( Q.turn + 8, Q.length * 0.62, mat( { map: turn, transparent: true, opacity: 0.85, flatShading: false } ), Q.length * 0.5, Q.turn / 2, 0.03 );
+
+	// Rails like those of the road, in pieces of 2 m
+	const stripes = C.rail.map( ( color ) => mat( { color } ) );
+	for ( const [ ax, az, bx, bz ] of Q.fences ) {
+
+		const l = Math.hypot( bx - ax, bz - az ), n = Math.max( 1, Math.round( l / 2 ) ), yaw = Math.atan2( bx - ax, bz - az );
+		for ( let i = 0; i < n; i ++ ) { const t = ( i + 0.5 ) / n, q = add( new THREE.BoxGeometry( 0.4, 0.95, l / n ), stripes[ i % 2 ] ); q.position.set( ax + ( bx - ax ) * t, 0.075, az + ( bz - az ) * t ); q.rotation.y = yaw; }
+
+	}
+
+	// The back of the ramp, and the edge above the lake
+	const cake = mat( { color: '#d9935a' } ), icing = mat( { color: C.pink } ), white = mat( { color: C.white } ), high = track.at( base + Q.lip - 0.01 ).y - 0.08;
+	put( new THREE.BoxGeometry( Q.half * 2, high, 0.5 ), cake, - 0.28, 0, high / 2 );
+	put( new THREE.BoxGeometry( Q.half * 2, 0.3, 0.12 ), icing, 0, 0, high - 0.16 );
+	put( new THREE.BoxGeometry( W, 2.6, 0.6 ), cake, Q.length - 0.32, mid, - 1.33 );
+	put( new THREE.BoxGeometry( W, 0.18, 0.7 ), icing, Q.length - 0.3, mid, 0 );
+	for ( let v = - Q.left + 2; v < Q.right; v += 5 ) put( new THREE.IcosahedronGeometry( 0.42, 1 ), Math.round( v ) % 2 ? icing : white, Q.length + 3, v, WATER.level + 0.1 );
+
+	// Signs: what to do, on the way to the ramp, and that it was not done, out in the lake
+	const sign = ( w, h, back, paint, text ) => { const map = lettering( 160, 48, ( px, c ) => { px( back, 0, 0, 160, 48 ); px( C.white, 2, 2, 156, 2 ); px( C.white, 2, 44, 156, 2 ); c.fillStyle = paint; c.font = `700 25px ${ FONT }`; c.fillText( text, 80, 25, 148 ); } ), o = new THREE.Group(); o.add( add( new THREE.BoxGeometry( w, h, 0.25 ), glow( 0.5, { color: back } ) ), new THREE.Mesh( new THREE.PlaneGeometry( w - 0.2, h - 0.2 ).rotateY( Math.PI ).translate( 0, 0, - 0.14 ), glow( 0.6, { map, flatShading: false } ) ) ); return o; };
+	const poles = ( o, x, y, l ) => { for ( const e of [ - x, x ] ) { const p = add( new THREE.BoxGeometry( 0.35, l, 0.35 ), white ); p.position.set( e, y, 0 ); o.add( p ); } return o; };
+	const s = base + Q.lip - 34, p = track.at( s ), first = sign( Q.half * 2 + 2, 3.6, '#6a3df0', C.yellow, 'TURN ROUND IN THE AIR' );
+	for ( const o of first.children ) o.position.y += 7;
+	poles( first, Q.half + 1.1, 3.6, 10 ); first.position.set( p.x, p.y, p.z ); first.rotation.y = p.yaw; scene.add( first );
+	const late = sign( 26, 7.8, C.red, C.white, 'TOO LATE' );
+	for ( const o of late.children ) o.position.y += 6.5;
+	poles( late, 9, 0, 9 ); late.position.set( - mid, 0, Q.length + 46 ); g.add( late );
 
 }
 
@@ -1067,13 +1112,26 @@ export function* raiseWorld( scene, track ) {
 
 		}
 
-		for ( let y = 0; y < 64; y += 16 ) for ( const x of [ 0, 75 ] ) { px( C.white, x, y, 5, 8 ); px( C.pink, x, y + 8, 5, 8 ); }
+		if ( ! track.branches.length ) for ( let y = 0; y < 64; y += 16 ) for ( const x of [ 0, 75 ] ) { px( C.white, x, y, 5, 8 ); px( C.pink, x, y + 8, 5, 8 ); }
 		px( C.yellow, 39, 8, 2, 28 );
 
 	} );
 	const roads = [];   // their materials, for the rain
-	const lay = ( from, to, map ) => { const m = mat( { map, flatShading: false } ); roads.push( m ); add( ribbon( track, from, to, 0, 0, ( to - from ) / Math.round( ( to - from ) / 8 ) ), m, false ); };
-	if ( track.branches.length ) {   // plain tarmac and gravel, the edges come separately
+	const lay = ( from, to, map, lift = 0 ) => { const m = mat( { map, flatShading: false } ); roads.push( m ); add( ribbon( track, from, to, 0, lift, ( to - from ) / Math.round( ( to - from ) / 8 ) ), m, false ); };
+	if ( track.branches.length && sugared( track.def ) ) {
+
+		lay( 0, L, roadTex );
+		for ( const B of track.branches ) {
+
+			lay( B.base, B.base + B.len, roadTex, - 0.03 );
+			if ( B.square ) buildSquare( track, B, scene, add, { rnd } );
+
+		}
+
+		scene.add( edges( track ) );
+		buildForks( track, scene, add );
+
+	} else if ( track.branches.length ) {   // plain tarmac and gravel, the edges come separately
 
 		const plain = ( a, b, c ) => grain( 64, 64, ( px, speck ) => { px( a, 0, 0, 64, 64 ); for ( let i = 0; i < 90; i ++ ) speck( i % 2 ? b : c, rnd() * 62 | 0, rnd() * 62 | 0, 2, 2 ); } );
 		lay( 0, L, plain( C.road, C.roadDark, C.roadLight ) );
@@ -1342,7 +1400,7 @@ export function* raiseWorld( scene, track ) {
 	const roomy = track.def.forest ? 0.6 : hill ? 3 : track.def.school ? 6 : 0;   // the grass beside the road is to be driven on
 	if ( track.def.pretzel ) { const [ x, z ] = track.def.pretzel; scene.add( buildPretzel( add, rnd, x, z ) ); spots.push( [ x, z, 14 ] ); }
 	if ( track.def.castle ) spots.push( [ ...track.def.castle, 34 ] );
-	const free = ( x, z, r ) => track.inWater( x, z ) < - r - 2 && track.samples.every( ( p, i ) => i % 3 || ( p.x - x ) ** 2 + ( p.z - z ) ** 2 > ( p.h + r + roomy ) ** 2 ) && spots.every( ( q ) => ( q[ 0 ] - x ) ** 2 + ( q[ 1 ] - z ) ** 2 > ( q[ 2 ] + r ) ** 2 );
+	const free = ( x, z, r ) => track.inWater( x, z ) < - r - 2 && ! track.branches.some( ( { square: q } ) => { if ( ! q ) return false; const u = ( x - q.x ) * q.sin + ( z - q.z ) * q.cos, v = - ( x - q.x ) * q.cos + ( z - q.z ) * q.sin; return u > - r - 3 && u < q.length + r + 3 && v > - q.left - r - 3 && v < q.right + r + 3; } ) && track.samples.every( ( p, i ) => i % 3 || ( p.x - x ) ** 2 + ( p.z - z ) ** 2 > ( p.h + r + roomy ) ** 2 ) && spots.every( ( q ) => ( q[ 0 ] - x ) ** 2 + ( q[ 1 ] - z ) ** 2 > ( q[ 2 ] + r ) ** 2 );
 	const yard = track.def.airfield?.fence;   // nothing grows within
 	let grown = 0;
 	const scatter = function* ( n, r, margin, parts, colors, scale, tilt = 0, zone = [ - 9, 999 ] ) {

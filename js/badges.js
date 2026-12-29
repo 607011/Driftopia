@@ -196,7 +196,7 @@ export class Badges {
 		if ( ! track.branches.length ) return;
 		const side = track.branches[ Math.round( s / FAR ) - 1 ];
 		if ( side?.def.secret ) { if ( Math.abs( car.where.side ) < car.where.half + 1 && ( s - side.base ) / side.len > 0.6 ) this.win( 'salami' ); }
-		if ( track.def.spice ) return;   // the rest is about the Green Hell
+		if ( track.def.spice || track.def.water ) return;   // the rest is about the Green Hell
 		// Only in the middle: at the junctions the roads overlap and the car may count as being on either
 		const n = Math.round( s / FAR ) - 1, B = track.branches[ n ];
 		if ( B && Math.abs( ( s - B.base ) / B.len - 0.5 ) < 0.1 && ! this.count.forks.includes( n ) ) { this.count.forks.push( n ); this.save(); }

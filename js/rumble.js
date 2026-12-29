@@ -1,5 +1,5 @@
 // Gamepad rumble when wheels run over kerbs or the edge strip. One per player.
-import { EDGE } from './track.js';
+import { EDGE, sugared } from './track.js';
 
 export const RUMBLE = {
 	kerb: [ 0.55, 0.8 ],   // strength of the slow, heavy and of the fast, light motor
@@ -19,16 +19,17 @@ export function edgeAt( track, g, side, tyre = 0.12 ) {
 
 	const d = g.half - Math.abs( side );
 	if ( ! g.road || d < - 1 ) return '';
+	const px = g.half * 2 / 80, G = track.garage;   // the road texture is 80 pixels wide
 	if ( track.branches.length ) {
 
 		if ( ! track.edged( g, Math.sign( side ) ) ) return '';   // mouth of a fork
+		if ( sugared( track.def ) ) return d - tyre < 5 * px ? 'kerb' : '';
 		if ( Math.abs( track.turnAt( g.s ) ) > EDGE.bend ) return d - tyre < EDGE.kerb ? track.looseAt( g.s ) ? 'strip' : 'kerb' : '';
 		return d - tyre < EDGE.line[ 1 ] ? 'strip' : '';   // the line and everything beyond it
 
 	}
 
 	if ( track.def.snow ) return '';   // no painted edge
-	const px = g.half * 2 / 80, G = track.garage;   // the road texture is 80 pixels wide
 	if ( track.def.nature ) return d - tyre < 7 * px ? 'strip' : '';
 	if ( G && g.s > G.paved && g.s < G.s1 ) return d - tyre < 4 * px ? 'strip' : '';
 	return d - tyre < 5 * px ? 'kerb' : '';

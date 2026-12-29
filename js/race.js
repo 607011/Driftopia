@@ -74,7 +74,7 @@ export class Race {
 	}
 
 	// Computer drivers pick their way at random, anew every lap
-	choose( r ) { r.car.route = this.track.branches.map( ( B ) => ! B.def.secret && Math.random() < 0.5 ); }
+	choose( r ) { r.car.route = this.track.branches.map( ( B ) => ! B.def.secret && ! B.def.landing && Math.random() < 0.5 ); }
 
 	// Who is ahead? Arrival order counts at the finish, distance driven before that
 	order() { return [ ...this.racers ].sort( ( a, b ) => ( a.place || 9 ) - ( b.place || 9 ) || b.progress - a.progress ); }

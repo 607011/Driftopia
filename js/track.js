@@ -28,6 +28,8 @@
 // branches: alternative routes from one place to another ({ from, to }), with their own corners,
 //          width, sand and features, other = name of the main course on the sign, short = the shortcut (leg 0 and the last one are the shared stretches at the forks).
 //          Their s starts at FAR * number, see buildTrack.
+// landing (in branches): the first ramp ends above a flat square with a lake at its far end: length m long, left m wide to the left,
+//          the road back starts turn m to the right, beside the ramp. Jump, turn round in the air, or drown and start again back m before the lip.
 // loot:    coins and power-ups (loot.js): { branch or leg, at, kind, count, spacing, side, swing }.
 // water:   rivers and lakes, only without mountain and where the road is at height 0: { path: [ [ x, z, width ], ... ] }.
 //          Wherever the path crosses the road there is water: a river is shallow and slows cars down, with deep: true
@@ -955,7 +957,7 @@ export const TRACKS = {
 	},
 	brauseseen: {
 		name: 'Soda Springs',
-		text: 'Two lakes and two rivers of blue raspberry soda. Fly across, wade through, or sneak along the pier',
+		text: 'Two lakes and two rivers of blue raspberry soda. Fly across, wade through, or sneak along the pier. And straight on, a jump that wants you facing backwards',
 		medals: [ 55, 60, 68 ],
 		width: 13,
 		start: { leg: 1, at: 0.08 },
@@ -973,9 +975,26 @@ export const TRACKS = {
 		water: [
 			{ path: [ [ 14, - 45, 26 ], [ 14.5, - 78, 17 ], [ 14.5, - 104, 17 ], [ 24, - 128, 44 ], [ 8, - 150, 60 ] ], deep: true, back: 90 },
 			{ path: [ [ - 14, 190, 46 ], [ - 14, 162, 34 ], [ - 14, 146, 12 ], [ - 14, 114, 12 ], [ - 8, 90, 26 ] ], deep: true, pier: - 1, back: 45 },
-			{ path: [ [ 262, 22, 34 ], [ 225, 4, 9 ], [ 190, - 2, 8 ], [ 150, - 2, 8 ], [ 105, - 14, 11 ], [ 60, - 34, 13 ], [ 14, - 45, 22 ] ] },
+			{ path: [ [ 198, - 3, 14 ], [ 190, - 2, 8 ], [ 150, - 2, 8 ], [ 105, - 14, 11 ], [ 60, - 34, 13 ], [ 14, - 45, 22 ] ] },
 			{ path: [ [ - 8, 90, 26 ], [ - 40, 66, 11 ], [ - 70, 56, 7 ], [ - 112, 56, 7 ], [ - 160, 66, 12 ], [ - 215, 52, 36 ] ] },
 			{ path: [ [ - 8, 90, 22 ], [ 12, 40, 9 ], [ 2, 0, 9 ], [ 14, - 45, 20 ] ] },   // joins the lakes
+			{ path: [ [ 324, - 118, 64 ], [ 328, - 76, 74 ], [ 324, - 36, 60 ] ], deep: true },   // waits for whoever does not turn round
+		],
+		branches: [
+			{
+				name: 'Flip Side', other: 'Riverside', from: { leg: 1, at: 0.956 }, to: { leg: 3, at: 0.56 }, width: 13,
+				corners: [
+					[ 270, - 90, 14, 0 ],      // out over the ramp and, once turned round, back beside it
+					[ 270, - 62, 14, 0 ],
+					[ 207, - 62, 13, 0 ],
+					[ 207, - 30, 13, 0 ],
+					[ 244, - 14, 13, 0 ],
+					[ 212, 16, 13, 0 ],
+					[ 240, 50, 14, 0 ],
+				],
+				features: [ { type: 'ramp', leg: 2, at: 0.62, height: 4.2, length: 18 } ],
+				landing: { length: 76, left: 12, turn: 28, back: 95 },
+			},
 		],
 		features: [
 			{ type: 'ramp', leg: 1, at: 0.5282, height: 2.3, length: 14 },
@@ -994,6 +1013,12 @@ export const TRACKS = {
 			{ leg: 5, at: 0.566, kind: 'coin', count: 4, spacing: 3, side: 1.5, lift: 2 },
 			{ leg: 6, at: 0.15, kind: 'iskandy' },
 			{ leg: 0, at: 0.5, kind: 'coin', count: 6, swing: 2.4 },
+			{ branch: 0, at: 0.1, kind: 'nitro' },
+			{ branch: 0, at: 0.215, kind: 'coin', count: 4, spacing: 3, lift: 3.2 },   // in the air behind the ramp
+			{ branch: 0, at: 0.53, kind: 'coin', count: 5, swing: 2 },
+			{ branch: 0, at: 0.62, kind: 'coin', count: 5, swing: 2 },
+			{ branch: 0, at: 0.7, kind: 'rocket' },
+			{ branch: 0, at: 0.82, kind: 'coin', count: 6, swing: 2.4 },
 		],
 	},
 	karamellgewitter: {
@@ -1098,6 +1123,8 @@ const wrap = ( a ) => Math.atan2( Math.sin( a ), Math.cos( a ) );
 // Each branch has its own range of s, far away from the main course: number * FAR + metres
 // Edges on tracks with forks, drawn in world.js and felt in rumble.js: kerbs from this curvature,
 // their width, and the painted line elsewhere, in m from the edge
+// Candy tracks keep their pink and white edges, also with forks
+export const sugared = ( def ) => ! def.nature && ! def.spice && ! def.snow;
 export const EDGE = { bend: 1 / 45, kerb: 0.9, line: [ 0.35, 0.6 ] };
 
 export const FAR = 1e5;
@@ -1256,8 +1283,9 @@ function withBranches( main, def ) {
 
 		const sub = buildCourse( { ...b, name: b.name, open: true, width: b.width || def.width, corners: list, features: b.features || [], start: { leg: 1, at: 0 }, finish: { leg: 1, at: 0 }, rails: [] } );
 		const base = FAR * ( n + 1 ), len = sub.length, i0 = samples.length;
-		const B = { n, def: b, name: b.name, a, b: e < a ? e + length : e, len, base, sub, sand: b.sand || 0, i0, i1: i0 + sub.samples.length, lift: new Float32Array( Math.ceil( len ) + 2 ), mouth: [ 0, 0 ] };
-		for ( const p of sub.samples ) samples.push( { ...p, s: p.s + base, sec: n + 1, u: p.s } );
+		const square = b.landing ? landingOf( sub, b.landing ) : null;
+		const B = { n, def: b, name: b.name, a, b: e < a ? e + length : e, len, base, sub, sand: b.sand || 0, i0, i1: i0 + sub.samples.length, lift: new Float32Array( Math.ceil( len ) + 2 ), mouth: [ 0, 0 ], square };
+		for ( const p of sub.samples ) samples.push( { ...p, s: p.s + base, sec: n + 1, u: p.s, ...square && p.s > square.from && p.s < square.to ? { gap: { [ - 1 ]: true, 1: true } } : {} } );
 
 		// Where the two roads overlap, the branch takes over the height of the main course
 		const apart = ( u, end ) => {   // distance from the main course, [ gap between the edges, s on the main course ]
@@ -1390,6 +1418,15 @@ function withBranches( main, def ) {
 
 		if ( hint < 0 ) { let bd = Infinity; samples.forEach( ( p, i ) => { const d = ( p.x - x ) ** 2 + ( p.z - z ) ** 2; if ( d < bd ) { bd = d; hint = i; } } ); }
 		const home = samples[ hint ], own = home.sec ? branches[ home.sec - 1 ] : null;
+		const Q = own?.square, onto = Q && home.u > Q.from - 20 && home.u < Q.to + 20 && within( Q, x, z );
+		// On the square any part of the road may be the nearest one, however far apart they are along it
+		if ( onto ) {
+
+			const g = near( x, z, Q.i0 + own.i0, Q.i1 + own.i0, Q.i0 + own.i0, Q.i1 - Q.i0 ), u = Math.min( Q.to, Math.max( Q.from + 0.05, g.p.u + g.along ) );
+			return { index: g.index, s: own.base + u, side: g.side, half: own.sub.halfAt( u ), y: 0, yaw: g.p.yaw, slope: 0, gap: g.p.gap, road: ! onto.lake, lake: onto.lake, square: Q };
+
+		}
+
 		let best = own ? near( x, z, own.i0, own.i1, hint ) : near( x, z, 0, 0, hint );
 		const out = ( g ) => Math.abs( g.side ) - g.p.h;
 		if ( own ) {
@@ -1427,7 +1464,33 @@ function withBranches( main, def ) {
 	// edged: is the edge marked here? On an airfield that is paint, walls are only in the salami
 	const edged = ( p, side ) => ! p.gap?.[ side ], tubes = def.airfield ? branches.filter( ( B ) => B.def.secret ).map( salami ) : null;
 	const hasWall = tubes ? ( p ) => tubes.some( ( [ a, b ] ) => p.s > a && p.s < b ) : edged;
-	return { ...main, ...land, samples, sections, branches, noses: def.airfield ? [] : noses, features, at, turnAt, heightAt, slopeAt, baseAt, halfAt, looseAt, progress, ahead, placeName, locate, indexAt, hasWall, edged };
+	// Whoever drowns before he has turned round tries the jump again
+	const shore = ( s ) => { const [ B, u ] = find( s ), Q = B?.square; return Q && u > Q.lip - Q.back && u < Q.to ? B.base + Q.lip - Q.back : main.shore( s ); };
+	return { ...main, ...land, shore, fences: branches.flatMap( ( B ) => B.square?.fences || [] ), samples, sections, branches, noses: def.airfield ? [] : noses, features, at, turnAt, heightAt, slopeAt, baseAt, halfAt, looseAt, progress, ahead, placeName, locate, indexAt, hasWall, edged };
+
+}
+
+// The square behind a jump where one has to turn round, in the course of a branch: lip, from and to are places along it
+// (from the lip to the way out), fences the walls around it [ ax, az, bx, bz ]. The far side is open to the lake
+function landingOf( sub, { length, left, turn, back } ) {
+
+	const lip = sub.features.find( ( f ) => f.type === 'ramp' ).s1, p = sub.at( lip ), sin = Math.sin( p.yaw ), cos = Math.cos( p.yaw ), S = sub.samples;
+	const Q = { x: p.x, z: p.z, yaw: p.yaw, sin, cos, lip, from: lip, length, back, left, right: turn + sub.half + 0.6, turn, half: sub.half };
+	let to = lip + 30;
+	while ( within( Q, sub.at( to ).x, sub.at( to ).z ) ) to += 0.25;
+	Q.to = to; Q.i0 = S.findIndex( ( q ) => q.s > lip ); Q.i1 = S.findIndex( ( q ) => q.s > to );
+	const at = ( u, v ) => [ p.x + sin * u - cos * v, p.z + cos * u + sin * v ], h = sub.half + 0.3;
+	const wall = ( u0, v0, u1, v1 ) => [ ...at( u0, v0 ), ...at( u1, v1 ) ];
+	Q.fences = [ wall( 0, - left - 0.3, length, - left - 0.3 ), wall( 0, Q.right, length, Q.right ), wall( - 0.3, - left - 0.6, - 0.3, - h ), wall( - 0.3, h, - 0.3, turn - h ) ];
+	return Q;
+
+}
+
+// Is this place on the square or beyond, over the lake? Beside it the walls are in the way
+function within( Q, x, z ) {
+
+	const dx = x - Q.x, dz = z - Q.z, u = dx * Q.sin + dz * Q.cos, v = - dx * Q.cos + dz * Q.sin;
+	return u < 0 || u < Q.length && ( v < - Q.left - 1 || v > Q.right + 1 ) ? null : { u, v, lake: u > Q.length };
 
 }
 
@@ -1801,6 +1864,7 @@ function buildCourse( def ) {
 		const g = locate( x, z, hint );
 		g.roadY = g.y; g.roadYaw = g.yaw;
 		if ( roving && Math.abs( g.side ) > g.half && ! wild.closed( samples[ g.index ] ) ) return Object.assign( g, Math.abs( g.side ) <= g.half + WILD.wide ? { rim: true } : { road: false, y: WILD.floor, slope: 0 } );
+		if ( g.square ) return g.lake ? Object.assign( g, { y: WATER.bottom } ) : g;
 		if ( lakes.length && lakeAt( g.s, g.side ) ) return Object.assign( g, { road: false, lake: true, y: WATER.bottom, slope: 0 } );
 		if ( Math.abs( g.side ) <= g.half + 0.4 ) return g;
 		if ( def.airfield ) {
@@ -1876,7 +1940,7 @@ function buildCourse( def ) {
 
 	const wild = def.returns ? new Wild( { def, samples, length, garage, half, onLeg, at, halfAt, heightAt } ) : null;
 	return {
-		wild, def, open, name: def.name, half, length, samples, sections: [ [ 0, samples.length ] ], branches: [], noses: [], onLeg, slopeAt, baseAt, landscape,
+		wild, def, open, fences: [], name: def.name, half, length, samples, sections: [ [ 0, samples.length ] ], branches: [], noses: [], onLeg, slopeAt, baseAt, landscape,
 		placeName: () => '', progress: ( s ) => s, ahead: ( s, d ) => s + d, features, at, turnAt, heightAt, locate, indexAt, ground, terrain, hasWall, halfAt, blocks, gates, limbo, traps, arenas, bridges, garage, looseAt, water, lakes, lakeAt, inWater, shore,
 		startS: onLeg( def.start ), finishS, splits: ( def.splits || [] ).map( onLeg ),
 	};

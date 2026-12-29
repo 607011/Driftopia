@@ -107,6 +107,8 @@ export function createPhysics( track, tuning, hull ) {
 
 	for ( const n of track.noses ) for ( const a of n.arms ) for ( let i = 1; i < a.length; i ++ ) barrier( a[ i - 1 ][ 0 ], a[ i - 1 ][ 1 ], a[ i ][ 0 ], a[ i ][ 1 ], a[ i ][ 2 ] );
 
+	for ( const f of track.fences || [] ) barrier( ...f, 0 );   // around the square behind a jump, see landingOf
+
 	for ( const b of track.blocks ) blocks.add( rigidBody.create( world, {
 		...fixed, shape: box.create( { halfExtents: [ b.w / 2, 1.3, 0.6 ] } ),
 		position: [ b.x, b.y + 0.4, b.z ], quaternion: [ 0, Math.sin( b.yaw / 2 ), 0, Math.cos( b.yaw / 2 ) ],

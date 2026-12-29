@@ -67,6 +67,14 @@ With realistic physics steering does nothing in the air, but the car keeps the s
 
 The Group Bonbon does it the same way. The Dune Praline and the Pepper Pony want to turn in earlier, about 17 m before the lip.
 
+### The Flip Side
+
+In Soda Springs, straight on at the first bend: over the ramp, turn round, and back past the ramp on its right. Behind the square there is only the lake.
+
+- *Proven* with the Candy Buggy, the Licorice Muscle, the Hellcandy Ram and the Honey Ape: nitro up to the ramp, and full lock to the right from about 16 m before the lip (the Ape 8 m). Keep steering in the air, stay on the throttle, and straighten up once you look back at the ramp. You land almost completely turned round and the wheels do the rest.
+- With realistic physics (*proven* with the Licorice Muscle and the Meringue S, *Traction and stability control* at 0): a short flick to the left, then full lock to the right from 18 m before the lip, the Muscle on the throttle, the Meringue on the brake. In the air you can only watch. The last bit it turns on the ground, on the brake; full throttle once the nose points back.
+- Too much for today? Take the ramp slowly and drive round the square like round any other bend. *Proven* with every vehicle.
+
 ## Parking
 
 - *Proven, in reverse:* line up straight in front of the bay, roll back gently, and let go of everything one car length early.

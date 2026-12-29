@@ -29,6 +29,7 @@ import { oneWayTest } from './oneway.mjs';
 import { postTest } from './posts.mjs';
 import { fogTest } from './fog.mjs';
 import { guards, wheels, wheelsAll, wheelsOut, wheelsSpin, wheelsFlip, wheelsRace, wheelsSchool } from './chassis.mjs';
+import { flipTest } from './flip.mjs';
 const third = ( n ) => Object.keys( VEHICLES ).filter( ( id, i ) => i % 3 === n );   // these three tracks share the work
 import { schoolDrive } from './schule.mjs';
 import { scoreTest } from './scores.mjs';
@@ -97,7 +98,7 @@ function lapTime( track, courage, nitro, vid, route = [] ) {
 		}
 
 		if ( car.where.s >= FAR && car.where.s % FAR > 60 && car.where.s % FAR < 100 ) out.taken.add( Math.round( car.where.s / FAR ) - 1 );
-		if ( Math.abs( car.where.side ) > car.where.half + slack( track, car, 0.3 ) && car.where.road ) out.outside ++;
+		if ( Math.abs( car.where.side ) > car.where.half + slack( track, car, 0.3 ) && car.where.road && ! car.where.square ) out.outside ++;
 		const now = track.progress( car.where.s );
 		let d = now - last;
 		if ( ! track.open && Math.abs( d ) > track.length / 2 ) d -= Math.sign( d ) * track.length;
@@ -269,7 +270,7 @@ for ( const [ id, def ] of courses ) {
 		check( track.branches.every( ( B ) => r.taken.has( B.n ) === !! route[ B.n ] ), `${ vid } takes the wrong road on ${ id }: ${ [ ...r.taken ] } instead of ${ route }` );
 		check( ! track.branches.length || def.airfield || ! r.outside, `${ vid } breaks through the rail on ${ id }` );
 		if ( id === 'gymkhana' ) check( route[ 0 ] ? r.coins > 14 : ! r.coins, `${ vid }: ${ r.coins } coins on ${ id }, the secret does not work` );
-		else if ( track.branches.length && ! route[ 2 ] ) check( r.coins > 25, `${ vid } finds only ${ r.coins } coins on ${ id }` );
+		else if ( def.forest && ! route[ 2 ] ) check( r.coins > 25, `${ vid } finds only ${ r.coins } coins on ${ id }` );
 		( pace[ vid ] ??= [] ).push( r.time );
 		check( r.arrived, `${ vid } does not arrive on ${ id }` );
 		check( r.stuck < 120, `${ vid } gets stuck on ${ id }` );
@@ -482,7 +483,7 @@ for ( const [ id, def ] of tracks ) {
 		const race = new Race( track, [ 'muscle', 'buggy', 'gruppeb', 'raid' ].map( ( vehicle ) => ( { vehicle, human: false } ) ), () => {}, n % LEVELS.length );
 		race.wait = 0; packs ++;
 		race.racers.forEach( ( { car }, i ) => car.placeAt( ( end ? i % 2 ? B.base + B.len : B.b : B.a + B.mouth[ 0 ] ) - B.mouth[ end ] - 45 - i * 2.5, i % 2 ? 1.5 : - 1.5 ) );
-		while ( race.time < 12 ) { race.step(); for ( const { car } of race.racers ) if ( Math.abs( car.where.side ) > car.where.half + slack( track, car, 0.2 ) ) outside ++; }
+		while ( race.time < 12 ) { race.step(); for ( const { car } of race.racers ) if ( Math.abs( car.where.side ) > car.where.half + slack( track, car, 0.2 ) && ! car.where.square ) outside ++; }
 
 	}
 
@@ -1055,6 +1056,8 @@ for ( const [ id, def ] of tracks ) for ( const w of def.widths || [] ) if ( w.w
 	check( w.length > w.ease * 2 && ! track.blocks.some( ( b ) => Math.abs( b.s - track.onLeg( w ) ) < w.length / 2 + 5 ), `${ id }: the squeeze on leg ${ w.leg } is not one` );
 
 }
+
+if ( tracks.some( ( [ id ] ) => id === 'brauseseen' ) ) flipTest( check );
 
 // Water: rivers can be waded through by everyone, lakes swallow everyone who neither jumps nor takes the pier
 {
