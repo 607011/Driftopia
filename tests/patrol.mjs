@@ -9,7 +9,7 @@ import { CHOPPER } from '../js/chopper.js';
 
 export function patrolTest( id, check ) {
 
-	const track = buildTrack( TRACKS[ id ] ), city = track.city.open(), { cars, pace } = HUNT.patrol, v = VEHICLES.buggy, laps = [];
+	const track = buildTrack( TRACKS[ id ] ), city = track.city.open(), { cars, pace } = HUNT.patrol, v = VEHICLES.buggy, laps = [], oneways = [];
 	for ( const real of [ false, true ] ) {
 
 		let seed = 99; const rnd = () => ( seed = seed * 16807 % 2147483647 ) / 2147483647, calls = {};
@@ -18,13 +18,14 @@ export function patrolTest( id, check ) {
 		car.begin(); car.put( { x: city.start.x, y: 0, z: city.start.z, yaw: city.start.yaw, s: 0 } );
 		const hunt = new Hunt( track, { car, springs: new Suspension(), vehicle: 'buggy' }, ( kind, d ) => { calls[ kind ] = Math.max( calls[ kind ] ?? 0, + d || 1 ); }, rnd );
 		hunt.calm = true; hunt.reset(); hunt.running = true; hunt.clock = CHOPPER.from + 1;   // late enough for the helicopter
-		const far = new Map(), last = new Map(); let fast = 0, loud = 0, most = 0;
+		const far = new Map(), last = new Map(); let fast = 0, loud = 0, most = 0, along = 0, wrong = 0;
 		for ( let t = 0; t < 150; t += STEP ) {
 
 			car.step( { x: 0, z: 0 } ); hunt.step(); most = Math.max( most, hunt.out.length );
 			for ( const { car: c, i } of hunt.out ) {
 
 				const p = last.get( i ); const d = p ? Math.hypot( c.x - p[ 0 ], c.z - p[ 1 ] ) : 9; if ( d < 1 ) far.set( i, ( far.get( i ) || 0 ) + d );   // not when it is put somewhere
+				if ( d < 1 && d > 0.005 ) { const dx = c.x - p[ 0 ], dz = c.z - p[ 1 ]; along += d * city.oneway.against( c.x, c.z, - dx, - dz ); wrong += d * city.oneway.against( c.x, c.z, dx, dz ); }
 				last.set( i, [ c.x, c.z ] ); fast = Math.max( fast, c.speed ); loud += c.siren ? 1 : 0;
 
 			}
@@ -33,6 +34,8 @@ export function patrolTest( id, check ) {
 
 		const m = [ ...far.values() ].map( Math.round );
 		check( most === cars && m.length >= cars && Math.min( ...m ) > 250, `${ name }: ${ most } patrol cars drive ${ m.join( ', ' ) } m in 150 s` );
+		check( along > 300 && wrong < 15, `${ name }: patrol cars go ${ wrong.toFixed() } m against one-way streets, ${ along.toFixed() } m along them` );
+		oneways.push( `${ along.toFixed() } m along one-way streets, ${ wrong.toFixed() } against` );
 		check( fast < pace + 4 && ! loud, `${ name }: patrol cars do ${ ( fast * 9 ).toFixed() } km/h, ${ loud } steps with lights on` );
 		check( ! hunt.done && ! hunt.held && ! hunt.seen && ! hunt.chopper.here && ! hunt.threat && hunt.mixed && Object.keys( calls ).every( ( k ) => k === 'bump' ), `${ name }: they do not leave a parked car alone: ${ Object.keys( calls ).join( ', ' ) }` );
 		// Right in the way of one: it stops, later it finds another way. Donuts and ramming have no consequences
@@ -51,6 +54,6 @@ export function patrolTest( id, check ) {
 
 	}
 
-	console.log( `  patrols without fight mode: ${ laps.join( ' m, realistic ' ) } m in 150 s` );
+	console.log( `  patrols without fight mode: ${ laps.join( ' m, realistic ' ) } m in 150 s; ${ oneways.join( ', realistic ' ) }` );
 
 }

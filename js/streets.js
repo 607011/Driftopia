@@ -4,8 +4,15 @@ import { PATH } from './city.js';
 import { STEP } from './car.js';
 
 const PIECE = 10, LINK = 13;       // m: longest stretch between two nodes, longest shortcut across a square or a lawn
+const WAIVE = 40;                  // times as dear is driving against a one-way street for whoever obeys the law: only if there is no other way at all
+const ASIDE = 5;                   // times as dear for them are footpaths and lawns
+const QUARTER = 60;                // ways from node to node a quarter needs at least, less is not worth a round
+const ROUND = 60;                  // m further it rather drives than turn round in the street
 const SLIM = 0.7;                  // m, half the room a car needs
 const wrap = ( a ) => Math.atan2( Math.sin( a ), Math.cos( a ) ), clamp = ( v, a = - 1, b = 1 ) => Math.min( b, Math.max( a, v ) );
+
+// Does the way from a over b to c turn back?
+const sharp = ( a, b, c ) => { const ux = b.x - a.x, uz = b.z - a.z, vx = c.x - b.x, vz = c.z - b.z; return ux * vx + uz * vz < - 0.5 * Math.hypot( ux, uz ) * Math.hypot( vx, vz ); };
 
 // Distance between the segments a-b and c-d
 function gap( ax, az, bx, bz, [ cx, cz ], [ dx, dz ] ) {
@@ -33,7 +40,7 @@ export class StreetNet {
 			return n;
 
 		};
-		const join = ( a, b, dear ) => { const cost = Math.hypot( a.x - b.x, a.z - b.z ) * dear; a.out.push( { to: b, cost } ); b.out.push( { to: a, cost } ); };
+		const join = ( a, b, dear, road = false, short = false ) => { const cost = Math.hypot( a.x - b.x, a.z - b.z ) * dear; a.out.push( { to: b, cost, road, short } ); b.out.push( { to: a, cost, road, short } ); };
 		const inside = ( x, z ) => x > x0 + 2 && x < x1 - 2 && z > z0 + 2 && z < z1 - 2;
 		for ( const s of city.streets ) if ( s.kind !== 'steps' ) for ( let i = 1; i < s.P.length; i ++ ) {
 
@@ -41,7 +48,7 @@ export class StreetNet {
 			for ( let k = 0; k < n; k ++ ) {
 
 				const p = [ a + ( c - a ) * k / n, b + ( d - b ) * k / n ], q = [ a + ( c - a ) * ( k + 1 ) / n, b + ( d - b ) * ( k + 1 ) / n ];
-				if ( inside( ...p ) && inside( ...q ) && this.clear( ...p, ...q ) ) join( node( ...p ), node( ...q ), ( s.flags & PATH ? 1.3 : 1 ) * ( this.dry( ...p, ...q ) ? 1 : 3 ) );
+				if ( inside( ...p ) && inside( ...q ) && this.clear( ...p, ...q ) ) join( node( ...p ), node( ...q ), ( s.flags & PATH ? 1.3 : 1 ) * ( this.dry( ...p, ...q ) ? 1 : 3 ), ! ( s.flags & PATH ) );
 
 			}
 
@@ -51,7 +58,7 @@ export class StreetNet {
 		for ( const a of this.nodes ) {
 
 			const near = this.around( a.x, a.z, LINK ).filter( ( b ) => b.i > a.i && ! a.out.some( ( o ) => o.to === b ) ).slice( 0, 6 );
-			for ( const b of near ) if ( this.clear( a.x, a.z, b.x, b.z, 0.9 ) ) join( a, b, this.dry( a.x, a.z, b.x, b.z ) ? 1.5 : 4 );
+			for ( const b of near ) if ( this.clear( a.x, a.z, b.x, b.z, 0.9 ) ) join( a, b, this.dry( a.x, a.z, b.x, b.z ) ? 1.5 : 4, false, true );
 
 		}
 
@@ -129,23 +136,64 @@ export class StreetNet {
 	}
 
 	// Nodes one can get to from anywhere, straight across if possible
-	access( x, z ) {
+	access( x, z, most = 4 ) {
 
 		const near = this.around( x, z, 45 ).filter( ( n ) => n.part === this.main ), open = [];
-		for ( const n of near.slice( 0, 30 ) ) if ( this.clear( x, z, n.x, n.z, 0.55 ) && open.push( n ) === 4 ) break;
+		for ( const n of near.slice( 0, 30 ) ) if ( this.clear( x, z, n.x, n.z, 0.55 ) && open.push( n ) === most ) break;
 		if ( open.length ) return open;
 		return near.length ? near.slice( 0, 1 ) : [ this.town.reduce( ( a, b ) => Math.hypot( b.x - x, b.z - z ) < Math.hypot( a.x - x, a.z - z ) ? b : a ) ];
 
 	}
 
-	// Shortest way as a list of [ x, z ], from a to b, both { x, z }; with its length as .len
-	route( a, b ) {
+	// Does the straight way from a to b go against a one-way street?
+	wrong( ax, az, bx, bz ) {
 
-		const from = this.access( a.x, a.z ), to = new Set( this.access( b.x, b.z ) ), cost = new Map(), back = new Map(), done = new Set(), heap = [];
+		const dx = bx - ax, dz = bz - az, n = Math.max( 2, Math.ceil( Math.hypot( dx, dz ) / 3 ) );
+		for ( let i = 0; i < n; i ++ ) { const u = ( i + 0.5 ) / n; if ( this.city.oneway.against( ax + dx * u, az + dz * u, dx, dz ) ) return true; }
+		return false;
+
+	}
+
+	// The same for the way from one node to the next, o out of n.out
+	banned( n, o ) { return o.wrong ??= this.wrong( n.x, n.z, o.to.x, o.to.z ); }
+
+	// All nodes that a car can reach on the streets and leave again, without going against a one-way street and without ever
+	// turning round. Some streets end, others lead out of the map, whoever enters them would be trapped.
+	// It goes by the ways between the nodes, because what comes next depends on where one comes from.
+	// Returns the nodes with the number of their quarter: a river may leave several, joined by nothing but footpaths
+	get legal() {
+
+		if ( this.lawful ) return this.lawful;
+		const ways = new Map(), into = new Map(), paved = ( n ) => n.out.some( ( o ) => o.road );   // short cuts from one street to another close the gaps at the crossings
+		for ( const n of this.town ) ways.set( n, n.out.filter( ( o ) => ( o.road || o.short && paved( n ) && paved( o.to ) ) && ! this.banned( n, o ) ).map( ( o ) => ( { from: n, to: o.to } ) ) );
+		const next = ( w ) => ways.get( w.to ).filter( ( o ) => ! sharp( w.from, w.to, o.to ) ), all = [ ...ways.values() ].flat();
+		for ( const w of all ) into.set( w, [] );
+		for ( const w of all ) for ( const o of next( w ) ) into.get( o ).push( w );
+		const spread = ( from, step ) => { const seen = new Set( [ from ] ); for ( const w of seen ) for ( const o of step( w ) ) seen.add( o ); return seen; };
+		const left = new Set( all ), quarters = [];
+		// Dead ends first, that leaves little to look through
+		for ( let n = - 1; n !== left.size; ) { n = left.size; for ( const w of left ) if ( ! next( w ).some( ( o ) => left.has( o ) ) || ! into.get( w ).some( ( o ) => left.has( o ) ) ) left.delete( w ); }
+		while ( left.size ) {
+
+			const [ w ] = left, back = spread( w, ( o ) => into.get( o ) ), both = new Set( [ ...spread( w, next ) ].filter( ( o ) => back.has( o ) ) );
+			left.delete( w ); for ( const o of both ) left.delete( o );
+			if ( both.size > QUARTER ) quarters.push( both );
+
+		}
+
+		return this.lawful = new Map( quarters.sort( ( a, b ) => a.size - b.size ).flatMap( ( q, i ) => [ ...q ].map( ( w ) => [ w.to, i ] ) ) );
+
+	}
+
+	// Shortest way as a list of [ x, z ], from a to b, both { x, z }; with its length as .len. legal: mind the one-way
+	// streets and do not turn round on the spot, a.yaw is where the car points
+	route( a, b, legal = false ) {
+
+		const from = this.access( a.x, a.z, legal ? 8 : 4 ), to = new Set( this.access( b.x, b.z ) ), cost = new Map(), back = new Map(), done = new Set(), heap = [];
 		const push = ( n, f ) => { let i = heap.push( [ f, n ] ) - 1; while ( i ) { const p = ( i - 1 ) >> 1; if ( heap[ p ][ 0 ] <= f ) break; [ heap[ i ], heap[ p ] ] = [ heap[ p ], heap[ i ] ]; i = p; } };
 		const pop = () => { const top = heap[ 0 ], last = heap.pop(); if ( heap.length ) { heap[ 0 ] = last; for ( let i = 0; ; ) { let c = i * 2 + 1; if ( c >= heap.length ) break; if ( c + 1 < heap.length && heap[ c + 1 ][ 0 ] < heap[ c ][ 0 ] ) c ++; if ( heap[ i ][ 0 ] <= heap[ c ][ 0 ] ) break; [ heap[ i ], heap[ c ] ] = [ heap[ c ], heap[ i ] ]; i = c; } } return top[ 1 ]; };
 		const left = ( n ) => Math.hypot( n.x - b.x, n.z - b.z );
-		for ( const n of from ) { const c = Math.hypot( n.x - a.x, n.z - a.z ); cost.set( n, c ); push( n, c + left( n ) ); }
+		for ( const n of from ) { const c = Math.hypot( n.x - a.x, n.z - a.z ) * ( legal && this.wrong( a.x, a.z, n.x, n.z ) ? WAIVE : 1 ) + ( legal && a.yaw !== undefined && ( n.x - a.x ) * Math.sin( a.yaw ) + ( n.z - a.z ) * Math.cos( a.yaw ) < 0 ? ROUND : 0 ); cost.set( n, c ); push( n, c + left( n ) ); }
 		let end = null;
 		while ( heap.length ) {
 
@@ -153,7 +201,8 @@ export class StreetNet {
 			if ( done.has( n ) ) continue;
 			done.add( n );
 			if ( to.has( n ) ) { end = n; break; }
-			for ( const { to: m, cost: c } of n.out ) { const v = cost.get( n ) + c; if ( v < ( cost.get( m ) ?? Infinity ) ) { cost.set( m, v ); back.set( m, n ); push( m, v + left( m ) ); } }
+			const p = legal && ( back.get( n ) || a );
+			for ( const o of n.out ) { const m = o.to, v = cost.get( n ) + ( legal ? o.cost * ( this.banned( n, o ) ? WAIVE : o.road ? 1 : ASIDE ) + ( sharp( p, n, m ) ? ROUND : 0 ) : o.cost ); if ( v < ( cost.get( m ) ?? Infinity ) ) { cost.set( m, v ); back.set( m, n ); push( m, v + left( m ) ); } }
 
 		}
 
@@ -182,7 +231,7 @@ const WHEEL = {
 
 export class Pilot {
 
-	constructor( net, car ) { Object.assign( this, { net, car, nerve: 1 } ); this.reset(); }   // nerve: how fast into bends, 1 is safe
+	constructor( net, car ) { Object.assign( this, { net, car, nerve: 1, legal: false } ); this.reset(); }   // nerve: how fast into bends, 1 is safe. legal: minds the one-way streets
 
 	reset() { Object.assign( this, { path: null, wait: 0, aim: null, look: 0, gas: 0, wet: false, direct: false, still: 0, back: 0, turn: 0, tries: 0, lost: 0, spot: { x: this.car.x, z: this.car.z } } ); }
 
@@ -244,7 +293,7 @@ export class Pilot {
 			this.look = 4;
 			// Would the car slide into the river at this rate?
 			this.wet = car.speed > 6 && [ 0.35, 0.7, 1.05 ].some( ( t ) => net.city.sinks( car.x + car.vx * t, car.z + car.vz * t ) );
-			this.direct = far < 45 && net.clear( car.x, car.z, goal.x, goal.z );
+			this.direct = far < 45 && net.clear( car.x, car.z, goal.x, goal.z ) && ! ( this.legal && net.wrong( car.x, car.z, goal.x, goal.z ) );
 			if ( this.direct ) {
 
 				const lead = Math.min( 0.7, far / 25 ), x = goal.x + ( goal.vx || 0 ) * lead, z = goal.z + ( goal.vz || 0 ) * lead;
@@ -254,7 +303,7 @@ export class Pilot {
 			} else {
 
 				const off = this.path ? this.follow() : 99;
-				if ( ! this.path || off > 9 || this.wait <= 0 ) { this.path = net.route( car, goal ); this.wait = 0.6; this.leg = 1; if ( this.path ) { this.foot = this.path[ 0 ]; this.follow(); } }
+				if ( ! this.path || off > 9 || this.wait <= 0 ) { this.path = net.route( car, goal, this.legal ); this.wait = 0.6; this.leg = 1; if ( this.path ) { this.foot = this.path[ 0 ]; this.follow(); } }
 				if ( this.path ) {
 
 					this.aim = this.ahead( 3 );

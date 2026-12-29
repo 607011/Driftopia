@@ -425,17 +425,17 @@ export class Hunt {
 	stroll() {
 
 		const { net, city, player: { car } } = this, { cars, beat } = HUNT.patrol;
-		this.beat ??= net.around( city.start.x, city.start.z, beat ).filter( ( n ) => n.part === net.main );
-		const some = () => this.beat[ this.random() * this.beat.length | 0 ];
+		this.beat ??= net.around( city.start.x, city.start.z, beat ).filter( ( n ) => net.legal.has( n ) );   // where they get by the rules, and away again
+		const any = ( L ) => L[ this.random() * L.length | 0 ], some = ( quarter ) => any( this.beat.filter( ( n ) => net.legal.get( n ) === quarter ) );
 		if ( this.sent < cars && ( this.retry -= STEP ) <= 0 ) {
 
-			const cop = this.cops.find( ( c ) => ! c.here ), goal = some(), n = some(), way = net.route( n, goal );
+			const cop = this.cops.find( ( c ) => ! c.here ), n = any( this.beat ), quarter = net.legal.get( n ), goal = some( quarter ), way = net.route( n, goal, true );
 			this.retry = 0.1;
 			// Not where the player would see it pop up, otherwise next time
 			if ( way && gap( n, car ) > HUNT.from[ 0 ] && ! this.out.some( ( c ) => gap( c.car, n ) < 40 ) && ! net.clear( n.x, n.z, car.x, car.z, 0 ) ) {
 
 				this.place( cop, n, way );
-				cop.goal = goal; cop.wait = 0; this.sent ++;
+				cop.goal = goal; cop.quarter = quarter; cop.wait = 0; this.sent ++;
 
 			}
 
@@ -453,12 +453,12 @@ export class Hunt {
 
 		const { player } = this, { car } = player, { car: c, pilot } = cop, { pace, room, wait } = HUNT.patrol;
 		this.equal( cop );
-		c.siren = false; pilot.nerve = 0.9;
-		if ( ! cop.goal || gap( cop.goal, c ) < 12 ) cop.goal = some();
+		c.siren = false; pilot.nerve = 0.9; pilot.legal = true;
+		if ( ! cop.goal || gap( cop.goal, c ) < 12 ) cop.goal = some( cop.quarter );
 		// Never into the player: wait for a while, then try another way
 		const dx = car.x - c.x, dz = car.z - c.z, along = dx * Math.sin( c.yaw ) + dz * Math.cos( c.yaw ), aside = Math.abs( dx * Math.cos( c.yaw ) - dz * Math.sin( c.yaw ) ), blocked = along > 0 && along < room && aside < 2.6;
 		cop.wait = blocked ? cop.wait + STEP : cop.wait > wait ? cop.wait - STEP : 0;
-		if ( cop.wait > wait * 2 ) { cop.wait = 0; cop.goal = some(); }
+		if ( cop.wait > wait * 2 ) { cop.wait = 0; cop.goal = some( cop.quarter ); }
 		if ( blocked && cop.wait < wait ) cop.pedals = { x: 0, z: c.speed > 0.5 ? - 1 : 0, nitro: false };
 		else {
 
@@ -577,7 +577,7 @@ export class Hunt {
 			// As fast as the car it is after allows, and a little faster as time goes by
 			const goal = this.aim( cop, rank ), [ near, extra, most ] = HUNT.chase, T = c.tuning;
 			const share = ( Math.min( HUNT.rise[ 1 ], HUNT.pace + this.clock * HUNT.rise[ 0 ] ) + ( seen ? extra * Math.max( 0, Math.min( 1, ( far - near ) / ( most - near ) ) ) : 0 ) ) * ( seen ? 1 : HUNT.stroll );
-			T.topSpeed = car.tuning.topSpeed * share; pilot.nerve = Math.min( HUNT.nerve, share ); T.accel = Math.max( 0.9, Math.min( 2, car.tuning.accel * 1.05 ) );
+			T.topSpeed = car.tuning.topSpeed * share; pilot.nerve = Math.min( HUNT.nerve, share ); pilot.legal = false; T.accel = Math.max( 0.9, Math.min( 2, car.tuning.accel * 1.05 ) );
 			if ( c.chassis ) c.chassis.force = Math.max( HUNT.force[ 0 ], Math.min( HUNT.force[ 1 ], car.chassis.power / c.chassis.power * share ** 2 ) );
 			cop.pedals = pilot.steer( goal );
 			// In the fog it feels its way, unless it has the car right in front of it
@@ -611,8 +611,8 @@ export class Hunt {
 		if ( far < 45 && pilot.lost < HUNT.lost * 2 && net.clear( car.x, car.z, c.x, c.z, 0 ) ) return;
 		for ( const n of net.around( c.x, c.z, 60 ) ) {
 
-			if ( n.part !== net.main || gap( n, c ) < 8 || gap( n, car ) < 12 || this.out.some( ( o ) => o !== cop && gap( o.car, n ) < 6 ) ) continue;
-			const way = net.route( n, cop.goal || car );
+			if ( n.part !== net.main || this.calm && net.legal.get( n ) !== cop.quarter || gap( n, c ) < 8 || gap( n, car ) < 12 || this.out.some( ( o ) => o !== cop && gap( o.car, n ) < 6 ) ) continue;
+			const way = net.route( n, cop.goal || car, this.calm );
 			if ( way ) { this.place( cop, n, way ); return; }
 
 		}
