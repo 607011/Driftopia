@@ -204,6 +204,7 @@ export class Sound {
 		this.spec = spec;
 		this.rpm = spec.idle || 0; this.gear = 0; this.load = 0; this.overrun = 0; this.step = 0; this.next = 0;
 		this.engine?.stop(); this.engine = null; this.port?.disconnect(); this.port = this.motor = null;
+		this.lump?.engine.stop(); this.lump?.port.disconnect(); this.lump = null;
 		this.whine?.forEach( ( w ) => w.osc.stop() ); this.whine = null;
 		this.screw?.tones.forEach( ( w ) => w.osc.stop() ); this.screw?.out.disconnect(); this.screw = null;
 		this.set( this.engineGain.gain, 0, 0.01 ); this.set( this.knock.gain, 0, 0.01 );
@@ -277,6 +278,15 @@ export class Sound {
 			// From a recording: brings its own exhaust along, so past distortion and resonances
 			this.engine = this.loop( motorLoop( this.ctx, this.motor ) );
 			this.engine.connect( this.port = this.ctx.createGain() ).connect( motorColour( this.ctx, this.motor ) ).connect( this.muffler );
+			// The one it idles with, in step with the other; combust fades from one to the other
+			const slow = this.motor.idle;
+			if ( slow ) {
+
+				const engine = this.loop( motorLoop( this.ctx, slow ) ), port = this.ctx.createGain();
+				port.gain.value = 0; engine.connect( port ).connect( motorColour( this.ctx, slow ) ).connect( this.engineGain );   // past the muffler, it would swallow the valves
+				this.lump = { engine, port };
+
+			}
 
 		} else this.engine = this.loop( firingLoop( this.ctx, FIRING[ spec.type ] ) );
 		if ( this.motor ) { /* connected already */ } else if ( FIRING[ spec.type ].knock ) {
@@ -743,10 +753,17 @@ export class Sound {
 		this.load += ( gas * ( this.shift ? 0.25 : 1 ) - this.load ) * ( 1 - Math.exp( - 14 * dt ) );
 		const r = clamp( ( this.rpm - S.idle ) / ( S.redline - S.idle ) ), l = this.load;
 		this.set( this.engine.playbackRate, this.motor ? motorRate( this.ctx, this.rpm * this.pitch ) : this.rpm / BASE_RPM * this.pitch );
-		if ( this.port ) this.set( this.port.gain, MOTOR * ( 0.05 + 0.95 * this.rpm / this.motor.rpm ) );   // the cycle is as loud at any revs, a real one is not
+		if ( this.port ) {
+
+			// The cycle is as loud at any revs, a real one is not
+			const M = this.motor, slow = this.lump ? clamp( ( M.idle.until[ 1 ] - this.rpm ) / ( M.idle.until[ 1 ] - M.idle.until[ 0 ] ) ) : 0;
+			this.set( this.port.gain, MOTOR * ( 0.05 + 0.95 * this.rpm / ( M.full || M.rpm ) ) * Math.sqrt( 1 - slow ) );
+			if ( this.lump ) { this.set( this.lump.engine.playbackRate, motorRate( this.ctx, this.rpm * this.pitch ) ); this.set( this.lump.port.gain, MOTOR * M.idle.level * Math.sqrt( slow ) ); }
+
+		}
 		this.set( this.drive.gain, 0.7 + l * 0.6 + r * 0.2 );
 		this.set( this.exhaust.frequency, S.tone * ( 55 + r * 38 ) );
-		this.set( this.muffler.frequency, Math.min( 9000, S.tone * ( 650 + r * 650 + l * ( 750 + r * 1100 ) ) ) );
+		this.set( this.muffler.frequency, Math.min( 9000, S.tone * ( this.motor?.open || 1 ) * ( 650 + r * 650 + l * ( 750 + r * 1100 ) ) ) );
 		this.set( this.engineGain.gain, S.engine * S.level * ( 0.3 + l * 0.3 + r * 0.1 ) * ( 1 + kick * 0.25 ) * this.stutter( dt, l ), S.stutter ? 0.012 : undefined );
 
 		// A rotary smooths out as the revs rise, under load a little sooner

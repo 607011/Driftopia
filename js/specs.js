@@ -79,6 +79,8 @@ export const REAL = {
 	familie: spec( { tc: true, esp: 0.08, mass: 1736, front: 0.57, idle: 800, redline: 4800, nm: 320, from: 1750, to: 2240, ps: 136, at: 4000, split: 1, gears: [ 3.58, 1.95, 1.24, 0.87, 0.7, 0.58 ], axle: 4.06, tyre: 0.33, drag: 0.85, grip: 0.98, rate: 1.8, base: 1.6, track: 1.02, height: 0.32 } ),
 	// Mazda CX-5 Skyactiv-D 184 AWD
 	kirsche: spec( { tc: true, esp: 0.08, mass: 1674, front: 0.58, idle: 800, redline: 5400, nm: 445, from: 1900, to: 2200, ps: 184, at: 4000, split: 0.6, loss: 0.8, gears: [ 3.49, 1.99, 1.45, 1, 0.71, 0.6 ], axle: 4.09, tyre: 0.35, drag: 0.81, grip: 1, rate: 1.8, base: 1.56, track: 1.04, height: 0.34 } ),
+	// Roadster with a 5.7 litre V8, 300 hp, 227 km/h and 4.9 s by the user, all the rest estimated: a light car of the sixties, wide tyres, no aids at all
+	kobra: spec( { mass: 1070, front: 0.46, idle: 750, redline: 5800, nm: 440, from: 2800, to: 3900, ps: 300, at: 5200, gears: [ 2.32, 1.69, 1.29, 1 ], axle: 2.9, tyre: 0.33, drag: 1.2, grip: 1, rear: 1.03, rate: 2, base: 1.49, track: 1.13, height: 0.25 } ),
 	// Mazda RX-8 with 231 hp, tuned: half as much power and torque again, sticky tyres, a tighter differential. Gears as published
 	rhabarber: spec( { tc: true, esp: 0.15, mass: 1400, front: 0.51, idle: 1050, redline: 9000, nm: 317, from: 5000, to: 6500, ps: 347, at: 8200, inertia: 0.06, gears: [ 3.76, 2.269, 1.645, 1.187, 1, 0.843 ], axle: 4.444, tyre: 0.315, drag: 0.63, grip: 1.15, rear: 0.94, lock: 6, rate: 2.3, base: 1.65, track: 1.09, height: 0.24 } ),
 	// Mercedes-AMG GT3

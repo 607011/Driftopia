@@ -170,6 +170,13 @@ export const VEHICLES = {
 		set: { topSpeed: 214, accel: 1.05, grip: 4.6, steer: 2.7, steerResponse: 4.6, brakeForce: 12.6, nitroTime: 4.2, nitroRefill: 20, nitroDrift: 6.5, nitroPush: 8.5, springRate: 3, springDamping: 0.45, travel: 0.5 },
 		sound: { type: 'four', idle: 800, redline: 5400, gears: [ 0.29, 0.51, 0.7, 1.01, 1.42, 1.68 ], tone: 0.95, pops: 0, level: 0.55, revs: 6.5, shift: 0.14 },
 	},
+	kobra: {
+		name: 'Jelly Cobra', text: 'A featherweight roadster of the sixties with 5.7 litres of V8 where the common sense should be. Side pipes at ankle height, a wooden wheel, no roof and no excuses. Bites whoever is greedy with the throttle.', par: 0.98, wetPar: 1.1, boost: 'Venom',
+		hull: { reach: 0.6, radius: 0.64, mass: 0.9 },
+		stats: [ 0.76, 0.7, 0.46, 0.66 ],
+		set: { topSpeed: 222, accel: 2.25, grip: 4.4, steer: 2.95, steerResponse: 6.6, brakeForce: 9.9, nitroTime: 2.6, nitroPush: 11, nitroDrift: 6, springRate: 3, springDamping: 0.4 },
+		sound: { type: 'cobra', idle: 950, redline: 5800, gears: [ 0.46, 0.63, 0.83, 1.07 ], tone: 1.05, pops: 2.1, level: 1, shift: 0.16, revs: 11 },
+	},
 	rhabarber: {
 		name: 'Rotary Rhubarb', text: 'No pistons, just two triangles waltzing in a tin. Half as much power again as they left the factory with, and half as much silencer. Idles like a grumpy popcorn machine, sings to nine thousand, spits fire when you lift off.', par: 0.945, wetPar: 1.09, boost: 'Custard',
 		hull: { reach: 0.7, radius: 0.63, mass: 1.12 },
@@ -511,6 +518,46 @@ export function bajaNose( { bundle, gloss, shell, slab, add, axles } ) {
 	bundle( [ - 1, 1 ].flatMap( ( s ) => smile( 0.075, s * 0.09, 0.675, 1.247 ) ), d );
 	bundle( [ - 1, 1 ].flatMap( ( s ) => [ brick( 0.09, 0.075, 0.04, s * 0.24, 0.68, 1.22 ), new THREE.CylinderGeometry( 0.045, 0.045, 0.04, 10 ).rotateX( PI / 2 ).translate( s * 0.3, 0.86, 1.13 ) ] ), d );
 	bundle( [ - 1, 1 ].flatMap( ( s ) => [ brick( 0.068, 0.054, 0.02, s * 0.24, 0.68, 1.236 ), new THREE.CylinderGeometry( 0.036, 0.036, 0.02, 10 ).rotateX( PI / 2 ).translate( s * 0.3, 0.86, 1.146 ) ] ), '#fffbe2', undefined, true );
+
+}
+
+// Colours of the Jelly Cobra
+export const COBRA = { b: '#1546c4', sheen: '#9fc0ff', w: '#f6f7fb', d: '#101116', chrome: '#dfe4ec', grey: '#8b909b', wood: '#b4532a', jelly: '#58e04a' };
+
+// Its skin with the two stripes and the scoop, from nose to tail or, for the driver's seat (cockpit.js), only up to the windscreen.
+// Sections as in rhabarber: point 4 is the crest of the wings
+export function cobraSkin( { shell, add, gloss, slab, box }, front ) {
+
+	const { b, sheen, w, d } = COBRA, tub = [ 0.46, 0.42, 0, 0.4 ], waist = [ 0.53, 0.18, 0.575, 0.3, 0.59, 0.46, 0.57, 0.6, 0.51, 0.655 ], hip = [ 0.53, 0.18, 0.62, 0.3, 0.637, 0.46, 0.61, 0.625, 0.52, 0.7 ];
+	const all = [
+		[ 1.21, 0.2, 0.28, 0.28, 0.33, 0.3, 0.42, 0.28, 0.495, 0.22, 0.535, 0.12, 0.553, 0, 0.56 ],
+		[ 1.12, 0.36, 0.23, 0.46, 0.31, 0.475, 0.42, 0.455, 0.53, 0.38, 0.583, 0.24, 0.59, 0, 0.6 ],
+		[ 0.99, 0.5, 0.19, 0.58, 0.3, 0.592, 0.44, 0.56, 0.57, 0.47, 0.632, 0.3, 0.62, 0, 0.635 ],
+		[ 0.82, 0.54, 0.18, 0.625, 0.3, 0.638, 0.46, 0.6, 0.61, 0.49, 0.678, 0.32, 0.652, 0, 0.668 ],
+		[ 0.6, 0.54, 0.18, 0.61, 0.3, 0.62, 0.46, 0.585, 0.605, 0.49, 0.675, 0.34, 0.675, 0, 0.7 ],
+		[ 0.38, 0.53, 0.18, 0.575, 0.3, 0.588, 0.46, 0.565, 0.595, 0.5, 0.665, 0.37, 0.695, 0, 0.722 ],
+		[ 0.15, ...waist, 0.44, 0.69, 0, 0.73 ],
+		[ 0.145, ...waist, ...tub ], [ - 0.5, ...hip, ...tub ],
+		[ - 0.505, ...hip, 0.4, 0.725, 0, 0.735 ],
+		[ - 0.67, 0.54, 0.18, 0.65, 0.3, 0.668, 0.46, 0.632, 0.65, 0.53, 0.735, 0.36, 0.735, 0, 0.74 ],
+		[ - 0.88, 0.52, 0.22, 0.625, 0.32, 0.645, 0.46, 0.61, 0.635, 0.51, 0.712, 0.34, 0.712, 0, 0.718 ],
+		[ - 1.08, 0.46, 0.27, 0.56, 0.34, 0.578, 0.46, 0.55, 0.59, 0.46, 0.65, 0.3, 0.66, 0, 0.667 ],
+		[ - 1.21, 0.38, 0.32, 0.46, 0.37, 0.475, 0.46, 0.45, 0.545, 0.38, 0.582, 0.24, 0.592, 0, 0.597 ],
+	], sections = front ? all.slice( 0, 7 ) : all;
+	const ribs = shell( sections, ( i, j ) => i > 5 && i < 9 && j > 3 ? d : b, b, sheen, 34 );
+	// Two white stripes with a line of blue in between, lying on the skin
+	const at = ( rib, x ) => { const [ p, q ] = [ rib[ 5 ], rib[ 6 ] ]; return [ x, q[ 1 ] + ( p[ 1 ] - q[ 1 ] ) * Math.min( 1, x / p[ 0 ] ) + 0.004, rib[ 2 ][ 2 ] ]; }, points = [];
+	for ( let i = 0; i < ribs.length - 1; i ++ ) if ( i < 6 || i > 8 ) for ( const s of [ - 1, 1 ] ) {
+
+		const [ p, q, r, t ] = [ at( ribs[ i ], 0.016 ), at( ribs[ i ], 0.118 ), at( ribs[ i + 1 ], 0.118 ), at( ribs[ i + 1 ], 0.016 ) ].map( ( [ x, y, z ] ) => new THREE.Vector3( x * s, y, z ) );
+		points.push( ...( s > 0 ? [ p, q, r, p, r, t ] : [ p, r, q, p, t, r ] ) );
+
+	}
+	gloss( add( new THREE.BufferGeometry().setFromPoints( points ), w, 0, 0, 0 ), '#ffffff', 34 ).material.side = THREE.DoubleSide;
+	// Scoop on the bonnet, open at the front
+	gloss( slab( 0.25, [ [ 0.66, 0.69 ], [ 0.67, 0.742 ], [ 0.6, 0.755 ], [ 0.3, 0.75 ], [ 0.2, 0.722 ], [ 0.2, 0.69 ] ], w ), '#ffffff', 34 );
+	box( 0.21, 0.036, 0.012, 0, 0.718, 0.667, d ); box( 0.018, 0.004, 0.4, 0, 0.7545, 0.45, b );
+	return ribs;
 
 }
 
@@ -2181,6 +2228,97 @@ const BODIES = {
 
 	},
 	// Coupe with a rotary engine: wings that stand up over the front wheels, a triangle of a rotor in the bonnet
+	// After photos from the user: a roadster of the sixties with too much engine. Wings like muscles, stripes, side pipes, one hoop, no roof
+	kobra( k ) {
+
+		const { box, add, ball, axle, jets, lamp, wheels, flames, gloss, strip, plate, bundle } = k, { b, sheen, w, d, chrome, grey, wood, jelly } = COBRA, { PI } = Math, amber = '#ff8a2a', visor = '#d9874a';
+		const shiny = ( m ) => gloss( m, '#ffffff', 50 ), paint = ( m ) => gloss( m, sheen, 34 );
+		const round = ( r, l, x, y, z, color, parent, basic ) => add( new THREE.CylinderGeometry( r, r, l, 14 ).rotateX( PI / 2 ), color, x, y, z, parent, basic );
+		cobraSkin( k );
+
+		// The mouth, a second one below it, and the brackets where others have bumpers
+		const oval = ( rx, ry, y, z, color, l = 0.03 ) => { const m = round( 1, l, 0, y, z, color ); m.scale.set( rx, ry, 1 ); return m; };
+		paint( oval( 0.235, 0.105, 0.43, 1.2, b, 0.06 ) ); oval( 0.205, 0.08, 0.43, 1.222, d ); oval( 0.2, 0.03, 0.295, 1.2, d );
+		bundle( [ - 2, - 1, 0, 1, 2 ].map( ( i ) => brick( 0.33 - Math.abs( i ) * 0.045, 0.005, 0.006, 0, 0.43 + i * 0.026, 1.238 ) ), '#3a3d47' );
+		for ( const s of [ - 1, 1 ] ) {
+
+			box( 0.028, 0.17, 0.028, s * 0.155, 0.38, 1.262, d ); box( 0.028, 0.028, 0.06, s * 0.155, 0.31, 1.24, d );
+			shiny( bundle( [ ...tube( 0.011, [ s * 0.155, 0.4, 1.262 ], [ s * 0.25, 0.4, 1.19 ] ), ...tube( 0.011, [ s * 0.155, 0.365, 1.262 ], [ s * 0.25, 0.365, 1.19 ] ) ], chrome ) );
+			box( 0.028, 0.15, 0.025, s * 0.25, 0.42, - 1.235, d );
+			// Round headlights in chrome, orange indicators below
+			const eye = shiny( round( 0.094, 0.1, s * 0.43, 0.505, 1.095, chrome ) ), lens = gloss( add( new THREE.SphereGeometry( 0.081, 12, 6 ), '#f4f8ff', s * 0.434, 0.507, 1.137 ), '#ffffff', 50 );
+			eye.rotation.y = s * 0.12; lens.scale.z = 0.42;
+			round( 0.036, 0.04, s * 0.39, 0.345, 1.15, d ); add( new THREE.ConeGeometry( 0.029, 0.05, 8 ).rotateX( PI / 2 ), amber, s * 0.39, 0.345, 1.18 );
+			// Wheel arches, flared
+			for ( const [ z, x, r ] of [ [ 0.82, 0.62, 0.29 ], [ - 0.67, 0.65, 0.295 ] ] ) {
+
+				add( new THREE.CylinderGeometry( r, r, 0.05, 16, 1, false, 0, PI ).rotateZ( PI / 2 ), d, s * x, 0.262, z );
+				paint( add( new THREE.TorusGeometry( r + 0.014, 0.027, 5, 16, PI ).rotateY( PI / 2 ), b, s * ( x + 0.012 ), 0.262, z ) );
+
+			}
+			// Gills behind the front wheel, with the little badge above
+			box( 0.012, 0.09, 0.15, s * 0.594, 0.45, 0.44, d ); shiny( bundle( [ 0, 1, 2, 3, 4 ].map( ( i ) => brick( 0.03, 0.098, 0.017, s * 0.596, 0.45, 0.383 + i * 0.029, 0.16 ) ), chrome ) );
+			box( 0.01, 0.022, 0.075, s * 0.591, 0.528, 0.44, chrome ); box( 0.012, 0.012, 0.03, s * 0.592, 0.528, 0.42, '#e0263a' );
+			// Four pipes out of the flank, one fat one along the sill
+			shiny( bundle( [ 0, 1, 2, 3 ].flatMap( ( i ) => tube( 0.021, [ s * 0.56, 0.335, 0.52 - i * 0.032 ], [ s * 0.635, 0.315, 0.485 - i * 0.034 ], [ s * 0.652, 0.24 + ( i % 2 ) * 0.03, 0.36 - i * 0.03 ], [ s * 0.652, 0.225 + ( i % 2 ) * 0.018, 0.22 ] ) ), chrome ) );
+			shiny( bundle( [ ...tube( 0.036, [ s * 0.652, 0.232, 0.24 ], [ s * 0.652, 0.232, 0.13 ] ), ...tube( 0.047, [ s * 0.654, 0.232, 0.13 ], [ s * 0.654, 0.232, - 0.24 ] ), ...tube( 0.034, [ s * 0.654, 0.232, - 0.24 ], [ s * 0.662, 0.232, - 0.32 ], [ s * 0.71, 0.225, - 0.385 ] ) ], chrome ) );
+			const tip = round( 0.027, 0.02, s * 0.717, 0.224, - 0.394, '#08080a' ); tip.rotation.y = - s * 0.62;
+			// Upright tail lights
+			shiny( box( 0.075, 0.125, 0.03, s * 0.405, 0.5, - 1.19, chrome ) ); lamp( 0.042, 0.09, s * 0.405, 0.5, - 1.212 );
+			// Seats: black leather with pleats
+			box( 0.34, 0.1, 0.34, s * 0.235, 0.46, - 0.22, d ); box( 0.34, 0.33, 0.09, s * 0.235, 0.6, - 0.42, '#1b1c23' ).rotation.x = - 0.22;
+			bundle( [ - 2, - 1, 0, 1, 2 ].map( ( i ) => brick( 0.01, 0.29, 0.02, s * 0.235 + i * 0.055, 0.61, - 0.368, - 0.22 ) ), '#30323c' );
+			// Little glass wings beside the windscreen, visors on its top edge
+			const wing = add( new THREE.CircleGeometry( 0.09, 6 ).rotateY( PI / 2 ), '#cfe6f2', s * 0.485, 0.8, 0.03 ); wing.rotation.y = - s * 0.3; Object.assign( wing.material, { transparent: true, opacity: 0.4, side: THREE.DoubleSide, depthWrite: false } ); wing.castShadow = false;
+			const shade = box( 0.2, 0.07, 0.008, s * 0.21, 0.915, 0.0, visor ); shade.rotation.x = - 0.5; Object.assign( shade.material, { transparent: true, opacity: 0.8 } );
+			strip( [ 0.592, 0.24, 0.12 ], [ 0.572, 0.61, 0.11 ], 0.007, '#0c2a80' ); strip( [ 0.6, 0.24, 0.06 ], [ 0.605, 0.24, - 0.25 ], 0.007, '#0c2a80' );
+
+		}
+
+		// Windscreen: nearly flat, in a chrome frame
+		const low = [ 0.465, 0.69, 0.13 ], top = [ 0.405, 0.96, 0.0 ], mid = [ 0, 0.735, 0.19 ], peak = [ 0, 0.985, 0.03 ], flip = ( [ x, y, z ] ) => [ - x, y, z ];
+		const pane = gloss( add( new THREE.BufferGeometry().setFromPoints( [ low, top, peak, low, peak, mid, flip( low ), peak, flip( top ), flip( low ), mid, peak ].map( ( p ) => new THREE.Vector3( ...p ) ) ), '#a9d2e6', 0, 0, 0 ), '#ffffff', 30 );
+		Object.assign( pane.material, { transparent: true, opacity: 0.3, side: THREE.DoubleSide, depthWrite: false } ); pane.castShadow = false;
+		shiny( bundle( [ ...twice( 0.015, low, top, peak ), ...twice( 0.012, low, mid ) ], chrome ) );
+		// The hoop behind the driver, with its stay
+		shiny( bundle( [ new THREE.TorusGeometry( 0.115, 0.018, 6, 12, PI ).translate( 0.235, 0.88, - 0.53 ), ...tube( 0.018, [ 0.35, 0.88, - 0.53 ], [ 0.35, 0.68, - 0.52 ] ), ...tube( 0.018, [ 0.12, 0.88, - 0.53 ], [ 0.12, 0.68, - 0.52 ] ), ...tube( 0.015, [ 0.235, 0.985, - 0.54 ], [ 0.17, 0.73, - 0.8 ] ) ], '#b9bfca' ) );
+		// Dashboard and the wooden wheel
+		box( 0.92, 0.12, 0.04, 0, 0.65, 0.11, d ); bundle( [ [ 0.26, 0.03 ], [ 0.17, 0.03 ], [ 0.02, 0.02 ], [ - 0.05, 0.02 ] ].map( ( [ x, r ] ) => new THREE.CylinderGeometry( r, r, 0.01, 10 ).rotateX( PI / 2 ).translate( x, 0.67, 0.086 ) ), chrome );
+		const helm = add( new THREE.TorusGeometry( 0.112, 0.01, 5, 18 ), wood, 0.225, 0.7, 0.0 ); helm.rotation.x = 0.42;
+		bundle( [ 0.35, PI - 0.35, - PI / 2 ].map( ( a ) => brick( 0.1, 0.018, 0.006, Math.cos( a ) * 0.055, Math.sin( a ) * 0.055, 0, 0, 0, a ) ), chrome, helm );
+		box( 0.09, 0.035, 0.014, 0, 0.8, 0.13, d ); shiny( ball( 0.038, 0.5, 0.745, 0.26, chrome ) ); box( 0.01, 0.05, 0.01, 0.5, 0.7, 0.26, d );
+
+		// Emblem: a jelly snake, coiled up, ready to strike. On the nose and on the boot
+		for ( const [ y, z, a ] of [ [ 0.548, 1.226, 0.9 ], [ 0.592, - 1.222, - 0.9 ] ] ) {
+
+			const g = round( 0.034, 0.012, 0, y, z, chrome ); g.rotation.x = - a;
+			bundle( [ new THREE.TorusGeometry( 0.015, 0.0055, 4, 8, 4.6 ).translate( 0, - 0.006, 0 ), brick( 0.012, 0.016, 0.012, 0.004, 0.02, 0 ) ], jelly, g ).position.z = z > 0 ? 0.008 : - 0.008;
+
+		}
+		shiny( round( 0.04, 0.03, - 0.43, 0.742, - 0.84, chrome ) ).rotation.x = PI / 2 - 0.1;   // fuel cap
+		shiny( box( 0.2, 0.11, 0.012, 0, 0.47, - 1.216, chrome ) ); box( 0.18, 0.09, 0.014, 0, 0.47, - 1.22, w ); box( 0.18, 0.02, 0.016, 0, 0.503, - 1.221, '#2b62d9' );
+		bundle( [ - 0.055, - 0.03, - 0.005, 0.03, 0.055 ].map( ( x ) => brick( 0.015, 0.032, 0.016, x, 0.464, - 1.222 ) ), d );
+		box( 0.98, 0.08, 1.9, 0, 0.22, 0, d );
+
+		axle( 0.82, 0.562, 0.262, 0.2, d, d, true );
+		axle( - 0.67, 0.568, 0.268, 0.24, d, d );
+		// Deep chrome rims, dark spokes, a nut with three wings, white marks where others write their name
+		for ( const { w: tyre } of wheels ) {
+
+			const h = tyre.geometry.parameters.height, turn = [];
+			tyre.children[ 0 ].scale.set( 1.0, 0.25, 0.25 );
+			shiny( add( new THREE.CylinderGeometry( 0.172, 0.172, h + 0.008, 16 ).rotateZ( PI / 2 ), chrome, 0, 0, 0, tyre ) ); add( new THREE.CylinderGeometry( 0.142, 0.142, h + 0.012, 16 ).rotateZ( PI / 2 ), '#23252c', 0, 0, 0, tyre );
+			for ( let i = 0; i < 10; i ++ ) { const a = i / 10 * PI * 2; turn.push( brick( h + 0.02, 0.1, 0.02, 0, Math.cos( a ) * 0.085, Math.sin( a ) * 0.085, a ) ); }
+			bundle( turn, grey, tyre );
+			shiny( bundle( [ 0, 1, 2 ].map( ( i ) => { const a = i / 3 * PI * 2; return brick( h + 0.045, 0.08, 0.026, 0, Math.cos( a ) * 0.035, Math.sin( a ) * 0.035, a ); } ), chrome, tyre ) );
+			bundle( [ - 0.5, - 0.25, 0, 0.25, 0.5, PI - 0.5, PI - 0.25, PI, PI + 0.25, PI + 0.5 ].map( ( a ) => brick( h + 0.004, 0.034, 0.026, 0, Math.cos( a ) * 0.217, Math.sin( a ) * 0.217, a ) ), w, tyre );
+
+		}
+		jets( 0.72, 0.224, - 0.4, 0.62, '#4f7bff', '#d8f4ff' );
+		flames.forEach( ( f, i ) => { f.rotation.y = i ? - 0.5 : 0.5; } );
+
+	},
+
 	rhabarber( { box, add, ball, axle, jets, lamp, wheels, gloss, shell, strip, plate } ) {
 
 		const r = '#c60815', deep = '#7c0610', d = '#131419', glass = '#1f2732', dark = '#181c24', grey = '#8d929c', mesh = '#3a3e48', light = '#eef8ff', amber = '#ff9a2a', sheen = '#ff7a4a';

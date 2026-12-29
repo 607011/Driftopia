@@ -2,7 +2,7 @@
 // pillars. For the vehicles in CABINS, all others are simply not there. Same measures as the bodies in cars.js:
 // from the middle of the car on the ground, x to the left, z ahead.
 import * as THREE from 'three';
-import { kit, disposeCar, bajaNose, tube, twice, brick, BAJA } from './cars.js';
+import { kit, disposeCar, bajaNose, cobraSkin, COBRA, tube, twice, brick, BAJA } from './cars.js';
 
 export const CABIN = {
 	turn: 2.1,            // rad the steering wheel turns at full lock
@@ -587,6 +587,74 @@ const CABINS = {
 		}
 		box( 0.94, 0.02, 0.6, 0, 1.165, - 0.16, pale ); box( 0.88, 0.012, 0.012, 0, 1.152, 0.14, d );
 		box( 0.13, 0.037, 0.016, 0, 1.1, 0.19, d ); box( 0.118, 0.028, 0.004, 0, 1.1, 0.181, '#9fc4e8' ); box( 0.007, 0.05, 0.007, 0, 1.14, 0.18, chrome );
+
+	},
+
+	// After photos from the user: black leather full of round gauges in chrome, a thin wooden wheel with three slotted spokes, the bent gear lever,
+	// a chrome frame around the windscreen and nothing above it. The small map sits where the lid in front of the passenger is
+	kobra( k, { wheel, gauge, screen, leds, wiper, group } ) {
+
+		const { box, slab, gloss, add, bundle } = k, { b, sheen, w, d, chrome, wood, jelly } = COBRA, X = 0.21, soft = '#1d1e25', seam = '#32343f', dark = '#0b0c10', lean = 0.12;
+		const shiny = ( m ) => gloss( m, '#ffffff', 50 ), paint = ( m ) => gloss( m, sheen, 34 );
+		const round = ( r, l, x, y, z, color, parent, basic ) => add( new THREE.CylinderGeometry( r, r, l, 18 ).rotateX( PI / 2 ), color, x, y, z, parent, basic );
+		const ring = ( r, thick, x, y, z ) => { const m = shiny( add( new THREE.TorusGeometry( r, thick, 5, 22 ), chrome, x, y, z ) ); m.rotation.x = lean; return m; };
+		cobraSkin( k, true );
+		box( 1.1, 0.02, 1.2, 0, 0.3, - 0.3, dark );
+		// Cowl in the colour of the car, and the panel: leather, rounded at the top
+		paint( slab( 1.08, [ [ 0.36, 0.7 ], [ 0.24, 0.79 ], [ 0.17, 0.826 ], [ 0.17, 0.6 ], [ 0.36, 0.6 ] ], b ) );
+		gloss( slab( 1.06, [ [ 0.2, 0.815 ], [ 0.165, 0.838 ], [ 0.14, 0.832 ], [ 0.134, 0.812 ], [ 0.112, 0.64 ], [ 0.125, 0.6 ], [ 0.112, 0.3 ], [ 0.2, 0.3 ] ], soft ), '#5a5f70', 10 );
+		const on = ( y ) => 0.134 - ( 0.812 - y ) * 0.128;   // the front of the panel at this height
+		const clock = ( r, x, y, scale, of ) => { round( r + 0.003, 0.006, x, y, on( y ) - 0.001, dark ).rotation.x = lean; ring( r + 0.002, 0.0035, x, y, on( y ) - 0.006 ); gauge( r, x, y, on( y ) - 0.007, lean, scale, of ); };
+		const small = ( unit, red = 9 ) => ( { most: 1, step: 0.25, named: 9, red, unit, small: true } );
+		// Engine speed and speed, large, either side of the column. Around them how warm it is, the nitro for the fuel, oil, volts
+		clock( 0.045, X + 0.056, 0.765, { most: 7, step: 0.5, named: 2, red: 6, unit: 'RPM', plain: true }, ( o ) => o.rpm / 1000 );
+		clock( 0.045, X - 0.062, 0.765, { most: 280, step: 20, named: 4, red: 999, unit: 'km/h', plain: true }, ( o ) => o.kmh );
+		clock( 0.024, X + 0.138, 0.78, small( 'N' ), ( o ) => o.nitro );
+		clock( 0.024, X + 0.19, 0.745, small( 'V' ), ( o ) => 0.55 + Math.min( 0.2, o.rpm / 20000 ) );
+		clock( 0.024, X - 0.143, 0.785, small( 'H', 1 ), ( o ) => o.heat );
+		clock( 0.024, X - 0.202, 0.785, small( 'O' ), ( o ) => Math.min( 0.85, 0.25 + o.rpm / 7000 ) );
+		clock( 0.024, X - 0.261, 0.785, small( 'T' ), ( o ) => 0.3 + o.heat * 0.4 );
+		// Toggles and warning lights, the nitro once more as a row of little lamps
+		const toggles = [ 0, 1, 2, 3, 4 ].map( ( i ) => X - 0.137 - i * 0.032 );
+		shiny( bundle( toggles.map( ( x ) => new THREE.CylinderGeometry( 0.009, 0.011, 0.012, 10 ).rotateX( PI / 2 ).translate( x, 0.728, on( 0.728 ) - 0.004 ) ), chrome ) ); bundle( toggles.map( ( x, i ) => brick( 0.006, 0.006, 0.026, x, 0.728 + ( i % 2 ? 0.006 : - 0.006 ), on( 0.728 ) - 0.02, i % 2 ? 0.45 : - 0.45 ) ), '#c9ced8' );
+		for ( const [ x, y, color ] of [ [ X + 0.105, 0.815, '#2f7bff' ], [ X + 0.18, 0.796, '#ff2a3c' ], [ X - 0.003, 0.8, '#35d060' ] ] ) { shiny( round( 0.008, 0.008, x, y, on( y ) - 0.002, chrome ) ); round( 0.0055, 0.01, x, y, on( y ) - 0.004, color, undefined, true ); }
+		leds( 7, X - 0.202, 0.755, on( 0.755 ) - 0.003, 0.016, '#7fd8ff', '#22303a' );
+		// The lid, with the small map in it
+		const lid = box( 0.186, 0.142, 0.008, - 0.33, 0.752, on( 0.752 ) - 0.001, seam ); lid.rotation.x = lean; const edge = shiny( box( 0.162, 0.118, 0.008, - 0.33, 0.752, on( 0.752 ) - 0.004, chrome ) ); edge.rotation.x = lean;
+		screen( 0.148, 0.106, - 0.33, 0.752, on( 0.752 ) - 0.0095, lean );
+		// Radio below, tunnel, gear lever bent back towards the driver
+		shiny( box( 0.14, 0.04, 0.012, - 0.02, 0.675, 0.106, chrome ) ); box( 0.085, 0.022, 0.006, - 0.02, 0.678, 0.1, '#f3e3b0', undefined, true ); for ( const s of [ - 1, 1 ] ) shiny( round( 0.011, 0.02, - 0.02 + s * 0.056, 0.675, 0.095, chrome ) );
+		slab( 0.17, [ [ 0.12, 0.64 ], [ - 0.1, 0.58 ], [ - 0.6, 0.56 ], [ - 0.6, 0.3 ], [ 0.12, 0.3 ] ], soft, - 0.02 );
+		add( new THREE.CylinderGeometry( 0.025, 0.05, 0.05, 10 ), dark, - 0.02, 0.6, - 0.08 ); shiny( bundle( tube( 0.007, [ - 0.02, 0.61, - 0.08 ], [ - 0.02, 0.68, - 0.035 ], [ - 0.02, 0.715, 0.0 ] ), chrome ) ); gloss( add( new THREE.SphereGeometry( 0.019, 10, 8 ), dark, - 0.02, 0.724, 0.005 ), '#ffffff', 60 );
+
+		// The wheel: wood with rivets, three spokes with a slot each, in the middle the jelly snake
+		const g = wheel( 0.15, 0.0085, X, 0.735, - 0.03, 0.36, wood, wood );
+		shiny( add( new THREE.TorusGeometry( 0.1425, 0.003, 4, 24 ), chrome, 0, 0, 0, g ) );
+		shiny( bundle( Array.from( { length: 9 }, ( _, i ) => { const a = i / 9 * PI * 2 + 0.2; return new THREE.CylinderGeometry( 0.003, 0.003, 0.004, 6 ).rotateX( PI / 2 ).translate( Math.cos( a ) * 0.15, Math.sin( a ) * 0.15, - 0.0085 ); } ), chrome, g ) );
+		for ( const a of [ 0.3, PI - 0.3, - PI / 2 ] ) {
+
+			const arm = group( 0, 0, 0, g ); arm.rotation.z = a;
+			const spoke = new THREE.Shape( [ [ 0.02, - 0.02 ], [ 0.142, - 0.011 ], [ 0.142, 0.011 ], [ 0.02, 0.02 ] ].map( ( [ x, y ] ) => new THREE.Vector2( x, y ) ) ); spoke.holes.push( new THREE.Path( [ [ 0.05, - 0.008 ], [ 0.05, 0.008 ], [ 0.118, 0.004 ], [ 0.118, - 0.004 ] ].map( ( [ x, y ] ) => new THREE.Vector2( x, y ) ) ) );
+			shiny( add( new THREE.ExtrudeGeometry( spoke, { depth: 0.005, bevelEnabled: false } ), '#c3c9d3', 0, 0, 0, arm ) );
+
+		}
+		shiny( round( 0.031, 0.014, 0, 0, - 0.002, chrome, g ) ); round( 0.026, 0.016, 0, 0, - 0.003, dark, g );
+		bundle( [ new THREE.TorusGeometry( 0.0105, 0.004, 5, 10, 4.6 ).translate( 0, - 0.005, 0 ), brick( 0.008, 0.014, 0.007, 0.003, 0.011, 0, 0, 0, 0.3 ), brick( 0.013, 0.009, 0.008, 0, 0.018, 0 ) ], jelly, g ).position.z = - 0.0125;
+		bundle( tube( 0.018, [ X, 0.73, 0.0 ], [ X, 0.71, 0.13 ] ), dark ); shiny( bundle( tube( 0.004, [ X + 0.02, 0.735, 0.03 ], [ X + 0.12, 0.755, 0.02 ] ), chrome ) );
+
+		// Around it: chrome frame, visors one can look through, glass wings, door tops in leather, a mirror on a stalk and a bullet on the wing
+		shiny( bundle( [ ...twice( 0.013, [ 0.51, 0.79, 0.2 ], [ 0.46, 1.24, 0.052 ] ), ...tube( 0.012, [ 0.46, 1.24, 0.052 ], [ 0, 1.255, 0.072 ], [ - 0.46, 1.24, 0.052 ] ), ...tube( 0.009, [ 0.51, 0.815, 0.21 ], [ 0, 0.83, 0.225 ], [ - 0.51, 0.815, 0.21 ] ) ], chrome ) );
+		const clear = ( m, opacity ) => Object.assign( m.material, { transparent: true, opacity, side: THREE.DoubleSide, depthWrite: false } );
+		wiper( 0.42, 0.826, 0.215, 0.3, 0.32 ); wiper( 0.02, 0.826, 0.215, 0.3, 0.32 );
+		for ( const s of [ - 1, 1 ] ) {
+
+			clear( box( 0.25, 0.045, 0.005, s * 0.225, 1.217, 0.055, '#e08a48' ), 0.62 ); bundle( [ - 0.09, 0.09 ].map( ( x ) => brick( 0.012, 0.03, 0.012, s * 0.225 + x, 1.239, 0.06 ) ), dark );
+			clear( add( new THREE.CircleGeometry( 0.1, 7 ).rotateY( PI / 2 ), '#cfe6f2', s * 0.515, 0.92, 0.08 ), 0.25 );
+			gloss( box( 0.05, 0.05, 0.75, s * 0.525, 0.72, - 0.26, soft ), '#5a5f70', 10 ); paint( box( 0.07, 0.03, 0.95, s * 0.565, 0.73, - 0.2, b ) ); box( 0.03, 0.4, 0.8, s * 0.55, 0.5, - 0.26, dark );
+
+		}
+		shiny( add( new THREE.SphereGeometry( 0.042, 12, 8 ), chrome, 0.56, 0.79, 0.34 ) ); round( 0.036, 0.008, 0.56, 0.79, 0.304, '#9fc4e8' ); box( 0.01, 0.07, 0.01, 0.56, 0.74, 0.34, chrome );
+		shiny( box( 0.12, 0.038, 0.014, - 0.07, 0.905, 0.2, chrome ) ); box( 0.109, 0.028, 0.004, - 0.07, 0.905, 0.191, '#9fc4e8' ); shiny( bundle( tube( 0.005, [ - 0.07, 0.83, 0.2 ], [ - 0.07, 0.89, 0.205 ] ), chrome ) );
 
 	},
 

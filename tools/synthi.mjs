@@ -379,8 +379,9 @@ export function engineOf( x, rate, harmonics, about = 0, step = 0.07 ) {
 }
 
 // From a recorded engine to one that can be revved, see js/motors.js. engine: from engineOf, x: the recording.
-// Takes the steadiest stretch, because there the harmonics are measured best
-export function motorOf( engine, x, rate, { waves = 6, points = 32 } = {} ) {
+// Takes the steadiest stretch, because there the harmonics are measured best. loose: single cycles instead,
+// as many as waves, spread over the recording, for an engine that never runs the same way twice (idle)
+export function motorOf( engine, x, rate, { waves = 6, points = 32, loose = false } = {} ) {
 
 	const { f, step } = engine, at = ( t ) => { let j = 0; while ( j < f.length - 4 && t > f[ j + 2 ] ) j += 2; const u = Math.max( 0, Math.min( 1, ( t - f[ j ] ) / ( f[ j + 2 ] - f[ j ] ) ) ); return f[ j + 1 ] + ( f[ j + 3 ] - f[ j + 1 ] ) * u; };
 	const revs = engine.waves.map( ( _, j ) => at( j * step ) ), most = Math.min( waves, engine.waves.length );
@@ -394,6 +395,22 @@ export function motorOf( engine, x, rate, { waves = 6, points = 32 } = {} ) {
 	const raw = Array.from( { length: points }, ( _, i ) => loud( COLOUR.from * ( COLOUR.to / COLOUR.from ) ** ( i / ( points - 1 ) ) ) ), top = Math.max( ...raw ), colour = raw.map( ( v ) => Math.round( Math.max( - 70, v - top ) * 2 ) / 2 );
 
 	// Cycles without it, all harmonics about equally loud
+	if ( loose ) {
+
+		const phase = course( f, x.length, rate ), long = 2 * Math.PI, count = Math.floor( phase.at( - 1 ) / long ), marks = [ 0 ], orders = engine.waves[ 0 ].length / 2;
+		phase.forEach( ( p, i ) => { if ( p >= marks.length * long ) marks.push( i ); } );
+		const cycles = Array.from( { length: waves }, ( _, j ) => Math.floor( ( j + 0.5 ) * count / waves ) ).map( ( c ) => {
+
+			const w = new Float64Array( orders * 2 ), n = marks[ c + 1 ] - marks[ c ];
+			for ( let i = marks[ c ]; i < marks[ c + 1 ]; i ++ ) for ( let k = 0; k < orders; k ++ ) { const a = ( k + 1 ) * phase[ i ]; w[ k * 2 ] += x[ i ] * Math.cos( a ) * 2 / n; w[ k * 2 + 1 ] += x[ i ] * Math.sin( a ) * 2 / n; }
+			return { w: Array.from( w ), f: rate / n };
+
+		} );
+		const plain = cycles.map( ( { w, f } ) => w.map( ( v, k ) => v / undb( colourAt( colour, ( ( k >> 1 ) + 1 ) * f ) ) ) ), all = Math.sqrt( plain.flat().reduce( ( a, v ) => a + v * v, 0 ) / plain.flat().length * 2 );
+		return { rpm: Math.round( cycles.reduce( ( a, c ) => a + c.f, 0 ) / waves * 12 ) * 10, air: 0.6, loose, colour, waves: plain.map( ( w ) => w.map( ( v ) => Math.round( v / all * 1000 ) ) ) };
+
+	}
+
 	const plain = engine.waves.slice( from, from + most ).map( ( w, j ) => w.map( ( v, k ) => v / undb( colourAt( colour, ( ( k >> 1 ) + 1 ) * revs[ from + j ] ) ) ) );
 	const all = Math.sqrt( plain.flat().reduce( ( a, v ) => a + v * v, 0 ) / plain.flat().length * 2 );
 	return { rpm: Math.round( revs.slice( from, from + most ).reduce( ( a, v ) => a + v, 0 ) / most * 12 ) * 10, air: 0.6, colour, waves: plain.map( ( w ) => w.map( ( v ) => Math.round( v / all * 1000 ) ) ) };
