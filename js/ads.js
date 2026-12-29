@@ -10,6 +10,14 @@ export const ADS = {
 	between: 7,        // m between a billboard and a neon sign
 };
 
+// The giant sign on a mast that says what it really wants from you, after the film They Live (`order` in the track data)
+export const ORDER = {
+	words: [ 'RACE', 'DRIFT', 'ESCAPE', 'DESTROY', 'MISBEHAVE' ],
+	every: 5,          // s until the next word
+	wide: 16, high: 8, low: 6.8,   // m, the board and its bottom edge, above trams and their wire
+	mast: 0.6,         // m, thickness
+};
+
 export class Ads {
 
 	// boards and neons: { x, z (middle, on the wall), y (bottom), yaw (looks away from the house), w, h, n: which picture }

@@ -3,7 +3,7 @@
 // tools/osm2city.mjs. Scale 1:1, streets have their real width.
 import { Lights } from './lights.js';
 import { Lamps } from './lamps.js';
-import { Ads } from './ads.js';
+import { Ads, ORDER } from './ads.js';
 import { Trams } from './trams.js';
 import { Footbridges } from './footbridges.js';
 
@@ -66,9 +66,10 @@ export class City {
 	// Hidden from the streets, except with open
 	// shops: drive-thru workshops, { x, z, yaw } of the middle, open at both ends. gate: the end with a gate, 1 ahead or - 1 behind
 	// rails, trams: tracks and lines, see trams.js
-	constructor( { data, start, jumps = [], yards = [], shops = [], rails = null, trams = [], places = [] } ) {
+	// order: the giant sign, { x, z, yaw }, see ORDER in ads.js
+	constructor( { data, start, jumps = [], yards = [], shops = [], rails = null, trams = [], places = [], order = null } ) {
 
-		this.rails = rails; this.lines = trams; this.places = places;
+		this.rails = rails; this.lines = trams; this.places = places; this.order = order;
 
 		this.start = start;
 		this.jumps = jumps.map( ( j ) => ( { height: 4, length: 14, half: 2.6, ...j } ) );
@@ -290,6 +291,13 @@ export class City {
 
 		for ( const { pole: [ x, z ] } of this.lights.lines ) put( [ x, z - 0.1 ], [ x, z + 0.1 ], 0.2, 0, 3.4, 'pole', 0 );
 		for ( const { x, z } of this.trams?.boards || [] ) put( [ x, z - 0.1 ], [ x, z + 0.1 ], 0.2, 0, 3, 'pole', 0 );
+
+		if ( this.order ) {
+
+			const { x, z, yaw } = this.order, s = Math.sin( yaw ) * ORDER.mast / 2, c = Math.cos( yaw ) * ORDER.mast / 2;
+			put( [ x - s, z - c ], [ x + s, z + c ], ORDER.mast, 0, ORDER.low, 'pole', 0 );
+
+		}
 
 		// The flanks of the ramps are solid, in steps just below the surface
 		for ( const j of this.jumps ) for ( const e of [ - 1, 1 ] ) for ( let i = 1; i < 10; i ++ ) {

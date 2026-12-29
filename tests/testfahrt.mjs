@@ -6,7 +6,7 @@ import { Car, STEP } from '../js/car.js';
 import { PerspectiveCamera, Vector3 } from 'three';
 import { TUNING, WOBBLE, setupValues, Suspension } from '../js/setup.js';
 import { VEHICLES, PATROL, buildCar } from '../js/cars.js';
-import { Chase, pose, wobble } from '../js/view.js';
+import { Chase, COCKPIT, pose, wobble } from '../js/view.js';
 import { Style, STYLE } from '../js/style.js';
 import { GateView } from '../js/gates.js';
 import { craves, drive, lane } from '../js/driver.js';
@@ -1195,6 +1195,32 @@ for ( const [ id, def ] of tracks ) if ( def.stunt && ! def.airfield ) {
 	check( shift( false ) === 'go,warn,late', `${ id }: staying away: ${ shift( false ) }` );
 	const s = new Style( () => {} ), c = new Car( track );
 	check( [ 1, 2, 3 ].every( ( n ) => Math.abs( s.fade( c, 'x' ) - 1 / n ) < 1e-9 ), `${ id }: repeating a donut does not wear off` );
+
+}
+
+// Driver's view: right side up, ahead of the driver and above the road for every vehicle, and a fall is seen from outside
+if ( tracks.some( ( [ id ] ) => id === 'kringelschule' ) ) {
+
+	const track = buildTrack( TRACKS.kringelschule ), style = new Style( () => {} );
+	check( Object.keys( COCKPIT.eyes ).every( ( id ) => VEHICLES[ id ] ), 'Driver\'s view: eyes for a vehicle that does not exist' );
+	for ( const id in VEHICLES ) {
+
+		const model = buildCar( id ), car = new Car( track, setupValues( VEHICLES[ id ].set, 'original' ), VEHICLES[ id ].hull ), springs = new Suspension( VEHICLES[ id ].trailer ), camera = new PerspectiveCamera( 60, 1.5, 0.1, 900 ), chase = new Chase( camera );
+		let bad = 0, at;
+		const frame = ( inside ) => { at = pose( car, model, springs, STEP, 1, chase.snap ); chase.follow( car, at, style, 0, STEP ); if ( inside ) chase.ride( model, id, car, 0, STEP, false ); camera.updateMatrixWorld(); };
+		car.begin();
+		for ( let i = 0; i < 500; i ++ ) {
+
+			car.step( { x: i > 200 ? Math.sin( i / 25 ) : 0, z: 1 } ); springs.step( car, STEP ); frame( true );
+			const m = camera.matrixWorld.elements, ahead = - m[ 8 ] * Math.sin( car.yaw ) - m[ 10 ] * Math.cos( car.yaw ), high = camera.position.y - at.y, far = Math.hypot( camera.position.x - at.x, camera.position.z - at.z );
+			if ( ! ( ahead > 0.7 && m[ 5 ] > 0.8 && high > 0.4 && high < 2 && far < 1.8 ) ) bad ++;
+
+		}
+		check( ! bad, `Driver's view, ${ id }: wrong in ${ bad } frames` );
+		car.falling = 0.1; frame( false );
+		check( Math.hypot( camera.position.x - at.x, camera.position.z - at.z ) > 3, `Driver's view, ${ id }: a fall is seen from inside the car` );
+
+	}
 
 }
 

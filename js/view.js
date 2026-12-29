@@ -10,7 +10,21 @@ const up = new THREE.Vector3(), fwd = new THREE.Vector3(), right = new THREE.Vec
 const wrap = ( a ) => Math.atan2( Math.sin( a ), Math.cos( a ) );
 const ease = ( k, dt ) => 1 - Math.exp( - k * dt );
 
-const spot = new THREE.Vector3();
+const spot = new THREE.Vector3(), tip = new THREE.Quaternion(), nod = new THREE.Euler( 0, 0, 0, 'YXZ' );
+
+// The driver's view (Chase.ride)
+export const COCKPIT = {
+	eye: [ 0.9, 0.1 ],   // m above the ground and ahead of the middle of the car, for all that are not in eyes
+	eyes: {
+		kart: [ 0.75, - 0.1 ], eiswagen: [ 1.3, 0.5 ], zitrusbus: [ 1.5, 1.5 ], sattelzug: [ 1.5, 0.6 ], gliederzug: [ 1.5, 0.7 ], formel: [ 0.65, 0.1 ], grandprix: [ 0.65, 0.1 ], raid: [ 1.2, 0 ],
+		ape: [ 1.15, 0.4 ], rauchlaster: [ 1.1, 0.1 ], ram: [ 1.25, 0.1 ], van: [ 1.15, 0.5 ], familie: [ 1, 0.2 ], kirsche: [ 1, 0.2 ], elfer: [ 0.82, 0.1 ], zehner: [ 0.82, 0.1 ],
+	},
+	sway: 0.5,           // share of the diving and leaning of the body
+	drift: [ 0.45, 0.6 ],   // how far the eyes follow the direction of travel in a drift, and at most in rad
+	turn: 6,             // how quickly they do, per s
+	down: 0.06,          // rad the view is tilted down
+	fov: [ 68, 8, 10 ],  // degrees at a standstill, more at speed, more on nitro
+};
 
 // How far the lowest of these points on the car is below the ground. Capped, because the
 // back wall of a ramp is no ground to climb onto.
@@ -102,7 +116,7 @@ export function pose( car, model, springs, dt, t, snap ) {
 // Chase camera: looks between the car's nose and its direction of travel. snap = jump on the next frame
 export class Chase {
 
-	constructor( camera ) { Object.assign( this, { camera, snap: true, yaw: 0, y: 0, fov: 60, tilt: 0, calm: 0, room: 1, lid: null, gaze: null, up: 0 } ); }   // gaze: something in the sky to look up to, { x, y, z }
+	constructor( camera ) { Object.assign( this, { camera, snap: true, yaw: 0, y: 0, fov: 60, tilt: 0, calm: 0, room: 1, lid: null, outside: null, gaze: null, up: 0, glance: 0, lens: COCKPIT.fov[ 0 ] } ); }   // gaze: something in the sky to look up to, { x, y, z }
 
 	follow( car, { x, y, z, yaw, tail = 0 }, style, flare, dt ) {
 
@@ -113,9 +127,14 @@ export class Chase {
 		this.yaw += wrap( target - this.yaw ) * ease( 5 * ( 1 - this.calm ) ** 2, dt );
 		this.y += ( y - this.y ) * ease( car.grounded ? 9 : 4, dt );
 		const pace = Math.min( 1, car.speed / 20 ), dist = 6.2 + pace * 0.8 + this.calm * 5 + tail * 0.8;   // room for a trailer
-		if ( car.falling ) camera.lookAt( x, y, z );   // on a fall, stay at the top and watch the car go
-		else {
+		if ( car.falling ) {   // on a fall, stay at the top and watch the car go
 
+			if ( this.outside ) camera.position.copy( this.outside );
+			camera.lookAt( x, y, z );
+
+		} else {
+
+			this.outside = null;
 			const cx = x - Math.sin( this.yaw ) * dist, cz = z - Math.cos( this.yaw ) * dist;
 			const climb = car.grounded && w.road ? w.slope * Math.cos( this.yaw - w.yaw ) : 0;
 			this.tilt += ( climb - this.tilt ) * ease( 4, dt );
@@ -137,10 +156,34 @@ export class Chase {
 
 	}
 
+	// The driver's view, after follow, which keeps the usual one ready. The car has to be hidden here as well
+	ride( model, vehicle, car, flare, dt, snap ) {
+
+		const { camera } = this, { root, body } = model, [ high, ahead ] = COCKPIT.eyes[ vehicle ] || COCKPIT.eye, { sway, drift: [ share, most ], fov } = COCKPIT;
+		this.leave();
+		const k = snap ? 1 : ease( COCKPIT.turn, dt ), wide = camera.aspect < 1 ? 14 : 0;
+		this.glance += ( Math.max( - most, Math.min( most, - car.skid * share ) ) - this.glance ) * k;
+		tip.setFromEuler( nod.set( body.rotation.x * sway, 0, body.rotation.z * sway ) ).premultiply( root.quaternion );
+		camera.position.set( 0, high + body.position.y * sway, ahead ).applyQuaternion( root.quaternion ).add( root.position );
+		// Forwards, or up to the helicopter
+		fwd.set( Math.sin( this.glance ), - COCKPIT.down, Math.cos( this.glance ) ).applyQuaternion( tip );
+		if ( this.up > 0.01 && this.last ) fwd.normalize().lerp( spot.copy( this.last ).sub( camera.position ).normalize(), this.up );
+		camera.up.set( 0, 1, 0 ).applyQuaternion( tip );
+		camera.lookAt( fwd.add( camera.position ) );
+		camera.up.set( 0, 1, 0 );
+		this.lens += ( fov[ 0 ] + wide + Math.min( 1, car.speed / 20 ) * fov[ 1 ] + ( flare + ( car.dash ? 0.9 : 0 ) ) * fov[ 2 ] - this.lens ) * ( snap ? 1 : ease( 4, dt ) );
+		camera.fov = this.lens; camera.updateProjectionMatrix();
+
+	}
+
+	// Where the usual camera is, for as long as it looks out of the car
+	leave() { ( this.outside ??= new THREE.Vector3() ).copy( this.camera.position ); }
+
 	// Out of the car, turned by dir, rad to the left of ahead. After follow, which has the usual view back in the next frame.
 	// The car itself has to be hidden for it, one would look at its insides
 	peek( model, dir ) {
 
+		this.leave();
 		const { camera } = this, { root } = model;
 		if ( ! model.eye ) {   // where the eyes are: a good way up, measured once
 

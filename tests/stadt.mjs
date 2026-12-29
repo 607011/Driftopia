@@ -13,7 +13,7 @@ import { FOOT } from '../js/footbridges.js';
 import { LAMPS, lampPoints } from '../js/lamps.js';
 import { Wrecks, WRECK } from '../js/wreck.js';
 import { carBits, PATROL } from '../js/cars.js';
-import { ADS } from '../js/ads.js';
+import { ADS, ORDER } from '../js/ads.js';
 import { TRAMS } from '../js/trams.js';
 import { clock } from '../js/timetable.js';
 import { furnish, storeys, plots } from '../js/houses.js';
@@ -108,6 +108,16 @@ export function cityDrive( id, check ) {
 		check( all.every( ( o ) => o.y >= 4 && city.house( o.x - Math.sin( o.yaw ) * 0.4, o.z - Math.cos( o.yaw ) * 0.4 )?.high > o.y + o.h ), `${ id }: signs too low or higher than their house` );
 		for ( const L of [ boards, neons ] ) check( L.length > 30 && L.filter( ( o ) => o.n === 0 ).length > 4 && L.every( ( o, i ) => L.every( ( q, k ) => k <= i || q.n !== o.n || Math.hypot( q.x - o.x, q.z - o.z ) > 45 ) ), `${ id }: too few signs, or the same one twice in a row` );
 		console.log( `  ${ boards.length } billboards, ${ neons.length } neon signs` );
+
+	}
+
+	// The giant sign: its mast stands clear of streets and trams, its board hangs over them in the open
+	if ( city.order ) {
+
+		const { x, z, yaw } = city.order, r = ORDER.mast / 2 * Math.SQRT2, along = ( t ) => [ x + Math.cos( yaw ) * t, z - Math.sin( yaw ) * t ];
+		check( ! city.railed( x, z, TRAMS.wide / 2 + ORDER.mast / 2 + 0.1 ) && ! city.on( city.roads, x, z, r ) && ! city.sinks( x, z ), `${ id }: the giant sign is in the way` );
+		check( city.walls.some( ( o ) => o.kind === 'pole' && Math.hypot( o.x - x, o.z - z ) < 0.01 && o.w === ORDER.mast ), `${ id }: the mast of the giant sign is not solid` );
+		check( [ - 1, - 0.5, 0, 0.5, 1 ].every( ( k ) => ! city.roof( ...along( k * ORDER.wide / 2 ) ) ) && ORDER.low > 6, `${ id }: the giant sign hits a house or a tram` );
 
 	}
 

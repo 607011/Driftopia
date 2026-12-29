@@ -1083,6 +1083,7 @@ export const TRACKS = {
 			{ kind: 'ihme', area: [ - 432, - 376, 176, 220 ], sign: 'sugarcity', colors: [ '#ffd45a', '#4a3040' ] },
 			{ kind: 'ihme', area: [ - 506, - 334, 12, 222 ] }, { kind: 'ihme', area: [ - 360, - 270, 220, 260 ] },
 		],
+		order: { x: - 401.17, z: - 7.4, yaw: - 0.866 },   // on the Spinnereistraße, half way along, between the tram tracks
 		rails: RAILS, trams: LINES },
 		medals: [ 1, 1, 1 ],
 		width: 8,

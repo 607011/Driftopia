@@ -1219,6 +1219,7 @@ showMute();
 // ---------- Camera and car ----------
 const chase = new Chase( camera ), mirror = new Mirror( renderer, $( 'mirror' ) );
 let mirrored = store.get( 'mirror' ) !== 'off';
+let cockpit = store.get( 'cockpit' ) === 'on', riding = false;   // the driver's view: wanted, and on right now
 let gentle = store.get( 'easy' ) === 'on';   // easy chase, only in debug mode, from the next start on
 const debug = new Debug( renderer, $( 'debug' ), $( 'times' ) );
 debug.set( store.get( 'debug' ) === 'on' );
@@ -1231,6 +1232,10 @@ function draw( dt, t ) {
 	input.sky = !! hunt?.chopper.here;
 	chase.gaze = input.look && hunt?.chopper.here ? hunt.chopper : null;
 	chase.follow( car, at, style, model.flare, dt );
+	// From outside again when the car is lost and when the run is over, there is more to see
+	const inside = cockpit && ! car.falling && ! car.sunk && ! lap.done;
+	if ( inside ) chase.ride( model, vehicleId, car, model.flare, dt, ! riding );
+	riding = inside;
 	chopperView?.update( dt, car );
 	showGhost( dt );
 	world.follow( at.x, at.y, at.z );
@@ -1250,7 +1255,8 @@ function draw( dt, t ) {
 	sound?.rain( rain ? 1 : 0 );
 	if ( photoDue ) takePhoto();
 	const out = input.peek ?? null;
-	if ( out !== null ) { chase.peek( model, out ); model.root.visible = false; }
+	if ( out !== null ) chase.peek( model, out );
+	if ( out !== null || inside ) model.root.visible = false;
 	if ( shotDue ) { shotDue = false; gallery.take( renderer, { track: track.name, car: VEHICLES[ vehicleId ].name }, innerWidth * devicePixelRatio, innerHeight * devicePixelRatio, () => renderer.render( scene, camera ) ); sound?.shutter(); toast( 'Click!', 0.6 ); }
 	renderer.render( scene, camera );
 	model.root.visible = true;
@@ -1499,6 +1505,7 @@ const settings = new Settings( [
 	aidRow( 'brake', 'aid.brake', { id: 'opt-brake', name: 'Brake assist', hint: 'Hits the brakes when things look really grim, with a stronger buzz. Best times and highscores only count with all three off. All three work in races only, never in the chase, the Gymkhana or the tutorial. In multiplayer everybody chooses in the lobby' } ),
 	{ id: 'opt-rows', head: 'Picture and sound', name: 'Resolution', ...PIXEL_ROWS, show: ( v ) => `${ v } rows`, get: () => pixels, set( v ) { pixels = v; store.set( 'rows', v ); resize(); },
 		hint: () => `Few are chunky, many are smooth but hard work. ${ finest() < PIXEL_ROWS.max ? `This window can show ${ finest() }` : '' }` },
+	{ id: 'opt-cockpit', name: 'Driver\'s view', hint: 'Through the windscreen instead of from behind. In single player only', get: () => cockpit, set( on ) { cockpit = on; store.set( 'cockpit', on ? 'on' : 'off' ); } },
 	{ id: 'opt-mirror', name: 'Rear-view mirror', hint: 'In a chase, as soon as the police are after you', get: () => mirrored, set( on ) { mirrored = on; store.set( 'mirror', on ? 'on' : 'off' ); } },
 	{ id: 'opt-volume', name: 'Volume', hint: 'Engines, tyres and everything else', min: 0, max: 100, step: 5, show: ( v ) => `${ v } %`, get: () => volume, set: setVolume },
 	{ id: 'opt-around', name: 'Surround sound', min: 0, max: 2, step: 1, show: ( v ) => [ 'Off', 'Pro Logic', '5.1' ][ v ], get: () => OUTPUTS.indexOf( around ), set: setAround, hint() {

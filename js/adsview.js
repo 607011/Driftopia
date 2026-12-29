@@ -1,7 +1,7 @@
 // The advertising of a city on screen: what is on the billboards and neon signs. Where they hang is in ads.js.
 // All brands are made up. Every picture lies in one of two atlases, so it takes two draw calls for all of them
 import * as THREE from 'three';
-import { ADS } from './ads.js';
+import { ADS, ORDER } from './ads.js';
 
 const W = 256, H = 128, COLS = 4;   // pixels of a billboard, billboards per row
 const NW = 64, NH = 256;            // pixels of a neon sign
@@ -140,6 +140,37 @@ function atlas( w, h, paint ) {
 	t.magFilter = THREE.NearestFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 4;
 	t.wrapS = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace;
 	return t;
+
+}
+
+// The giant sign: black on white, a different word on each side. Returns update( clock )
+export function buildOrder( { x, z, yaw }, { scene, mat } ) {
+
+	const { words, every, wide, high, low, mast } = ORDER, n = words.length, group = new THREE.Group();
+	const print = () => atlas( W, H * n, ( g ) => words.forEach( ( word, i ) => {
+
+		g.fillStyle = '#f4f2ea'; g.fillRect( 0, i * H, W, H );
+		g.fillStyle = '#0c0c0c'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '900 100px "Helvetica Neue", Helvetica, Arial, sans-serif';
+		// Every word as wide as the board, but not higher than it
+		const k = Math.min( 1, ( W - 24 ) / g.measureText( word ).width );
+		g.save(); g.translate( W / 2, ( i + 0.53 ) * H ); g.scale( k, Math.min( 1, k * 1.5 ) ); g.fillText( word, 0, 0 ); g.restore();
+
+	} ) );
+	const dark = mat( { color: '#2b2b33' } ), block = ( w, h, d, y ) => { const m = new THREE.Mesh( new THREE.BoxGeometry( w, h, d ), dark ); m.position.y = y; m.castShadow = m.receiveShadow = true; group.add( m ); };
+	block( mast, low + 0.2, mast, low / 2 ); block( wide + 0.5, high + 0.5, 0.5, low + high / 2 );
+	const faces = [ 0, 1 ].map( ( back ) => {
+
+		const map = print(), geo = new THREE.PlaneGeometry( wide, high ), uv = geo.attributes.uv, m = mat( { map } );
+		for ( let i = 0; i < uv.count; i ++ ) uv.setY( i, uv.getY( i ) / n );
+		m.userData.glow = 0.9;   // see night.js
+		const face = new THREE.Mesh( geo, m );
+		face.position.set( 0, low + high / 2, back ? - 0.27 : 0.27 ); face.rotation.y = back * Math.PI;
+		group.add( face );
+		return map;
+
+	} );
+	group.position.set( x, 0, z ); group.rotation.y = yaw; scene.add( group );
+	return ( clock ) => faces.forEach( ( map, back ) => { map.offset.y = 1 - ( ( Math.floor( clock / every ) + back * 2 ) % n + 1 ) / n; } );
 
 }
 
