@@ -571,7 +571,7 @@ export class Cabin {
 
 		const k = kit(), f = fittings( k );
 		CABINS[ id ]( k, f );
-		Object.assign( this, f.moving, { id, root: k.root, spot: new THREE.Vector3(), clock: 0, heat: 0.1 } );
+		Object.assign( this, f.moving, { id, root: k.root, legs: k.legs, spot: new THREE.Vector3(), clock: 0, heat: 0.1 } );
 		this.root.visible = false;
 		// Always in front of the world, whatever comes close to the windscreen: rain, smoke, a wall
 		const near = ( renderer ) => { const gl = renderer.getContext(); gl.depthRange( 0, CABIN.front ); }, back = ( renderer ) => { const gl = renderer.getContext(); gl.depthRange( 0, 1 ); };

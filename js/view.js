@@ -26,6 +26,50 @@ export const COCKPIT = {
 	fov: [ 68, 8, 10 ],  // degrees at a standstill, more at speed, more on nitro
 };
 
+// Working suspension of the vehicles that have legs (cars.js), so far the kaefer. Display only, for real and usual physics alike:
+// every wheel goes by the ground right below it, the body by its springs
+export const TRAVEL = {
+	up: 0.13, down: 0.16,   // m a wheel moves up and down from where it rests
+	sink: 16,               // how quickly it comes down, per s. Up it goes at once
+	body: 1.5,              // the body dives and leans so many times as much, otherwise nothing of it shows from behind
+	arm: 0.45,              // m from the pivot to the wheel: the shorter, the more it moves inwards and leans
+	lean: 0.25,             // share of the angle of the arm that the wheel leans with
+};
+const hub = new THREE.Vector3(), back = new THREE.Quaternion();
+
+// Where the wheels are. Returns how far the car has to be lifted because the ground is higher than they can go
+function reach( { legs, feet, root }, car, dt, snap ) {
+
+	let lift = 0;
+	legs.forEach( ( l, i ) => {
+
+		spot.set( l.home.x, 0, l.home.z ).applyQuaternion( root.quaternion ).add( root.position );
+		const gap = car.falling ? - 9 : car.track.ground( spot.x, spot.z, car.where.index, car.roving ).y - spot.y, to = Math.max( - TRAVEL.down, Math.min( TRAVEL.up, gap ) );
+		l.travel = to > l.travel || snap ? to : l.travel + ( to - l.travel ) * ease( TRAVEL.sink, dt );
+		lift = Math.max( lift, gap - TRAVEL.up );
+		feet[ i ].y = l.travel;
+
+	} );
+	return lift;
+
+}
+
+// Hubs, arms, springs and shock absorbers, once it is clear where the body is
+function settle( { legs, wheels, body } ) {
+
+	back.copy( body.quaternion ).invert();
+	legs.forEach( ( l, i ) => {
+
+		const h = wheels[ i ].hub, high = l.home.y + l.travel;
+		const rise = Math.max( - 0.3, Math.min( 0.3, hub.set( l.home.x, high, l.home.z ).sub( body.position ).applyQuaternion( back ).y - l.home.y ) );
+		h.position.set( l.home.x - l.side * ( TRAVEL.arm - Math.sqrt( TRAVEL.arm ** 2 - rise ** 2 ) ), high, l.home.z );
+		h.rotation.z = l.side * TRAVEL.lean * Math.asin( rise / TRAVEL.arm );
+		l.place( hub.copy( h.position ).sub( body.position ).applyQuaternion( back ), h.rotation.y );
+
+	} );
+
+}
+
 // How far the lowest of these points on the car is below the ground. Capped, because the
 // back wall of a ramp is no ground to climb onto.
 function depth( points, { root, body, climb }, car, onBody ) {
@@ -84,15 +128,16 @@ export function pose( car, model, springs, dt, t, snap ) {
 
 	// The body hangs on the springs, the wheels stay on the ground
 	const b = model.body;
-	b.rotation.set( springs.pitch, 0, springs.roll );
-	b.position.y = springs.y;
+	const { legs } = model, much = legs.length ? TRAVEL.body : 1;
+	b.rotation.set( springs.pitch * much, 0, springs.roll * much );
+	b.position.y = springs.y * much;
 	wobble( model, springs.load );
 
 	// Nothing may dip into the road: the ball sinks in a little in hollows, the tilt lags behind
 	// at kinks, and the springs let nose and tail dive. Up at once, back down gently. Display
 	// only, the physics knows nothing of it.
 	const sink = snap ? 0 : Math.exp( - 12 * dt );
-	model.root.position.y += model.lift = Math.max( depth( model.feet, model, car ), ( model.lift || 0 ) * sink );
+	model.root.position.y += model.lift = Math.max( legs.length ? Math.min( model.climb, reach( model, car, dt, snap ) ) : depth( model.feet, model, car ), ( model.lift || 0 ) * sink );
 	b.position.y += model.raise = Math.max( depth( model.soles, model, car, true ), ( model.raise || 0 ) * sink );
 	for ( const wh of model.wheels ) {
 
@@ -101,6 +146,7 @@ export function pose( car, model, springs, dt, t, snap ) {
 
 	}
 
+	if ( legs.length ) settle( model );
 	if ( springs.trailer ) springs.trailer.pose( model, car, springs.roll, t );
 
 	const flare = model.flare = ( model.flare || 0 ) + ( car.boost - ( model.flare || 0 ) ) * ease( car.boost ? 18 : 10, dt );
@@ -161,13 +207,14 @@ export class Chase {
 	// cabin: what there is to see of it from the inside (cockpit.js)
 	ride( model, vehicle, car, flare, dt, snap, cabin ) {
 
-		const { camera } = this, { root, body } = model, eyes = COCKPIT.eyes[ vehicle ] || COCKPIT.eye, [ high, ahead, aside = 0 ] = eyes, { sway, drift: [ share, most ], fov } = COCKPIT;
+		const { camera } = this, { root, body } = model, eyes = COCKPIT.eyes[ vehicle ] || COCKPIT.eye, [ high, ahead, aside = 0 ] = eyes, sway = COCKPIT.sway / ( model.legs.length ? TRAVEL.body : 1 ), { drift: [ share, most ], fov } = COCKPIT;
 		this.leave();
 		const k = snap ? 1 : ease( COCKPIT.turn, dt ), wide = camera.aspect < 1 ? 14 : 0;
 		this.glance += ( Math.max( - most, Math.min( most, - car.skid * share ) ) - this.glance ) * k;
 		tip.setFromEuler( nod.set( body.rotation.x * sway, 0, body.rotation.z * sway ) ).premultiply( root.quaternion );
 		camera.position.set( aside, high + body.position.y * sway, ahead ).applyQuaternion( root.quaternion ).add( root.position );
 		cabin?.sit( camera.position, tip, eyes );
+		cabin?.legs.forEach( ( l, i ) => l.place( model.legs[ i ].at, model.legs[ i ].turn ) );
 		// Forwards, or up to the helicopter
 		fwd.set( Math.sin( this.glance ), - COCKPIT.down, Math.cos( this.glance ) ).applyQuaternion( tip );
 		if ( this.up > 0.01 && this.last ) fwd.normalize().lerp( spot.copy( this.last ).sub( camera.position ).normalize(), this.up );

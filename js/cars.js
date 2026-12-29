@@ -361,6 +361,11 @@ export function kit() {
 	// Paint and chrome: with a highlight that wanders across the panels
 	const gloss = ( m, specular = '#c4d6ff', shininess = 12 ) => { const { color } = m.material; m.material.dispose(); m.material = new THREE.MeshPhongMaterial( { color, specular, shininess, flatShading: true } ); return m; };
 
+	// Working suspension, both sides alike, for the wheels of an axle at [ x, y, z ]. view.js moves the wheels and places these (settle).
+	// parts: how: 'rod' | 'coil' | 'damper', from: on the body, to: where the other end is at rest, with: share of the way of the
+	// wheel that end goes along, turns: it hangs on the steering. They belong to the body, but do not count as its lowest points
+	const legs = [], axles = ( home, parts ) => { for ( const s of [ - 1, 1 ] ) legs.push( new Leg( s, home, parts, add, body, gloss ) ); };
+
 	// Bodywork as a skin over cross-sections from nose to tail, both sides alike. A section: z, then half width and
 	// height of seven points from the sill up to the middle of the roof. pick( i, j ): colour of the panel behind
 	// section i above point j, or two for its upper and lower triangle. Returns the points [ x, y, z ] per section
@@ -412,7 +417,7 @@ export function kit() {
 	// A flat piece with this outline, seen from the front: [ x, y ]
 	const plate = ( points, z, color, depth = 0.012 ) => add( new THREE.ExtrudeGeometry( new THREE.Shape( points.map( ( [ x, y ] ) => new THREE.Vector2( x, y ) ) ), { depth, bevelEnabled: false } ), color, 0, 0, z );
 
-	return { bundle, gloss, shell, strip, plate, root, body, wheels, slab, flames, fans, fan, load, loose, whip, aerial, box, ball, add, axle, jets, lamp, brake, beacon, siren, tow, trailers, electrify, zap, get bolts() { return bolts; } };
+	return { bundle, gloss, shell, strip, plate, legs, axles, root, body, wheels, slab, flames, fans, fan, load, loose, whip, aerial, box, ball, add, axle, jets, lamp, brake, beacon, siren, tow, trailers, electrify, zap, get bolts() { return bolts; } };
 
 }
 
@@ -433,12 +438,51 @@ const coil = ( r, thick, turns, p, q ) => {
 
 };
 
+// The arms, spring and shock absorber of one wheel, see axles in kit. at: where the middle of the wheel is, seen from the body
+const REST = new THREE.Vector3( 0, 1, 0 ), one = new THREE.Vector3(), two = new THREE.Vector3(), way = new THREE.Vector3();
+class Leg {
+
+	constructor( side, [ x, y, z ], parts, add, body, gloss ) {
+
+		Object.assign( this, { side, home: new THREE.Vector3( x * side, y, z ), at: new THREE.Vector3( x * side, y, z ), turn: 0, travel: 0, parts: [] } );
+		for ( const { how = 'rod', from, to, r, color, share = 1, turns = false } of parts ) {
+
+			const a = new THREE.Vector3( from[ 0 ] * side, from[ 1 ], from[ 2 ] ), b = new THREE.Vector3( to[ 0 ] * side, to[ 1 ], to[ 2 ] ), long = a.distanceTo( b );
+			const stick = ( k, l, c ) => add( new THREE.CylinderGeometry( k, k, l, 8 ).translate( 0, l / 2, 0 ), c, 0, 0, 0, body );
+			// A rod of length 1 gets stretched, a spring as well, a shock absorber consists of two parts that slide into each other
+			const m = how === 'rod' ? [ stick( r, 1, color ) ] : how === 'coil' ? [ add( coil( r, r * 0.27, 7, [ 0, 0, 0 ], [ 0, long, 0 ] ), color, 0, 0, 0, body ) ] : [ stick( r, long * 0.55, color ), gloss( stick( r * 0.55, long * 0.6, '#dfe3ea' ), '#ffffff', 60 ) ];
+			for ( const o of m ) o.userData.leg = true;
+			this.parts.push( { how, a, b, long, share, turns, m } );
+
+		}
+		this.place( this.at, 0 );
+
+	}
+
+	place( at, turn ) {
+
+		this.at.copy( at ); this.turn = turn;
+		for ( const { how, a, b, long, share, turns, m } of this.parts ) {
+
+			one.copy( b );
+			if ( turns ) one.sub( this.home ).applyAxisAngle( REST, turn ).add( this.home );
+			one.addScaledVector( two.subVectors( at, this.home ), share );
+			const l = way.subVectors( one, a ).length();
+			m[ 0 ].position.copy( a ); m[ 0 ].quaternion.setFromUnitVectors( REST, way.divideScalar( l ) );
+			if ( how === 'damper' ) { m[ 1 ].position.copy( one ); m[ 1 ].quaternion.setFromUnitVectors( REST, way.negate() ); } else m[ 0 ].scale.y = how === 'coil' ? l / long : l;
+
+		}
+
+	}
+
+}
+
 // Colours of the Banana Baja, and the smiling covers of its lamps
 export const BAJA = { b: '#ffd012', shine: '#fff6c0', d: '#15151b', tube: '#7d848e', pale: '#aab0b8', spring: '#ffc400', red: '#d8202a' };
 const smile = ( r, x, y, z ) => [ ...[ - 1, 1 ].map( ( s ) => brick( r * 0.2, r * 0.42, 0.012, x + s * r * 0.32, y + r * 0.26, z ) ), new THREE.TorusGeometry( r * 0.52, r * 0.09, 4, 8, Math.PI * 0.8 ).rotateZ( Math.PI * 1.1 ).translate( x, y + r * 0.05, z ) ];
 
 // Its nose, also to be seen from the driver's seat (cockpit.js)
-export function bajaNose( { bundle, gloss, shell, slab, add } ) {
+export function bajaNose( { bundle, gloss, shell, slab, add, axles } ) {
 
 	const { b, shine, d, tube: grey, pale, spring } = BAJA, { PI } = Math;
 	// Sections as in familie, the bonnet of a beetle
@@ -456,11 +500,18 @@ export function bajaNose( { bundle, gloss, shell, slab, add } ) {
 	bundle( [
 		...twice( 0.02, [ 0.3, 0.57, 1.12 ], [ 0.33, 0.57, 1.24 ], [ 0, 0.57, 1.26 ] ), ...twice( 0.02, [ 0.3, 0.77, 1.1 ], [ 0.33, 0.77, 1.24 ], [ 0, 0.77, 1.26 ] ), ...twice( 0.015, [ 0.33, 0.57, 1.24 ], [ 0.33, 0.77, 1.24 ] ),
 		...twice( 0.018, [ 0.3, 0.94, 1.02 ], [ 0.27, 0.93, 0.9 ], [ 0.3, 0.8, 0.62 ] ), ...twice( 0.016, [ 0.29, 0.95, 1.02 ], [ 0.12, 0.8, 1.02 ], [ 0, 0.74, 1.02 ] ),
-		...twice( 0.022, [ 0.22, 0.4, 0.98 ], [ 0.52, 0.29, 0.8 ], [ 0.24, 0.42, 0.6 ] ), ...twice( 0.018, [ 0.24, 0.54, 0.94 ], [ 0.52, 0.38, 0.8 ], [ 0.27, 0.56, 0.66 ] ),
 		...twice( 0.022, [ 0.16, 0.42, 1.0 ], [ 0.3, 0.38, 0.5 ] ),
 	], grey );
-	bundle( [ - 1, 1 ].flatMap( ( s ) => [ coil( 0.045, 0.012, 7, [ s * 0.45, 0.4, 0.84 ], [ s * 0.35, 0.9, 0.98 ] ) ] ), spring );
-	bundle( [ ...twice( 0.026, [ 0.45, 0.38, 0.84 ], [ 0.35, 0.93, 0.99 ] ), ...twice( 0.02, [ 0.36, 0.98, 1.0 ], [ 0.29, 0.99, 0.96 ], [ 0.27, 0.95, 0.86 ] ) ], d );
+	// Two arms on either side, spring and shock absorber, track rod. All of it follows the wheel
+	const low = [ 0.52, 0.29, 0.8 ], high = [ 0.52, 0.38, 0.8 ];
+	axles( [ 0.61, 0.305, 0.8 ], [
+		{ from: [ 0.22, 0.4, 0.98 ], to: low, r: 0.022, color: grey }, { from: [ 0.24, 0.42, 0.6 ], to: low, r: 0.022, color: grey },
+		{ from: [ 0.24, 0.54, 0.94 ], to: high, r: 0.018, color: grey }, { from: [ 0.27, 0.56, 0.66 ], to: high, r: 0.018, color: grey },
+		{ from: [ 0.18, 0.44, 0.7 ], to: [ 0.52, 0.33, 0.68 ], r: 0.012, color: pale, turns: true },
+		{ how: 'coil', from: [ 0.35, 0.9, 0.98 ], to: [ 0.45, 0.4, 0.84 ], r: 0.045, color: spring, share: 0.8 },
+		{ how: 'damper', from: [ 0.35, 0.93, 0.99 ], to: [ 0.45, 0.36, 0.84 ], r: 0.027, color: d, share: 0.8 },
+	] );
+	bundle( [ ...twice( 0.02, [ 0.36, 0.98, 1.0 ], [ 0.29, 0.99, 0.96 ], [ 0.27, 0.95, 0.86 ] ) ], d );
 	gloss( bundle( twice( 0.03, [ 0.42, 0.62, 0.99 ], [ 0.36, 0.9, 1.05 ] ), '#c9ced6' ), '#ffffff', 40 );
 	// Lamps: two with covers in the bumper, small ones beside them and on the towers
 	for ( const s of [ - 1, 1 ] ) add( new THREE.CylinderGeometry( 0.075, 0.06, 0.09, 14 ).rotateX( PI / 2 ), b, s * 0.09, 0.675, 1.2 );
@@ -1476,7 +1527,7 @@ const BODIES = {
 	// A beetle cut open at both ends for the desert, after photos from the user: long-legged, tubes all around, the engine in the open
 	kaefer( k ) {
 
-		const { box, add, axle, jets, lamp, wheels, gloss, shell, strip, bundle, slab, aerial } = k, { b, shine, d, tube: grey, pale, spring, red } = BAJA, { PI } = Math, w = '#fffdf2', dark = '#22252e', net = '#0c0c11';
+		const { box, add, axle, jets, lamp, wheels, gloss, shell, strip, bundle, slab, aerial, axles } = k, { b, shine, d, tube: grey, pale, spring, red } = BAJA, { PI } = Math, w = '#fffdf2', dark = '#22252e', net = '#0c0c11';
 		const paint = ( m ) => gloss( m, shine, 24 );
 		bajaNose( k );
 		// The cab
@@ -1507,7 +1558,6 @@ const BODIES = {
 			// Hoop around the engine
 			...twice( 0.022, [ 0.36, 0.8, - 0.95 ], [ 0.4, 0.62, - 1.2 ], [ 0.36, 0.58, - 1.3 ], [ 0, 0.58, - 1.33 ] ), ...twice( 0.022, [ 0.4, 0.62, - 1.2 ], [ 0.42, 0.55, - 0.98 ], [ 0.34, 0.42, - 0.7 ] ),
 			...twice( 0.02, [ 0.36, 0.58, - 1.3 ], [ 0.3, 0.33, - 1.18 ], [ 0, 0.31, - 1.2 ] ), ...twice( 0.018, [ 0.17, 0.58, - 1.325 ], [ 0.17, 0.32, - 1.19 ] ), ...twice( 0.02, [ 0.3, 0.33, - 1.18 ], [ 0.3, 0.33, - 0.5 ] ),
-			...twice( 0.026, [ 0.3, 0.33, - 0.45 ], [ 0.52, 0.3, - 0.78 ], [ 0.24, 0.38, - 0.78 ] ),   // rear arms
 			// Hoop around the lamps on the roof
 			...twice( 0.013, [ 0.35, 1.25, 0.1 ], [ 0.39, 1.31, 0.12 ], [ 0.39, 1.45, 0.1 ], [ 0.34, 1.49, 0.09 ], [ 0, 1.495, 0.09 ] ), ...twice( 0.013, [ 0.39, 1.31, 0.12 ], [ 0, 1.31, 0.13 ] ),
 		], grey );
@@ -1542,8 +1592,14 @@ const BODIES = {
 		bundle( [ - 1, 1 ].flatMap( ( s ) => Array.from( { length: 5 }, ( _, i ) => brick( 0.012, 0.17, 0.27, s * ( 0.2 + i * 0.025 ), 0.42, - 0.98 ) ) ), pale );
 		paint( add( new THREE.CylinderGeometry( 0.13, 0.13, 0.1, 14 ).rotateX( PI / 2 ), b, 0, 0.65, - 1.0 ) ); add( new THREE.CylinderGeometry( 0.05, 0.05, 0.12, 8 ).rotateX( PI / 2 ), d, 0, 0.65, - 1.03 );
 		bundle( [ ...twice( 0.028, [ 0.27, 0.36, - 0.98 ], [ 0.26, 0.38, - 1.13 ], [ 0.12, 0.47, - 1.18 ], [ 0.1, 0.52, - 1.26 ] ), ...twice( 0.022, [ 0.3, 0.36, - 0.88 ], [ 0.3, 0.44, - 1.12 ], [ 0.13, 0.5, - 1.16 ] ) ], '#a98d72' );
-		bundle( [ - 1, 1 ].map( ( s ) => coil( 0.045, 0.012, 7, [ s * 0.46, 0.37, - 0.68 ], [ s * 0.36, 0.92, - 0.56 ] ) ), spring );
-		bundle( twice( 0.026, [ 0.46, 0.35, - 0.68 ], [ 0.35, 0.95, - 0.55 ] ), d ); gloss( bundle( twice( 0.028, [ 0.45, 0.52, - 0.58 ], [ 0.37, 0.98, - 0.46 ] ), '#c9ced6' ), '#ffffff', 40 );
+		// Rear arms on their pivots, half shafts, springs, shock absorbers
+		axles( [ 0.61, 0.305, - 0.78 ], [
+			{ from: [ 0.3, 0.33, - 0.45 ], to: [ 0.52, 0.3, - 0.78 ], r: 0.026, color: grey }, { from: [ 0.24, 0.38, - 0.78 ], to: [ 0.52, 0.3, - 0.78 ], r: 0.026, color: grey },
+			{ from: [ 0.16, 0.4, - 0.86 ], to: [ 0.52, 0.32, - 0.8 ], r: 0.018, color: d },
+			{ how: 'coil', from: [ 0.36, 0.92, - 0.56 ], to: [ 0.46, 0.37, - 0.68 ], r: 0.045, color: spring, share: 0.8 },
+			{ how: 'damper', from: [ 0.35, 0.95, - 0.55 ], to: [ 0.46, 0.33, - 0.68 ], r: 0.027, color: d, share: 0.8 },
+		] );
+		gloss( bundle( twice( 0.028, [ 0.45, 0.52, - 0.58 ], [ 0.37, 0.98, - 0.46 ] ), '#c9ced6' ), '#ffffff', 40 );
 		// Start number and what the sponsors paid for, all of them made up
 		const bar = ( s, z, y, high, long, out = 0.482 ) => brick( 0.008, high, long, s * out, y, z );
 		const four2 = ( s, z, y, h, out ) => { const t = h * 0.17, W = h * 0.42, at = ( u, v, high, long ) => bar( s, z - s * u, y + v, high, long, out ); return [ at( - 0.34 * h - W / 2 + t / 2, h * 0.24, h * 0.52, t ), at( - 0.34 * h, 0, t, W ), at( - 0.34 * h + W / 2 - t / 2, 0, h, t ), at( 0.34 * h, h / 2 - t / 2, t, W ), at( 0.34 * h + W / 2 - t / 2, h * 0.24, h * 0.4, t ), at( 0.34 * h, 0, t, W ), at( 0.34 * h - W / 2 + t / 2, - h * 0.24, h * 0.4, t ), at( 0.34 * h, - h / 2 + t / 2, t, W ) ]; };
@@ -2333,7 +2389,7 @@ export function buildCar( id ) {
 	// Lowest points, so that view.js can keep the car above the road: where the wheels touch
 	// down, and per half metre of the body the lowest spot, on both sides
 	const feet = k.wheels.filter( ( w ) => ! w.towed ).map( ( w ) => new THREE.Vector3( w.hub.position.x, 0, w.hub.position.z ) ), low = {}, v = new THREE.Vector3();
-	for ( const o of k.body.children ) if ( o.isMesh && o.castShadow ) {
+	for ( const o of k.body.children ) if ( o.isMesh && o.castShadow && ! o.userData.leg ) {
 
 		const p = o.geometry.attributes.position;
 		o.updateMatrix();
@@ -2350,7 +2406,7 @@ export function buildCar( id ) {
 	const soles = Object.values( low ).flatMap( ( q ) => [ - 1, 1 ].map( ( s ) => new THREE.Vector3( q.x * s, q.y, q.z ) ) );
 	const { nose, tail } = VEHICLES[ id ]?.trailer || { nose: 0, tail: 0 };   // middle: how far forward to centre the whole length
 	return { trailer: k.trailers[ 0 ], middle: ( tail - nose ) / 2, span: tail + nose, climb: 0.5 * Math.max( 1, nose / 1.3 ),   // climb: how far view.js may lift it out of the road, more for a long nose
-		 root: k.root, body: k.body, feet, soles, wheels: k.wheels, flames: k.flames, fans: k.fans, load: k.load, whip: k.whip, brake: k.brake, siren: k.siren, zap: k.zap, electric: !! k.bolts, id, tx: rear.x < 0 ? - rear.x : rear.x, tz: - rear.z };
+		 root: k.root, body: k.body, legs: k.legs, feet, soles, wheels: k.wheels, flames: k.flames, fans: k.fans, load: k.load, whip: k.whip, brake: k.brake, siren: k.siren, zap: k.zap, electric: !! k.bolts, id, tx: rear.x < 0 ? - rear.x : rear.x, tz: - rear.z };
 
 }
 
