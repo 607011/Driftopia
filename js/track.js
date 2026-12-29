@@ -69,6 +69,7 @@ import { placePads, cityPads } from './dash.js';
 import { placeSchool } from './school.js';
 import { City } from './city.js';
 import { HANNOVER } from './hannover.js';
+import { BURGDORF } from './burgdorf.js';
 import { RAILS } from './hannover-rails.js';
 import { LINES } from './timetable.js';
 
@@ -1092,6 +1093,45 @@ export const TRACKS = {
 		features: [],
 		corners: [ [ 100, - 38, 24 ], [ 100, 12, 24 ], [ 50, 12, 24 ], [ 50, - 38, 24 ] ],
 	},
+	burgdorf: {
+		name: 'Burgdorf',
+		rev: 1,
+		text: 'A whole small town near Hannover at its real size, with villages, fields and woods. All patrol cars set off from the police station in the north, so mind which way you flee. In the villages somebody always calls them. Out on the farm tracks nobody sees you, but they are slow going. The roads out of town are closed.',
+		city: { data: BURGDORF, name: 'Burgdorf', field: 670, start: { x: 0, z: 729.3, yaw: - 1.295 }, station: { x: 410, z: - 665 },
+			// Marktstraße across the railway
+			flyovers: [ { P: [ [ - 542.3, 781.7 ], [ - 518.3, 785 ], [ - 500.5, 788.4 ], [ - 435.3, 804 ], [ - 393, 813.6 ], [ - 362.4, 818.5 ], [ - 328.2, 821.2 ], [ - 289.2, 819.8 ], [ - 275.8, 818.5 ], [ - 246.3, 813.6 ], [ - 213.7, 805.6 ] ], half: 4.6, high: 6.3, rise: [ 4, 108 ], fall: [ 225, 330 ], open: 109 } ],
+			// At the railway station: outline, entrance and lanes as on the map, three levels, the ramps are a guess
+			parks: [ {
+				name: 'Parkhaus am Bahnhof', corner: [ - 261.5, 495.1 ], yaw: - 0.3933, outline: [ [ 0, 0 ], [ 0, 16.9 ], [ 39, 16.9 ], [ 39, 33.4 ], [ 108.8, 33.4 ], [ 108.8, 16.9 ], [ 115.6, 16.9 ], [ 115.6, 0 ] ], gap: [ 2, 2, 14 ],
+				plates: [ [ 0, 115.6, 0, 16.9 ], [ 39, 108.8, 16.9, 33.4 ] ], stalls: [ [ 3, 114, 0.3, 4.8 ], [ 76, 108, 28.8, 33.1 ] ],
+				ramps: [ [ 48, 72, 28.7, 33.1 ], [ 78, 54, 0.4, 4.8 ] ], posts: [ [ 52, 16.9 ], [ 66, 16.9 ], [ 85, 16.9 ], [ 104, 16.9 ] ],
+				ways: [ [ [ 4, 9.5 ], [ 30, 9.5 ], [ 44, 9.5 ], [ 78, 9.5 ], [ 92, 9.5 ], [ 111, 9.5 ] ], [ [ 41, 23 ], [ 44, 23 ], [ 78, 23 ], [ 92, 23 ], [ 104, 23 ] ], [ [ 44, 9.5 ], [ 44, 23 ], [ 43, 30.9 ] ], [ [ 92, 9.5 ], [ 92, 23 ] ], [ [ 78, 23 ], [ 77, 30.9 ] ], [ [ 92, 9.5 ], [ 83, 2.6 ] ], [ [ 44, 9.5 ], [ 49, 2.6 ] ] ],
+			} ],
+			closed: [
+				{ at: [ 2662, 535 ] },        // B188 east of Hülptingsen
+				{ at: [ 3141, - 1649 ] },     // Salzstraße in Dachtmissen
+				{ at: [ 1436, - 1088 ] },     // K124 in Sorgensen
+				{ at: [ - 2493, - 1866 ], side: 4 },   // onto the B3 in Schillerslage, towards Celle
+				{ at: [ - 3750, - 470 ], side: 4 },    // from the B188 onto the B3, towards Hannover
+				{ at: [ - 1209, 1975 ] },     // south of Ahrbeck, B443
+				{ at: [ 1140, 2275 ] },       // K123 south of the Südstadt
+				{ at: [ 440, - 1240 ], side: 4 }, { at: [ 222, - 1161 ], side: 4 },   // from the B188 onto Otzer Landstraße, both ways
+				{ at: [ - 4089, 1322 ] },     // K112 beyond the ponds of Heeßel
+				// Where the roads leave the map
+				{ at: [ 413, - 2560 ] }, { at: [ 452, - 2560 ] }, { at: [ - 1783, - 2549 ], wide: 44 }, { at: [ - 4324, 243 ], wide: 44 }, { at: [ - 4246, - 65 ] },
+				{ at: [ - 2784, - 2405 ] }, { at: [ - 3797, - 2570 ] }, { at: [ 1466, 2566 ] }, { at: [ 2075, 2532 ] },
+			],
+			warnings: [ { at: [ - 2645, 1262 ], yaw: - 1.77, text: [ 'K112 CLOSED', 'No way through to the B3' ] } ],   // where Heeßel ends
+			places: [ { kind: 'office', look: 'sand', area: [ 355, 396, - 708, - 652 ], sign: 'POLICE', colors: [ '#1d5fd0', '#ffffff' ] } ],
+			yards: [ { x: 821, z: 401, outer: 12 }, { x: - 1599, z: - 309, outer: 13 }, { x: - 114, z: 841, outer: 9.8 }, { x: 701, z: - 439, outer: 9.4 }, { x: 1620, z: 646, outer: 10.8 }, { x: 245, z: 105, outer: 10.6 }, { x: - 1584, z: - 1782, outer: 10.3 }, { x: 2778, z: - 1096, outer: 10.5 }, { x: - 1535, z: 998, outer: 10.6 }, { x: 280, z: - 688, outer: 11 } ],   // behind the houses, the last one right behind the police
+			shops: [ { x: 868, z: 516.8, yaw: 0.434, gate: - 1 } ],
+		},
+		medals: [ 1, 1, 1 ],
+		width: 8,
+		start: { leg: 0, at: 0.5 },
+		features: [],
+		corners: [ [ 100, - 38, 24 ], [ 100, 12, 24 ], [ 50, 12, 24 ], [ 50, - 38, 24 ] ],
+	},
 };
 
 const STEP = 1;
@@ -1122,7 +1162,7 @@ export function buildTrack( def ) {
 function roaming( main, def ) {
 
 	const city = new City( def.city );
-	return { ...main, city, pads: cityPads( city ), solids: [], cartons: [], ground: ( x, z ) => city.ground( x, z ), terrain: () => [ 0 ], hasWall: () => false, looseAt: () => 0 };
+	return { ...main, city, pads: cityPads( city ), solids: [], cartons: [], ground: ( x, z, hint ) => city.ground( x, z, hint ), ...def.city.flyovers || def.city.parks ? { level: ( x, z, y ) => city.open().floors.level( x, z, y ) } : {}, terrain: () => [ 0 ], hasWall: () => false, looseAt: () => 0 };
 
 }
 

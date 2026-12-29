@@ -144,7 +144,7 @@ export class Chase {
 			camera.position.set( cx, cy, cz );
 			const up = this.up += ( ( this.gaze ? 1 : 0 ) - this.up ) * ease( 6, dt );
 			if ( up > 0.01 ) { this.raise( car, x, z, dist, up, dt ); return; }
-			if ( car.track.city ) this.squeeze( car.track.city, x, z, dt );
+			if ( car.track.city ) this.squeeze( car.track.city, x, z, dt, car.where.index ? car.where.y : 0 );
 			burrow( car.track, car, camera.position, dist );   // not out of the salami
 			camera.lookAt( x + Math.sin( this.yaw ) * 4.5, this.y + 0.7 + this.tilt * 4.5, z + Math.cos( this.yaw ) * 4.5 );
 
@@ -207,7 +207,7 @@ export class Chase {
 		const { camera } = this, p = camera.position, g = this.last = this.gaze || this.last, yaw = this.yaw + wrap( Math.atan2( g.x - x, g.z - z ) - this.yaw ) * up;
 		const high = Math.atan2( g.y + 1.5 - this.y - 1.4, Math.hypot( g.x - x, g.z - z ) + dist ), low = Math.atan2( this.y + 0.7 - p.y, dist + 4.5 ), tilt = low + ( high + 0.1 - low ) * up;   // below the messages
 		p.set( x - Math.sin( yaw ) * dist, p.y + ( this.y + 1.2 - p.y ) * up, z - Math.cos( yaw ) * dist );
-		if ( car.track.city ) this.squeeze( car.track.city, x, z, dt );
+		if ( car.track.city ) this.squeeze( car.track.city, x, z, dt, car.where.index ? car.where.y : 0 );
 		camera.lookAt( p.x + Math.sin( yaw ) * Math.cos( tilt ), p.y + Math.sin( tilt ), p.z + Math.cos( yaw ) * Math.cos( tilt ) );
 		this.fov += ( ( camera.aspect < 1 ? 50 : 36 ) - this.fov ) * ease( 4, dt );
 		camera.fov = this.fov; camera.updateProjectionMatrix();
@@ -216,10 +216,10 @@ export class Chase {
 	}
 
 	// In the city: never behind a wall, instead closer to the car and a little higher, but not through a ceiling
-	squeeze( city, x, z, dt ) {
+	squeeze( city, x, z, dt, y = 0 ) {
 
-		const p = this.camera.position, dx = p.x - x, dz = p.z - z, l = Math.hypot( dx, dz ) || 1, lid = Math.min( city.ceiling( x, z ), city.ceiling( p.x, p.z ) );
-		if ( lid < p.y + 0.6 ) this.lid = Math.min( this.lid ?? Infinity, p.y, lid - 0.6 ); else this.lid = Math.min( p.y, ( this.lid ?? p.y ) + dt * 4 );
+		const p = this.camera.position, dx = p.x - x, dz = p.z - z, l = Math.hypot( dx, dz ) || 1, lid = Math.min( city.ceiling( x, z, y ), city.ceiling( p.x, p.z, y ) );
+		if ( lid < p.y + 0.6 ) this.lid = Math.min( this.lid ?? Infinity, p.y, lid - 0.6 ); else this.lid = this.snap ? p.y : Math.min( p.y, Math.max( y + 1.2, ( this.lid ?? p.y ) + dt * 4 ) );
 		p.y = this.lid;
 		const free = Math.max( 0.15 / l, city.sight( x, z, p.x + dx / l * 0.5, p.z + dz / l * 0.5, p.y ) * ( l + 0.5 ) / l - 0.5 / l );
 		this.room = this.snap || free < this.room ? Math.min( 1, free ) : this.room + ( Math.min( 1, free ) - this.room ) * ease( 3, dt );

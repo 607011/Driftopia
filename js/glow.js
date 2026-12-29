@@ -9,6 +9,7 @@ export const GLOW = {
 	high: [ 4, 11 ],  // m, above the lamps it fades between these heights
 	fine: 1,          // pixels per metre
 	halo: 5,        // m, size of the shine around the lamp itself
+	most: [ 2000, 640, 110 ],   // m, larger areas get a picture of so many m around the car only, painted anew after so many m
 };
 
 // The same for all materials, also for those of the cars, which move on to other tracks: there the power is 0
@@ -35,7 +36,9 @@ export class LampLight {
 	// lamps: see lamps.js
 	constructor( scene, lamps, { sweet, height } ) {
 
-		const [ x0, x1, z0, z1 ] = lamps.city.area, r = GLOW.reach, k = GLOW.fine, canvas = document.createElement( 'canvas' );
+		const [ most, some ] = GLOW.most, whole = lamps.city.area, { start } = lamps.city, r = GLOW.reach;
+		this.roams = whole[ 1 ] - whole[ 0 ] > most;
+		const [ x0, x1, z0, z1 ] = this.roams ? [ start.x - some / 2, start.x + some / 2, start.z - some / 2, start.z + some / 2 ] : whole, k = GLOW.fine, canvas = document.createElement( 'canvas' );
 		Object.assign( this, { lamps, x0: x0 - r, z0: z0 - r } );
 		canvas.width = ( x1 - x0 + r * 2 ) * k; canvas.height = ( z1 - z0 + r * 2 ) * k;
 		this.g = canvas.getContext( '2d' );
@@ -56,6 +59,18 @@ export class LampLight {
 		this.halo.frustumCulled = false; this.height = height;
 		scene.add( this.halo );
 		this.touch( scene );
+
+	}
+
+	// The picture goes along with the car, if it does not show the whole area
+	move( x, z ) {
+
+		const [ , some, far ] = GLOW.most, { g } = this, k = GLOW.fine, half = some / 2 + GLOW.reach;
+		if ( ! this.roams || Math.hypot( x - this.x0 - half, z - this.z0 - half ) < far ) return;
+		this.x0 = Math.round( x - half ); this.z0 = Math.round( z - half );
+		g.setTransform( k, 0, 0, k, - this.x0 * k, - this.z0 * k );
+		shared.lampArea.value.set( this.x0, this.z0, half * 2, half * 2 );
+		this.paint();
 
 	}
 
@@ -80,6 +95,7 @@ export class LampLight {
 		for ( const p of lamps.list ) {
 
 			const [ a, b ] = p.head;
+			if ( this.roams && ( a < this.x0 - r || b < this.z0 - r || a > this.x0 + GLOW.most[ 1 ] + r * 3 || b > this.z0 + GLOW.most[ 1 ] + r * 3 ) ) continue;
 			if ( p.down || around && Math.max( Math.abs( a - around.head[ 0 ] ), Math.abs( b - around.head[ 1 ] ) ) > r * 2 + 2 ) continue;
 			const light = g.createRadialGradient( a, b, 0, a, b, r );
 			for ( const u of [ 0, 0.15, 0.3, 0.45, 0.6, 0.8, 1 ] ) light.addColorStop( u, `rgb(${ rgb( 0.75 * ( 1 - u * u ) ** 2 / ( 1 + 3 * u * u ) ) })` );
@@ -88,6 +104,7 @@ export class LampLight {
 		}
 
 		g.restore();
+		if ( this.roams ) { g.strokeStyle = '#000'; g.lineWidth = 3; g.strokeRect( this.x0, this.z0, GLOW.most[ 1 ] + r * 2, GLOW.most[ 1 ] + r * 2 ); }   // beyond its edge it goes on as dark
 		map.needsUpdate = true;
 
 	}

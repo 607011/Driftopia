@@ -17,17 +17,21 @@ function gap( ax, az, bx, bz, [ cx, cz ], [ dx, dz ] ) {
 
 }
 
+// Of the ground below a car, or of a node or clue
+export const height = ( o ) => o.where ? o.where.index && o.where.y || 0 : o.ground ?? ( o.out ? o.y : 0 );
+
 export class StreetNet {
 
 	constructor( city ) {
 
 		this.city = city; this.nodes = []; this.cells = new Map();
 		const known = new Map(), [ x0, x1, z0, z1 ] = city.area;
-		const node = ( x, z ) => {
+		// y: height above the street, on bridges and in car parks (floors.js)
+		const node = ( x, z, y = 0 ) => {
 
-			const key = Math.round( x * 10 ) + ',' + Math.round( z * 10 );
+			const key = Math.round( x * 10 ) + ',' + Math.round( z * 10 ) + ( y > 0.3 ? ',' + Math.round( y ) : '' );
 			if ( known.has( key ) ) return known.get( key );
-			const n = { i: this.nodes.length, x, z, out: [] }, c = this.cell( x, z );
+			const n = { i: this.nodes.length, x, z, y, out: [] }, c = this.cell( x, z );
 			known.set( key, n ); this.nodes.push( n );
 			if ( this.cells.has( c ) ) this.cells.get( c ).push( n ); else this.cells.set( c, [ n ] );
 			return n;
@@ -41,17 +45,25 @@ export class StreetNet {
 			for ( let k = 0; k < n; k ++ ) {
 
 				const p = [ a + ( c - a ) * k / n, b + ( d - b ) * k / n ], q = [ a + ( c - a ) * ( k + 1 ) / n, b + ( d - b ) * ( k + 1 ) / n ];
-				if ( inside( ...p ) && inside( ...q ) && this.clear( ...p, ...q ) ) join( node( ...p ), node( ...q ), ( s.flags & PATH ? 1.3 : 1 ) * ( this.dry( ...p, ...q ) ? 1 : 3 ) );
+				if ( s.over ) { p.push( s.over.ground( ...p, 2 )?.y || 0 ); q.push( s.over.ground( ...q, 2 )?.y || 0 ); }
+				if ( inside( ...p ) && inside( ...q ) && this.clear( p[ 0 ], p[ 1 ], q[ 0 ], q[ 1 ], SLIM, Math.min( p[ 2 ] || 0, q[ 2 ] || 0 ) ) ) join( node( ...p ), node( ...q ), ( s.flags & PATH ? 1.3 : 1 ) * ( p[ 2 ] > 1 || this.dry( p[ 0 ], p[ 1 ], q[ 0 ], q[ 1 ] ) ? 1 : 3 ) );
 
 			}
+
+		}
+
+		for ( const P of city.floors?.parks.flatMap( ( p ) => p.lanes() ) || [] ) for ( let i = 1; i < P.length; i ++ ) {
+
+			const a = P[ i - 1 ], b = P[ i ], n = Math.ceil( Math.hypot( b[ 0 ] - a[ 0 ], b[ 1 ] - a[ 1 ] ) / 6 ), at = ( k ) => a.map( ( v, j ) => v + ( b[ j ] - v ) * k / n );
+			for ( let k = 0; k < n; k ++ ) { const p = at( k ), q = at( k + 1 ); if ( this.clear( p[ 0 ], p[ 1 ], q[ 0 ], q[ 1 ], SLIM, Math.min( p[ 2 ], q[ 2 ] ) ) ) join( node( ...p ), node( ...q ), 1.1 ); }
 
 		}
 
 		// Shortcuts over open ground
 		for ( const a of this.nodes ) {
 
-			const near = this.around( a.x, a.z, LINK ).filter( ( b ) => b.i > a.i && ! a.out.some( ( o ) => o.to === b ) ).slice( 0, 6 );
-			for ( const b of near ) if ( this.clear( a.x, a.z, b.x, b.z, 0.9 ) ) join( a, b, this.dry( a.x, a.z, b.x, b.z ) ? 1.5 : 4 );
+			const near = this.around( a.x, a.z, LINK ).filter( ( b ) => b.i > a.i && Math.abs( b.y - a.y ) < 0.9 && ! a.out.some( ( o ) => o.to === b ) ).slice( 0, 6 );
+			for ( const b of near ) if ( this.clear( a.x, a.z, b.x, b.z, 0.9, a.y ) ) join( a, b, a.y > 1 || this.dry( a.x, a.z, b.x, b.z ) ? 1.5 : 4 );
 
 		}
 
@@ -109,10 +121,12 @@ export class StreetNet {
 	}
 
 	// Can a car drive straight from a to b? r: half its width with some room
-	clear( ax, az, bx, bz, r = SLIM ) {
+	// y: height of the ground, the lower end if it climbs, only what stands about there is in the way
+	clear( ax, az, bx, bz, r = SLIM, y = 0 ) {
 
 		const { city } = this;
-		for ( const o of city.near.around( Math.min( ax, bx ) - r, Math.max( ax, bx ) + r, Math.min( az, bz ) - r, Math.max( az, bz ) + r ) ) if ( o.to > 0 && gap( ax, az, bx, bz, o.a, o.b ) < r + ( [ 'tree', 'rail', 'pole' ].includes( o.kind ) ? o.w / 2 : 0 ) ) return false;
+		for ( const o of city.near.around( Math.min( ax, bx ) - r, Math.max( ax, bx ) + r, Math.min( az, bz ) - r, Math.max( az, bz ) + r ) ) if ( o.to > Math.max( 0, y - 0.35 ) && ! ( o.from > y + 1.2 ) && gap( ax, az, bx, bz, o.a, o.b ) < r + ( [ 'tree', 'rail', 'pole' ].includes( o.kind ) ? o.w / 2 : 0 ) ) return false;
+		if ( y > 1 ) return true;
 		const l = Math.hypot( bx - ax, bz - az ) || 1, n = Math.ceil( l / 1.5 ), nx = ( bz - az ) / l * r, nz = - ( bx - ax ) / l * r;
 		if ( ! city.water.some( ( { box: b } ) => Math.min( ax, bx ) - r < b[ 1 ] && Math.max( ax, bx ) + r > b[ 0 ] && Math.min( az, bz ) - r < b[ 3 ] && Math.max( az, bz ) + r > b[ 2 ] ) ) return true;
 		for ( let i = 0; i <= n; i ++ ) { const x = ax + ( bx - ax ) * i / n, z = az + ( bz - az ) * i / n; if ( city.sinks( x + nx, z + nz ) || city.sinks( x - nx, z - nz ) ) return false; }
@@ -129,10 +143,10 @@ export class StreetNet {
 	}
 
 	// Nodes one can get to from anywhere, straight across if possible
-	access( x, z ) {
+	access( x, z, y = 0 ) {
 
-		const near = this.around( x, z, 45 ).filter( ( n ) => n.part === this.main ), open = [];
-		for ( const n of near.slice( 0, 30 ) ) if ( this.clear( x, z, n.x, n.z, 0.55 ) && open.push( n ) === 4 ) break;
+		const near = this.around( x, z, 45 ).filter( ( n ) => n.part === this.main && Math.abs( n.y - y ) < 1.8 ), open = [];
+		for ( const n of near.slice( 0, 30 ) ) if ( this.clear( x, z, n.x, n.z, 0.55, y ) && open.push( n ) === 4 ) break;
 		if ( open.length ) return open;
 		return near.length ? near.slice( 0, 1 ) : [ this.town.reduce( ( a, b ) => Math.hypot( b.x - x, b.z - z ) < Math.hypot( a.x - x, a.z - z ) ? b : a ) ];
 
@@ -141,7 +155,7 @@ export class StreetNet {
 	// Shortest way as a list of [ x, z ], from a to b, both { x, z }; with its length as .len
 	route( a, b ) {
 
-		const from = this.access( a.x, a.z ), to = new Set( this.access( b.x, b.z ) ), cost = new Map(), back = new Map(), done = new Set(), heap = [];
+		const from = this.access( a.x, a.z, height( a ) ), to = new Set( this.access( b.x, b.z, height( b ) ) ), cost = new Map(), back = new Map(), done = new Set(), heap = [];
 		const push = ( n, f ) => { let i = heap.push( [ f, n ] ) - 1; while ( i ) { const p = ( i - 1 ) >> 1; if ( heap[ p ][ 0 ] <= f ) break; [ heap[ i ], heap[ p ] ] = [ heap[ p ], heap[ i ] ]; i = p; } };
 		const pop = () => { const top = heap[ 0 ], last = heap.pop(); if ( heap.length ) { heap[ 0 ] = last; for ( let i = 0; ; ) { let c = i * 2 + 1; if ( c >= heap.length ) break; if ( c + 1 < heap.length && heap[ c + 1 ][ 0 ] < heap[ c ][ 0 ] ) c ++; if ( heap[ i ][ 0 ] <= heap[ c ][ 0 ] ) break; [ heap[ i ], heap[ c ] ] = [ heap[ c ], heap[ i ] ]; i = c; } } return top[ 1 ]; };
 		const left = ( n ) => Math.hypot( n.x - b.x, n.z - b.z );
@@ -244,11 +258,12 @@ export class Pilot {
 			this.look = 4;
 			// Would the car slide into the river at this rate?
 			this.wet = car.speed > 6 && [ 0.35, 0.7, 1.05 ].some( ( t ) => net.city.sinks( car.x + car.vx * t, car.z + car.vz * t ) );
-			this.direct = far < 45 && net.clear( car.x, car.z, goal.x, goal.z );
+			const y = Math.min( height( car ), height( goal ) + 1 );
+			this.direct = far < 45 && Math.abs( height( goal ) - height( car ) ) < 1.5 && net.clear( car.x, car.z, goal.x, goal.z, SLIM, y );
 			if ( this.direct ) {
 
 				const lead = Math.min( 0.7, far / 25 ), x = goal.x + ( goal.vx || 0 ) * lead, z = goal.z + ( goal.vz || 0 ) * lead;
-				this.aim = net.clear( car.x, car.z, x, z ) ? [ x, z ] : [ goal.x, goal.z ];
+				this.aim = net.clear( car.x, car.z, x, z, SLIM, y ) ? [ x, z ] : [ goal.x, goal.z ];
 				this.path = null;
 
 			} else {
@@ -258,7 +273,7 @@ export class Pilot {
 				if ( this.path ) {
 
 					this.aim = this.ahead( 3 );
-					for ( let d = 8 + car.speed * 0.8; d > 3.5; d -= 2 ) { const p = this.ahead( d ); if ( net.clear( car.x, car.z, ...p, 0.85 ) ) { this.aim = p; break; } }
+					for ( let d = 8 + car.speed * 0.8; d > 3.5; d -= 2 ) { const p = this.ahead( d ); if ( net.clear( car.x, car.z, ...p, 0.85, y ) ) { this.aim = p; break; } }
 
 				} else this.aim = [ goal.x, goal.z ];
 

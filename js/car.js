@@ -293,6 +293,7 @@ export class Car {
 		} );
 		this.chassis?.reset();
 		if ( this.shell ) rigidBody.setTransform( this.world, this.shell, pos, [ 0, Math.sin( p.yaw / 2 ), 0, Math.cos( p.yaw / 2 ) ], false );   // no pushing on the way
+		if ( this.track.city && this.track.level ) hint = this.track.level( p.x, p.z, p.y );
 		this.where = this.track.ground( p.x, p.z, hint );
 		if ( this.track.city ) { const { x, z, yaw } = p; this.safe = [ { x, z, yaw }, { x, z, yaw } ]; this.streets( x, z ); }
 		this.prev = { x: this.x, y: this.y, z: this.z, yaw: this.yaw };
@@ -437,6 +438,7 @@ export class Car {
 	remember() {
 
 		const { x, z, yaw } = this, now = { x, z, yaw }, { city } = this.track;
+		if ( city.floors && this.where.index ) return;   // it would come back below the bridge
 		if ( Math.hypot( x - this.safe[ 1 ].x, z - this.safe[ 1 ].z ) < 6 || [ 0, 1, 2, 3 ].some( ( i ) => city.sinks( x + Math.cos( i * Math.PI / 2 ) * 5, z + Math.sin( i * Math.PI / 2 ) * 5 ) ) ) return;
 		this.safe = [ this.safe[ 1 ], now ];
 

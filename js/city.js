@@ -8,6 +8,8 @@ import { Trams } from './trams.js';
 import { Footbridges } from './footbridges.js';
 import { OneWay } from './oneway.js';
 import { Leaps } from './leaps.js';
+import { Land } from './land.js';
+import { Floors } from './floors.js';
 
 export const CITY = {
 	river: - 3,       // m, surface of the water below the street
@@ -27,9 +29,9 @@ export const CITY = {
 const CELL = 20, THICK = 0.5;
 export const PATH = 1, BRIDGE = 2, PASSAGE = 4, ONEWAY = 8;   // flags of a street
 
-const unpack = ( a ) => { const out = []; let x = 0, z = 0; for ( let i = 0; i < a.length; i += 2 ) out.push( [ ( x += a[ i ] ) / 10, ( z += a[ i + 1 ] ) / 10 ] ); return out; };
+export const unpack = ( a ) => { const out = []; let x = 0, z = 0; for ( let i = 0; i < a.length; i += 2 ) out.push( [ ( x += a[ i ] ) / 10, ( z += a[ i + 1 ] ) / 10 ] ); return out; };
 const frame = ( P ) => { const b = [ Infinity, - Infinity, Infinity, - Infinity ]; for ( const [ x, z ] of P ) { b[ 0 ] = Math.min( b[ 0 ], x ); b[ 1 ] = Math.max( b[ 1 ], x ); b[ 2 ] = Math.min( b[ 2 ], z ); b[ 3 ] = Math.max( b[ 3 ], z ); } return b; };
-const shape = ( ...rings ) => ( { rings, box: frame( rings[ 0 ] ) } );
+export const shape = ( ...rings ) => ( { rings, box: frame( rings[ 0 ] ) } );
 
 function inRing( x, z, P ) {
 
@@ -72,10 +74,14 @@ export class City {
 	// treats: golden biscuits, [ x, z ], see maze.js
 	// rails, trams: tracks and lines, see trams.js
 	// order: the giant sign, { x, z, yaw }, see ORDER in ads.js
-	constructor( { data, start, jumps = [], yards = [], shops = [], lots = [], treats = [], rails = null, trams = [], places = [], order = null } ) {
+	// name: when there is no street around. station: where the police come from, { x, z }, otherwise from anywhere out of sight
+	// flyovers, parks: roads above the street, see floors.js
+	// field: m, squares to explore, see explore.js. closed, warnings: see land.js
+	constructor( { data, name = 'Hannover', station = null, field = 0, closed = [], warnings = [], flyovers = [], parks = [], start, jumps = [], yards = [], shops = [], lots = [], treats = [], rails = null, trams = [], places = [], order = null } ) {
 
 		this.rails = rails; this.lines = trams; this.places = places; this.order = order;
 
+		Object.assign( this, { name, station, field, blocks: { closed, warnings }, above: { flyovers, parks } } );
 		this.start = start;
 		this.jumps = jumps.map( ( j ) => ( { height: 4, length: 14, half: 2.6, ...j } ) );
 		this.yards = yards.map( ( y ) => ( { ...y, rock: CITY.stack } ) );
@@ -98,6 +104,9 @@ export class City {
 		this.spans = many( data.bridges ); this.green = many( data.green ); this.squares = many( data.squares ); this.parking = many( data.parking );
 		this.signals = unpack( data.signals );
 
+		this.floors = this.above.flyovers.length || this.above.parks.length ? new Floors( this, this.above ) : null;
+		this.houses = this.houses.filter( ( h ) => ! this.floors?.parks.some( ( p ) => within( p.plate, ( h.box[ 0 ] + h.box[ 1 ] ) / 2, ( h.box[ 2 ] + h.box[ 3 ] ) / 2 ) ) );
+		this.land = data.built ? new Land( this, data, this.blocks ) : null;   // first, it makes bridges and rivers
 		this.housing = new Grid(); this.lawns = new Grid(); this.archways = new Grid(); this.decks = new Grid();
 		for ( const h of this.houses ) this.housing.add( h, h.box );
 		for ( const g of this.green ) this.lawns.add( g, g.box );
@@ -166,11 +175,15 @@ export class City {
 	}
 
 	// Ground for the physics. s and side mean nothing here: no lane, no edge, no rails
-	ground( x, z ) {
+	// hint: number of the surface the car is on, see floors.js
+	ground( x, z, hint = 0 ) {
 
+		const above = this.floors?.ground( x, z, hint );
+		if ( above ) { const [ index, { y, slope, yaw } ] = above; return { index, s: 0, side: 0, half: 1000, y, yaw, slope, roadY: y, roadYaw: yaw, road: true, loose: 0 }; }
 		const up = this.jump( x, z );
 		if ( up ) return { index: 0, s: 0, side: 0, half: 1000, y: up.y, yaw: up.j.yaw, slope: up.slope, roadY: up.y, roadYaw: up.j.yaw, road: true, loose: 0, jump: up.j };
 		if ( this.sinks( x, z ) ) return this.river( { index: 0, s: 0, side: 0, half: 1000 } );
+		if ( this.land ) return { index: 0, s: 0, side: 0, half: 1000, y: 0, yaw: 0, slope: 0, roadY: 0, roadYaw: 0, road: true, loose: this.yard( x, z ) ? 0 : this.land.drag( x, z ) };
 		const loose = this.lawns.at( x, z ).some( ( g ) => within( g, x, z ) ) && ! this.on( this.roads, x, z ) && ! this.yard( x, z ) ? CITY.lawn : 0;
 		return { index: 0, s: 0, side: 0, half: 1000, y: 0, yaw: 0, slope: 0, roadY: 0, roadYaw: 0, road: true, loose };
 
@@ -179,19 +192,20 @@ export class City {
 	river( g ) { return Object.assign( g, { y: CITY.bed, yaw: 0, slope: 0, roadY: 0, roadYaw: 0, road: false, lake: true } ); }
 
 	// Height of the ceiling above a place, Infinity under the open sky
-	ceiling( x, z ) {
+	// y: height of whoever looks up
+	ceiling( x, z, y = 0 ) {
 
 		if ( this.shop( x, z ) || this.on( this.archways, x, z ) && this.house( x, z ) ) return CITY.arch;
-		let y = Infinity;
-		for ( const h of this.housing.at( x, z ) ) if ( h.base >= 2.5 && h.base < y && within( h, x, z ) ) y = h.base;
-		return y;
+		let low = this.floors ? this.floors.ceiling( x, z, y ) : Infinity;
+		for ( const h of this.housing.at( x, z ) ) if ( h.base >= 2.5 && h.base < low && within( h, x, z ) ) low = h.base;
+		return low;
 
 	}
 
 	// Name of the street here, the last one if there is none
 	street( x, z ) {
 
-		return this.last = this.named( x, z )[ 0 ] || this.last || 'Hannover';
+		return this.last = this.named( x, z )[ 0 ] || this.last || this.name;
 
 	}
 
@@ -202,7 +216,7 @@ export class City {
 	roof( x, z ) { return this.housing.at( x, z ).reduce( ( y, h ) => h.high > y && within( h, x, z ) ? h.high : y, 0 ); }
 
 	// Is a car at (x, z) in view from up in the air at (hx, hz), hy m high?
-	overlooks( hx, hz, hy, x, z, y = 0 ) { return this.ceiling( x, z ) > hy && this.sight( x, z, hx, hz, y + 1, hy ) === 1; }
+	overlooks( hx, hz, hy, x, z, y = 0 ) { return this.ceiling( x, z, y ) > hy && this.sight( x, z, hx, hz, y + 1, hy ) === 1; }
 
 	// The stretches of a line on which test holds, as [ from, to ] in m
 	stretches( a, b, test, step = 0.1 ) {
@@ -298,6 +312,8 @@ export class City {
 
 		for ( const [ x, z ] of this.trees ) put( [ x, z - 0.2 ], [ x, z + 0.2 ], 0.4, 0, 4, 'tree', 0 );
 
+		this.floors?.build( put );
+		this.land?.build( put );
 		for ( const { pole: [ x, z ] } of this.lights.lines ) put( [ x, z - 0.1 ], [ x, z + 0.1 ], 0.2, 0, 3.4, 'pole', 0 );
 		for ( const { x, z } of this.trams?.boards || [] ) put( [ x, z - 0.1 ], [ x, z + 0.1 ], 0.2, 0, 3, 'pole', 0 );
 
@@ -367,15 +383,15 @@ export class City {
 
 		let free = 1;
 		const dx = tx - x, dz = tz - z;
-		const cross = ( { a, b, to } ) => {
+		const cross = ( { a, b, from, to } ) => {
 
 			const ex = b[ 0 ] - a[ 0 ], ez = b[ 1 ] - a[ 1 ], n = dx * ez - dz * ex;
 			if ( Math.abs( n ) < 1e-9 ) return;
 			const u = ( ( a[ 0 ] - x ) * ez - ( a[ 1 ] - z ) * ex ) / n, v = ( ( a[ 0 ] - x ) * dz - ( a[ 1 ] - z ) * dx ) / n;
-			if ( u > 0 && u < free && v >= 0 && v <= 1 && to > y + ( ty - y ) * u - 0.4 ) free = u;
+			if ( u > 0 && u < free && v >= 0 && v <= 1 && to > y + ( ty - y ) * u - 0.4 && ( from < 1 || from < y + ( ty - y ) * u + 0.4 ) ) free = u;
 
 		};
-		for ( const o of this.near.around( Math.min( x, tx ), Math.max( x, tx ), Math.min( z, tz ), Math.max( z, tz ) ) ) if ( o.to > y - 0.4 && ! [ 'tree', 'jump', 'pole', 'stack' ].includes( o.kind ) ) cross( o );
+		for ( const o of this.near.around( Math.min( x, tx ), Math.max( x, tx ), Math.min( z, tz ), Math.max( z, tz ) ) ) if ( o.to > Math.min( y, ty ) - 0.4 && ! [ 'tree', 'jump', 'pole', 'stack' ].includes( o.kind ) ) cross( o );
 		return free;
 
 	}

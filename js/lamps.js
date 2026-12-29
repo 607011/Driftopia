@@ -31,7 +31,7 @@ export class Lamps {
 		this.city = city; this.list = []; this.near = new Grid(); this.scrap = []; this.world = null;
 		let side = 1;
 		// The wide streets first, they get the best places
-		for ( const s of city.streets.filter( ( s ) => ! ( s.flags & ( PATH | PASSAGE ) ) && LIT.has( s.kind ) ).sort( ( a, b ) => b.width - a.width ) ) {
+		for ( const s of city.streets.filter( ( s ) => ! ( s.flags & ( PATH | PASSAGE ) ) && ! s.over && LIT.has( s.kind ) ).sort( ( a, b ) => b.width - a.width ) ) {
 
 			let left = LAMPS.every / 2;
 			for ( let i = 1; i < s.P.length; i ++ ) {
@@ -65,7 +65,7 @@ export class Lamps {
 	fits( x, z, apart = LAMPS.apart ) {
 
 		const { city } = this, [ x0, x1, z0, z1 ] = city.area, far = ( r, L, at ) => L.every( ( o ) => { const [ a, b ] = at( o ); return Math.hypot( a - x, b - z ) > r; } );
-		if ( x < x0 + 2 || x > x1 - 2 || z < z0 + 2 || z > z1 - 2 || city.wet( x, z ) || city.railed( x, z, 2 ) || city.yard( x, z, 1.5 ) || city.shops.some( ( s ) => Math.hypot( s.x - x, s.z - z ) < 14 ) ) return false;
+		if ( x < x0 + 2 || x > x1 - 2 || z < z0 + 2 || z > z1 - 2 || city.wet( x, z ) || city.land && ! city.land.inTown( x, z ) || city.railed( x, z, 2 ) || city.yard( x, z, 1.5 ) || city.shops.some( ( s ) => Math.hypot( s.x - x, s.z - z ) < 14 ) ) return false;
 		if ( [ [ 0, 0 ], [ 0.5, 0 ], [ - 0.5, 0 ], [ 0, 0.5 ], [ 0, - 0.5 ] ].some( ( [ a, b ] ) => city.house( x + a, z + b ) ) || city.ceiling( x, z ) < 99 ) return false;
 		if ( city.roads.at( x, z ).some( ( o ) => ! ( o.street.flags & PATH ) && away( x, z, o.a, o.b ) < o.half + 0.35 ) ) return false;
 		if ( city.jumps.some( ( j ) => { const s = ( x - j.x ) * Math.sin( j.yaw ) + ( z - j.z ) * Math.cos( j.yaw ), t = ( x - j.x ) * Math.cos( j.yaw ) - ( z - j.z ) * Math.sin( j.yaw ); return s > - 45 && s < 45 && Math.abs( t ) < 5; } ) ) return false;   // run-up and landing

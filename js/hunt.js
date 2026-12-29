@@ -7,7 +7,7 @@ import { VEHICLES } from './cars.js';
 import { REAL } from './specs.js';
 import { bump } from './race.js';
 import { CITY } from './city.js';
-import { Pilot, StreetNet } from './streets.js';
+import { Pilot, StreetNet, height } from './streets.js';
 import { Chopper, CHOPPER } from './chopper.js';
 
 export const HUNT = {
@@ -30,6 +30,8 @@ export const HUNT = {
 	cheek: 100,           // m, every patrol car that watches a donut from within doubles its points
 	patience: 10,         // donuts in one backyard until the neighbours call the police, and again with every further one
 	loiter: [ 30, 100 ],  // whoever drives less than so many m in so many s, unseen by the police, gets reported as well
+	tip: [ 25, 9 ],       // in open country (city.land): whoever drives through a built-up area unseen, faster than so many m/s, is reported every so many s
+	rush: [ 300, 1.5 ],   // patrol cars that still have so many m to go to the latest clue drive so many times as fast, if they all come from one station
 	lurk: 15,             // m, whoever stays within these, unseen by the police on the road, lies low
 	marks: 16,            // m from which they notice tyre marks
 	trail: 2000,          // physics steps of tyre marks that stay on the road, see Effects in main.js
@@ -51,7 +53,7 @@ export const HUNT = {
 	hold: 3,              // s both have to last
 	ease: 0.3,            // how quickly the danger fades afterwards, as a share of that
 	brisk: 50 / 9,        // m/s, time only counts from this speed on. The police do not wait
-	patrol: { cars: 4, pace: 60 / 9, beat: 900, room: 9, wait: 4 },   // peaceful (calm): so many patrol cars, m/s, m around the start they drive about in, m they keep from the player ahead of them, s until they look for another way
+	patrol: { cars: 4, every: 6, pace: 60 / 9, beat: 900, room: 9, wait: 4 },   // peaceful (calm): so many patrol cars, one more every so many s, m/s, m around the start they drive about in, m they keep from the player ahead of them, s until they look for another way
 	lost: 5,              // s without headway until a patrol car is brought back onto its way
 };
 
@@ -121,11 +123,14 @@ export class Hunt {
 			const dx = c.x - car.x, dz = c.z - car.z, d = Math.hypot( dx, dz ) || 1, vx = car.vx - c.vx, vz = car.vz - c.vz, v = Math.hypot( vx, vz ) || 1;
 			if ( c.falling || c.twirl || dx * Math.sin( car.yaw ) + dz * Math.cos( car.yaw ) > d * 0.5 ) return false;
 			const closing = ( vx * dx + vz * dz ) / d;
-			return closing > HUNT.crash * share && ( d - 2.5 ) / closing < soon && Math.abs( vx * dz - vz * dx ) / v < wide && this.city.sight( car.x, car.z, c.x, c.z, 1 ) === 1;
+			return closing > HUNT.crash * share && ( d - 2.5 ) / closing < soon && Math.abs( vx * dz - vz * dx ) / v < wide && this.clear( car, c );
 
 		} );
 
 	}
+
+	// Nothing in between two cars, also no floor of a car park
+	clear( a, b ) { const { city } = this; return city.floors ? ! city.floors.split( a, b ) && city.sight( a.x, a.z, b.x, b.z, height( a ) + 1, height( b ) + 1 ) === 1 : city.sight( a.x, a.z, b.x, b.z, 1 ) === 1; }
 
 	get close() { return this.seen && this.far < 25; }
 	// s until the police turn up
@@ -134,6 +139,7 @@ export class Hunt {
 	// A place near the latest clue, about so far away, and never where the player would see it pop up
 	turnUp( cop, near, far ) {
 
+		if ( this.city.station ) return this.setOff( cop );
 		const { player: { car }, net, known: k } = this, places = net.around( k.x, k.z, far ).filter( ( n ) => n.part === net.main && gap( n, k ) > near && gap( n, car ) > near * 0.7 );
 		// A few tries at a time, the next ones follow shortly. All at once would make the picture stutter
 		for ( let i = 0; i < 6 && places.length; i ++ ) {
@@ -152,6 +158,18 @@ export class Hunt {
 
 	}
 
+	// Out of the police station, one after the other
+	setOff( cop, k = this.known ) {
+
+		const { net, city: { station } } = this;
+		this.gates ??= net.around( station.x, station.z, 60 ).filter( ( n ) => n.part === net.main ).slice( 0, 8 );
+		const n = this.gates.find( ( n ) => gap( n, this.player.car ) > 8 && ! this.out.some( ( c ) => gap( c.car, n ) < 8 ) ), way = n && net.route( n, k );
+		if ( ! way ) return false;
+		this.place( cop, n, way );
+		return true;
+
+	}
+
 	place( cop, n, way ) {
 
 		const next = way.find( ( [ x, z ] ) => Math.hypot( x - n.x, z - n.z ) > 1 ) || way.at( - 1 );
@@ -162,7 +180,7 @@ export class Hunt {
 
 	// Something new about the hunted car, for everybody
 	// lead: how far on it may be by the time they are there, 0 for tyre marks, which are followed one by one
-	learn( x, z, dx, dz, at, lead = Math.min( 45, Math.hypot( dx, dz ) * 2.5 ) ) { const l = Math.hypot( dx, dz ) || 1; this.known = { x, z, dx: dx / l, dz: dz / l, at, lead }; this.been.length = 0; }
+	learn( x, z, dx, dz, at, lead = Math.min( 45, Math.hypot( dx, dz ) * 2.5 ) ) { const l = Math.hypot( dx, dz ) || 1; this.known = { x, z, dx: dx / l, dz: dz / l, at, lead, ground: this.city.floors ? height( this.player.car ) : 0 }; this.been.length = 0; }
 
 	// A donut in a backyard. The neighbours count along, also over several series, and give the exact address
 	donut( yard ) {
@@ -265,7 +283,7 @@ export class Hunt {
 		const { car } = this.player, d = gap( c, car );
 		if ( d > HUNT.sight || c.falling || daze > 0 ) return false;
 		const aside = Math.atan2( car.x - c.x, car.z - c.z ) - c.yaw;
-		return ( d < HUNT.sense || Math.abs( Math.atan2( Math.sin( aside ), Math.cos( aside ) ) ) < HUNT.cone ) && this.city.sight( c.x, c.z, car.x, car.z, 1 ) === 1;
+		return ( d < HUNT.sense || Math.abs( Math.atan2( Math.sin( aside ), Math.cos( aside ) ) ) < HUNT.cone ) && this.clear( c, car );
 
 	}
 
@@ -363,9 +381,10 @@ export class Hunt {
 
 		const { net, known: k, been } = this, age = this.clock - k.at, r = HUNT.spread[ 0 ] + HUNT.spread[ 1 ] * age;
 		let best = null, most = - Infinity;
+		const town = this.city.land ? net.around( k.x, k.z, Math.min( 600, r + 100 ) ).filter( ( n ) => n.part === net.main ) : net.town, L = town.length ? town : net.town;   // most of a large area is out of the question anyway
 		for ( let i = 0; i < 16 + net.yards.length; i ++ ) {
 
-			const n = i < net.yards.length ? net.yards[ i ] : net.town[ this.random() * net.town.length | 0 ], d = gap( n, k );   // they know the backyards
+			const n = i < net.yards.length ? net.yards[ i ] : L[ this.random() * L.length | 0 ], d = gap( n, k );   // they know the backyards
 			const wide = i < net.yards.length ? 15 : 50;   // driving past is not looking inside
 			const old = been.slice( - 30 ).reduce( ( a, b ) => a + Math.max( 0, 1 - gap( b, n ) / wide ), 0 ), others = this.out.reduce( ( a, c ) => a + ( c !== cop && c.goal ? Math.max( 0, 1 - gap( c.goal, n ) / 90 ) : 0 ), 0 );
 			const score = - Math.max( 0, d - r ) / 25 - old - others - gap( n, cop.car ) / 250 + ( ( n.x - k.x ) * k.dx + ( n.z - k.z ) * k.dz ) / ( d + 1 ) * Math.max( 0, 1 - age / 30 );
@@ -396,6 +415,7 @@ export class Hunt {
 			this.hide();
 			this.mend();
 			this.idle();
+			this.gossip();
 
 		}
 
@@ -420,18 +440,18 @@ export class Hunt {
 	// Peaceful: a few patrol cars drive about, each from one place to the next, and take no notice of the player
 	stroll() {
 
-		const { net, city, player: { car } } = this, { cars, beat } = HUNT.patrol;
-		this.beat ??= net.around( city.start.x, city.start.z, beat ).filter( ( n ) => n.part === net.main );
+		const { net, city, player: { car } } = this, { cars, every, beat } = HUNT.patrol;
+		this.beat ??= net.around( city.start.x, city.start.z, beat ).filter( ( n ) => n.part === net.main && ! ( n.y > 1 ) );
 		const some = () => this.beat[ this.random() * this.beat.length | 0 ];
 		if ( this.sent < cars && ( this.retry -= STEP ) <= 0 ) {
 
-			const cop = this.cops.find( ( c ) => ! c.here ), goal = some(), n = some(), way = net.route( n, goal );
+			const cop = this.cops.find( ( c ) => ! c.here ), goal = some(), n = city.station ? null : some();
 			this.retry = 0.1;
-			// Not where the player would see it pop up, otherwise next time
-			if ( way && gap( n, car ) > HUNT.from[ 0 ] && ! this.out.some( ( c ) => gap( c.car, n ) < 40 ) && ! net.clear( n.x, n.z, car.x, car.z, 0 ) ) {
+			if ( n && ( gap( n, car ) < HUNT.from[ 0 ] || this.out.some( ( c ) => gap( c.car, n ) < 40 ) || net.clear( n.x, n.z, car.x, car.z, 0 ) ) ) { /* next time */ }
+			else if ( n ? net.route( n, goal ) : this.setOff( cop, goal ) ) {
 
-				this.place( cop, n, way );
-				cop.goal = goal; cop.wait = 0; this.sent ++;
+				if ( n ) this.place( cop, n, net.route( n, goal ) );
+				cop.goal = goal; cop.wait = 0; this.sent ++; this.retry = n ? 0.1 : every;
 
 			}
 
@@ -452,7 +472,7 @@ export class Hunt {
 		c.siren = false; pilot.nerve = 0.9;
 		if ( ! cop.goal || gap( cop.goal, c ) < 12 ) cop.goal = some();
 		// Never into the player: wait for a while, then try another way
-		const dx = car.x - c.x, dz = car.z - c.z, along = dx * Math.sin( c.yaw ) + dz * Math.cos( c.yaw ), aside = Math.abs( dx * Math.cos( c.yaw ) - dz * Math.sin( c.yaw ) ), blocked = along > 0 && along < room && aside < 2.6;
+		const dx = car.x - c.x, dz = car.z - c.z, along = dx * Math.sin( c.yaw ) + dz * Math.cos( c.yaw ), aside = Math.abs( dx * Math.cos( c.yaw ) - dz * Math.sin( c.yaw ) ), blocked = along > 0 && along < room && aside < 2.6 && Math.abs( height( car ) - height( c ) ) < 1.5;
 		cop.wait = blocked ? cop.wait + STEP : cop.wait > wait ? cop.wait - STEP : 0;
 		if ( cop.wait > wait * 2 ) { cop.wait = 0; cop.goal = some(); }
 		if ( blocked && cop.wait < wait ) cop.pedals = { x: 0, z: c.speed > 0.5 ? - 1 : 0, nitro: false };
@@ -470,6 +490,16 @@ export class Hunt {
 		cop.hull.mass = HUNT.mass;
 		if ( ! this.barred( c ) ) bump( player, cop, ( p, q, closing ) => this.on( 'bump', closing ) );
 		if ( pilot.lost > HUNT.lost ) this.unstick( cop, gap( c, car ) );
+
+	}
+
+	// People in the villages call the police as well, out on the tracks and in the woods there is nobody
+	gossip() {
+
+		const { car } = this.player, { land } = this.city, [ every, fast ] = HUNT.tip;
+		if ( ! land || ! this.known || this.seen || car.speed < fast || this.clock - this.known.at < every || ! land.inTown( car.x, car.z ) ) return;
+		this.learn( car.x, car.z, car.vx, car.vz, this.clock );
+		this.on( 'tip' );
 
 	}
 
@@ -572,7 +602,7 @@ export class Hunt {
 
 			// As fast as the car it is after allows, and a little faster as time goes by
 			const goal = this.aim( cop, rank ), [ near, extra, most ] = HUNT.chase, T = c.tuning;
-			const share = ( Math.min( HUNT.rise[ 1 ], HUNT.pace + this.clock * HUNT.rise[ 0 ] ) + ( seen ? extra * Math.max( 0, Math.min( 1, ( far - near ) / ( most - near ) ) ) : 0 ) ) * ( seen ? 1 : HUNT.stroll );
+			const share = ( Math.min( HUNT.rise[ 1 ], HUNT.pace + this.clock * HUNT.rise[ 0 ] ) + ( seen ? extra * Math.max( 0, Math.min( 1, ( far - near ) / ( most - near ) ) ) : 0 ) ) * ( seen ? 1 : this.city.station && this.known && gap( c, this.known ) > HUNT.rush[ 0 ] ? HUNT.rush[ 1 ] : HUNT.stroll );
 			T.topSpeed = car.tuning.topSpeed * share; pilot.nerve = Math.min( HUNT.nerve, share ); T.accel = Math.max( 0.9, Math.min( 2, car.tuning.accel * 1.05 ) );
 			if ( c.chassis ) c.chassis.force = Math.max( HUNT.force[ 0 ], Math.min( HUNT.force[ 1 ], car.chassis.power / c.chassis.power * share ** 2 ) );
 			cop.pedals = pilot.steer( goal );
@@ -594,7 +624,7 @@ export class Hunt {
 		if ( pilot.lost > HUNT.lost ) this.unstick( cop, far );
 
 		// The arrest: nearly standing, with the police right beside it and no wall in between
-		return far < HUNT.reach && car.speed < HUNT.slow && ! car.falling && ! c.falling && ! c.twirl && ! ( cop.daze > 0 ) && this.city.sight( car.x, car.z, c.x, c.z, 1 ) === 1;
+		return far < HUNT.reach && car.speed < HUNT.slow && ! car.falling && ! c.falling && ! c.twirl && ! ( cop.daze > 0 ) && this.clear( car, c );
 
 	}
 

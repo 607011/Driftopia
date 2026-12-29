@@ -70,7 +70,7 @@ export class Trailer {
 			const { deck, index } = car.where;
 			this.index = deck === undefined ? track.level( this.x, this.z, this.y, this.index ) : track.samples[ this.index ]?.sec === deck + 1 ? this.index : index;
 
-		}
+		} else if ( track?.city && track.level ) this.index = car.where.index;
 
 		const air = track && this.y - track.ground( this.x, this.z, this.index ).y > 0.15;
 		const grip = air ? 0 : TRAILER.grip * ( car.wet || track?.def.snow ? TRAILER.slick : 1 );

@@ -6,6 +6,8 @@ import { buildHouses } from './houseview.js';
 import { buildAds, buildOrder } from './adsview.js';
 import { buildTrams } from './tramview.js';
 import { STUNT } from './stunt.js';
+import { landGround, buildLand } from './landview.js';
+import { LAND } from './land.js';
 import { WRONG } from './oneway.js';
 import { CITY, BRIDGE, PATH, PASSAGE, ONEWAY } from './city.js';
 
@@ -17,9 +19,9 @@ export function* buildCity( city, scene, { add, mat, pixels, rnd, C, land } ) {
 	const [ x0, x1, z0, z1 ] = city.area.map( ( v, i ) => v + ( i % 2 ? 1 : - 1 ) * city.rest ), W = x1 - x0, D = z1 - z0, mx = ( x0 + x1 ) / 2, mz = ( z0 + z1 ) / 2;
 
 	// ---------- Ground: one big picture, the rivers are holes in it ----------
-	const canvas = document.createElement( 'canvas' );
-	canvas.width = W * PX; canvas.height = D * PX;
-	const g = canvas.getContext( '2d' );
+	const { land: country } = city, canvas = document.createElement( 'canvas' );
+	canvas.width = country ? 8 : W * PX; canvas.height = country ? 8 : D * PX;   // too large for one picture, see landview.js
+	let g = canvas.getContext( '2d' );
 	g.imageSmoothingEnabled = false;
 	g.setTransform( PX, 0, 0, PX, - x0 * PX, - z0 * PX );
 	g.lineJoin = 'round';
@@ -37,16 +39,20 @@ export function* buildCity( city, scene, { add, mat, pixels, rnd, C, land } ) {
 	const fill = ( L, style ) => { g.fillStyle = style; for ( const s of L ) { g.beginPath(); for ( const R of s.rings ) trace( R, true ); g.fill( 'evenodd' ); } };
 	const line = ( P, width, style, dash = [] ) => { g.beginPath(); trace( P ); g.lineWidth = width; g.strokeStyle = style; g.setLineDash( dash ); g.stroke(); g.setLineDash( [] ); };
 	const beside = ( P, d ) => P.map( ( p, i ) => { const a = P[ Math.max( 0, i - 1 ) ], b = P[ Math.min( P.length - 1, i + 1 ) ], l = Math.hypot( b[ 0 ] - a[ 0 ], b[ 1 ] - a[ 1 ] ) || 1; return [ p[ 0 ] - ( b[ 1 ] - a[ 1 ] ) / l * d, p[ 1 ] + ( b[ 0 ] - a[ 0 ] ) / l * d ]; } );
-	const ways = city.streets.filter( ( s ) => ! ( s.flags & PATH ) ), paths = city.streets.filter( ( s ) => s.flags & PATH );
+	const all = { ways: city.streets.filter( ( s ) => ! ( s.flags & PATH ) && ! s.over ), paths: city.streets.filter( ( s ) => s.flags & PATH ) };
+	let { ways, paths } = all;
+	const field = country && stuff( '#d9f08c', [ '#c8e66e', '#e8f8a8', '#fff08a' ], 130, 4, 1 ), wood = country && stuff( '#6fdcb0', [ '#5fcaa0', '#8ff0cc', '#58bd94' ], 120, 2, 2 ), dirt = country && stuff( '#d9a066', [ '#c98a55', '#e8b87e' ], 120, 2, 1 );
 	const paint = () => {
 
-		g.fillStyle = paving; g.fillRect( x0, z0, W, D );
+		g.fillStyle = country ? field : paving; g.fillRect( x0, z0, W, D );
+		if ( country ) { fill( country.towns, paving ); fill( country.woods, wood ); for ( const q of country.ditches ) line( q.P, q.w + 0.4, C.blue ); }
 		fill( city.green, lawn ); fill( city.parking, lot ); fill( city.squares, plaza );
 		g.lineCap = 'butt';
 		for ( const s of paths ) line( s.P, s.width, path );
 		g.lineCap = 'round';
-		for ( const s of ways ) if ( s.kind !== 'pedestrian' ) line( s.P, s.width + 0.5, C.white );   // kerb, outside of the real width
-		for ( const s of ways ) line( s.P, s.width, s.kind === 'pedestrian' ? plaza : road );
+		if ( country ) for ( const s of ways ) if ( LAND.loose.has( s.kind ) ) line( s.P, s.width, dirt );
+		for ( const s of ways ) if ( s.kind !== 'pedestrian' && ! LAND.loose.has( s.kind ) ) line( s.P, s.width + 0.5, C.white );   // kerb, outside of the real width
+		for ( const s of ways ) if ( ! LAND.loose.has( s.kind ) ) line( s.P, s.width, s.kind === 'pedestrian' ? plaza : road );
 		g.lineCap = 'butt';
 		// Dividing lines between the lanes, where there is more than one
 		for ( const s of ways ) if ( s.lanes > 1 && s.width >= 5 ) for ( let i = 1; i < s.lanes; i ++ ) line( beside( s.P, ( i / s.lanes - 0.5 ) * s.width ), 0.25, s.flags & ONEWAY ? C.white : C.yellow, [ 3, 4.5 ] );
@@ -89,13 +95,16 @@ export function* buildCity( city, scene, { add, mat, pixels, rnd, C, land } ) {
 
 		// Stop lines at the traffic lights
 		for ( const l of city.lights.lines ) { const c = Math.cos( l.yaw ), s = Math.sin( l.yaw ), a = l.oneway ? - l.half : 0.1; line( [ [ l.x - c * a, l.z + s * a ], [ l.x - c * l.half, l.z + s * l.half ] ], 0.6, C.white ); }
+		for ( const P of country?.railway || [] ) { line( P, 3.6, '#a89cc4' ); line( P, 2.5, '#7a4a36', [ 0.5, 0.9 ] ); for ( const e of [ - 0.72, 0.72 ] ) line( beside( P, e ), 0.25, '#4b3c80' ); }
 		for ( const { P } of city.trams?.ways || [] ) for ( const e of [ - 0.72, 0.72 ] ) line( beside( P, e ), 0.28, '#5b4a96' );
 
 	};
-	const decks = ways.concat( paths ).filter( ( s ) => s.flags & BRIDGE );
-	paint();
-	yield 0.12;
-	g.globalCompositeOperation = 'destination-out'; fill( city.water, '#000' ); g.globalCompositeOperation = 'source-over';
+	let decks = ways.concat( paths ).filter( ( s ) => s.flags & BRIDGE );
+	// grow: m the rivers are painted wider
+	const wash = ( grow = 0 ) => {
+
+	g.globalCompositeOperation = 'destination-out'; fill( city.water, '#000' ); if ( grow ) for ( const w of city.water ) line( [ ...w.rings[ 0 ], w.rings[ 0 ][ 0 ] ], grow, '#000' ); g.globalCompositeOperation = 'source-over';
+	if ( grow ) return;
 	g.save(); g.beginPath();
 	for ( const s of city.spans ) trace( s.rings[ 0 ], true );
 	g.clip(); paint(); g.restore();
@@ -103,16 +112,36 @@ export function* buildCity( city, scene, { add, mat, pixels, rnd, C, land } ) {
 
 		const a = s.P[ i - 1 ], b = s.P[ i ];
 		if ( city.spans.some( ( q ) => q.box[ 0 ] < Math.min( a[ 0 ], b[ 0 ] ) + 9 && q.box[ 1 ] > Math.max( a[ 0 ], b[ 0 ] ) - 9 && q.box[ 2 ] < Math.min( a[ 1 ], b[ 1 ] ) + 9 && q.box[ 3 ] > Math.max( a[ 1 ], b[ 1 ] ) - 9 ) ) continue;
-		line( [ a, b ], s.width, s.flags & PATH ? path : road );
+		if ( ! country || [ 0, 0.25, 0.5, 0.75, 1 ].some( ( u ) => city.wet( a[ 0 ] + ( b[ 0 ] - a[ 0 ] ) * u, a[ 1 ] + ( b[ 1 ] - a[ 1 ] ) * u ) ) ) line( [ a, b ], s.width, s.flags & PATH ? path : LAND.loose.has( s.kind ) ? dirt : road );
 
 	}
+
+	};
+	let floor = null;
+	if ( country ) {
+
+		// Only what is in the part to be painted
+		const boxed = new Map( city.streets.map( ( s ) => { const xs = s.P.map( ( p ) => p[ 0 ] ), zs = s.P.map( ( p ) => p[ 1 ] ), r = s.width; return [ s, [ Math.min( ...xs ) - r, Math.max( ...xs ) + r, Math.min( ...zs ) - r, Math.max( ...zs ) + r ] ]; } ) ), bridges = decks;
+		const draw = ( to, b, k, [ ox, oz ], grow ) => {
+
+			const here = ( s ) => { const q = boxed.get( s ); return q[ 0 ] < b[ 1 ] && q[ 1 ] > b[ 0 ] && q[ 2 ] < b[ 3 ] && q[ 3 ] > b[ 2 ]; };
+			ways = all.ways.filter( here ); paths = all.paths.filter( here ); decks = bridges.filter( here );
+			g = to; g.imageSmoothingEnabled = false; g.lineJoin = 'round'; g.setTransform( k, 0, 0, k, - ox * k, - oz * k );
+			g.save(); g.beginPath(); g.rect( b[ 0 ], b[ 2 ], b[ 1 ] - b[ 0 ], b[ 3 ] - b[ 2 ] ); g.clip(); paint(); wash( grow ); g.restore();
+
+		};
+		const steps = landGround( city, [ x0, x1, z0, z1 ], { add, mat, draw } );
+		let r; while ( ! ( r = steps.next() ).done ) yield 0.25 * r.value;
+		floor = r.value;
+
+	} else { paint(); yield 0.12; wash(); }
 
 	yield 0.25;
 	const map = new THREE.CanvasTexture( canvas );
 	// Coarse pixels in the distance as well. No anisotropy, it would blur them
 	map.magFilter = THREE.NearestFilter; map.minFilter = THREE.NearestMipmapLinearFilter; map.colorSpace = THREE.SRGBColorSpace;
 	const ground = mat( { map, flatShading: false, alphaTest: 0.5 } );
-	add( new THREE.PlaneGeometry( W, D ).rotateX( - Math.PI / 2 ).translate( mx, 0, mz ), ground, false );
+	if ( ! country ) add( new THREE.PlaneGeometry( W, D ).rotateX( - Math.PI / 2 ).translate( mx, 0, mz ), ground, false );
 	const FAR = 500;
 	for ( const [ a, b, c, d ] of [ [ x0 - FAR, x1 + FAR, z0 - FAR, z0 ], [ x0 - FAR, x1 + FAR, z1, z1 + FAR ], [ x0 - FAR, x0, z0, z1 ], [ x1, x1 + FAR, z0, z1 ] ] ) {
 
@@ -195,7 +224,7 @@ export function* buildCity( city, scene, { add, mat, pixels, rnd, C, land } ) {
 	const stem = new THREE.CylinderGeometry( 0.16, 0.2, 3.4, 6 ).translate( 0, 1.7, 0 ), crown = new THREE.IcosahedronGeometry( 1, 1 );
 	many( stem, mat( { color: '#8a5a3c' } ), city.trees, ( [ x, z ] ) => { o.position.set( x, 0, z ); } );
 	many( crown, mat( {} ), city.trees.flatMap( ( [ x, z ], i ) => { const c = [ '#ff9ad5', '#8ff0cc', '#c9a0ff', '#ffe88a', '#ff7cc8' ][ i % 5 ], r = 1.7 + rnd() * 0.8; return [ [ x, 4.3, z, r, c ], [ x + 0.7, 5.4, z + 0.4, r * 0.7, c ] ]; } ), ( [ x, y, z, r, c ] ) => { o.position.set( x, y, z ); o.scale.setScalar( r ); return c; } );
-	const planks = city.edge.flatMap( ( [ a, b ] ) => { const k = Math.round( Math.hypot( b[ 0 ] - a[ 0 ], b[ 1 ] - a[ 1 ] ) / 2 ); return Array.from( { length: k }, ( _, i ) => [ [ at( a, b, i / k ), at( a, b, ( i + 1 ) / k ) ], i ] ); } );
+	const planks = city.edge.flatMap( ( [ a, b ] ) => { const k = Math.round( Math.hypot( b[ 0 ] - a[ 0 ], b[ 1 ] - a[ 1 ] ) / ( country ? 5 : 2 ) ); return Array.from( { length: k }, ( _, i ) => [ [ at( a, b, i / k ), at( a, b, ( i + 1 ) / k ) ], i ] ); } );
 	many( cube, mat( {} ), planks, ( [ r, i ] ) => { bar( r, 0.75, 0.3, 1.5 ); return i % 2 ? C.pink : C.white; } );
 
 	// ---------- Traffic lights: a candy cane post, a box, three sweets that glow in turns ----------
@@ -216,18 +245,24 @@ export function* buildCity( city, scene, { add, mat, pixels, rnd, C, land } ) {
 	stick.setAttribute( 'color', new THREE.Float32BufferAttribute( tint, 3 ) ); stick.computeVertexNormals();
 	let moving = [];
 	const { list } = city.lamps, sweet = new THREE.MeshBasicMaterial( { color: '#fff0b8' } ), off = new THREE.Color( '#4a3a50' ), on = new THREE.Color( '#ffffff' );
-	const canes = new THREE.InstancedMesh( stick, mat( { vertexColors: true } ), list.length ), sweets = new THREE.InstancedMesh( new THREE.IcosahedronGeometry( 0.36, 1 ).translate( 0, LAMPS.high - 0.85, LAMPS.arm ), sweet, list.length );
-	const plant = ( p ) => {
+	// In a large area only those around the car exist, slot: which one of the models it has
+	const stock = country ? 500 : list.length;
+	const canes = new THREE.InstancedMesh( stick, mat( { vertexColors: true } ), stock ), sweets = new THREE.InstancedMesh( new THREE.IcosahedronGeometry( 0.36, 1 ).translate( 0, LAMPS.high - 0.85, LAMPS.arm ), sweet, stock );
+	const slots = new Map(), plant = ( p ) => {
 
+		const i = country ? slots.get( p ) : p.i;
+		if ( i === undefined ) return;
 		o.position.set( p.x, 0, p.z ); o.scale.setScalar( p.gone ? 0 : 1 ); o.rotation.set( 0, p.yaw, 0 );
 		if ( p.body ) { o.position.fromArray( p.body.position ); o.quaternion.fromArray( p.body.quaternion ); }
-		o.updateMatrix(); canes.setMatrixAt( p.i, o.matrix ); sweets.setMatrixAt( p.i, o.matrix ); sweets.setColorAt( p.i, p.down ? off : on );
+		o.updateMatrix(); canes.setMatrixAt( i, o.matrix ); sweets.setMatrixAt( i, o.matrix ); sweets.setColorAt( i, p.down ? off : on );
 
 	};
-	list.forEach( plant );
+	const dirty = () => { for ( const m of [ canes.instanceMatrix, sweets.instanceMatrix, sweets.instanceColor ] ) if ( m ) m.needsUpdate = true; };
+	const gather = ( x, z ) => { slots.clear(); for ( const p of city.lamps.near.around( x - 240, x + 240, z - 240, z + 240 ) ) if ( slots.size < stock ) { slots.set( p, slots.size ); plant( p ); } canes.count = sweets.count = slots.size; dirty(); };
+	if ( country ) { sweets.setColorAt( 0, on ); gather( city.start.x, city.start.z ); } else list.forEach( plant );
 	canes.castShadow = canes.receiveShadow = true;
 	for ( const m of [ canes, sweets ] ) { m.frustumCulled = false; scene.add( m ); }
-	const posts = { sweet, height: LAMPS.high - 0.85, move( L ) { L.forEach( plant ); for ( const m of [ canes.instanceMatrix, sweets.instanceMatrix, sweets.instanceColor ] ) m.needsUpdate = true; } };
+	const posts = { sweet, height: LAMPS.high - 0.85, move( L ) { L.forEach( plant ); dirty(); } };
 
 	// ---------- No entry: signs where a one-way street ends ----------
 	const { signs } = city.oneway, dyed = ( g, color ) => { const q = g.index ? g.toNonIndexed() : g; tone.set( color ); q.setAttribute( 'color', new THREE.Float32BufferAttribute( Array.from( { length: q.attributes.position.count }, () => [ tone.r, tone.g, tone.b ] ).flat(), 3 ) ); return q; };
@@ -350,6 +385,12 @@ export function* buildCity( city, scene, { add, mat, pixels, rnd, C, land } ) {
 	yield 0.97;
 	const blinkers = buildAds( city.ads, { add, mat } ), order = city.order && buildOrder( city.order, { scene, mat } ), trams = city.trams && buildTrams( city.trams, scene, { add, mat, pixels, C } );
 
+	// Everything that goes along with the car in a large area
+	const stand = country && buildLand( city, scene, { add, mat, pixels, C } ), here = { x: Infinity, z: 0 };
+	const move = ( x, z ) => { if ( ! country ) return; floor.move( x, z ); stand( x, z ); if ( Math.hypot( x - here.x, z - here.z ) > 50 ) { here.x = x; here.z = z; gather( x, z ); } };
+	move( city.start.x, city.start.z );
+
+	return { roads: floor ? floor.roads : [ ground ], move, lamps: posts, blink, roll( dt ) { for ( const { bay, m } of stains ) { m.visible = bay.soot > 0; m.material.opacity = Math.min( 1, 0.45 + bay.soot * 0.2 ); } for ( const s of shutters ) { s.down = Math.max( 0, Math.min( 1, s.down + ( s.g.shut ? dt / 0.28 : - dt / 0.6 ) ) ); s.m.visible = s.down > 0; s.m.scale.y = Math.max( 0.01, s.down ); s.m.position.y = CITY.arch * ( 1 - s.down / 2 ); } }, fall() { trams?.(); const now = city.lamps.flying; if ( now.length || moving.length ) posts.move( [ ...now, ...moving ] ); moving = now; }, read: ( t, truth ) => order?.( t, truth ), update: ( t ) => { blinkers( t ); soda.offset.y = Math.floor( t * 0.06 * 48 ) / 48 % 1; } };
 	return { roads: [ ground ], lamps: posts, blink, roll( dt ) { for ( const { bay, m } of stains ) { m.visible = bay.soot > 0; m.material.opacity = Math.min( 1, 0.45 + bay.soot * 0.2 ); } for ( const s of shutters ) { s.down = Math.max( 0, Math.min( 1, s.down + ( s.g.shut ? dt / 0.28 : - dt / 0.6 ) ) ); s.m.visible = s.down > 0; s.m.scale.y = Math.max( 0.01, s.down ); s.m.position.y = CITY.arch * ( 1 - s.down / 2 ); } }, fall() { trams?.(); stands(); const now = city.lamps.flying; if ( now.length || moving.length ) posts.move( [ ...now, ...moving ] ); moving = now; }, read: ( t, truth ) => order?.( t, truth ), update: ( t ) => { blinkers( t ); soda.offset.y = Math.floor( t * 0.06 * 48 ) / 48 % 1; } };
 
 }

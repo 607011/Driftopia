@@ -240,6 +240,7 @@ function hunted( kind, d ) {
 	else if ( kind === 'radio' ) { if ( d.news ) { toast( `Helicopter: “${ d.street }!”`, 1.6 ); sound?.alarm( true ); } }
 	else if ( kind === 'marks' ) toast( 'They found your tyre marks!', 1.8 );
 	else if ( kind === 'neighbours' ) { toast( 'A neighbour called the police!', 3 ); feed( 'Disturbing the peace!', 'And dangerous interference with road traffic', 3, 1, false, true ); sound?.alarm(); }
+	else if ( kind === 'tip' ) feed( 'Somebody saw you', 'Out on the farm tracks there is nobody to tell the police', 2.5, 1, false, true );
 	else if ( kind === 'loiter' ) { toast( 'Somebody called the police!', 3 ); feed( 'Suspicious vehicle!', 'Hanging around in the same place for too long', 3, 1, false, true ); sound?.alarm(); }
 	else if ( kind === 'warned' ) { toast( 'Ouch! That was a hard one\nAnother one and you are busted!\nThe workshop can fix it', 3.5 ); sound?.alarm(); }
 	else if ( kind === 'mending' ) sound?.thump( 0.35 );   // hammering
@@ -1254,6 +1255,7 @@ function draw( dt, t ) {
 	chopperView?.update( dt, car );
 	showGhost( dt );
 	world.follow( at.x, at.y, at.z );
+	night?.streets?.move( car.x, car.z );
 	world.update( dt, [ { car, vehicle: vehicleId } ] );
 	fx.update( dt );
 	shadesView.update( dt, car ); lootView.update( dt, car ); armsView.update( dt ); wreckView?.update();
@@ -1318,7 +1320,8 @@ function fitted( tr, w, h, pad ) {
 const plans = new Map();
 function cityPlan( city, k ) {
 
-	if ( plans.has( k ) ) return plans.get( k );
+	const key = city.name + k;
+	if ( plans.has( key ) ) return plans.get( key );
 	const [ x0, x1, z0, z1 ] = city.area, cv = document.createElement( 'canvas' ), g = cv.getContext( '2d' );
 	cv.width = ( x1 - x0 ) * k; cv.height = ( z1 - z0 ) * k;
 	g.setTransform( k, 0, 0, k, - x0 * k, - z0 * k );
@@ -1326,8 +1329,19 @@ function cityPlan( city, k ) {
 	g.fillStyle = 'rgba(53,19,122,.55)'; g.fillRect( x0, z0, x1 - x0, z1 - z0 );
 	g.fillStyle = C.blue; for ( const w of city.water ) { line( w.rings[ 0 ] ); g.fill(); }
 	g.strokeStyle = C.white; g.lineJoin = g.lineCap = 'round';
-	for ( const s of city.streets ) { line( s.P ); g.globalAlpha = s.flags & 1 ? 0.35 : 1; g.lineWidth = Math.max( s.width, 1 / k ); g.stroke(); }
-	plans.set( k, cv );
+	if ( city.land ) {
+
+		g.fillStyle = 'rgba(95,214,168,.45)'; for ( const w of city.land.woods ) { line( w.rings[ 0 ] ); g.fill(); }
+		g.strokeStyle = C.night; g.lineWidth = 3; for ( const P of city.land.railway ) { line( P ); g.stroke(); }
+		g.strokeStyle = C.white;
+
+	}
+
+	for ( const s of city.streets ) { line( s.P ); g.globalAlpha = s.flags & 1 ? 0.35 : s.kind === 'track' ? 0.5 : 1; g.lineWidth = Math.max( s.width, 1 / k ); g.stroke(); }
+	g.globalAlpha = 1; g.strokeStyle = '#ff3b52'; g.lineCap = 'butt'; g.lineWidth = 7;
+	for ( const { x, z, yaw, half } of city.land?.barriers || [] ) { const c = Math.cos( yaw ) * half, s = Math.sin( yaw ) * half; line( [ [ x - c, z + s ], [ x + c, z - s ] ] ); g.stroke(); }
+	if ( city.station ) for ( const [ r, c ] of [ [ 13, C.night ], [ 10, '#2f7bff' ], [ 4, C.white ] ] ) { g.fillStyle = c; g.beginPath(); g.arc( city.station.x, city.station.z, r, 0, 7 ); g.fill(); }
+	plans.set( key, cv );
 	return cv;
 
 }

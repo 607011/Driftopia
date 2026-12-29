@@ -7,7 +7,7 @@ import { VEHICLES } from '../js/cars.js';
 export const WORK = {
 	gruenehoelle: [ 230, 4, 3 ], gymkhana: [ 130, 2, 0 ], karamellgewitter: [ 110, 1, 2 ], pikespeak: [ 110, 2, 2 ], brausewirbel: [ 110, 1, 3 ],
 	eisgipfel: [ 95, 1, 2 ], karamellduenen: [ 80, 1, 1 ], knallbonbon: [ 80, 1, 1 ], butterkeks: [ 65, 0, 0 ], brauseseen: [ 60, 0, 0 ], puderpiste: [ 60, 0, 0 ],
-	zuckerschleife: [ 45, 0, 0 ], zuckerbrezel: [ 45, 0, 0 ], kringelschule: [ 45, 0, 0 ], fahrschule: [ 3, 0, 0 ]
+	zuckerschleife: [ 45, 0, 0 ], zuckerbrezel: [ 45, 0, 0 ], kringelschule: [ 45, 0, 0 ], burgdorf: [ 60, 0, 0 ], fahrschule: [ 3, 0, 0 ]
 };
 
 export function partsOf( id ) {

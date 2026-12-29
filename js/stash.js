@@ -6,6 +6,7 @@ import { LIT } from './lamps.js';
 
 export const STASH = {
 	apart: 48,       // m between two places
+	land: 130,       // the same where the country around belongs to the city, there is much more of it
 	wall: 3.2,       // m from the wall of the house
 	house: [ 5, 60 ], // least height in m and area in m² of a house worth hiding behind
 	hidden: 45,      // m, no street this close may have a clear view of it
@@ -37,8 +38,7 @@ export function stash( city, net ) {
 function hide( city, net ) {
 
 	const [ x0, x1, z0, z1 ] = city.area, out = [];
-	const free = ( x, z ) => out.every( ( [ a, b ] ) => Math.hypot( a - x, b - z ) > STASH.apart );
-	const roads = city.streets.filter( ( s ) => LIT.has( s.kind ) && ! ( s.flags & ( PATH | PASSAGE ) ) );
+	const apart = city.land ? STASH.land : STASH.apart, free = ( x, z ) => out.every( ( [ a, b ] ) => Math.hypot( a - x, b - z ) > apart );
 	// Both sorts in every backyard, on either side of the donuts
 	for ( const y of city.yards ) if ( ! y.open ) for ( const e of [ - 1, 1 ] ) out.push( [ y.x + e * ( y.rock + y.outer ) / 2, y.z ] );
 	const spots = [];
@@ -51,7 +51,7 @@ function hide( city, net ) {
 
 	}
 
-	for ( const [ x, z ] of spots ) if ( free( x, z ) && roomy( city, x, z ) && ! watched( city, roads, x, z ) && net.around( x, z, STASH.reach ).some( ( n ) => n.part === net.main && net.clear( n.x, n.z, x, z, 1 ) ) ) out.push( [ x, z ] );
+	for ( const [ x, z ] of spots ) if ( free( x, z ) && roomy( city, x, z ) && ! watched( city, x, z ) && net.around( x, z, STASH.reach ).some( ( n ) => n.part === net.main && net.clear( n.x, n.z, x, z, 1 ) ) ) out.push( [ x, z ] );
 	return out;
 
 }
@@ -67,13 +67,14 @@ function roomy( city, x, z ) {
 }
 
 // Can it be seen from a street?
-function watched( city, roads, x, z ) {
+export function watched( city, x, z ) {
 
-	for ( const { P, width } of roads ) for ( let i = 1; i < P.length; i ++ ) {
+	const r = STASH.hidden;
+	for ( const o of city.roads.around( x - r, x + r, z - r, z + r ) ) {
 
-		const [ a, b ] = P[ i - 1 ], [ c, d ] = P[ i ];
-		if ( away( x, z, P[ i - 1 ], P[ i ] ) > STASH.hidden ) continue;
-		if ( away( x, z, P[ i - 1 ], P[ i ] ) < width / 2 + 2 ) return true;
+		if ( ! LIT.has( o.street.kind ) || o.street.flags & ( PATH | PASSAGE ) || away( x, z, o.a, o.b ) > r ) continue;
+		if ( away( x, z, o.a, o.b ) < o.half + 2 ) return true;
+		const [ a, b ] = o.a, [ c, d ] = o.b;
 		const n = Math.ceil( Math.hypot( c - a, d - b ) / 5 ) || 1;
 		for ( let k = 0; k <= n; k ++ ) { const p = [ a + ( c - a ) * k / n, b + ( d - b ) * k / n ]; if ( Math.hypot( p[ 0 ] - x, p[ 1 ] - z ) < STASH.hidden && city.sight( x, z, ...p, 1 ) === 1 ) return true; }
 
