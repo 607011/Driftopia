@@ -112,10 +112,11 @@ let toastTimer = 0;
 function toast( text, time = 1.6 ) { $( 'toast' ).textContent = text; $( 'toast' ).classList.add( 'on' ); toastTimer = time; }
 
 // Oil or a missile got a patrol car
+let burst = false;   // the impact that follows blows one up
 function struck( kind, by, cop, name, points ) {
 
 	if ( kind === 'stinger' ) { if ( ! lap.done ) { style.award( name, points, 0, car, 'The crew bailed out. The next one is on its way' ); style.timer = LIGHTS.combo; } return; }
-	if ( kind === 'missile' ) { wrecks.blow( cop.car ); sound?.crash( 1, false ); }
+	if ( kind === 'missile' ) { wrecks.blow( cop.car ); burst = true; }
 	const n = hunt.out.length - ( kind === 'missile' ? 1 : 0 );
 	if ( ! lap.done ) style.award( name, points, 0, car, kind === 'missile' ? `Patrol car blown to bits, ${ n || 'none' } left${ n ? '' : ' for now' }` : `Patrol car out of action for ${ HUNT.daze[ kind ] } s` );
 	if ( ! lap.done ) style.timer = LIGHTS.combo;
@@ -238,7 +239,7 @@ function hunted( kind, d ) {
 	}
 	else if ( kind === 'spotted' ) { toast( 'Spotted!', 1.2 ); sound?.alarm( true ); }
 	else if ( kind === 'chopper' ) { toast( 'Look up!', 3 ); feed( d ? 'Another helicopter' : 'Police helicopter', `${ input.padName ? `Hold ${ padButton( 4 ) }` : 'Hold V' } to see it. Get under a roof, or find the Stingerbread missile!`, 5, 1, false, true ); sound?.alarm(); }
-	else if ( kind === 'crashed' ) { armsView.boom( d ); sound?.blast( 1 ); }
+	else if ( kind === 'crashed' ) { armsView.boom( d ); sound?.blast( 'chopper' ); }
 	else if ( kind === 'radio' ) { if ( d.news ) { toast( `Helicopter: “${ d.street }!”`, 1.6 ); sound?.alarm( true ); } }
 	else if ( kind === 'marks' ) toast( 'They found your tyre marks!', 1.8 );
 	else if ( kind === 'neighbours' ) { toast( 'A neighbour called the police!', 3 ); feed( 'Disturbing the peace!', 'And dangerous interference with road traffic', 3, 1, false, true ); sound?.alarm(); }
@@ -793,7 +794,7 @@ const loader = {
 function armed( kind, r, d ) {
 
 	if ( kind === 'launch' ) sound?.launch();
-	else if ( kind === 'boom' ) { armsView.boom( d.aim, ! d.target ); sound?.boom( 0.6 ); }
+	else if ( kind === 'boom' ) { armsView.boom( d.aim, ! d.target ); if ( burst ) sound?.blast( 'cop' ); else sound?.boom( 0.6 ); burst = false; }
 	else if ( kind === 'smoke' ) sound?.hiss( SMOKE.burn );
 	else if ( kind !== 'lock' ) sound?.splat();
 	if ( kind === 'slip' && r === rider ) feed( 'Slipped on your own oil!', 'Serves you right', 1, 1, false, true );
