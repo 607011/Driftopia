@@ -1,6 +1,7 @@
 #!/bin/sh
-# Test drive before anything goes live: runs only for pushes to main, on a clean copy of the
-# commit, so that forgotten files are noticed as well. Switched on by npm install.
+# Quick look before a push to main: builds a clean copy of the commit, so that forgotten files
+# are noticed, and drives two short tracks. All the others are up to GitHub, nothing goes live
+# before they are done (.github/workflows). Switched on by npm install.
 # In an emergency: git push --no-verify
 
 root=$(git rev-parse --show-toplevel) || exit 1
@@ -26,8 +27,8 @@ while read -r _ sha ref old; do
 	git archive "$sha" | tar -x -C "$copy" || exit 1
 	ln -s "$root/node_modules" "$copy/node_modules"
 
-	echo 'pre-push: build and test drive, takes a few minutes'
-	if ! ( cd "$copy" && node tools/build.mjs && node tools/test.mjs ) </dev/null; then
+	echo 'pre-push: build and a short test drive, takes less than a minute'
+	if ! ( cd "$copy" && node tools/build.mjs && node tools/test.mjs fahrschule zuckerschleife ) </dev/null; then
 		echo 'pre-push: failed, nothing was pushed' >&2
 		exit 1
 	fi

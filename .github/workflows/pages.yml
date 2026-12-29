@@ -14,19 +14,10 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # All tracks, nothing goes live before they are done
   test:
     name: Test drive
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24
-          cache: npm
-      - run: npm ci
-      # One short track as a safety net, all of them are driven before the push (tools/hooks/pre-push)
-      - run: npm test -- kringelschule
+    uses: ./.github/workflows/test.yml
 
   deploy:
     name: Deploy

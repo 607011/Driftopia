@@ -1,9 +1,11 @@
+# Drives all tracks, spread over several machines: for every push to dev, and before anything goes live (pages.yml)
 name: Test drive
 
 on:
   push:
     branches: [dev]
     paths-ignore: ['**.md']
+  workflow_call:
   workflow_dispatch:
 
 permissions:
