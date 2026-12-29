@@ -1,6 +1,6 @@
 // Test drive through a city (tracks with city), called by testfahrt.mjs: streets as wide as in the data,
 // passages open, rivers wet, nobody gets into a house or out of the area, the camera sees the car.
-import { PerspectiveCamera } from 'three';
+import * as THREE from 'three';
 import { TRACKS, buildTrack } from '../js/track.js';
 import { Car, STEP } from '../js/car.js';
 import { setupValues, Suspension } from '../js/setup.js';
@@ -20,12 +20,14 @@ import { clock } from '../js/timetable.js';
 import { furnish, storeys, plots } from '../js/houses.js';
 import { Style } from '../js/style.js';
 import { Arms, ARMS } from '../js/arms.js';
-import { Loot, usePower } from '../js/loot.js';
+import { Loot, LOOT, usePower } from '../js/loot.js';
 import { stash, STASH } from '../js/stash.js';
+import { hiddenShades, SHADES, Stare } from '../js/shades.js';
 import { CHOPPER } from '../js/chopper.js';
 import { CITY, BRIDGE, PASSAGE, PATH } from '../js/city.js';
-import { Badges, STEALTH } from '../js/badges.js';
+import { Badges, BADGES, DELAY, STEALTH } from '../js/badges.js';
 import { Assist } from '../js/assist.js';
+import { FIELD, fieldsOf, fieldAt, fieldBox, openFields } from '../js/explore.js';
 
 export function cityDrive( id, check ) {
 
@@ -119,6 +121,47 @@ export function cityDrive( id, check ) {
 		check( ! city.railed( x, z, TRAMS.wide / 2 + ORDER.mast / 2 + 0.1 ) && ! city.on( city.roads, x, z, r ) && ! city.sinks( x, z ), `${ id }: the giant sign is in the way` );
 		check( city.walls.some( ( o ) => o.kind === 'pole' && Math.hypot( o.x - x, o.z - z ) < 0.01 && o.w === ORDER.mast ), `${ id }: the mast of the giant sign is not solid` );
 		check( [ - 1, - 0.5, 0, 0.5, 1 ].every( ( k ) => ! city.roof( ...along( k * ORDER.wide / 2 ) ) ) && ORDER.low > 6, `${ id }: the giant sign hits a house or a tram` );
+
+	}
+
+	// The sunglasses near it: firm ground, a car can get there and out again, they are worn for two minutes, not stashed,
+	// and only the sign itself, in the picture and in the open, for long enough wins the badge
+	if ( city.order?.shades ) {
+
+		const { x, z, yaw } = city.order, items = hiddenShades( city ), [ q ] = items, net = new StreetNet( city ), far = Math.hypot( q.x - x, q.z - z );
+		check( items.length === 1 && far < 60 && ! city.sinks( q.x, q.z ) && ! city.house( q.x, q.z ) && ORDER.truths.length === 7, `${ id }: the sunglasses lie in the wrong place, ${ far.toFixed() } m from the sign` );
+		const from = net.around( q.x, q.z, 30 ).filter( ( n ) => n.part === net.main && net.clear( n.x, n.z, q.x, q.z, 1 ) ).sort( ( a, b ) => Math.hypot( a.x - q.x, a.z - q.z ) - Math.hypot( b.x - q.x, b.z - q.z ) )[ 0 ];
+		check( from, `${ id }: no way to the sunglasses` );
+		if ( from ) for ( const vid of [ 'buggy', 'zitrusbus', 'sattelzug' ] ) {
+
+			const v = VEHICLES[ vid ], car = new Car( track, setupValues( v.set, 'original' ), v.hull ), loot = new Loot( track, true, items ), got = [], style = new Style( ( kind ) => got.push( kind ) );
+			car.stack = Array( LOOT.stack ).fill( 'oil' );
+			car.put( { x: from.x, y: 0, z: from.z, yaw: Math.atan2( q.x - from.x, q.z - from.z ), s: 0 } );
+			const step = ( stick ) => { car.step( stick ); loot.tick( STEP ); loot.collect( car, style ); };
+			for ( let t = 0; t < 10 && ! car.shades; t += STEP ) step( { x: 0, z: car.speed < 5 ? 0.6 : 0 } );
+			check( got.join() === 'shades' && Math.abs( car.shades - SHADES.time ) < 0.1 && car.stack.length === LOOT.stack, `${ id }: ${ vid } does not get the sunglasses` );
+			for ( let t = 0; t < 15 && Math.hypot( car.x - q.x, car.z - q.z ) < 8; t += STEP ) step( { x: 0, z: - 1 } );
+			check( Math.hypot( car.x - q.x, car.z - q.z ) >= 8, `${ id }: ${ vid } does not get away from the sunglasses` );
+			if ( vid !== 'buggy' ) continue;
+			for ( let t = 0; t < SHADES.time + 1; t += STEP ) car.shades = Math.max( 0, car.shades - STEP );
+			check( ! car.shades, `${ id }: the sunglasses never come off` );
+			car.shades = 9; car.empty( true ); check( ! car.shades, `${ id }: still wearing sunglasses on a new run` );
+
+		}
+
+		const look = ( d, { turn = 0, side = 0, time = SHADES.stare + 0.1, shades = 60 } = {} ) => {
+
+			const cam = new THREE.PerspectiveCamera( 60, 1.6, 0.1, 900 ), a = yaw + side, stare = new Stare();
+			cam.position.set( x + Math.sin( a ) * d, 3, z + Math.cos( a ) * d ); cam.rotation.set( 0, a + turn, 0 ); cam.updateMatrixWorld();
+			let won = false;
+			for ( let t = 0; t < time; t += STEP ) won = stare.step( STEP, city, { shades, falling: false }, cam );
+			return won;
+
+		};
+		check( look( 60 ) && look( - 60, { turn: Math.PI } ), `${ id }: reading the sign does not count` );
+		check( ! look( 60, { time: SHADES.stare - 0.5 } ) && ! look( 60, { shades: 0 } ) && ! look( 60, { turn: Math.PI } ) && ! look( 60, { turn: 0.9 } ) && ! look( 150 ) && ! look( 60, { side: 1.5 } ) && ! look( 12 ), `${ id }: looking elsewhere counts as reading the sign` );
+		const b = new Badges( { get: () => null, set() {} }, () => {} ); b.ctx = { vehicle: 'buggy', custom: true, track: id }; b.win( 'truth' ); check( b.got.truth, `${ id }: no badge for the bitter truth` );
+		console.log( `  Sunglasses ${ far.toFixed() } m from the giant sign` );
 
 	}
 
@@ -245,7 +288,7 @@ export function cityDrive( id, check ) {
 	const worst = { house: 0, out: 0, blind: 0, lid: 0, steps: 0, slow: 0 };
 	for ( const [ n, vid ] of [ 'buggy', 'kart', 'formel', 'duese', 'zitrusbus', 'stromer' ].entries() ) {
 
-		const car = new Car( track, stock( vid ), VEHICLES[ vid ].hull ), rnd = seeded( 77 + n * 131 ), camera = new PerspectiveCamera( 60, 1.6, 0.1, 900 ), chase = new Chase( camera );
+		const car = new Car( track, stock( vid ), VEHICLES[ vid ].hull ), rnd = seeded( 77 + n * 131 ), camera = new THREE.PerspectiveCamera( 60, 1.6, 0.1, 900 ), chase = new Chase( camera );
 		car.begin();
 		let steer = 0, gas = 1, nitro = false;
 		for ( let i = 0; i < 60 * 150; i ++ ) {
@@ -550,6 +593,29 @@ function police( id, check, track, stock, seeded, open ) {
 		let rang = 0;
 		for ( let i = 0; i < 600; i ++ ) { T.step( STEP, [ car ] ); if ( t.rung ) rang ++; car.step( { x: 0, z: 0 } ); }
 		check( rang && t.v < 0.05 && Math.hypot( car.x - x, car.z - z ) < 0.3, `${ id }: the tram rings ${ rang } times, still does ${ t.v.toFixed( 1 ) } m/s and shoves the car ${ Math.hypot( car.x - x, car.z - z ).toFixed( 1 ) } m` );
+		// Held up for more than 30 s there is a badge for it, but not for the time at a stop, nor if somebody else is in the way
+		{
+
+			const b = new Badges( { get: () => null, set() {} }, () => {} ), other = { x: x0, y: 0, z: z0 }, before = T.delay;
+			b.ctx = { vehicle: 'buggy', custom: true, track: id };
+			for ( let i = 0; i < 900; i ++ ) T.step( STEP, [ other, car ] );
+			check( T.delay === before && before > 2 && before < 10, `${ id }: ${ before.toFixed( 1 ) } s of delay in 10 s, ${ T.delay.toFixed( 1 ) } s after somebody else was in the way` );
+			// Twenty seconds, off the track for a moment, and from the start again
+			for ( let i = 0; i < 1200; i ++ ) T.step( STEP, [ car ] );
+			const most = T.delay;
+			for ( let i = 0; i < 30; i ++ ) T.step( STEP, [ other ] );
+			check( Math.abs( most - 20 ) < 0.1 && t.v > 0.1 && ! t.kept, `${ id }: ${ most.toFixed( 1 ) } s of delay in 20 s, and ${ t.kept.toFixed( 1 ) } s once the tram rolls again` );
+			for ( let i = 0; i < 600 && ( t.v > 0 || ! t.kept ); i ++ ) T.step( STEP, [ car ] );
+			let s = t.kept;
+			for ( ; s < 60 && ! b.got.delay; s += STEP ) { T.step( STEP, [ car ] ); b.hold( T.delay ); }
+			check( b.got.delay && Math.abs( s - DELAY ) < 0.1, `${ id }: badge for the delay after ${ s.toFixed( 1 ) } s` );
+			t.rest = 5; for ( let i = 0; i < 240; i ++ ) T.step( STEP, [ car ] );
+			check( ! t.kept, `${ id }: the time at a stop counts as a delay` );
+			T.reset( RUSH ); check( ! T.delay, `${ id }: the delay outlives the run` );
+			for ( let i = 0; i < 6000; i ++ ) T.step( 0.05, [ other ] );
+			check( ! T.delay, `${ id }: trams are delayed without anybody in the way` );
+
+		}
 		const b = T.parked[ 0 ].parts[ 1 ], c = Math.cos( b.yaw ), s = Math.sin( b.yaw );
 		let into = Infinity, hit = 0;
 		for ( const e of [ 1, - 1 ] ) { car.put( { x: b.x + c * 5 * e, y: 0, z: b.z - s * 5 * e, yaw: 0, s: 0 } ); car.nudge( 0, 0, - c * 25 * e, s * 25 * e ); for ( let i = 0; i < 40; i ++ ) { car.step( { x: 0, z: 0 } ); hit = Math.max( hit, car.hit ); into = Math.min( into, ( ( car.x - b.x ) * c - ( car.z - b.z ) * s ) * e ); } }
@@ -687,6 +753,73 @@ function police( id, check, track, stock, seeded, open ) {
 		hunt.cops[ 0 ].here = true; at( x + HUNT.lurk - 1 ); check( at( x ) > 0 && ! at( x + HUNT.lurk + 1 ), `${ id }: lying low goes on elsewhere, or not in one place` );
 		at( car.x ); hunt.unseen = 0; check( ! at( car.x ) && ! hunt.lurk, `${ id }: lying low in front of the police` );
 		console.log( `  lying low for ${ STEALTH } s: won in run ${ runs.length }, parked for ${ Math.max( ...parked.map( ( q ) => q.most ) ).toFixed() } s at most` );
+
+	}
+
+	// Realistic physics, across a passage of the Ihme-Zentrum, bumper to wall at both ends: full lock to and fro gets it out
+	for ( const [ vid, x, z, yaw ] of [ [ 'elfer', - 379.18, 143.78, 0.37 ], [ 'elfer', - 441.76, 54.41, 5.54 ], [ 'elfer', - 463.85, 173.9, 0.97 ], [ 'muscle', - 459.75, 167, 3.85 ] ] ) {
+
+		const car = new Car( track, stock( vid ), VEHICLES[ vid ].hull );
+		let free = 99;
+		car.mount( REAL[ vid ] ); car.chassis.guard = 0;
+		for ( const side of [ 1, - 1 ] ) {
+
+			car.put( { x, y: 0, z, yaw, s: 0 } );
+			for ( let t = 0, dir = 1, since = 0; t < 25 && t < free; t += STEP ) {
+
+				car.step( { x: side * dir, z: dir } );
+				if ( ( since += STEP ) > 0.8 && car.speed < 0.3 || since > 2.5 ) { dir = - dir; since = 0; }
+				if ( Math.hypot( car.x - x, car.z - z ) > 5 ) free = t;
+
+			}
+
+		}
+		check( free < 99, `${ id }: ${ vid } is stuck across the passage at ${ x }, ${ z }` );
+
+	}
+
+	// The badge for exploring: about a hundred squares, every one that counts can be driven into from the one before,
+	// each counts once, across all chases, and not with a custom setup
+	{
+
+		const [ x0, x1, z0, z1 ] = city.area, all = openFields( city, net ), { cols, rows } = fieldsOf( city ), kept = {}, store = { get: ( k ) => kept[ k ] ?? null, set( k, v ) { kept[ k ] = v; } }, ctx = { vehicle: 'buggy', custom: false, track: id };
+		check( all.size > 85 && all.size < 115 && all.size >= cols * rows - 3, `${ id }: ${ all.size } of ${ cols * rows } squares to explore` );
+		check( fieldAt( city, x0 - 1, z0 ) < 0 && fieldAt( city, x1 + 1, z1 - 1 ) < 0 && fieldAt( city, x1 - 0.1, z1 - 0.1 ) === cols * rows - 1, `${ id }: squares beyond the edge` );
+		check( [ ...all ].every( ( i ) => { const [ a, b, w, h ] = fieldBox( city, i ); return fieldAt( city, a + w / 2, b + h / 2 ) === i && ( w === FIELD || i % cols === cols - 1 ) && ( h === FIELD || i >= cols * ( rows - 1 ) ); } ), `${ id }: squares are not square` );
+		let b = new Badges( store ), news = 0;
+		b.ctx = { ...ctx, custom: true }; for ( const i of all ) b.visit( i, all );
+		check( ! b.got[ 'explore.' + id ] && ! b.count.fields[ id ], `${ id }: explored with a custom setup` );
+		b.ctx = ctx;
+		const car = new Car( track, stock( 'buggy' ), VEHICLES.buggy.hull ), pilot = new Pilot( net, car ), todo = new Set( all ), missed = [];
+		car.begin();
+		let time = 0;
+		while ( todo.size ) {
+
+			// The closest one next, the places furthest inside it first
+			const inner = ( n, i ) => { const [ x, z, w, h ] = fieldBox( city, i ); return Math.min( n.x - x, x + w - n.x, n.z - z, z + h - n.z ); };
+			const next = [ ...todo ].map( ( i ) => { const [ x, z, w, h ] = fieldBox( city, i ); return [ Math.hypot( x + w / 2 - car.x, z + h / 2 - car.z ), i ]; } ).sort( ( p, q ) => p[ 0 ] - q[ 0 ] )[ 0 ][ 1 ];
+			const spots = net.town.filter( ( n ) => fieldAt( city, n.x, n.z ) === next ).sort( ( p, q ) => inner( q, next ) - inner( p, next ) );
+			for ( const goal of [ spots[ 0 ], spots[ spots.length >> 1 ], spots.at( - 1 ) ] ) {
+
+				if ( ! todo.has( next ) ) break;
+				if ( goal !== spots[ 0 ] ) car.begin();   // the pilot gets lost in blind alleys, so once more from the start
+				pilot.reset();
+				for ( let t = 0; t < 60 && todo.has( next ); t += STEP ) {
+
+					car.step( pilot.steer( goal ) ); time += STEP;
+					const f = fieldAt( city, car.x, car.z );
+					if ( ! car.falling && ! car.sunk ) { if ( b.visit( f, all ) ) news ++; todo.delete( f ); }
+
+				}
+
+			}
+			if ( todo.delete( next ) ) missed.push( next );
+			if ( todo.size === 40 ) { b = new Badges( store ); b.ctx = ctx; }   // another day
+
+		}
+		check( ! missed.length, `${ id }: no way into the squares ${ missed.map( ( i ) => fieldBox( city, i ).map( Math.round ) ).join( ' | ' ) }` );
+		check( b.got[ 'explore.' + id ] && BADGES.find( ( q ) => q.id === 'explore.' + id ).name === `Explored all of ${ TRACKS[ id ].name }` && Object.keys( b.got ).length === 1 && news === all.size, `${ id }: explored everything, but ${ news } of ${ all.size } counted` );
+		console.log( `  exploring: ${ all.size } of ${ cols } × ${ rows } squares, all in ${ ( time / 60 ).toFixed( 1 ) } min` );
 
 	}
 

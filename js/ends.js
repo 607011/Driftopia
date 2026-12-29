@@ -53,7 +53,11 @@ export function keepOut( car, ball, walls, r = ball ) {
 		const lever = end * L * ( Math.cos( car.yaw ) * nx - Math.sin( car.yaw ) * nz ), turn = car.twirl ? 0 : Math.max( - ENDS.most, Math.min( ENDS.most, ENDS.turn * depth * lever / ( L * L ) ) );
 		car.yaw += turn;
 		const d = Math.max( 0, depth - turn * lever ), into = Math.max( 0, - car.vx * nx - car.vz * nz );
-		car.shift( nx * d, nz * d, nx * into, nz * into );   // no bounce, or it would hop along the rail
+		// On four wheels the wall has to turn the car as well, as a blow beside its middle does: the tyres hold it
+		// where it points, and once across a narrow passage it would be stuck there for good
+		const I = ! car.twirl && car.chassis?.inertia.yaw, blow = I ? Math.max( 0, into - car.yawRate * lever ) / ( 1 + lever * lever / I ) : into;
+		if ( I ) car.yawRate += blow * lever / I;
+		car.shift( nx * d, nz * d, nx * blow, nz * blow );   // no bounce, or it would hop along the rail
 		return end > 0 || ! car.marks || into > ENDS.brush;
 
 	};

@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { offset } from './track.js';
 import { padCoins } from './dash.js';
 import { rise } from './decks.js';
+import { SHADES } from './shades.js';
 
 export const LOOT = {
 	reach: 2,          // m around the car in which it picks things up
@@ -66,10 +67,10 @@ export class Loot {
 			if ( q.gone > 0 || q.off ) continue;
 			const dx = q.x - car.x, dz = q.z - car.z, reach = q.kind === 'coin' && car.magnet > 0 ? LOOT.magnetReach : LOOT.reach;
 			if ( dx * dx + dz * dz > reach * reach || Math.abs( q.y - car.y ) > 3 ) continue;
-			if ( q.kind !== 'coin' && car.stack.length >= LOOT.stack ) continue;
+			if ( q.kind !== 'coin' && q.kind !== 'shades' && car.stack.length >= LOOT.stack ) continue;
 			q.gone = q.back || LOOT.back;
 			const kind = q.kind === 'nitro' && ! car.tuning.nitroTime ? 'rocket' : q.kind;   // cars without a tank get a rocket instead
-			if ( kind === 'coin' ) car.coins ++; else car.stack.push( kind );
+			if ( kind === 'coin' ) car.coins ++; else if ( kind === 'shades' ) car.shades = SHADES.time; else car.stack.push( kind );
 			style.loot( kind, car );
 
 		}
@@ -179,6 +180,12 @@ export function model( kind ) {
 		put( new THREE.ConeGeometry( 0.31, 0.95, 9 ), '#a8f03a', 0, 1.26 );
 		for ( let a = 0; a < 4; a ++ ) { const f = put( new THREE.BoxGeometry( 0.08, 0.45, 0.4 ), '#a8f03a', Math.sin( a * Math.PI / 2 ) * 0.42, - 0.62, Math.cos( a * Math.PI / 2 ) * 0.42 ); f.rotation.y = a * Math.PI / 2; }
 		put( new THREE.ConeGeometry( 0.22, 0.6, 7 ).rotateX( Math.PI ), '#ff8a1f', 0, - 1.1 );
+
+	} else if ( kind === 'shades' ) {
+
+		// Seen from both sides, wide enough to notice
+		for ( const x of [ - 0.48, 0.48 ] ) { put( new THREE.BoxGeometry( 0.8, 0.5, 0.12 ), '#17101f', x, 0 ); put( new THREE.BoxGeometry( 0.56, 0.3, 0.16 ), '#3a2a5c', x, - 0.02 ); put( new THREE.BoxGeometry( 0.1, 0.1, 0.9 ), '#17101f', x * 1.75, 0.14, - 0.45 ); }
+		put( new THREE.BoxGeometry( 0.3, 0.12, 0.12 ), '#17101f', 0, 0.12 );
 
 	} else if ( kind === 'stinger' ) {
 

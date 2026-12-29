@@ -12,7 +12,8 @@ export const ADS = {
 
 // The giant sign on a mast that says what it really wants from you, after the film They Live (`order` in the track data)
 export const ORDER = {
-	words: [ 'RACE', 'DRIFT', 'ESCAPE', 'DESTROY', 'MISBEHAVE' ],
+	words: [ 'RACE', 'DRIFT', 'JUMP', 'ESCAPE', 'EXPLORE', 'DESTROY', 'MISBEHAVE' ],
+	truths: [ 'STAY IN\nLANE', 'STAY\nHOME', 'OBEY', 'BE\nBASED', 'SURRENDER', 'MAINTAIN', 'DRIVE\nCONSCIOUSLY' ],   // what it says through the sunglasses, see shades.js
 	every: 5,          // s until the next word
 	wide: 16, high: 8, low: 6.8,   // m, the board and its bottom edge, above trams and their wire
 	mast: 0.6,         // m, thickness

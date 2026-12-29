@@ -143,17 +143,22 @@ function atlas( w, h, paint ) {
 
 }
 
-// The giant sign: black on white, a different word on each side. Returns update( clock )
+// The giant sign: black on white, a different word on each side. Returns update( clock, truth ), truth: seen through the sunglasses
 export function buildOrder( { x, z, yaw }, { scene, mat } ) {
 
-	const { words, every, wide, high, low, mast } = ORDER, n = words.length, group = new THREE.Group();
-	const print = () => atlas( W, H * n, ( g ) => words.forEach( ( word, i ) => {
+	const { words, truths, every, wide, high, low, mast } = ORDER, all = [ ...words, ...truths ], n = all.length, group = new THREE.Group();
+	const print = () => atlas( W, H * n, ( g ) => all.forEach( ( word, i ) => {
 
 		g.fillStyle = '#f4f2ea'; g.fillRect( 0, i * H, W, H );
 		g.fillStyle = '#0c0c0c'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '900 100px "Helvetica Neue", Helvetica, Arial, sans-serif';
 		// Every word as wide as the board, but not higher than it
-		const k = Math.min( 1, ( W - 24 ) / g.measureText( word ).width );
-		g.save(); g.translate( W / 2, ( i + 0.53 ) * H ); g.scale( k, Math.min( 1, k * 1.5 ) ); g.fillText( word, 0, 0 ); g.restore();
+		const lines = word.split( '\n' ), most = lines.length > 1 ? 0.56 : 1;
+		lines.forEach( ( line, j ) => {
+
+			const k = Math.min( most, ( W - 24 ) / g.measureText( line ).width );
+			g.save(); g.translate( W / 2, ( i + 0.53 + ( j - ( lines.length - 1 ) / 2 ) * 0.45 ) * H ); g.scale( k, Math.min( most, k * 1.5 ) ); g.fillText( line, 0, 0 ); g.restore();
+
+		} );
 
 	} ) );
 	const dark = mat( { color: '#2b2b33' } ), block = ( w, h, d, y ) => { const m = new THREE.Mesh( new THREE.BoxGeometry( w, h, d ), dark ); m.position.y = y; m.castShadow = m.receiveShadow = true; group.add( m ); };
@@ -170,7 +175,7 @@ export function buildOrder( { x, z, yaw }, { scene, mat } ) {
 
 	} );
 	group.position.set( x, 0, z ); group.rotation.y = yaw; scene.add( group );
-	return ( clock ) => faces.forEach( ( map, back ) => { map.offset.y = 1 - ( ( Math.floor( clock / every ) + back * 2 ) % n + 1 ) / n; } );
+	return ( clock, truth ) => faces.forEach( ( map, back ) => { const list = truth ? truths : words, i = ( Math.floor( clock / every ) + back * 2 ) % list.length; map.offset.y = 1 - ( i + 1 + ( truth ? words.length : 0 ) ) / n; } );
 
 }
 

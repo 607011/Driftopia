@@ -22,7 +22,7 @@ export function edgeAt( track, g, side, tyre = 0.12 ) {
 	if ( track.branches.length ) {
 
 		if ( ! track.edged( g, Math.sign( side ) ) ) return '';   // mouth of a fork
-		if ( Math.abs( track.at( g.s ).k ) > EDGE.bend ) return d - tyre < EDGE.kerb ? track.looseAt( g.s ) ? 'strip' : 'kerb' : '';
+		if ( Math.abs( track.turnAt( g.s ) ) > EDGE.bend ) return d - tyre < EDGE.kerb ? track.looseAt( g.s ) ? 'strip' : 'kerb' : '';
 		return d - tyre < EDGE.line[ 1 ] ? 'strip' : '';   // the line and everything beyond it
 
 	}

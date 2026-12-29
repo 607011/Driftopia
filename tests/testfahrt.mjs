@@ -1,6 +1,7 @@
 // Test driver: drives every vehicle over every track without a browser and checks
 // that it arrives, does not get stuck and does not fall off. Usage: npm test
 // Only certain tracks: npm test -- eisgipfel pikespeak
+// Only a part of one track (see parts.mjs): node tests/testfahrt.mjs gruenehoelle --part=laps0
 import { TRACKS, buildTrack, FAR, SQUEEZE, WATER, offset } from '../js/track.js';
 import { Car, STEP } from '../js/car.js';
 import { PerspectiveCamera, Vector3 } from 'three';
@@ -29,17 +30,20 @@ import { schoolDrive } from './schule.mjs';
 import { scoreTest } from './scores.mjs';
 import { Assist } from '../js/assist.js';
 import { showroomTest } from './showroom.mjs';
+import { Share } from './parts.mjs';
 
 const wrap = ( a ) => Math.atan2( Math.sin( a ), Math.cos( a ) );
 const clamp = ( v ) => Math.max( - 1, Math.min( 1, v ) );
 let failed = 0;
-const only = process.argv.slice( 2 ), tracks = Object.entries( TRACKS ).filter( ( [ id ] ) => ! only.length || only.includes( id ) ).filter( ( [ , t ] ) => ! t.city && ! t.school );
+const only = process.argv.slice( 2 ).filter( ( a ) => ! a.startsWith( '--' ) ), courses = Object.entries( TRACKS ).filter( ( [ id ] ) => ! only.length || only.includes( id ) ).filter( ( [ , t ] ) => ! t.city && ! t.school );
 if ( only.some( ( id ) => ! TRACKS[ id ] ) ) throw new Error( `Unknown track, available: ${ Object.keys( TRACKS ).join( ', ' ) }` );
+const share = new Share( only[ 0 ], process.argv.find( ( a ) => a.startsWith( '--part=' ) )?.slice( 7 ) ), tracks = share.rest ? courses : [];   // laps and races go by courses, everything else belongs to the rest
+if ( share.part && only.length !== 1 ) throw new Error( 'A part needs exactly one track' );
 const check = ( ok, text ) => { if ( ! ok ) { failed ++; console.log( '  ERROR:', text ); } };
 
 // Cities have no course, so nothing else in here applies to them
-for ( const id of only.length ? only : Object.keys( TRACKS ) ) if ( TRACKS[ id ].city ) { cityDrive( id, check ); wheels( check ); wheelsAll( check, third( 0 ) ); } else if ( TRACKS[ id ].school ) { schoolDrive( id, check ); scoreTest( check ); showroomTest( check ); } else if ( id === 'kringelschule' ) { wheelsSchool( check ); guards( check ); wheelsAll( check, third( 1 ) ); }
-if ( ! tracks.length ) { console.log( failed ? `\n${ failed } errors` : '\nAll good' ); process.exit( failed ? 1 : 0 ); }
+if ( share.rest ) for ( const id of only.length ? only : Object.keys( TRACKS ) ) if ( TRACKS[ id ].city ) { cityDrive( id, check ); wheels( check ); wheelsAll( check, third( 0 ) ); } else if ( TRACKS[ id ].school ) { schoolDrive( id, check ); scoreTest( check ); showroomTest( check ); } else if ( id === 'kringelschule' ) { wheelsSchool( check ); guards( check ); wheelsAll( check, third( 1 ) ); }
+if ( ! courses.length ) { console.log( failed ? `\n${ failed } errors` : '\nAll good' ); process.exit( failed ? 1 : 0 ); }
 
 // How far a car may be beyond the edge: a bit more at a crash cushion, its flank lies next to the road
 const slack = ( track, car, usual ) => track.noses.some( ( n ) => Math.hypot( n.x - car.x, n.z - car.z ) < 5 ) ? 0.6 : usual;
@@ -174,13 +178,13 @@ check( plain > 0, 'Drifting earns no points' );
 for ( const [ deg, factor ] of [ [ 80, 1 ], [ 90, 2 ], [ 100, 4 ], [ 110, 8 ], [ 120, 16 ] ] ) check( Math.abs( driftPoints( deg ) / plain - factor ) < 0.1, `Drift at ${ deg } degrees does not count ×${ factor }` );
 check( driftPoints( 175 ) === 0 && driftPoints( 120, - 0.3 ) === 0, 'Reversing counts as a drift' );
 
-for ( const [ id, def ] of tracks ) {
+for ( const [ id, def ] of courses ) {
 
 	const track = buildTrack( def );
 	console.log( `\n${ def.name }: ${ Math.round( track.length ) } m` );
 
 	let gap = Infinity;
-	const lanes = track.decks ? track.samples.filter( ( p ) => ! p.sec ) : track.samples;   // decks may well float above the road
+	const lanes = ! share.rest ? [] : track.decks ? track.samples.filter( ( p ) => ! p.sec ) : track.samples;   // decks may well float above the road
 	for ( const a of lanes ) for ( const b of lanes ) {
 
 		let d = Math.abs( track.progress( a.s ) - track.progress( b.s ) );
@@ -199,7 +203,7 @@ for ( const [ id, def ] of tracks ) {
 	check( gap > 3, `Lanes are only ${ gap.toFixed( 1 ) } m apart` );
 
 	// Bridges: place the car correctly on both levels at the crossing, with enough room for camera and bus
-	for ( const { s0, s1 } of track.bridges ) {
+	if ( share.rest ) for ( const { s0, s1 } of track.bridges ) {
 
 		// Every road that passes below, there may be two
 		const car = new Car( track ), deck = track.samples.filter( ( p ) => p.s > s0 && p.s < s1 ), far = track.samples.filter( ( p ) => p.s < s0 - 40 || p.s > s1 + 40 ), pairs = [];
@@ -222,7 +226,7 @@ for ( const [ id, def ] of tracks ) {
 
 	}
 
-	if ( track.arenas.length ) for ( const [ vid, v ] of Object.entries( VEHICLES ) ) {
+	if ( track.arenas.length ) for ( const [ vid, v ] of share.laps ) {
 
 		// Nobody turns on the spot
 		{
@@ -252,7 +256,7 @@ for ( const [ id, def ] of tracks ) {
 
 	// With forks: all the short ways once, all the long ways once
 	const slow = {}, bus = [], pace = {}, ways = track.branches.length ? [ true, false ].map( ( short ) => track.branches.map( ( B ) => !! B.def.short === short ) ) : [ [] ];
-	for ( const [ vid, v ] of Object.entries( VEHICLES ) ) for ( const nitro of [ false, true ] ) for ( const route of ways ) {
+	for ( const [ vid, v ] of share.laps ) for ( const nitro of [ false, true ] ) for ( const route of ways ) {
 
 		Object.assign( TUNING, setupValues( v.set, 'original' ) );
 		const r = lapTime( track, 10, nitro, vid, route );
@@ -270,6 +274,11 @@ for ( const [ id, def ] of tracks ) {
 		if ( v.trailer ) ( slow[ vid ] ??= [] ).push( r.time ); else if ( vid === 'zitrusbus' ) bus.push( r.time );
 
 	}
+
+	if ( pace.ape ) check( pace.ape.every( ( t, i ) => t > pace.kart[ i ] * 1.1 ), `ape on ${ id }: hardly slower than the kart, ${ pace.ape.map( ( t ) => t.toFixed( 1 ) ) } s` );
+	for ( const vid in slow ) check( slow[ vid ].every( ( t, i ) => t > bus[ i ] && t < bus[ i ] * 1.18 ), `${ vid } on ${ id }: ${ slow[ vid ].map( ( t ) => t.toFixed( 1 ) ) } s, bus ${ bus.map( ( t ) => t.toFixed( 1 ) ) } s` );
+	if ( ! share.rest ) continue;
+	Object.assign( TUNING, setupValues( Object.values( VEHICLES ).at( - 1 ).set, 'original' ) );   // as after the laps, also when another part drives them
 
 	// Somebody who sees every bend late, only knows full lock and now and then turns the wrong way: with the steering assist they arrive nearly unharmed
 	if ( ! track.stunt ) for ( const vid of [ 'buggy', 'cabrio' ] ) {
@@ -336,9 +345,6 @@ for ( const [ id, def ] of tracks ) {
 
 	// Without any share the player steers alone
 	if ( ! track.stunt ) { const car = new Car( track ), off = new Assist( 0 ); check( [ - 1, 0, 0.4 ].every( ( x ) => off.steer( car, { x, z: 1 }, STEP ).x === x ), `${ id }: the steering assist steers although it is off` ); }
-
-	check( pace.ape.every( ( t, i ) => t > pace.kart[ i ] * 1.1 ), `ape on ${ id }: hardly slower than the kart, ${ pace.ape.map( ( t ) => t.toFixed( 1 ) ) } s` );
-	for ( const vid in slow ) check( slow[ vid ].every( ( t, i ) => t > bus[ i ] && t < bus[ i ] * 1.18 ), `${ vid } on ${ id }: ${ slow[ vid ].map( ( t ) => t.toFixed( 1 ) ) } s, bus ${ bus.map( ( t ) => t.toFixed( 1 ) ) } s` );
 
 }
 
@@ -535,8 +541,8 @@ for ( const [ id, def ] of tracks ) if ( ! def.stunt ) {
 
 // Race: four computer drivers, every vehicle takes part, on the easiest, a middle and the hardest level
 console.log( '\nRaces' );
-const attacks = {};
-for ( const [ id, def ] of tracks.filter( ( [ , t ] ) => ! t.stunt ) ) for ( const level of [ 0, 2, 5, 6 ] ) for ( const field of [ [ 'buggy', 'muscle', 'kart', 'eiswagen' ], [ 'zitrusbus', 'formel', 'kart', 'grandprix' ], [ 'raid', 'gruppeb', 'buggy', 'muscle' ], [ 'sattelzug', 'gliederzug', 'gliederzug', 'kart' ], [ 'pfefferpony', 'rauchlaster', 'nachtschicht', 'formel' ], [ 'ape', 'streife', 'duese', 'elfer' ], [ 'stromer', 'kirsche', 'ram', 'cabrio' ], [ 'pappe', 'marmelade', 'familie', 'kirsche' ] ] ) {
+const attacks = {}, levels = [ 0, 2, 5, 6 ].filter( ( l, i ) => share.has( 'races', i, 4 ) );
+for ( const [ id, def ] of courses.filter( ( [ , t ] ) => ! t.stunt ) ) for ( const level of levels ) for ( const field of [ [ 'buggy', 'muscle', 'kart', 'eiswagen' ], [ 'zitrusbus', 'formel', 'kart', 'grandprix' ], [ 'raid', 'gruppeb', 'buggy', 'muscle' ], [ 'sattelzug', 'gliederzug', 'gliederzug', 'kart' ], [ 'pfefferpony', 'rauchlaster', 'nachtschicht', 'formel' ], [ 'ape', 'streife', 'duese', 'elfer' ], [ 'stromer', 'kirsche', 'ram', 'cabrio' ], [ 'pappe', 'marmelade', 'familie', 'kirsche' ] ] ) {
 
 	const track = buildTrack( def );
 	let bumps = 0, falls = 0, fights = { ram: 0, off: 0, rail: 0, fall: 0, oil: 0, missile: 0 }, resets = 0, outside = '', seen = [];
@@ -580,7 +586,9 @@ for ( const [ id, def ] of tracks.filter( ( [ , t ] ) => ! t.stunt ) ) for ( con
 
 }
 
-check( tracks.every( ( [ , t ] ) => t.stunt ) || ! attacks[ 0 ] && attacks[ 2 ] && attacks[ 5 ] && attacks[ 6 ], `Computer drivers: wrong temper, ${ JSON.stringify( attacks ) }` );
+check( courses.every( ( [ , t ] ) => t.stunt ) || levels.every( ( l ) => ! l === ! attacks[ l ] ), `Computer drivers: wrong temper, ${ JSON.stringify( attacks ) }` );
+
+if ( ! share.rest ) { console.log( failed ? `\n${ failed } errors` : '\nAll good' ); process.exit( failed ? 1 : 0 ); }
 
 // Slalom: gates count once, on their line and between their poles; a miss starts the row afresh
 for ( const [ id, def ] of tracks ) if ( def.gates ) {

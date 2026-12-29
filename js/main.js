@@ -19,6 +19,7 @@ import { Arms } from './arms.js';
 import { ArmsView, WreckView } from './armsview.js';
 import { Wrecks } from './wreck.js';
 import { stash, STASH } from './stash.js';
+import { hiddenShades, ShadesView, Stare } from './shades.js';
 import { Loot, LootView, LOOT, POWERS, showStack, usePower } from './loot.js';
 import { GateView } from './gates.js';
 import { Rumble } from './rumble.js';
@@ -39,6 +40,7 @@ import { Mirror } from './mirror.js';
 import { Debug } from './debug.js';
 import { LIGHTS } from './lights.js';
 import { FOOT } from './footbridges.js';
+import { fieldAt, fieldBox, openFields } from './explore.js';
 import { LAMPS, lampPoints } from './lamps.js';
 import { List, MODES, modeOf } from './lists.js';
 import { Scores, nth } from './scores.js';
@@ -64,7 +66,7 @@ const camera = new THREE.PerspectiveCamera( 60, 1, 0.1, 900 );
 const springs = new Suspension(), ghostTow = new Suspension(), rumble = new Rumble();
 const garage = buildGarage();
 let vehicleId, model, ghostCar, mine;   // mine: the last one chosen that is not locked
-let trackId, track, car, scene, world, fx, night, rain, loot, lootView, arms, armsView, rider, gateView, wasAt = '';
+let trackId, track, car, scene, world, fx, night, rain, loot, lootView, arms, armsView, shadesView, rider, gateView, wasAt = '';
 
 // pixels: chosen in the settings. least: the split screen needs some more
 let pixels = Math.min( PIXEL_ROWS.max, Math.max( PIXEL_ROWS.min, parseInt( store.get( 'rows' ) ) || PIXEL_ROWS.usual ) ), least = 0;
@@ -420,7 +422,7 @@ let coasting = store.get( 'coast' ) === '1';
 const percent = ( key ) => store.get( key ) === 'on' ? 100 : Math.min( 100, Math.max( 0, parseInt( store.get( key ) ) || 0 ) );
 const aids = { share: percent( 'aid' ), gas: percent( 'aid.gas' ), brake: percent( 'aid.brake' ) }, aided = () => aids.share || aids.gas || aids.brake;
 const assist = new Assist( aids.share / 100, aids.gas / 100, aids.brake / 100 );
-let realistic = store.get( 'real' ) === 'on', guarded = store.get( 'esp' ) !== 'off';   // guarded: traction control and stability program, for vehicles that have them
+let realistic = store.get( 'real' ) === 'on', guarded = store.get( 'esp' ) ? percent( 'esp' ) : 100;   // guarded: traction control and stability program in percent, for vehicles that have them
 const PROTOTYPE = 'realistic physics is a prototype';
 // A slider for one of them
 const aidRow = ( kind, key, row ) => ( { min: 0, max: 100, step: 5, show: ( v ) => v ? `${ v } %` : 'Off', get: () => aids[ kind ],
@@ -555,6 +557,7 @@ const style = new Style( ( kind, d ) => {
 
 	} else if ( kind === 'gatecrash' ) { if ( d.torn ) sound?.boom( 0.7 ); sound?.crash( d.torn ? 1 : 0.4, true ); }
 	else if ( kind === 'coin' ) sound?.coin( d.coins );
+	else if ( kind === 'shades' ) { sound?.coin( 6 ); feed( 'Sunglasses!', 'Now you see it' ); }
 	else if ( kind === 'dash' ) { sound?.fizz( d.hot ); if ( ! d.wide && feedTimer < 0.9 ) feed( d.hot ? 'MEGA SHERBET!' : 'Sherbet!', `+${ d.gain }`, 0.7 ); }
 	else if ( kind === 'used' ) { feed( `${ POWERS[ d.kind ] }!`, { nitro: 'Go, go, go!', rocket: `${ LOOT.rocketTime } s of thrust`, magnet: 'Coins come flying', oil: 'Do not go back there', iskandy: hunt && arms.target( rider, [ rider, ...hunt.out ] ) ? 'Straight for the closest patrol car' : 'Nobody to aim at? Fireworks!', stinger: arms.locks( car ) ? 'Locked on to the helicopter' : 'Nobody up there? Fireworks!' }[ d.kind ] ); sound?.fanfare( 4 ); }
 	else if ( kind === 'gate' ) {
@@ -663,7 +666,7 @@ function mount() {
 
 	byPad = input.padOn ?? !! input.padName;
 	car.mount( lifelike() || null );
-	if ( car.chassis ) car.chassis.guard = guarded;
+	if ( car.chassis ) car.chassis.guard = guarded / 100;
 	if ( car.chassis ) { lap.mixed ||= PROTOTYPE; if ( hunt ) hunt.mixed ||= PROTOTYPE; }
 
 }
@@ -711,7 +714,7 @@ function* prepare( id ) {
 	if ( aided() && Assist.leads( car ) ) racingLine( track );   // work it out now, not while driving
 	loadRecords();
 	if ( ! school ) store.set( 'track', id );
-	loot = new Loot( track, true, hunt ? stash( track.city, hunt.net ) : [] ); lootView = new LootView( scene, loot, track.city ? STASH.seen : Infinity ); arms = new Arms( track, armed, struck ); rider = { i: 0, car, style, vehicle: vehicleId, progress: 0 }; arms.sky = hunt?.chopper; armsView = new ArmsView( scene, arms, fx ); wrecks = hunt ? new Wrecks( track.city.lamps, bits[ copId ] ??= carBits( copId ) ) : null; wreckView = hunt && new WreckView( scene, wrecks, fx );
+	loot = new Loot( track, true, [ ...hunt ? stash( track.city, hunt.net ) : [], ...hiddenShades( track.city ) ] ); shadesView = new ShadesView( scene ); lootView = new LootView( scene, loot, track.city ? STASH.seen : Infinity ); arms = new Arms( track, armed, struck ); rider = { i: 0, car, style, vehicle: vehicleId, progress: 0 }; arms.sky = hunt?.chopper; armsView = new ArmsView( scene, arms, fx ); wrecks = hunt ? new Wrecks( track.city.lamps, bits[ copId ] ??= carBits( copId ) ) : null; wreckView = hunt && new WreckView( scene, wrecks, fx );
 	if ( hunt ) night?.streets?.touch( { traverse: ( f ) => f( { material: wreckView.skin } ) } );
 	 gateView = new GateView( scene, track ); wasAt = '';
 	$( 'license' ).hidden = true;
@@ -1242,7 +1245,7 @@ function draw( dt, t ) {
 	world.follow( at.x, at.y, at.z );
 	world.update( dt, [ { car, vehicle: vehicleId } ] );
 	fx.update( dt );
-	lootView.update( dt, car ); armsView.update( dt ); wreckView?.update();
+	shadesView.update( dt, car ); lootView.update( dt, car ); armsView.update( dt ); wreckView?.update();
 	gateView.update( dt, [ car ], style.gateLog );
 	blackboard?.update( dt, car, keysNow( input.padOn ?? !! input.padName, !! input.wheel.pad ) );
 	if ( night && hunt ) {
@@ -1265,6 +1268,7 @@ function draw( dt, t ) {
 
 }
 
+const stare = new Stare();
 let wasCarton = 0;
 function afterStep() {
 
@@ -1317,9 +1321,18 @@ function cityPlan( city, k ) {
 
 }
 
+// Squares the player has explored, until there is a badge for it. x, z: the corner of the area on the canvas, k: pixels per metre
+function drawFields( g, id, city, x, z, k ) {
+
+	if ( badges.got[ 'explore.' + id ] ) return;
+	g.fillStyle = 'rgba(120,240,50,.55)';
+	for ( const i of badges.count.fields[ id ]?.seen || [] ) { const [ a, b, w, h ] = fieldBox( city, i ); g.fillRect( Math.round( x + ( a - city.area[ 0 ] ) * k ), Math.round( z + ( b - city.area[ 2 ] ) * k ), Math.round( w * k ) - 1, Math.round( h * k ) - 1 ); }
+
+}
+
 function drawTrack( g, tr, f, width ) {
 
-	if ( tr.city ) { const cv = cityPlan( tr.city, 0.6 ), k = Math.min( g.canvas.width / cv.width, g.canvas.height / cv.height ), [ w, h ] = [ cv.width * k, cv.height * k ]; g.imageSmoothingEnabled = true; g.drawImage( cv, ( g.canvas.width - w ) / 2, ( g.canvas.height - h ) / 2, w, h ); return; }
+	if ( tr.city ) { const cv = cityPlan( tr.city, 0.6 ), k = Math.min( g.canvas.width / cv.width, g.canvas.height / cv.height ), [ w, h ] = [ cv.width * k, cv.height * k ]; g.imageSmoothingEnabled = true; const x = ( g.canvas.width - w ) / 2, y = ( g.canvas.height - h ) / 2; g.drawImage( cv, x, y, w, h ); drawFields( g, Object.keys( TRACKS ).find( ( id ) => TRACKS[ id ] === tr.def ), tr.city, x, y, k * 0.6 ); return; }
 
 	g.strokeStyle = C.blue; g.lineCap = 'round';
 	for ( const { path } of tr.def.water || [] ) path.forEach( ( [ x, z, w ], i ) => { if ( ! i ) return; const [ a, b, v ] = path[ i - 1 ]; g.lineWidth = Math.max( 2, Math.min( w, v ) * f.k ); g.beginPath(); g.moveTo( f.x( a ), f.y( b ) ); g.lineTo( f.x( x ), f.y( z ) ); g.stroke(); } );
@@ -1367,6 +1380,7 @@ function drawAround() {
 
 	const k = 0.6, cv = cityPlan( track.city, k ), [ x0, , z0 ] = track.city.area, w = map.width / 2, h = map.height / 2;
 	mg.drawImage( cv, Math.round( w - ( car.x - x0 ) * k ), Math.round( h - ( car.z - z0 ) * k ) );
+	if ( hunt && ! hunt.mixed ) drawFields( mg, trackId, track.city, w - ( car.x - x0 ) * k, h - ( car.z - z0 ) * k, k );
 	// Donuts in the backyards
 	for ( const y of track.city.yards ) for ( const [ r, c ] of [ [ 5, C.night ], [ 3, C.pink ] ] ) { mg.lineWidth = r; mg.strokeStyle = c; mg.beginPath(); mg.arc( w + ( y.x - car.x ) * k, h + ( y.z - car.z ) * k, 4.5, 0, 7 ); mg.stroke(); }
 	// Bridges for walkers and cyclists
@@ -1508,12 +1522,12 @@ const settings = new Settings( [
 	{ id: 'opt-night', head: 'Game', name: 'Night mode', get: () => dark, set: setNight, hide: pausing,   // would change the record this run counts for
 		hint: () => `All tracks in the dark, with best times of their own. ${ ids.filter( ( id ) => TRACKS[ id ].night === 'on' ).map( ( id ) => TRACKS[ id ].name ).join( ', ' ) } has its own switch` },
 	{ id: 'opt-real', name: 'Realistic physics', hint: 'Prototype: wheels with springs, tyres and gears of their own, for every vehicle, the police included. Only with a gamepad, keys know no half throttle, and only in the chase, the Gymkhana and Donut School. Those runs do not count', hide: pausing, get: () => realistic, set( on ) { realistic = on; store.set( 'real', on ? 'on' : 'off' ); if ( car ) mount(); } },
-	{ id: 'opt-esp', name: 'Traction and stability control', hint() {
+	{ id: 'opt-esp', name: 'Traction and stability control', min: 0, max: 100, step: 10, show: ( v ) => v ? `${ v } %` : 'Off', hint() {
 
 		const { tc, esp } = REAL[ vehicleId ] || {}, { name } = VEHICLES[ vehicleId ];
-		return `With realistic physics: takes back the engine and brakes single wheels before the car spins, never steers. Only modern vehicles have it. ${ name }: ${ esp ? 'has both, switch them off for donuts' : tc ? 'traction control only' : 'has neither' }`;
+		return `With realistic physics: takes back the engine and brakes single wheels before the car spins, never steers. The less of it, the wider you can slide, in between it catches only what goes too far. Only modern vehicles have it. ${ name }: ${ esp ? 'has both, turn them off for donuts' : tc ? 'traction control only' : 'has neither' }`;
 
-	}, get: () => guarded, set( on ) { guarded = on; store.set( 'esp', on ? 'on' : 'off' ); if ( car?.chassis ) car.chassis.guard = on; } },
+	}, get: () => guarded, set( v ) { guarded = v; store.set( 'esp', v ); if ( car?.chassis ) car.chassis.guard = v / 100; } },
 	{ id: 'opt-fight', name: 'Fight mode', hint: 'Multiplayer: points for ramming, plus oil and missiles', hide: pausing, get: () => versus.fight, set( on ) { versus.fight = on; store.set( 'fight', on ? 'on' : 'off' ); } },
 	aidRow( 'share', 'aid', { id: 'opt-aid', head: 'Driving aids', name: 'Steering assist', hint: 'Pulls the car to the racing line, the gamepad gives a short rumble when it steps in' } ),
 	aidRow( 'gas', 'aid.gas', { id: 'opt-gas', name: 'Throttle assist', hint: 'Lifts off where you are too fast for the bend. From 75 % it switches off the nitro there as well. It never steps on it for you. The gamepad buzzes faintly meanwhile and rumbles hard when the nitro goes out' } ),
@@ -1590,7 +1604,15 @@ function tick( controls ) {
 	if ( hunt ) loot.sky( hunt.chopper.here && ! hunt.chopper.down );
 	arms.step( STEP, hunt ? [ rider, ...hunt.out ] : [ rider ] );
 	badges.ctx = { vehicle: vehicleId, custom: setup === 'eigen' || !! car.chassis, track: trackId, night: !! night };
+	if ( car.shades && ! lap.done && track.city?.order && stare.step( STEP, track.city, car, camera ) ) badges.win( 'truth' );
+	if ( track.city?.trams && ! lap.done ) badges.hold( track.city.trams.delay );
 	if ( hunt && ! hunt.mixed ) { badges.escape( hunt.time ); badges.lurk( hunt.lurk?.t || 0 ); }
+	if ( hunt && ! hunt.mixed && ! hunt.done && ! car.falling ) {
+
+		const f = badges.visit( fieldAt( track.city, car.x, car.z ), openFields( track.city, hunt.net ) );
+		if ( f && ( f.seen % 10 === 0 || f.of - f.seen < 5 ) ) feed( 'Explored', `${ f.seen } of ${ f.of } squares of the city`, 1.8 );
+
+	}
 	if ( lap.n && ! lap.done ) {
 
 		style.step( car, lap.progress, STEP );

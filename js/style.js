@@ -75,6 +75,7 @@ export class Style {
 	// Coins and power-ups (loot.js). Coins keep a combo alive but do not raise it
 	loot( kind, car ) {
 
+		if ( kind === 'shades' ) { this.on( 'shades' ); return; }
 		if ( kind !== 'coin' ) { this.award( POWERS[ kind ], 200, 0, car, 'Stashed for later' ); this.on( 'power', { kind } ); return; }
 		this.points += LOOT.coinPoints * this.combo;
 		if ( this.combo > 1 ) this.timer = Math.max( this.timer, STYLE.comboTime * 0.5 );

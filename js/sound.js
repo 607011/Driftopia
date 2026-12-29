@@ -51,27 +51,35 @@ const FIRING = {
 	twostroke: { fires: [ [ 0, 1 ], [ 0.262, 0.62 ], [ 0.5, 0.88 ], [ 0.748, 0.5 ] ], decay: 30, jitter: 0.016, wild: 0.6 },
 	// Straight four with a carburettor and a thin exhaust: a bit rough, one cylinder always sulks
 	carb: { fires: [ 1, 0.72, 0.94, 0.6 ].map( ( loud, i ) => [ i / 4, loud ] ), decay: 20, jitter: 0.006, wild: 0.26 },
+	// Two rotors, tuned, next to no silencer: each fires once per turn of the shaft, short and hard, because a port opens all at
+	// once. Perfectly even at speed, a saw. brap: at idle too much burnt gas stays behind, so it catches, fades and misses, over
+	// and over, once per turn of the rotors, which is three of the shaft: uneven, but never random
+	rotary: { fires: [ 1, 0.9, 0.97, 0.88 ].map( ( loud, i ) => [ i / 4, loud ] ), decay: 52, jitter: 0.002, wild: 0.1, brap: [ 1, 0.86, 0.55, 0.22, 0.06, 0.1 ] },
 	// Modern straight four, well wrapped up: even and soft
 	four: { fires: [ 1, 0.93, 0.98, 0.9 ].map( ( loud, i ) => [ i / 4, loud ] ), decay: 15, jitter: 0.002, wild: 0.08 },
 };
 
-function firingLoop( ctx, { fires, decay, jitter, wild, knock } ) {
+function firingLoop( ctx, { fires, decay, jitter, wild, knock, brap } ) {
 
 	const cycle = 120 / BASE_RPM * ctx.sampleRate;   // one working cycle = 2 revolutions
-	const n = Math.round( cycle * CYCLES ), buf = ctx.createBuffer( knock ? 2 : 1, n, ctx.sampleRate ), d = buf.getChannelData( 0 );
+	const n = Math.round( cycle * CYCLES ), buf = ctx.createBuffer( knock || brap ? 2 : 1, n, ctx.sampleRate ), d = buf.getChannelData( 0 ), lame = brap && buf.getChannelData( 1 );
+	let beat = 0;
 
 	for ( let c = 0; c < CYCLES; c ++ ) for ( const [ at, loud ] of fires ) {
 
 		const t0 = ( c + at + ( Math.random() - 0.5 ) * jitter ) * cycle;
 		const amp = loud * ( 1 - wild / 2 + Math.random() * wild );
 		const len = cycle * Math.min( 0.9, 10 / decay );
+		const share = brap ? brap[ beat ++ % brap.length ] : 0;
 		if ( knock ) knocking( buf.getChannelData( 1 ), t0, amp, cycle );
 		for ( let k = 0; k < len; k ++ ) {
 
 			const u = k / cycle;
 			const p = Math.min( 1, u / 0.006 ) * ( Math.exp( - u * decay ) - 0.42 * Math.exp( - u * decay * 0.44 ) );
 			const hiss = ( Math.random() * 2 - 1 ) * 0.22 * Math.exp( - u * 45 );
-			d[ ( Math.floor( t0 ) + k + n ) % n ] += amp * ( p + hiss );
+			const i = ( Math.floor( t0 ) + k + n ) % n;
+			d[ i ] += amp * ( p + hiss );
+			if ( brap ) lame[ i ] += amp * share * ( p + hiss * 1.6 );
 
 		}
 
@@ -152,7 +160,8 @@ export class Sound {
 		this.engineGain = gain( 0 );
 		this.exhaust = filter( 'peaking', 58, 1.3, 10 );
 		this.body = [ filter( 'peaking', 128, 1.5, 9 ), filter( 'peaking', 340, 1.5, 13 ) ];
-		chain( this.drive, shaper, this.exhaust, ...this.body, filter( 'highpass', 30 ), this.muffler, this.engineGain, this.master );
+		this.edge = filter( 'highshelf', 900 );   // rasp: overtones a missing silencer lets through
+		chain( this.drive, shaper, this.exhaust, ...this.body, this.edge, filter( 'highpass', 30 ), this.muffler, this.engineGain, this.master );
 
 		// Diesel knock -> block, past the exhaust
 		this.knock = gain( 0 );
@@ -264,9 +273,17 @@ export class Sound {
 			const split = this.ctx.createChannelSplitter( 2 );
 			this.engine.connect( split ); split.connect( this.drive, 0 ); split.connect( this.block, 1 );
 
+		} else if ( FIRING[ spec.type ].brap ) {
+
+			// Both ways of running at once, combust fades from one to the other
+			const split = this.ctx.createChannelSplitter( 2 );
+			this.engine.connect( split );
+			this.gait = [ 0, 1 ].map( ( ch ) => { const g = this.ctx.createGain(); g.gain.value = ch; split.connect( g, ch ); g.connect( this.drive ); return g; } );
+
 		} else this.engine.connect( this.drive );
 		this.body[ 0 ].frequency.value = 128 * spec.tone;
 		this.body[ 1 ].frequency.value = 340 * spec.tone;
+		this.edge.gain.value = spec.rasp || 0;
 		if ( spec.blower ) this.screw = this.supercharger();
 
 	}
@@ -702,6 +719,9 @@ export class Sound {
 		this.set( this.muffler.frequency, Math.min( 9000, S.tone * ( 650 + r * 650 + l * ( 750 + r * 1100 ) ) ) );
 		this.set( this.engineGain.gain, S.engine * S.level * ( 0.3 + l * 0.3 + r * 0.1 ) * ( 1 + kick * 0.25 ) * this.stutter( dt, l ), S.stutter ? 0.012 : undefined );
 
+		// A rotary smooths out as the revs rise, under load a little sooner
+		if ( this.gait ) { const lame = clamp( ( 3400 - l * 900 - this.rpm ) / 1500 ); this.set( this.gait[ 0 ].gain, 1 - lame, 0.05 ); this.set( this.gait[ 1 ].gain, lame * 3.4, 0.05 ); }
+
 		// Knocks at idle and even harder under load; coasting burns no fuel and goes quiet
 		if ( S.knock ) this.set( this.knock.gain, S.engine * S.level * S.knock * ( gas < 0.1 && r > 0.25 ? 0.12 : 0.6 + l * 2 ), 0.05 );
 
@@ -724,7 +744,13 @@ export class Sound {
 		if ( this.overrun > 0 && S.pops ) {
 
 			this.overrun -= dt;
-			if ( Math.random() < dt * 24 ) this.burst( this.exhaust, S.pops * ( 1 + Math.random() * 2 ), 0.05 + Math.random() * 0.06, 350 + Math.random() * 700 );
+			if ( Math.random() < dt * 24 ) {
+
+				const bang = 1 + Math.random() * 2;
+				this.burst( this.exhaust, S.pops * bang, 0.05 + Math.random() * 0.06, 350 + Math.random() * 700 );
+				if ( S.spit && bang > 2.1 ) { car.spit = 0.75; this.burst( this.master, 0.18, 0.05, 4200 ); }   // the big ones with a flame, see pose in view.js
+
+			}
 
 		}
 

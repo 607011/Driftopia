@@ -1001,7 +1001,7 @@ export function* raiseWorld( scene, track ) {
 		const strips = [], flow = () => strips.forEach( ( [ t, axis, speed, n ] ) => { t.offset[ axis ] = Math.floor( clock * speed * n ) / n % 1; } );
 		new DashView( scene, track, { pixels, mat, glow, run: ( t, axis, speed ) => { strips.push( [ t, axis, speed, t.image.height ] ); return t; } } );
 		clouds();
-		return { sun, hemi, dome, eyes: [], roads: view.roads, lamps: view.lamps, flash() {}, update( dt ) { view.blink(); view.fall(); view.roll( dt ); if ( ! still ) { flow( dt ); view.update( clock += dt ); } }, follow: chase };
+		return { sun, hemi, dome, eyes: [], roads: view.roads, lamps: view.lamps, flash() {}, update( dt, cars = [] ) { view.blink(); view.fall(); view.roll( dt ); if ( ! still ) { flow( dt ); view.update( clock += dt ); } view.read( clock, cars.some( ( { car } ) => car.shades > 0 ) ); }, follow: chase };
 
 	}
 

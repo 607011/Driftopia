@@ -17,7 +17,7 @@ export const COCKPIT = {
 	eye: [ 0.9, 0.1 ],   // m above the ground and ahead of the middle of the car, for all that are not in eyes
 	eyes: {
 		kart: [ 0.75, - 0.1 ], eiswagen: [ 1.3, 0.5 ], zitrusbus: [ 1.5, 1.5 ], sattelzug: [ 1.5, 0.6 ], gliederzug: [ 1.5, 0.7 ], formel: [ 0.65, 0.1 ], grandprix: [ 0.65, 0.1 ], raid: [ 1.2, 0 ],
-		ape: [ 1.15, 0.4 ], rauchlaster: [ 1.1, 0.1 ], ram: [ 1.25, 0.1 ], van: [ 1.15, 0.5 ], familie: [ 1, 0.2 ], kirsche: [ 1, 0.2 ], elfer: [ 0.82, 0.1 ], zehner: [ 0.82, 0.1 ],
+		ape: [ 1.15, 0.4 ], rauchlaster: [ 1.1, 0.1 ], ram: [ 1.25, 0.1 ], van: [ 1.15, 0.5 ], familie: [ 1, 0.2 ], kirsche: [ 1, 0.2 ], rhabarber: [ 0.86, 0 ], elfer: [ 0.82, 0.1 ], zehner: [ 0.82, 0.1 ],
 	},
 	sway: 0.5,           // share of the diving and leaning of the body
 	drift: [ 0.45, 0.6 ],   // how far the eyes follow the direction of travel in a drift, and at most in rad
@@ -104,7 +104,8 @@ export function pose( car, model, springs, dt, t, snap ) {
 	if ( springs.trailer ) springs.trailer.pose( model, car, springs.roll, t );
 
 	const flare = model.flare = ( model.flare || 0 ) + ( car.boost - ( model.flare || 0 ) ) * ease( car.boost ? 18 : 10, dt );
-	const burn = Math.max( flare, car.spool * 0.45 || 0 );   // a jet engine always has a little flame
+	if ( car.spit ) car.spit = car.spit > 0.06 ? car.spit * Math.exp( - 14 * dt ) : 0;   // bangs from the exhaust, set by the sound
+	const burn = Math.max( flare, car.spool * 0.45 || 0, car.spit || 0 );   // a jet engine always has a little flame
 	for ( const f of model.fans ) f.rotation.z += ( 3 + ( car.spool || 0 ) * 40 ) * dt;
 	for ( const f of model.flames ) { f.visible = burn > 0.05; f.scale.set( 0.8 + burn * 0.4, 0.8 + burn * 0.4, burn * ( 0.75 + Math.random() * 0.6 ) + 0.01 ); }
 	model.zap( flare, dt );

@@ -1083,7 +1083,7 @@ export const TRACKS = {
 			{ kind: 'ihme', area: [ - 432, - 376, 176, 220 ], sign: 'sugarcity', colors: [ '#ffd45a', '#4a3040' ] },
 			{ kind: 'ihme', area: [ - 506, - 334, 12, 222 ] }, { kind: 'ihme', area: [ - 360, - 270, 220, 260 ] },
 		],
-		order: { x: - 401.17, z: - 7.4, yaw: - 0.866 },   // on the Spinnereistraße, half way along, between the tram tracks
+		order: { x: - 401.17, z: - 7.4, yaw: - 0.866, shades: [ - 383.2, 22.6 ] },   // on the Spinnereistraße, half way along, between the tram tracks
 		rails: RAILS, trams: LINES },
 		medals: [ 1, 1, 1 ],
 		width: 8,
@@ -1217,7 +1217,7 @@ function withBranches( main, def ) {
 
 	const { length } = main, samples = main.samples, count = samples.length;
 	const wrapS = ( s ) => ( ( s % length ) + length ) % length;
-	const raw = { at: main.at, heightAt: main.heightAt, slopeAt: main.slopeAt, halfAt: main.halfAt, looseAt: main.looseAt, baseAt: main.baseAt };
+	const raw = { at: main.at, turnAt: main.turnAt, heightAt: main.heightAt, slopeAt: main.slopeAt, halfAt: main.halfAt, looseAt: main.looseAt, baseAt: main.baseAt };
 	const branches = [], noses = [];
 
 	// Nearest point in one section, i0 and i1 are the range of its samples. Null beyond its ends
@@ -1345,6 +1345,7 @@ function withBranches( main, def ) {
 
 	const pick = ( name, extra ) => ( s ) => { const [ B, u ] = find( s ); return B ? extra( B, u ) : raw[ name ]( u ); };
 	const at = pick( 'at', ( B, u ) => { const p = B.sub.at( u ), d = lift( B, u )[ 0 ]; return { ...p, s: B.base + u, y: p.y + d, b: p.b + d }; } );
+	const turnAt = pick( 'turnAt', ( B, u ) => B.sub.turnAt( u ) );
 	const heightAt = pick( 'heightAt', ( B, u ) => B.sub.heightAt( u ) + lift( B, u )[ 0 ] );
 	const slopeAt = pick( 'slopeAt', ( B, u ) => B.sub.slopeAt( u ) + lift( B, u )[ 1 ] );
 	const baseAt = pick( 'baseAt', ( B, u ) => { const r = B.sub.baseAt( u ), d = lift( B, u ); return [ r[ 0 ] + d[ 0 ], r[ 1 ] + d[ 1 ] ]; } );
@@ -1427,7 +1428,7 @@ function withBranches( main, def ) {
 	// edged: is the edge marked here? On an airfield that is paint, walls are only in the salami
 	const edged = ( p, side ) => ! p.gap?.[ side ], tubes = def.airfield ? branches.filter( ( B ) => B.def.secret ).map( salami ) : null;
 	const hasWall = tubes ? ( p ) => tubes.some( ( [ a, b ] ) => p.s > a && p.s < b ) : edged;
-	return { ...main, ...land, samples, sections, branches, noses: def.airfield ? [] : noses, features, at, heightAt, slopeAt, baseAt, halfAt, looseAt, progress, ahead, placeName, locate, indexAt, hasWall, edged };
+	return { ...main, ...land, samples, sections, branches, noses: def.airfield ? [] : noses, features, at, turnAt, heightAt, slopeAt, baseAt, halfAt, looseAt, progress, ahead, placeName, locate, indexAt, hasWall, edged };
 
 }
 
@@ -1550,9 +1551,9 @@ function buildCourse( def ) {
 
 	}
 
-	function heightAt( s ) {
+	function heightAt( s, b = base( s )[ 0 ] ) {
 
-		let y = base( s )[ 0 ] + ( fords.length ? ford( s )[ 0 ] : 0 );
+		let y = b + ( fords.length ? ford( s )[ 0 ] : 0 );
 		for ( const f of bumps ) {
 
 			if ( s < f.s0 || s > f.s1 ) continue;
@@ -1580,13 +1581,23 @@ function buildCourse( def ) {
 
 	}
 
-	function at( s ) {
+	// Straight or arc at position s, with s brought onto the course
+	const onto = ( s ) => open ? Math.min( length, Math.max( 0, s ) ) : ( ( s % length ) + length ) % length;
+	function piece( s ) {
 
-		s = open ? Math.min( length, Math.max( 0, s ) ) : ( ( s % length ) + length ) % length;
 		let i = 0;
 		for ( let hi = pieces.length - 1; i < hi; ) { const m = ( i + hi + 1 ) >> 1; if ( pieces[ m ].s <= s ) i = m; else hi = m - 1; }
-		const p = pieces[ i ];
-		const d = s - p.s, y = heightAt( s ), b = base( s )[ 0 ];
+		return pieces[ i ];
+
+	}
+
+	// Only the curvature: the computer drivers look ahead at dozens of places per step
+	const turnAt = ( s ) => piece( onto( s ) ).k;
+
+	function at( s ) {
+
+		s = onto( s );
+		const p = piece( s ), d = s - p.s, b = base( s )[ 0 ], y = heightAt( s, b );
 		if ( p.k === 0 ) return { s, b, x: p.x + Math.sin( p.yaw ) * d, y, z: p.z + Math.cos( p.yaw ) * d, yaw: p.yaw, k: 0 };
 		const yaw = p.yaw + p.k * d;
 		return { s, b, x: p.x + ( Math.cos( p.yaw ) - Math.cos( yaw ) ) / p.k, y, z: p.z + ( Math.sin( yaw ) - Math.sin( p.yaw ) ) / p.k, yaw, k: p.k };
@@ -1867,7 +1878,7 @@ function buildCourse( def ) {
 	const wild = def.returns ? new Wild( { def, samples, length, garage, half, onLeg, at, halfAt, heightAt } ) : null;
 	return {
 		wild, def, open, name: def.name, half, length, samples, sections: [ [ 0, samples.length ] ], branches: [], noses: [], onLeg, slopeAt, baseAt, landscape,
-		placeName: () => '', progress: ( s ) => s, ahead: ( s, d ) => s + d, features, at, heightAt, locate, indexAt, ground, terrain, hasWall, halfAt, blocks, gates, limbo, traps, arenas, bridges, garage, looseAt, water, lakes, lakeAt, inWater, shore,
+		placeName: () => '', progress: ( s ) => s, ahead: ( s, d ) => s + d, features, at, turnAt, heightAt, locate, indexAt, ground, terrain, hasWall, halfAt, blocks, gates, limbo, traps, arenas, bridges, garage, looseAt, water, lakes, lakeAt, inWater, shore,
 		startS: onLeg( def.start ), finishS, splits: ( def.splits || [] ).map( onLeg ),
 	};
 

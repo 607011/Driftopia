@@ -13,7 +13,7 @@ export function wheelsOut( check ) {
 
 	const track = buildTrack( TRACKS.gymkhana ), { bays, rings, kickers } = track.stunt, id = 'ram';
 	const wrap = ( a ) => Math.atan2( Math.sin( a ), Math.cos( a ) ), clamp = ( v ) => Math.max( - 1, Math.min( 1, v ) );
-	const at = ( x, z, yaw, far = 0 ) => { const c = new Car( track, setupValues( VEHICLES[ id ].set, 'original' ), VEHICLES[ id ].hull ); c.mount( REAL[ id ] ); c.chassis.guard = false; c.begin(); c.put( { x: x - Math.sin( yaw ) * far, y: 0, z: z - Math.cos( yaw ) * far, yaw, s: c.where.s } ); return c; };
+	const at = ( x, z, yaw, far = 0 ) => { const c = new Car( track, setupValues( VEHICLES[ id ].set, 'original' ), VEHICLES[ id ].hull ); c.mount( REAL[ id ] ); c.chassis.guard = 0; c.begin(); c.put( { x: x - Math.sin( yaw ) * far, y: 0, z: z - Math.cos( yaw ) * far, yaw, s: c.where.s } ); return c; };
 
 	// Donuts around the rings: first on open tarmac, to know where the middle of a drift held with small corrections
 	// ends up, then the same beside each ring. And spinning on the spot with stick and throttle simply held
@@ -85,7 +85,7 @@ export function wheelsOut( check ) {
 export function wheelsSchool( check ) {
 
 	const track = buildTrack( TRACKS.kringelschule ), id = 'ram', laps = [], around = [];
-	const make = () => { const c = new Car( track, setupValues( VEHICLES[ id ].set, 'original' ), VEHICLES[ id ].hull ); c.mount( REAL[ id ] ); c.chassis.guard = false; c.begin(); return c; };
+	const make = () => { const c = new Car( track, setupValues( VEHICLES[ id ].set, 'original' ), VEHICLES[ id ].hull ); c.mount( REAL[ id ] ); c.chassis.guard = 0; c.begin(); return c; };
 	const c = make(); let way = 0, from = 0, touched = false;
 	c.placeAt( track.startS - 6 );
 	for ( let t = 0, last = track.progress( c.where.s ); t < 60 && laps.length < 2; t += STEP ) {
@@ -116,7 +116,7 @@ export function wheelsSchool( check ) {
 export function wheels( check ) {
 
 	const city = buildTrack( TRACKS.butterkeks ), field = buildTrack( TRACKS.gymkhana ), id = 'ram';
-	const make = ( track ) => { const c = new Car( track, setupValues( VEHICLES[ id ].set, 'original' ), VEHICLES[ id ].hull ); c.mount( REAL[ id ] ); c.chassis.guard = false; c.begin(); return c; };
+	const make = ( track ) => { const c = new Car( track, setupValues( VEHICLES[ id ].set, 'original' ), VEHICLES[ id ].hull ); c.mount( REAL[ id ] ); c.chassis.guard = 0; c.begin(); return c; };
 	// On the flat, where nothing stands in the way
 	const lane = () => { const c = make( field ); c.put( { x: - 240, y: 0, z: - 60, yaw: Math.PI / 2, s: 0 } ); return c; };
 	const run = ( kmh ) => { const c = lane(); for ( let i = 0; i < 900 && c.speed * 9 < kmh; i ++ ) c.step( { x: 0, z: 1 } ); return c; };
@@ -144,8 +144,9 @@ export function wheels( check ) {
 	let own = 0, against = 0;
 	for ( const kmh of [ 30, 60, 100, 150 ] ) for ( const z of [ 0, 0.5, 1 ] ) for ( const x of [ - 1, 0.5, 1 ] ) {
 
+		// A wall may turn the car, that ends the attempt
 		c = run( kmh );
-		for ( let i = 0; i < 180; i ++ ) { c.step( { x: i < 120 ? x : 0, z: i < 60 ? 1 : z } ); if ( i > 15 && ( i < 120 ? c.steer * x < 0 : i > 140 && Math.abs( c.steer ) > 0.01 ) ) own ++; if ( i > 15 && i < 120 && c.yawRate * x > 0.05 ) against ++; }
+		for ( let i = 0; i < 180 && ! c.touching.rail; i ++ ) { c.step( { x: i < 120 ? x : 0, z: i < 60 ? 1 : z } ); if ( i > 15 && ( i < 120 ? c.steer * x < 0 : i > 140 && Math.abs( c.steer ) > 0.01 ) ) own ++; if ( i > 15 && i < 120 && c.yawRate * x > 0.05 && ! c.touching.rail ) against ++; }
 
 	}
 	check( ! own && ! against, `${ id }: steers by itself in ${ own } steps, turns against the stick in ${ against }` );
@@ -199,7 +200,7 @@ export function wheels( check ) {
 
 // Every vehicle: as quick as the real one, steers where it is told to, gets over the rivers and around Donut School.
 // 0 to 100 in s, braking from 100 in m, top speed, from raw-data/cars.csv; the made-up ones have none
-const KNOWN = { pappe: [ 21, 64, 108 ], marmelade: [ 17.5, 55, 150 ], van: [ 14, 52, 155 ], cabrio: [ 11.7, 52, 195 ], familie: [ 10.2, 39, 196 ], kirsche: [ 9.6, 34.6, 208 ], nachtschicht: [ 3, 28, 290 ], elfer: [ 3.1, 28, 290 ], zehner: [ 3.4, 33, 320 ], stromer: [ 2.1, 35, 322 ] };
+const KNOWN = { pappe: [ 21, 64, 108 ], marmelade: [ 17.5, 55, 150 ], van: [ 14, 52, 155 ], cabrio: [ 11.7, 52, 195 ], familie: [ 10.2, 39, 196 ], kirsche: [ 9.6, 34.6, 208 ], rhabarber: [ 5, 34, 269 ], nachtschicht: [ 3, 28, 290 ], elfer: [ 3.1, 28, 290 ], zehner: [ 3.4, 33, 320 ], stromer: [ 2.1, 35, 322 ] };
 export function wheelsAll( check, ids = Object.keys( VEHICLES ) ) {
 
 	const field = buildTrack( TRACKS.gymkhana ), city = buildTrack( TRACKS.butterkeks ), school = buildTrack( TRACKS.kringelschule ), g = 14.7, rows = [];
@@ -303,16 +304,24 @@ export function guards( check ) {
 	for ( const id of [ 'pappe', 'marmelade', 'cabrio', 'van', 'muscle', 'streife', 'formel' ] ) {
 
 		check( ! REAL[ id ].tc && ! REAL[ id ].esp, `${ id } is too old for traction control, or not allowed to have it` );
-		const a = bend( id, true, 1 ), b = bend( id, false, 1 );
+		const a = bend( id, 1, 1 ), b = bend( id, 0, 1 );
 		check( a.end === b.end && ! a.busy, `${ id } has no electronics, but they act` );
 
 	}
 	for ( const id in REAL ) if ( REAL[ id ].tc ) for ( const x of [ 0.5, 1 ] ) {
 
-		const a = bend( id, true, x ), b = bend( id, false, x );
+		const a = bend( id, 1, x ), b = bend( id, 0, x );
 		check( a.slide < 20 && a.slide < b.slide + 8 && ! a.own, `${ id } with stability control slides by ${ a.slide.toFixed() } degrees, ${ b.slide.toFixed() } without, steers by itself in ${ a.own } steps` );
 		check( ! b.busy, `${ id }: the electronics act although they are switched off` );
 		if ( b.slide > 25 ) rows.push( `${ id } ${ a.slide.toFixed() } instead of ${ b.slide.toFixed() }` );
+
+	}
+	// Turned down in steps: the less of it, the wider the slide, but from the first step on nobody spins
+	for ( const id of [ 'rhabarber', 'zehner', 'elfer', 'stromer' ] ) {
+
+		const steps = [ 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1 ].map( ( g ) => bend( id, g, 1 ) ), wide = steps.map( ( q ) => q.slide );
+		check( wide.every( ( a, i ) => a < 100 && ( ! i || a < wide[ i - 1 ] + 6 ) ) && wide[ 4 ] > wide[ 9 ] + 8 && ! steps.some( ( q ) => q.own ), `${ id }: stability control does not grade, ${ wide.map( ( a ) => a.toFixed() ) } degrees` );
+		console.log( `  Stability control from 10 to 100 %, ${ id }: slides by ${ wide.map( ( a ) => a.toFixed() ).join( ', ' ) } degrees` );
 
 	}
 	check( rows.length > 3, `Stability control has nothing to do: ${ rows.join( ', ' ) }` );

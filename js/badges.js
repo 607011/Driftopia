@@ -2,11 +2,12 @@
 // kept with vehicle and date. The rules (Badges) know no page, so that the test driver
 // can check them; BadgeCase shows the announcement and the display case.
 import { STEP } from './car.js';
-import { FAR, SQUEEZE } from './track.js';
+import { FAR, SQUEEZE, TRACKS } from './track.js';
 import { STYLE } from './style.js';
 import { under } from './rumble.js';
 
 const TONES = { air: '#3ad8ff', drift: '#ff3fa4', reverse: '#a8f03a', donut: '#ff9a3c', speed: '#ff5a6e', clean: '#fff6fb', ring: '#5fce5a', scrape: '#ffd84a', silly: '#c79bff', chase: '#6f8cff' };
+export const DELAY = 30;   // s a tram has to be held up
 export const ESCAPES = [ 1, 2, 3, 5, 8, 13, 21, 34 ];   // min on the run from the police, Fibonacci
 export const STEALTH = 120;   // s in one place unseen by them, see lurk in hunt.js
 
@@ -62,6 +63,8 @@ export const BADGES = [
 	{ id: 'escape21', tone: 'chase', mark: '21\'', name: 'Most Wanted', hint: 'Stay on the run from the police for 21 minutes' },
 	{ id: 'escape34', tone: 'chase', mark: '34\'', name: 'The One That Got Away', hint: 'Stay on the run from the police for 34 minutes' },
 	{ id: 'stealth', tone: 'chase', mark: 'Zz', name: 'Stealth Mode', hint: 'Lie low from the police in one place for 2 minutes without being seen. Park there and somebody will call them, so keep rolling' },
+	// One for every city, see explore.js
+	...Object.entries( TRACKS ).filter( ( [ , t ] ) => t.city ).map( ( [ id, t ] ) => ( { id: 'explore.' + id, area: id, tone: 'chase', mark: '▦', name: `Explored all of ${ t.name }`, hint: 'Drive through every square of it with the police on your heels. As many chases as you like, the map remembers' } ) ),
 	{ id: 'scrape100', tone: 'scrape', mark: '100m', name: 'Chipped Paint', hint: 'Scrape along the rail for 100 m in one go' },
 	{ id: 'scrape200', tone: 'scrape', mark: '200m', name: 'Wall Hugger', hint: 'Scrape along the rail for 200 m in one go' },
 	{ id: 'scrape500', tone: 'scrape', mark: '500m', name: 'Cheese Grater', hint: 'Scrape along the rail for 500 m in one go. Who needs doors?' },
@@ -72,6 +75,8 @@ export const BADGES = [
 	{ id: 'lakes', tone: 'air', mark: '≈', name: 'Flying Fish', hint: 'Fly across both lakes of Soda Springs in one lap' },
 	{ id: 'falls', tone: 'silly', mark: '×10', name: 'Gravity Tester', hint: 'Fell off 10 times', any: true, secret: true },
 	{ id: 'nightbus', tone: 'silly', mark: 'N1', name: 'Night Bus', hint: 'Up Ice Peak by night in the Citrus Bus', any: true, secret: true },
+	{ id: 'delay', tone: 'silly', mark: `+${ DELAY }`, name: 'Verzögerung im Betriebsablauf', hint: `Bring a tram to a standstill for more than ${ DELAY } seconds in one go. We apologise for any inconvenience`, any: true },
+	{ id: 'truth', tone: 'silly', mark: '●●', name: 'Bitter Truth', hint: 'Put on the sunglasses and read what the giant sign really says, for 5 seconds', any: true, secret: true },
 	{ id: 'slowphoto', tone: 'silly', mark: '<50', name: 'Say Cheese', hint: 'Speed camera photo at less than 50 km/h', any: true, secret: true },
 ];
 
@@ -83,13 +88,14 @@ export class Badges {
 	// store: get( key ) and set( key, value ). on( badge ) is called for every new one
 	constructor( store, on = () => {} ) {
 
-		Object.assign( this, { store, on, got: {}, count: { fines: 0, falls: 0, forks: [] } } );
+		Object.assign( this, { store, on, got: {}, count: { fines: 0, falls: 0, forks: [], fields: {} } } );
 		try {
 
 			const d = JSON.parse( store.get( 'badges' ) );
 			if ( d?.got ) this.got = d.got;
 			for ( const k of [ 'fines', 'falls' ] ) if ( isFinite( d?.count?.[ k ] ) ) this.count[ k ] = d.count[ k ];
 			if ( Array.isArray( d?.count?.forks ) ) this.count.forks = d.count.forks;
+			for ( const [ k, f ] of Object.entries( d?.count?.fields || {} ) ) if ( Array.isArray( f?.seen ) && isFinite( f.of ) ) this.count.fields[ k ] = f;
 
 		} catch { /* start afresh */ }
 
@@ -198,10 +204,26 @@ export class Badges {
 	}
 
 	// On the run from the police for so many seconds (hunt.time)
+	// Longest time a single tram had to wait for the player, see trams.js
+	hold( time ) { if ( time > DELAY ) this.win( 'delay' ); }
 	escape( time ) { for ( const m of ESCAPES ) if ( time >= m * 60 ) this.win( 'escape' + m ); }
 
 	// So many seconds in one place while the police search elsewhere (hunt.lurk)
 	lurk( time ) { if ( time >= STEALTH ) this.win( 'stealth' ); }
+
+	// In this square of a city (explore.js), open: all that count. The squares seen are kept across all chases.
+	// Returns { seen, of } if it is a new one
+	visit( field, open ) {
+
+		if ( this.ctx?.custom || ! open.has( field ) ) return null;
+		const f = this.count.fields[ this.ctx.track ] ??= { seen: [], of: 0 };
+		f.of = open.size;
+		if ( f.seen.includes( field ) ) return null;
+		f.seen.push( field ); this.save();
+		if ( [ ...open ].every( ( i ) => f.seen.includes( i ) ) ) this.win( 'explore.' + this.ctx.track );
+		return { seen: f.seen.length, of: f.of };
+
+	}
 
 	// The tutorial is over
 	graduate() { this.win( 'license' ); }
@@ -271,7 +293,8 @@ export class BadgeCase {
 		$( 'badgelist' ).innerHTML = BADGES.map( ( b ) => {
 
 			const g = this.badges.got[ b.id ], c = this.badges.count;
-			const so = b.id === 'forks' && c.forks.length ? ` (${ c.forks.length } of 3)` : '';
+			const f = b.area && c.fields[ b.area ];
+			const so = f ? ` (${ f.seen.length } of ${ f.of })` : b.id === 'forks' && c.forks.length ? ` (${ c.forks.length } of 3)` : '';
 			const day = g && new Date( g.time ).toLocaleDateString( 'en-GB' );
 			return `<li class="${ g ? 'won' : '' }">${ medal( b, g ) }<div><strong>${ g || ! b.secret ? b.name : '???' }</strong><span>${ g || ! b.secret ? b.hint + ( g ? '' : so ) : 'A secret. Just fool around' }</span>${ g ? `<small>${ this.names[ g.vehicle ] || 'Unknown car' }, ${ day }</small>` : '' }</div></li>`;
 

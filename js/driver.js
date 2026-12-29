@@ -161,7 +161,7 @@ export function craves( { track, stack, nitro, route, grounded, skid, where: { s
 	const kind = stack.at( - 1 );
 	if ( kind !== 'rocket' ) return [ 'magnet', 'oil', 'iskandy' ].includes( kind ) || ( kind === 'nitro' && nitro < 0.25 );
 	if ( ! grounded || Math.abs( skid ) > 0.2 ) return false;
-	for ( let d = 0; d < 60; d += 5 ) if ( Math.abs( track.at( track.ahead( s, d, route ) ).k ) > 0.015 ) return false;
+	for ( let d = 0; d < 60; d += 5 ) if ( Math.abs( track.turnAt( track.ahead( s, d, route ) ) ) > 0.015 ) return false;
 	return true;
 
 }
@@ -181,7 +181,7 @@ export function drive( car, { courage = 10, nitro = true, own = 0, line = 0, sli
 	const track = car.track, s = wanted( car ), on = ( d ) => track.ahead( s, d, car.route ), S = on( 3 + car.speed * look ), p = track.at( S );
 	const G = weaves( track, S ), w = ( d ) => weave( track, s + d ), best = line && ! G ? racingLine( track, cut ) : null;
 	// Curvature ahead; with gates it includes the weaving
-	const curve = ( d ) => best ? Math.abs( track.at( on( d ) ).k * ( 1 - line ) + best.bend( on( d ) ) * line ) : Math.abs( track.at( on( d ) ).k - ( G ? ( w( d + 6 ) - 2 * w( d ) + w( d - 6 ) ) / 36 : 0 ) );
+	const curve = ( d ) => best ? Math.abs( track.turnAt( on( d ) ) * ( 1 - line ) + best.bend( on( d ) ) * line ) : Math.abs( track.turnAt( on( d ) ) - ( G ? ( w( d + 6 ) - 2 * w( d ) + w( d - 6 ) ) / 36 : 0 ) );
 	const bend = ( a, b ) => { let k = 0; for ( let d = a; d < b; d += 2 ) k = Math.max( k, curve( d ) ); return k; };
 	const close = track.halfAt( on( 3 ) ), room = Math.max( 0, Math.min( track.halfAt( S ), close < 3 ? close : 99 ) - 1.4 ), mine = own + ( best ? best.side( S ) * line : 0 );
 	const boat = ferry( car, s, S, nitro );

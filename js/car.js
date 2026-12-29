@@ -242,7 +242,7 @@ export class Car {
 
 	// Coins, magnet and rocket only last for one lap, see loot.js. So does the stack of power-ups when laps
 	// are timed one by one, otherwise a head start could be saved up; in a race it stays
-	empty( keep = false ) { this.coins = this.magnet = this.rocket = 0; if ( ! keep ) { this.stack = []; this.fired = null; } }
+	empty( keep = false ) { this.coins = this.magnet = this.rocket = this.shades = 0; if ( ! keep ) { this.stack = []; this.fired = null; } }
 
 	// side: offset from the centre line, right is positive
 	placeAt( s, side = 0 ) {
@@ -491,6 +491,7 @@ export class Car {
 		m.gravityFactor = T.gravity;
 		this.ball.friction = this.floor.friction = T.friction;
 		this.magnet = Math.max( 0, this.magnet - dt );
+		this.shades = Math.max( 0, this.shades - dt );
 		this.rocket = Math.max( 0, this.rocket - dt );
 		const top = T.topSpeed / KMH * ( 1 + Math.min( LOOT.coinMax, this.coins ) * LOOT.coinSpeed ) * ( this.rocket ? LOOT.rocketSpeed : 1 ), drive = 100 * ( 0.4 * T.grip + 0.1 ) / 1.7 * ( 1 - 4 * dt ) / ( 1 - T.grip * dt );
 		this.event = '';

@@ -143,7 +143,7 @@ export class Trams {
 	// clock then goes on with every step instead of by itself (for tests)
 	reset( now ) {
 
-		this.live = true; this.last = now === undefined ? Date.now() : null;
+		this.live = true; this.delay = 0; this.last = now === undefined ? Date.now() : null;
 		if ( ! this.parked.length ) this.park();
 		this.settle( now ?? this.last );
 
@@ -185,7 +185,7 @@ export class Trams {
 
 	tram( r, due ) {
 
-		const t = { route: r, due, s: r.s0 - 1, v: 5, rest: 0, stop: 0, parts: this.bodies(), kind: this.count ++ % 3 === 2 ? 1 : 0, to: r.to, line: r.line, bell: 0, rung: false, gates: new Set() };
+		const t = { route: r, due, s: r.s0 - 1, v: 5, rest: 0, stop: 0, parts: this.bodies(), kind: this.count ++ % 3 === 2 ? 1 : 0, to: r.to, line: r.line, bell: 0, rung: false, kept: 0, gates: new Set() };
 		this.pose( t );
 		return t;
 
@@ -344,11 +344,13 @@ export class Trams {
 
 		// Cars on the track
 		t.rung = false; t.bell -= dt;
-		let way = Infinity;
+		let way = Infinity, player = false;   // player: the first car is in the way, whoever else is
+		const free = v, { kept } = t;
+		t.kept = 0;
 		for ( const c of cars ) {
 
 			if ( c.y > T.high || Math.hypot( c.x - t.parts[ 0 ].x, c.z - t.parts[ 0 ].z ) > T.look + 10 ) continue;
-			for ( let d = 0; d < T.look && d < way; d += 1.5 ) { const p = this.on( r, t.s + d ); if ( Math.hypot( p[ 0 ] - c.x, p[ 1 ] - c.z ) < T.side ) way = d; }
+			for ( let d = 0; d < T.look && d < way; d += 1.5 ) { const p = this.on( r, t.s + d ); if ( Math.hypot( p[ 0 ] - c.x, p[ 1 ] - c.z ) < T.side ) { way = d; if ( c === cars[ 0 ] ) player = true; } }
 
 		}
 
@@ -357,6 +359,8 @@ export class Trams {
 			if ( t.bell <= 0 && ( t.v > 1 || t.bell < - 4 ) ) { t.rung = true; t.bell = T.bell; }
 			const to = way < 4 ? 0 : Math.sqrt( 2 * T.brake * ( way - 4 ) );
 			if ( to < v ) { v = to; hard = true; }
+			// At a standstill only because of the player: it could go, no stop, no other tram. In one go, from 0 again once it rolls
+			if ( player && t.v < 0.01 && free > 1 ) { t.kept = kept + dt; this.delay = Math.max( this.delay, t.kept ); }
 
 		}
 

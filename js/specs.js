@@ -79,6 +79,8 @@ export const REAL = {
 	familie: spec( { tc: true, esp: 0.08, mass: 1736, front: 0.57, idle: 800, redline: 4800, nm: 320, from: 1750, to: 2240, ps: 136, at: 4000, split: 1, gears: [ 3.58, 1.95, 1.24, 0.87, 0.7, 0.58 ], axle: 4.06, tyre: 0.33, drag: 0.85, grip: 0.98, rate: 1.8, base: 1.6, track: 1.02, height: 0.32 } ),
 	// Mazda CX-5 Skyactiv-D 184 AWD
 	kirsche: spec( { tc: true, esp: 0.08, mass: 1674, front: 0.58, idle: 800, redline: 5400, nm: 445, from: 1900, to: 2200, ps: 184, at: 4000, split: 0.6, loss: 0.8, gears: [ 3.49, 1.99, 1.45, 1, 0.71, 0.6 ], axle: 4.09, tyre: 0.35, drag: 0.81, grip: 1, rate: 1.8, base: 1.56, track: 1.04, height: 0.34 } ),
+	// Mazda RX-8 with 231 hp, tuned: half as much power and torque again, sticky tyres, a tighter differential. Gears as published
+	rhabarber: spec( { tc: true, esp: 0.15, mass: 1400, front: 0.51, idle: 1050, redline: 9000, nm: 317, from: 5000, to: 6500, ps: 347, at: 8200, inertia: 0.06, gears: [ 3.76, 2.269, 1.645, 1.187, 1, 0.843 ], axle: 4.444, tyre: 0.315, drag: 0.63, grip: 1.15, rear: 0.94, lock: 6, rate: 2.3, base: 1.65, track: 1.09, height: 0.24 } ),
 	// Mercedes-AMG GT3
 	nachtschicht: spec( { tc: true, mass: 1285, front: 0.48, idle: 1000, redline: 7600, nm: 650, from: 4300, to: 5300, ps: 550, at: 7300, inertia: 0.1, gears: [ 2.61, 1.95, 1.56, 1.3, 1.12, 0.99 ], axle: 3.4, tyre: 0.35, drag: 1.09, grip: 1.5, down: [ 650, 200 ], rate: 3.2, base: 1.52, track: 1.13, height: 0.22 } ),
 	// Porsche 911 GT3 R

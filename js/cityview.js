@@ -288,6 +288,6 @@ export function* buildCity( city, scene, { add, mat, pixels, rnd, C, land } ) {
 	yield 0.97;
 	const blinkers = buildAds( city.ads, { add, mat } ), order = city.order && buildOrder( city.order, { scene, mat } ), trams = city.trams && buildTrams( city.trams, scene, { add, mat, pixels, C } );
 
-	return { roads: [ ground ], lamps: posts, blink, roll( dt ) { for ( const s of shutters ) { s.down = Math.max( 0, Math.min( 1, s.down + ( s.g.shut ? dt / 0.28 : - dt / 0.6 ) ) ); s.m.visible = s.down > 0; s.m.scale.y = Math.max( 0.01, s.down ); s.m.position.y = CITY.arch * ( 1 - s.down / 2 ); } }, fall() { trams?.(); const now = city.lamps.flying; if ( now.length || moving.length ) posts.move( [ ...now, ...moving ] ); moving = now; }, update: ( t ) => { blinkers( t ); order?.( t ); soda.offset.y = Math.floor( t * 0.06 * 48 ) / 48 % 1; } };
+	return { roads: [ ground ], lamps: posts, blink, roll( dt ) { for ( const s of shutters ) { s.down = Math.max( 0, Math.min( 1, s.down + ( s.g.shut ? dt / 0.28 : - dt / 0.6 ) ) ); s.m.visible = s.down > 0; s.m.scale.y = Math.max( 0.01, s.down ); s.m.position.y = CITY.arch * ( 1 - s.down / 2 ); } }, fall() { trams?.(); const now = city.lamps.flying; if ( now.length || moving.length ) posts.move( [ ...now, ...moving ] ); moving = now; }, read: ( t, truth ) => order?.( t, truth ), update: ( t ) => { blinkers( t ); soda.offset.y = Math.floor( t * 0.06 * 48 ) / 48 % 1; } };
 
 }

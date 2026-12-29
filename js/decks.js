@@ -123,7 +123,7 @@ export function withDecks( main, build ) {
 	const railed = ( p, side ) => { const D = p.s >= FAR / 2 && decks[ Math.round( p.s / FAR ) - 1 ]; return D ? p.s - D.base >= D.wall : main.hasWall( p, side ); };
 	return { ...main, samples, decks, sections: [ [ 0, count ], ...decks.map( ( D ) => [ D.i0, D.i1 ] ) ], wedges, at, progress, ahead, indexAt, locate, ground, level,
 		features: [ ...main.features, ...decks.flatMap( ( D ) => D.sub.features.map( ( f ) => ( { ...f, s0: f.s0 + D.base, s1: f.s1 + D.base } ) ) ) ],
-		heightAt: pick( 'heightAt' ), slopeAt: pick( 'slopeAt' ), baseAt: pick( 'baseAt' ), halfAt: pick( 'halfAt' ), looseAt: pick( 'looseAt' ),
+		turnAt: pick( 'turnAt' ), heightAt: pick( 'heightAt' ), slopeAt: pick( 'slopeAt' ), baseAt: pick( 'baseAt' ), halfAt: pick( 'halfAt' ), looseAt: pick( 'looseAt' ),
 		placeName: ( s ) => find( s )[ 0 ]?.name || '', hasWall: railed, clears: ( low, g ) => low > g.roadY + ROOF,
 	};
 
