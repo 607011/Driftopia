@@ -1,0 +1,35 @@
+name: Test drive
+
+on:
+  push:
+    branches: [dev]
+    paths-ignore: ['**.md']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Only the latest commit counts
+concurrency:
+  group: test-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  drive:
+    name: Share ${{ matrix.share }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        share: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+        if: matrix.share == 1
+      - run: npm test -- --shard=${{ matrix.share }}/${{ strategy.job-total }}
