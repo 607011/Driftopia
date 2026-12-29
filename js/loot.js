@@ -19,7 +19,7 @@ export const LOOT = {
 	stack: 5,          // power-ups that fit into the car, any more stay on the road
 };
 
-export const POWERS = { nitro: 'Full Tank', rocket: 'Rocket', magnet: 'Coin Magnet', oil: 'Oil Slick', iskandy: 'Iskandy Missile', stinger: 'Stingerbread Missile' };
+export const POWERS = { nitro: 'Full Tank', rocket: 'Rocket', magnet: 'Coin Magnet', oil: 'Oil Slick', iskandy: 'Iskandy Missile', stinger: 'Stingerbread Missile', smoke: 'Candyfloss Fog' };
 const PEACE = { oil: 'nitro', iskandy: 'rocket' };   // instead of weapons in races without fighting
 
 // Rows from the track data become single items with a position
@@ -180,6 +180,14 @@ export function model( kind ) {
 		put( new THREE.ConeGeometry( 0.31, 0.95, 9 ), '#a8f03a', 0, 1.26 );
 		for ( let a = 0; a < 4; a ++ ) { const f = put( new THREE.BoxGeometry( 0.08, 0.45, 0.4 ), '#a8f03a', Math.sin( a * Math.PI / 2 ) * 0.42, - 0.62, Math.cos( a * Math.PI / 2 ) * 0.42 ); f.rotation.y = a * Math.PI / 2; }
 		put( new THREE.ConeGeometry( 0.22, 0.6, 7 ).rotateX( Math.PI ), '#ff8a1f', 0, - 1.1 );
+
+	} else if ( kind === 'smoke' ) {
+
+		// A tin on a stick with candy floss coming out of the top
+		put( new THREE.CylinderGeometry( 0.36, 0.36, 0.95, 10 ), '#8a7bff', 0, - 0.25 );
+		for ( const y of [ - 0.68, 0.18 ] ) put( new THREE.CylinderGeometry( 0.41, 0.41, 0.13, 10 ), '#fff6fb', 0, y );
+		put( new THREE.CylinderGeometry( 0.37, 0.37, 0.2, 10 ), '#ffe135', 0, - 0.25 );
+		for ( const [ x, y, z, r, c ] of [ [ 0, 0.6, 0, 0.42, '#ffb8dc' ], [ 0.3, 0.85, 0.1, 0.32, '#ffe3f1' ], [ - 0.26, 0.92, - 0.1, 0.34, '#ffd0e8' ], [ 0.02, 1.22, 0.04, 0.27, '#ffb8dc' ] ] ) put( new THREE.IcosahedronGeometry( r, 0 ), c, x, y, z );
 
 	} else if ( kind === 'biscuit' ) {
 

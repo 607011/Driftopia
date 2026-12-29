@@ -9,6 +9,7 @@ import { bump } from './race.js';
 import { CITY } from './city.js';
 import { Pilot, StreetNet } from './streets.js';
 import { Chopper, CHOPPER } from './chopper.js';
+import { Smoke, SMOKE, tail } from './smoke.js';
 
 export const HUNT = {
 	start: 10,            // s of head start until the first patrol car joins in
@@ -69,7 +70,8 @@ export class Hunt {
 		const { city } = track;
 		if ( ! nets.has( city ) ) nets.set( city, new StreetNet( city.open() ) );
 		Object.assign( this, { track, city, player, on, random, net: nets.get( city ), calm: false } );   // calm: the police only patrol, they chase nobody
-		this.chopper = new Chopper( city );
+		this.smoke = new Smoke();   // of the candles, in it nobody sees anything
+		this.chopper = new Chopper( city, this.smoke );
 		this.cops = [];
 		while ( this.cops.length < HUNT.ready ) this.enlist();
 		this.reset();
@@ -97,7 +99,7 @@ export class Hunt {
 		// spot: where the car was when it last got anywhere while being watched, { x, z, at }
 		Object.assign( this, { spot: null, known: null, unseen: 99, shaken: false, lurk: null, trail: [], laid: 0, been: [], noise: new Map(), rolled: [ 0 ], saw: new Set(), blown: 0 } );   // saw: who has seen the car since it was last shaken off. blown: blown up since the road was last empty
 		for ( const c of this.cops ) this.rest( c );
-		this.chopper.reset();
+		this.smoke.reset(); this.chopper.reset();
 		this.city.bar( false );
 
 	}
@@ -259,13 +261,13 @@ export class Hunt {
 
 	}
 
-	// Does this patrol car see the hunted one? Not through walls, and not far to the back
+	// Does this patrol car see the hunted one? Not through walls or fog, and not far to the back
 	spots( { car: c, daze } ) {
 
 		const { car } = this.player, d = gap( c, car );
 		if ( d > HUNT.sight || c.falling || daze > 0 ) return false;
 		const aside = Math.atan2( car.x - c.x, car.z - c.z ) - c.yaw;
-		return ( d < HUNT.sense || Math.abs( Math.atan2( Math.sin( aside ), Math.cos( aside ) ) ) < HUNT.cone ) && this.city.sight( c.x, c.z, car.x, car.z, 1 ) === 1;
+		return ( d < HUNT.sense || Math.abs( Math.atan2( Math.sin( aside ), Math.cos( aside ) ) ) < HUNT.cone ) && this.city.sight( c.x, c.z, car.x, car.z, 1 ) === 1 && ! this.smoke.hides( c, car );
 
 	}
 
@@ -276,7 +278,7 @@ export class Hunt {
 
 			const m = this.trail[ i ];
 			if ( m.at <= this.known.at + 0.05 ) return null;
-			if ( gap( m, c ) < HUNT.marks && this.city.sight( c.x, c.z, m.x, m.z, 1 ) === 1 ) return m;
+			if ( gap( m, c ) < HUNT.marks && this.city.sight( c.x, c.z, m.x, m.z, 1 ) === 1 && ! this.smoke.hides( c, m ) ) return m;
 
 		}
 
@@ -315,7 +317,7 @@ export class Hunt {
 
 			const saw = this.saw.size;
 			this.shaken = true; this.saw.clear();
-			this.on( 'shaken', { points: HUNT.shake[ 1 ] * out.length * saw ** 2, out: out.length, saw } );
+			this.on( 'shaken', { points: HUNT.shake[ 1 ] * out.length * saw ** 2, out: out.length, saw, fog: this.smoke.puffs.length > 0 } );
 
 		}
 
@@ -384,6 +386,7 @@ export class Hunt {
 		if ( ! this.running ) { if ( car.speed < 1 || this.done ) return; this.running = true; this.on( 'go' ); }
 		this.ticks ++; this.clock += STEP;
 		if ( this.calm ) { this.stroll(); return; }
+		this.smoke.step( STEP, car, tail( player.vehicle ) );
 		this.hover();
 		if ( ! this.done ) {
 
@@ -576,6 +579,8 @@ export class Hunt {
 			T.topSpeed = car.tuning.topSpeed * share; pilot.nerve = Math.min( HUNT.nerve, share ); T.accel = Math.max( 0.9, Math.min( 2, car.tuning.accel * 1.05 ) );
 			if ( c.chassis ) c.chassis.force = Math.max( HUNT.force[ 0 ], Math.min( HUNT.force[ 1 ], car.chassis.power / c.chassis.power * share ** 2 ) );
 			cop.pedals = pilot.steer( goal );
+			// In the fog it feels its way, unless it has the car right in front of it
+			if ( far > SMOKE.near && c.speed > SMOKE.grope && this.smoke.thick( c.x, c.z ) ) cop.pedals = { ...cop.pedals, z: - 0.7, nitro: false };
 			c.siren = seen ? true : 'quiet';
 			// Hold it, do not push it all through town: brake after a while of shoving, and next to a car that hardly moves
 			cop.shove = Math.max( 0, Math.min( 1.2, cop.shove + ( cop.hook > 0 ? STEP : - STEP ) ) );

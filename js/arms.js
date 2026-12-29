@@ -32,8 +32,9 @@ export const ARMS = {
 
 export class Arms {
 
-	// on( kind, racer, data ): 'oil' | 'slip' | 'launch' | 'lock' | 'boom'. pay( kind, attacker, victim, name, base )
-	constructor( track, on = () => {}, pay = () => {} ) { Object.assign( this, { track, on, pay, sky: null } ); this.reset(); }
+	// sky: the helicopter, smoke: the fog of a hunt (chopper.js, smoke.js), both set from outside
+	// on( kind, racer, data ): 'oil' | 'slip' | 'launch' | 'lock' | 'boom' | 'smoke'. pay( kind, attacker, victim, name, base )
+	constructor( track, on = () => {}, pay = () => {} ) { Object.assign( this, { track, on, pay, sky: null, smoke: null } ); this.reset(); }
 
 	reset() { this.slicks = []; this.missiles = []; this.rising = []; this.time = 0; }   // time as in race.js, for fight.js
 
@@ -44,7 +45,7 @@ export class Arms {
 
 			const kind = r.car.fired;
 			r.car.fired = null;
-			if ( kind === 'oil' ) this.spill( r ); else if ( kind === 'iskandy' ) this.launch( r, racers ); else if ( kind === 'stinger' ) this.shoot( r );
+			if ( kind === 'oil' ) this.spill( r ); else if ( kind === 'iskandy' ) this.launch( r, racers ); else if ( kind === 'stinger' ) this.shoot( r ); else if ( kind === 'smoke' && this.smoke ) { this.smoke.light(); this.on( 'smoke', r ); }
 
 		}
 

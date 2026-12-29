@@ -19,7 +19,8 @@ export const CHOPPER = {
 
 export class Chopper {
 
-	constructor( city ) { this.city = city; this.reset(); }
+	// smoke: the fog in the streets, see smoke.js
+	constructor( city, smoke = null ) { this.city = city; this.smoke = smoke; this.reset(); }
 
 	// told: the street the patrol cars know about. sees: is the car in view?
 	// down: s since a missile hit it. due: when the next one comes
@@ -35,7 +36,7 @@ export class Chopper {
 	// Can it see the car? Not through a ceiling and not through the houses in between
 	spots( car ) {
 
-		return ! car.falling && ! car.sunk && Math.hypot( car.x - this.x, car.z - this.z ) < CHOPPER.sight && this.city.overlooks( this.x, this.z, this.y, car.x, car.z, car.y );
+		return ! car.falling && ! car.sunk && Math.hypot( car.x - this.x, car.z - this.z ) < CHOPPER.sight && this.city.overlooks( this.x, this.z, this.y, car.x, car.z, car.y ) && ! this.smoke?.hides( this, car, this.y, car.y );
 
 	}
 

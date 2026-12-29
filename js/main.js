@@ -41,6 +41,8 @@ import { Debug } from './debug.js';
 import { LIGHTS } from './lights.js';
 import { FOOT } from './footbridges.js';
 import { WRONG } from './oneway.js';
+import { SMOKE, candles } from './smoke.js';
+import { SmokeView } from './smokeview.js';
 import { LEAPS } from './leaps.js';
 import { Jingle, treats } from './maze.js';
 import { fieldAt, fieldBox, openFields } from './explore.js';
@@ -69,7 +71,7 @@ const camera = new THREE.PerspectiveCamera( 60, 1, 0.1, 900 );
 const springs = new Suspension(), ghostTow = new Suspension(), rumble = new Rumble();
 const garage = buildGarage();
 let vehicleId, model, ghostCar, mine;   // mine: the last one chosen that is not locked
-let trackId, track, car, scene, world, fx, night, rain, loot, lootView, arms, armsView, shadesView, rider, gateView, wasAt = '';
+let trackId, track, car, scene, world, fx, night, rain, loot, lootView, arms, armsView, smokeView, shadesView, rider, gateView, wasAt = '';
 
 // pixels: chosen in the settings. least: the split screen needs some more
 let pixels = Math.min( PIXEL_ROWS.max, Math.max( PIXEL_ROWS.min, parseInt( store.get( 'rows' ) ) || PIXEL_ROWS.usual ) ), least = 0;
@@ -222,7 +224,7 @@ function hunted( kind, d ) {
 	else if ( kind === 'come' ) { muster(); toast( d === 1 ? 'Here come the police!' : `Reinforcements!\n${ d } patrol cars`, 2 ); sound?.alarm(); }
 	else if ( kind === 'shaken' ) {
 
-		toast( 'You shook them off!', 1.6 ); sound?.chime( 3 );
+		toast( d.fog ? 'Lost you in the fog!' : 'You shook them off!', 1.6 ); sound?.chime( 3 );
 		style.points += d.points;   // without combo, this is plenty
 		style.on( 'award', { name: 'Shaken off', gain: d.points, combo: 1, nitro: 0, detail: `${ d.saw } of ${ Math.max( d.saw, d.out ) } patrol car${ d.saw > 1 || d.out > 1 ? 's' : '' } had seen you` } );
 
@@ -566,7 +568,7 @@ const style = new Style( ( kind, d ) => {
 	else if ( kind === 'park' ) { if ( d.city && d.kind === 'back' && VEHICLES[ vehicleId ].sound.type !== 'electric' ) { d.bay.soot ++; for ( let i = 0; i < 6; i ++ ) fx.puff( car.x - Math.sin( car.yaw ) * 1.2, car.y + 0.3, car.z - Math.cos( car.yaw ) * 1.2, 1 ); } }
 	else if ( kind === 'shades' ) { sound?.coin( 6 ); feed( 'Sunglasses!', 'Now you see it' ); }
 	else if ( kind === 'dash' ) { sound?.fizz( d.hot ); if ( ! d.wide && feedTimer < 0.9 ) feed( d.hot ? 'MEGA SHERBET!' : 'Sherbet!', `+${ d.gain }`, 0.7 ); }
-	else if ( kind === 'used' ) { feed( `${ POWERS[ d.kind ] }!`, { nitro: 'Go, go, go!', rocket: `${ LOOT.rocketTime } s of thrust`, magnet: 'Coins come flying', oil: 'Do not go back there', iskandy: hunt && arms.target( rider, [ rider, ...hunt.out ] ) ? 'Straight for the closest patrol car' : 'Nobody to aim at? Fireworks!', stinger: arms.locks( car ) ? 'Locked on to the helicopter' : 'Nobody up there? Fireworks!' }[ d.kind ] ); sound?.fanfare( 4 ); }
+	else if ( kind === 'used' ) { feed( `${ POWERS[ d.kind ] }!`, { nitro: 'Go, go, go!', rocket: `${ LOOT.rocketTime } s of thrust`, magnet: 'Coins come flying', oil: 'Do not go back there', smoke: 'Now they see nothing but sugar', iskandy: hunt && arms.target( rider, [ rider, ...hunt.out ] ) ? 'Straight for the closest patrol car' : 'Nobody to aim at? Fireworks!', stinger: arms.locks( car ) ? 'Locked on to the helicopter' : 'Nobody up there? Fireworks!' }[ d.kind ] ); sound?.fanfare( 4 ); }
 	else if ( kind === 'gate' ) {
 
 		if ( d.hit ) { feed( `Gate${ d.row > 1 ? ' ×' + d.row : '!' } +${ thousands( d.gain ) }`, d.combo > 1 ? `Combo ×${ d.combo }` : '', 1, 1 + Math.min( 10, d.row ) * 0.05 ); sound?.tick( d.row ); }
@@ -722,7 +724,7 @@ function* prepare( id ) {
 	if ( aided() && Assist.leads( car ) ) racingLine( track );   // work it out now, not while driving
 	loadRecords();
 	if ( ! school ) store.set( 'track', id );
-	loot = new Loot( track, true, [ ...hunt && ! hunt.calm ? stash( track.city, hunt.net ) : [], ...hiddenShades( track.city ), ...treats( track.city ) ] ); shadesView = new ShadesView( scene ); lootView = new LootView( scene, loot, track.city ? STASH.seen : Infinity ); arms = new Arms( track, armed, struck ); rider = { i: 0, car, style, vehicle: vehicleId, progress: 0 }; arms.sky = hunt?.chopper; armsView = new ArmsView( scene, arms, fx ); wrecks = hunt ? new Wrecks( track.city.lamps, bits[ copId ] ??= carBits( copId ) ) : null; wreckView = hunt && new WreckView( scene, wrecks, fx );
+	loot = new Loot( track, true, [ ...hunt && ! hunt.calm ? [ ...stash( track.city, hunt.net ), ...candles( track.city, hunt.net ) ] : [], ...hiddenShades( track.city ), ...treats( track.city ) ] ); shadesView = new ShadesView( scene ); lootView = new LootView( scene, loot, track.city ? STASH.seen : Infinity ); arms = new Arms( track, armed, struck ); rider = { i: 0, car, style, vehicle: vehicleId, progress: 0 }; arms.sky = hunt?.chopper; arms.smoke = hunt?.smoke; smokeView = hunt && new SmokeView( scene, hunt.smoke ); armsView = new ArmsView( scene, arms, fx ); wrecks = hunt ? new Wrecks( track.city.lamps, bits[ copId ] ??= carBits( copId ) ) : null; wreckView = hunt && new WreckView( scene, wrecks, fx );
 	if ( hunt ) night?.streets?.touch( { traverse: ( f ) => f( { material: wreckView.skin } ) } );
 	 gateView = new GateView( scene, track ); wasAt = '';
 	$( 'license' ).hidden = true;
@@ -792,6 +794,7 @@ function armed( kind, r, d ) {
 
 	if ( kind === 'launch' ) sound?.launch();
 	else if ( kind === 'boom' ) { armsView.boom( d.aim, ! d.target ); sound?.boom( 0.6 ); }
+	else if ( kind === 'smoke' ) sound?.hiss( SMOKE.burn );
 	else if ( kind !== 'lock' ) sound?.splat();
 	if ( kind === 'slip' && r === rider ) feed( 'Slipped on your own oil!', 'Serves you right', 1, 1, false, true );
 
@@ -1256,7 +1259,7 @@ function draw( dt, t ) {
 	world.follow( at.x, at.y, at.z );
 	world.update( dt, [ { car, vehicle: vehicleId } ] );
 	fx.update( dt );
-	shadesView.update( dt, car ); lootView.update( dt, car ); armsView.update( dt ); wreckView?.update();
+	shadesView.update( dt, car ); lootView.update( dt, car ); armsView.update( dt ); smokeView?.update( dt ); wreckView?.update();
 	gateView.update( dt, [ car ], style.gateLog );
 	blackboard?.update( dt, car, keysNow( input.padOn ?? !! input.padName, !! input.wheel.pad ) );
 	if ( night && hunt ) {
@@ -1623,6 +1626,7 @@ function tick( controls ) {
 	loot.tick( STEP );
 	if ( ! lap.done ) { loot.collect( car, style ); const near = track.city ? jingle.step( STEP, car, loot.items ) : 0; if ( near ) sound?.jingle( near ); }
 	wrecks?.step( STEP );
+	if ( hunt?.smoke.left > 0 && hunt.smoke.last?.t === 0 ) fx.puff( hunt.smoke.last.x, hunt.smoke.last.y, hunt.smoke.last.z, 1.6 );
 	if ( hunt ) loot.sky( hunt.chopper.here && ! hunt.chopper.down );
 	arms.step( STEP, hunt ? [ rider, ...hunt.out ] : [ rider ] );
 	badges.ctx = { vehicle: vehicleId, custom: setup === 'eigen' || !! car.chassis, track: trackId, night: !! night, easy: !! hunt?.easy };
