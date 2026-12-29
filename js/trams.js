@@ -1,5 +1,5 @@
 // Trams of a city: the net of their tracks, the lines, when they come (by the real timetable, timetable.js, at the
-// time and date in the settings) and how they drive: slow in bends, a rest at every stop,
+// time and week in the settings) and how they drive: slow in bends, a rest at every stop,
 // one after the other where tracks meet, and brakes and the bell for whoever is in the way. To everybody else they
 // are walls that move (tramway in car.js). Without graphics, those are in tramview.js.
 import { Grid, away } from './city.js';

@@ -1,9 +1,9 @@
-// Where the sun stands, by time, date and latitude (sliders in the settings), and how much light is left.
+// Where the sun stands, by time, calendar week and latitude (sliders in the settings), and how much light is left.
 // The hour is that of the sun: at 12 it is at its highest, everywhere and all year. Without graphics, see daylight.js.
 import { local } from './timetable.js';
 
 export const SUN = {
-	usual: { hour: 12, day: 172, lat: 52 },   // noon on 21 June in Hannover
+	usual: { hour: 12, week: 25, day: 172, lat: 52 },   // noon on 21 June in Hannover. The day is for whoever has no week
 	tilt: 23.44,          // degrees, the axis of the earth
 	least: 3,             // degrees: no shadows from any lower than this, they would never end
 	moon: [ 32, 55, - 26 ],   // where its light comes from
@@ -45,10 +45,21 @@ export function rise( { day, lat } ) {
 
 }
 
-// The moment in ms at which the clocks in Hannover say this, in the year the timetable is for (13 December 2026 on)
-export function moment( { hour, day } ) {
+// Calendar weeks as in Germany and ISO 8601: week 1 is the one with 4 January in it. The Monday of a week, as midnight UTC
+export function monday( week, year = new Date().getFullYear() ) {
 
-	const want = Date.UTC( day >= 347 ? 2026 : 2027, 0, day ) + hour * 3600e3;
+	const d = Date.UTC( year, 0, 4 );
+	return d + ( ( week - 1 ) * 7 - ( new Date( d ).getUTCDay() + 6 ) % 7 ) * 864e5;
+
+}
+
+export const weeksIn = ( year = new Date().getFullYear() ) => Math.round( ( monday( 1, year + 1 ) - monday( 1, year ) ) / 6048e5 );   // 52 or 53
+export const dayOf = ( date ) => ( date - Date.UTC( new Date( date ).getUTCFullYear(), 0, 1 ) ) / 864e5 + 1;
+
+// The moment in ms at which the clocks in Hannover say this. date: midnight UTC
+export function moment( { hour, date } ) {
+
+	const want = date + hour * 3600e3;
 	let t = want;
 	for ( let i = 0; i < 2; i ++ ) t += want - local( t );
 	return t;
@@ -56,6 +67,7 @@ export function moment( { hour, day } ) {
 }
 
 export const showHour = ( h ) => `${ Math.floor( Math.round( h * 60 ) / 60 ) }:${ String( Math.round( h * 60 ) % 60 ).padStart( 2, '0' ) }`;
-export const showDay = ( day ) => new Intl.DateTimeFormat( 'en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' } ).format( Date.UTC( 2027, 0, day ) );
+export const showDate = ( date ) => new Intl.DateTimeFormat( 'en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' } ).format( date );
+export const showWeek = ( week ) => `${ week } (Mon, ${ showDate( monday( week ) ) })`;
 export const showLat = ( lat ) => lat ? `${ Math.abs( lat ) }° ${ lat > 0 ? 'N' : 'S' }` : 'Equator';
 export function placeAt( lat ) { return PLACES.reduce( ( a, b ) => Math.abs( b[ 0 ] - lat ) < Math.abs( a[ 0 ] - lat ) ? b : a )[ 1 ]; }

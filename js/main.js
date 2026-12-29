@@ -33,7 +33,7 @@ import { Versus } from './versus.js';
 import { padButton, showKeys } from './pads.js';
 import { Night, NIGHT } from './night.js';
 import { daylight } from './daylight.js';
-import { SUN, moment, placeAt, rise, showDay, showHour, showLat, sunlight } from './sun.js';
+import { SUN, dayOf, moment, monday, placeAt, rise, showHour, showLat, showWeek, sunlight, weeksIn } from './sun.js';
 import { Rain, RAIN } from './rain.js';
 import { Hunt, HUNT, COP } from './hunt.js';
 import { CHOPPER } from './chopper.js';
@@ -418,10 +418,10 @@ function toggleGhost() { if ( school ) return; ghostOn = ! ghostOn; store.set( '
 // ---------- Garage ----------
 // Every preset has its own best times and its own ghost, and so does 'eigen' (custom).
 let setup = 'original';
-// Night drives also have their own: from sunset on. Time, date and latitude count for all tracks but the tutorial
+// Night drives also have their own: from sunset on. Time, week and latitude count for all tracks but the tutorial
 if ( store.get( 'hour' ) === null && store.get( 'night' ) === '1' ) store.set( 'hour', 0 );   // the night mode there used to be
 const setting = ( key, least, most ) => { const v = parseFloat( store.get( key ) ); return isNaN( v ) ? SUN.usual[ key ] : Math.min( most, Math.max( least, v ) ); };
-const when = { hour: setting( 'hour', 0, 24 ), day: setting( 'day', 1, 365 ), lat: setting( 'lat', - 90, 90 ) };
+const when = { hour: setting( 'hour', 0, 24 ), week: setting( 'week', 1, weeksIn() ), lat: setting( 'lat', - 90, 90 ), get date() { return monday( this.week ); }, get day() { return dayOf( this.date ); } };
 const sunOver = ( id ) => sunlight( TRACKS[ id ].school ? SUN.usual : when ), isNight = ( id ) => sunOver( id ).night;
 // A slider for one of them. Not while pausing, it would change the record this run counts for
 const sunRow = ( key, row ) => ( { hide: pausing, get: () => when[ key ], set( v ) { when[ key ] = v; store.set( key, v ); }, ...row } );
@@ -1535,7 +1535,7 @@ const settings = new Settings( [
 		return `${ up ? `The sun is up from ${ showHour( up[ 0 ] ) } to ${ showHour( up[ 1 ] ) }, highest at 12:00` : high > 0 ? 'The sun never sets' : 'The sun never rises' }. ${ night ? 'It is night now, with best times of its own. ' : '' }The trams run by this clock, too`;
 
 	} } ),
-	sunRow( 'day', { id: 'opt-day', name: 'Date', min: 1, max: 365, step: 1, show: showDay, hint: 'For the height of the sun and the timetable of the trams' } ),
+	sunRow( 'week', { id: 'opt-week', name: 'Calendar week', min: 1, max: weeksIn(), step: 1, show: showWeek, hint: 'For the height of the sun. The trams run as on that Monday' } ),
 	sunRow( 'lat', { id: 'opt-lat', name: 'Latitude', min: - 90, max: 90, step: 1, show: showLat, hint: () => `As far north or south as ${ placeAt( when.lat ) }` } ),
 	{ id: 'opt-real', head: 'Game', name: 'Realistic physics', hint: 'Prototype: wheels with springs, tyres and gears of their own, for every vehicle, the police included. Only with a gamepad, keys know no half throttle, and only in the chase, the Gymkhana and Donut School. Those runs do not count', hide: pausing, get: () => realistic, set( on ) { realistic = on; store.set( 'real', on ? 'on' : 'off' ); if ( car ) mount(); } },
 	{ id: 'opt-esp', name: 'Traction and stability control', hide: () => ! realistic, min: 0, max: 100, step: 10, show: ( v ) => v ? `${ v } %` : 'Off', hint() {
