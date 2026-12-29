@@ -9,7 +9,7 @@ export const SPICE = {
 	deck: 1.95,      // m, height of a parked lorry's bed above the road. Fits everything without a load
 	room: 0.35,      // m of air left above tall vehicles, for which the bed rises
 	near: 45,        // m from which it rises for them
-	tall: { ape: 1.6, duese: 1.7, eiswagen: 2.95, zitrusbus: 2.6, sattelzug: 2.45, gliederzug: 2.45, ram: 2.7 },   // vehicles that need it, m
+	tall: { ape: 1.6, kaefer: 1.6, duese: 1.7, eiswagen: 2.95, zitrusbus: 2.6, sattelzug: 2.45, gliederzug: 2.45, ram: 2.7 },   // vehicles that need it, m
 	eye: 1.35,       // m, height of the camera while it follows underneath
 	tube: 6.1, squash: 0.92, axis: 1.3,   // the hollow salami: inner radius in m, height to width, height of its middle above the road
 	lens: 4.5,       // m around the middle within which the camera stays in there

@@ -149,6 +149,13 @@ export const VEHICLES = {
 		set: { topSpeed: 155, accel: 1.4, grip: 4, steer: 2.6, steerResponse: 4.2, brakeForce: 7.2, nitroTime: 4.2, nitroRefill: 18, nitroDrift: 5.5, nitroPush: 9, springRate: 2.3, springDamping: 0.4, travel: 0.55 },
 		sound: { type: 'v8', idle: 600, redline: 4800, gears: [ 0.35, 0.66, 1.08, 1.54 ], tone: 0.78, pops: 0.6, level: 0.72, revs: 6, shift: 0.24 },
 	},
+	kaefer: {
+		name: 'Banana Baja', text: 'Once a well-behaved beetle, now all springs, tubes and lamps, with a tail that shows its engine to everybody. Two hundred horses hang out the back, the wheels go up and down by half a metre, and a road is just a suggestion. Peeled for the desert.', par: 1.06, wetPar: 1.12, boost: 'Potassium',
+		hull: { reach: 0.6, radius: 0.7, mass: 1.05 },
+		stats: [ 0.52, 0.56, 0.45, 0.56 ],
+		set: { topSpeed: 169, accel: 2.6, grip: 4.4, steer: 2.95, steerResponse: 5.6, brakeForce: 7.4, airSteer: 0.8, offroad: 0.3, hillDrag: 0.9, nitroTime: 3.2, nitroDrift: 4.5, nitroPush: 9.5, springRate: 1.35, springDamping: 0.25, travel: 1.5 },
+		sound: { type: 'flat4', idle: 1000, redline: 7000, gears: [ 0.33, 0.55, 0.8, 1.08 ], tone: 1.02, pops: 1.5, level: 0.88, revs: 11, shift: 0.13 },
+	},
 	cabrio: {
 		name: 'Vanilla Cabriolet', text: 'Sixties grandeur in vanilla white, chrome and caramel leather. A silky straight six and air suspension: it does not drive, it floats. The top stays down, even in the rain.', par: 1.045, wetPar: 1.15, boost: 'Kickdown',
 		hull: { reach: 0.8, radius: 0.66, mass: 1.35 },
@@ -319,6 +326,16 @@ export function kit() {
 
 	};
 
+	// Many small parts of one colour as a single mesh
+	const bundle = ( parts, color, parent, basic ) => {
+
+		const all = parts.map( ( g ) => ( g.index ? g.toNonIndexed() : g ).attributes.position.array ), p = new Float32Array( all.reduce( ( n, a ) => n + a.length, 0 ) );
+		all.reduce( ( at, a ) => { p.set( a, at ); return at + a.length; }, 0 );
+		for ( const g of parts ) g.dispose();
+		return add( new THREE.BufferGeometry().setAttribute( 'position', new THREE.BufferAttribute( p, 3 ) ), color, 0, 0, 0, parent, basic );
+
+	};
+
 	// Lightning all over the bodywork instead of flames. ribs: from shell
 	let bolts = null; const electrify = ( ribs ) => { bolts = new Lightning( ribs, body ); };
 	const zap = ( power, dt ) => bolts?.update( power, dt );
@@ -395,7 +412,61 @@ export function kit() {
 	// A flat piece with this outline, seen from the front: [ x, y ]
 	const plate = ( points, z, color, depth = 0.012 ) => add( new THREE.ExtrudeGeometry( new THREE.Shape( points.map( ( [ x, y ] ) => new THREE.Vector2( x, y ) ) ), { depth, bevelEnabled: false } ), color, 0, 0, z );
 
-	return { gloss, shell, strip, plate, root, body, wheels, slab, flames, fans, fan, load, loose, whip, aerial, box, ball, add, axle, jets, lamp, brake, beacon, siren, tow, trailers, electrify, zap, get bolts() { return bolts; } };
+	return { bundle, gloss, shell, strip, plate, root, body, wheels, slab, flames, fans, fan, load, loose, whip, aerial, box, ball, add, axle, jets, lamp, brake, beacon, siren, tow, trailers, electrify, zap, get bolts() { return bolts; } };
+
+}
+
+// Parts for bundle: a tube through these points, the same on both sides, a block, a coil spring
+export const tube = ( r, ...points ) => points.slice( 1 ).map( ( q, i ) => {
+
+	const a = new THREE.Vector3( ...points[ i ] ), b = new THREE.Vector3( ...q ), way = b.clone().sub( a ), l = way.length();
+	return new THREE.CylinderGeometry( r, r, l + r * 0.5, 6 ).applyQuaternion( new THREE.Quaternion().setFromUnitVectors( new THREE.Vector3( 0, 1, 0 ), way.divideScalar( l ) ) ).translate( ...a.add( b ).multiplyScalar( 0.5 ) );
+
+} );
+export const twice = ( r, ...points ) => [ ...tube( r, ...points ), ...tube( r, ...points.map( ( [ x, y, z ] ) => [ - x, y, z ] ) ) ];
+export const brick = ( w, h, l, x, y, z, ax = 0, ay = 0, az = 0 ) => new THREE.BoxGeometry( w, h, l ).applyMatrix4( new THREE.Matrix4().makeRotationFromEuler( new THREE.Euler( ax, ay, az ) ) ).translate( x, y, z );
+const coil = ( r, thick, turns, p, q ) => {
+
+	const a = new THREE.Vector3( ...p ), way = new THREE.Vector3( ...q ).sub( a ), l = way.length(), n = turns * 9;
+	const path = new THREE.CatmullRomCurve3( Array.from( { length: n + 1 }, ( _, i ) => new THREE.Vector3( Math.cos( i / 9 * Math.PI * 2 ) * r, i / n * l, Math.sin( i / 9 * Math.PI * 2 ) * r ) ) );
+	return new THREE.TubeGeometry( path, n, thick, 4 ).applyQuaternion( new THREE.Quaternion().setFromUnitVectors( new THREE.Vector3( 0, 1, 0 ), way.divideScalar( l ) ) ).translate( ...p );
+
+};
+
+// Colours of the Banana Baja, and the smiling covers of its lamps
+export const BAJA = { b: '#ffd012', shine: '#fff6c0', d: '#15151b', tube: '#7d848e', pale: '#aab0b8', spring: '#ffc400', red: '#d8202a' };
+const smile = ( r, x, y, z ) => [ ...[ - 1, 1 ].map( ( s ) => brick( r * 0.2, r * 0.42, 0.012, x + s * r * 0.32, y + r * 0.26, z ) ), new THREE.TorusGeometry( r * 0.52, r * 0.09, 4, 8, Math.PI * 0.8 ).rotateZ( Math.PI * 1.1 ).translate( x, y + r * 0.05, z ) ];
+
+// Its nose, also to be seen from the driver's seat (cockpit.js)
+export function bajaNose( { bundle, gloss, shell, slab, add } ) {
+
+	const { b, shine, d, tube: grey, pale, spring } = BAJA, { PI } = Math;
+	// Sections as in familie, the bonnet of a beetle
+	shell( [
+		[ 0.95, 0.12, 0.6, 0.15, 0.63, 0.165, 0.665, 0.155, 0.69, 0.13, 0.705, 0.075, 0.72, 0, 0.725 ],
+		[ 0.9, 0.2, 0.57, 0.24, 0.62, 0.25, 0.68, 0.23, 0.735, 0.19, 0.76, 0.11, 0.78, 0, 0.787 ],
+		[ 0.78, 0.27, 0.53, 0.31, 0.61, 0.32, 0.7, 0.295, 0.775, 0.24, 0.815, 0.14, 0.843, 0, 0.852 ],
+		[ 0.64, 0.31, 0.48, 0.35, 0.6, 0.36, 0.71, 0.33, 0.805, 0.27, 0.85, 0.155, 0.882, 0, 0.893 ],
+		[ 0.5, 0.4, 0.36, 0.43, 0.5, 0.435, 0.7, 0.385, 0.825, 0.305, 0.873, 0.175, 0.908, 0, 0.92 ],
+		[ 0.36, 0.45, 0.3, 0.47, 0.46, 0.465, 0.7, 0.435, 0.835, 0.37, 0.89, 0.25, 0.925, 0, 0.94 ],
+	], () => b, b, shine, 24 );
+	// Skid plate, towers for the shock absorbers, bumper, arms to the wheels
+	bundle( [ brick( 0.52, 0.02, 0.42, 0, 0.48, 1.06, - 0.62 ) ], pale );
+	for ( const s of [ - 1, 1 ] ) slab( 0.035, [ [ 1.17, 0.55 ], [ 1.09, 0.9 ], [ 1.05, 0.97 ], [ 1, 0.97 ], [ 0.98, 0.9 ], [ 1.05, 0.4 ], [ 1.12, 0.42 ] ], grey, s * 0.3 );
+	bundle( [
+		...twice( 0.02, [ 0.3, 0.57, 1.12 ], [ 0.33, 0.57, 1.24 ], [ 0, 0.57, 1.26 ] ), ...twice( 0.02, [ 0.3, 0.77, 1.1 ], [ 0.33, 0.77, 1.24 ], [ 0, 0.77, 1.26 ] ), ...twice( 0.015, [ 0.33, 0.57, 1.24 ], [ 0.33, 0.77, 1.24 ] ),
+		...twice( 0.018, [ 0.3, 0.94, 1.02 ], [ 0.27, 0.93, 0.9 ], [ 0.3, 0.8, 0.62 ] ), ...twice( 0.016, [ 0.29, 0.95, 1.02 ], [ 0.12, 0.8, 1.02 ], [ 0, 0.74, 1.02 ] ),
+		...twice( 0.022, [ 0.22, 0.4, 0.98 ], [ 0.52, 0.29, 0.8 ], [ 0.24, 0.42, 0.6 ] ), ...twice( 0.018, [ 0.24, 0.54, 0.94 ], [ 0.52, 0.38, 0.8 ], [ 0.27, 0.56, 0.66 ] ),
+		...twice( 0.022, [ 0.16, 0.42, 1.0 ], [ 0.3, 0.38, 0.5 ] ),
+	], grey );
+	bundle( [ - 1, 1 ].flatMap( ( s ) => [ coil( 0.045, 0.012, 7, [ s * 0.45, 0.4, 0.84 ], [ s * 0.35, 0.9, 0.98 ] ) ] ), spring );
+	bundle( [ ...twice( 0.026, [ 0.45, 0.38, 0.84 ], [ 0.35, 0.93, 0.99 ] ), ...twice( 0.02, [ 0.36, 0.98, 1.0 ], [ 0.29, 0.99, 0.96 ], [ 0.27, 0.95, 0.86 ] ) ], d );
+	gloss( bundle( twice( 0.03, [ 0.42, 0.62, 0.99 ], [ 0.36, 0.9, 1.05 ] ), '#c9ced6' ), '#ffffff', 40 );
+	// Lamps: two with covers in the bumper, small ones beside them and on the towers
+	for ( const s of [ - 1, 1 ] ) add( new THREE.CylinderGeometry( 0.075, 0.06, 0.09, 14 ).rotateX( PI / 2 ), b, s * 0.09, 0.675, 1.2 );
+	bundle( [ - 1, 1 ].flatMap( ( s ) => smile( 0.075, s * 0.09, 0.675, 1.247 ) ), d );
+	bundle( [ - 1, 1 ].flatMap( ( s ) => [ brick( 0.09, 0.075, 0.04, s * 0.24, 0.68, 1.22 ), new THREE.CylinderGeometry( 0.045, 0.045, 0.04, 10 ).rotateX( PI / 2 ).translate( s * 0.3, 0.86, 1.13 ) ] ), d );
+	bundle( [ - 1, 1 ].flatMap( ( s ) => [ brick( 0.068, 0.054, 0.02, s * 0.24, 0.68, 1.236 ), new THREE.CylinderGeometry( 0.036, 0.036, 0.02, 10 ).rotateX( PI / 2 ).translate( s * 0.3, 0.86, 1.146 ) ] ), '#fffbe2', undefined, true );
 
 }
 
@@ -1402,6 +1473,109 @@ const BODIES = {
 
 	},
 	// 24-hour racer: cab right at the back, bonnet as long as the night, lit up in purple
+	// A beetle cut open at both ends for the desert, after photos from the user: long-legged, tubes all around, the engine in the open
+	kaefer( k ) {
+
+		const { box, add, axle, jets, lamp, wheels, gloss, shell, strip, bundle, slab, aerial } = k, { b, shine, d, tube: grey, pale, spring, red } = BAJA, { PI } = Math, w = '#fffdf2', dark = '#22252e', net = '#0c0c11';
+		const paint = ( m ) => gloss( m, shine, 24 );
+		bajaNose( k );
+		// The cab
+		const ribs = shell( [
+			[ 0.36, 0.45, 0.3, 0.47, 0.46, 0.465, 0.7, 0.435, 0.835, 0.37, 0.89, 0.25, 0.925, 0, 0.94 ],
+			[ 0.15, 0.455, 0.29, 0.478, 0.46, 0.472, 0.7, 0.44, 0.845, 0.375, 1.17, 0.3, 1.225, 0, 1.25 ],
+			[ 0.1, 0.455, 0.29, 0.478, 0.46, 0.472, 0.7, 0.44, 0.845, 0.38, 1.185, 0.305, 1.243, 0, 1.268 ],
+			[ - 0.14, 0.455, 0.29, 0.478, 0.46, 0.472, 0.7, 0.44, 0.85, 0.385, 1.2, 0.31, 1.262, 0, 1.288 ],
+			[ - 0.38, 0.45, 0.3, 0.475, 0.46, 0.47, 0.7, 0.438, 0.85, 0.38, 1.19, 0.3, 1.248, 0, 1.272 ],
+		], ( i, j ) => j === 3 || ( j === 5 && ! i ) ? dark : j > 3 && i > 1 ? pale : b, b, shine, 24 );
+		strip( ribs[ 0 ][ 5 ], ribs[ 1 ][ 5 ], 0.035, b ); strip( ribs[ 0 ][ 3 ], ribs[ 1 ][ 4 ], 0.03, grey );
+		box( 0.52, 0.03, 0.03, 0, 0.945, 0.355, b );
+		box( 0.8, 0.5, 0.02, 0, 0.62, - 0.39, d );
+		// Nets in the windows, one across the screen, and the cage around them
+		const mesh = [];
+		for ( const s of [ - 1, 1 ] ) {
+
+			for ( let i = 0; i < 9; i ++ ) mesh.push( brick( 0.007, 0.35, 0.007, s * 0.413, 1.02, 0.16 - i * 0.062, 0, 0, s * 0.18 ) );
+			for ( let i = 0; i < 6; i ++ ) mesh.push( brick( 0.007, 0.007, 0.55, s * ( 0.441 - i * 0.011 ), 0.88 + i * 0.058, - 0.1 ) );
+			for ( let i = 0; i < 4; i ++ ) mesh.push( brick( 0.005, 0.27, 0.005, s * ( 0.13 + i * 0.05 ), 1.09, 0.262, - 0.6 ) );
+
+		}
+		bundle( mesh, net );
+		bundle( [ 0, 1, 2 ].flatMap( ( i ) => [ brick( 0.17, 0.004, 0.005, 0.21, 1.02 + i * 0.05, 0.312 - i * 0.034 ), brick( 0.17, 0.004, 0.005, - 0.21, 1.02 + i * 0.05, 0.312 - i * 0.034 ) ] ), net );
+		bundle( [
+			...twice( 0.02, [ 0.455, 0.85, 0.2 ], [ 0.392, 1.21, 0.1 ], [ 0.398, 1.225, - 0.14 ], [ 0.392, 1.215, - 0.38 ], [ 0.38, 0.93, - 0.78 ], [ 0.37, 0.86, - 1.08 ] ), ...twice( 0.02, [ 0.392, 1.215, - 0.38 ], [ 0.46, 0.85, - 0.4 ] ), ...twice( 0.018, [ 0.46, 0.85, - 0.4 ], [ 0.385, 1.06, - 0.59 ] ), ...twice( 0.018, [ 0.392, 1.215, - 0.38 ], [ 0.12, 0.95, - 0.62 ] ),
+			...tube( 0.02, [ 0.392, 1.215, - 0.38 ], [ - 0.392, 1.215, - 0.38 ] ),
+			// Hoop around the engine
+			...twice( 0.022, [ 0.36, 0.8, - 0.95 ], [ 0.4, 0.62, - 1.2 ], [ 0.36, 0.58, - 1.3 ], [ 0, 0.58, - 1.33 ] ), ...twice( 0.022, [ 0.4, 0.62, - 1.2 ], [ 0.42, 0.55, - 0.98 ], [ 0.34, 0.42, - 0.7 ] ),
+			...twice( 0.02, [ 0.36, 0.58, - 1.3 ], [ 0.3, 0.33, - 1.18 ], [ 0, 0.31, - 1.2 ] ), ...twice( 0.018, [ 0.17, 0.58, - 1.325 ], [ 0.17, 0.32, - 1.19 ] ), ...twice( 0.02, [ 0.3, 0.33, - 1.18 ], [ 0.3, 0.33, - 0.5 ] ),
+			...twice( 0.026, [ 0.3, 0.33, - 0.45 ], [ 0.52, 0.3, - 0.78 ], [ 0.24, 0.38, - 0.78 ] ),   // rear arms
+			// Hoop around the lamps on the roof
+			...twice( 0.013, [ 0.35, 1.25, 0.1 ], [ 0.39, 1.31, 0.12 ], [ 0.39, 1.45, 0.1 ], [ 0.34, 1.49, 0.09 ], [ 0, 1.495, 0.09 ] ), ...twice( 0.013, [ 0.39, 1.31, 0.12 ], [ 0, 1.31, 0.13 ] ),
+		], grey );
+		// Four lamps with a smile
+		for ( const x of [ - 0.285, - 0.095, 0.095, 0.285 ] ) {
+
+			add( new THREE.CylinderGeometry( 0.084, 0.05, 0.13, 14 ).rotateX( PI / 2 ), d, x, 1.4, 0.09 );
+			add( new THREE.CylinderGeometry( 0.082, 0.086, 0.03, 14 ).rotateX( PI / 2 ), b, x, 1.4, 0.165 );
+
+		}
+		bundle( [ - 0.285, - 0.095, 0.095, 0.285 ].flatMap( ( x ) => smile( 0.082, x, 1.4, 0.183 ) ), d );
+		// Tail: flat box with the plates, brake lights in the spoiler of the cab
+		for ( const s of [ - 1, 1 ] ) paint( slab( 0.03, [ [ - 0.42, 0.78 ], [ - 0.42, 0.87 ], [ - 0.72, 0.9 ], [ - 0.98, 0.98 ], [ - 1.12, 0.95 ], [ - 1.15, 0.8 ], [ - 1.1, 0.78 ] ], b, s * 0.385 ) );
+		paint( box( 0.78, 0.17, 0.03, 0, 0.87, - 1.14, b ) ); box( 0.76, 0.02, 0.7, 0, 0.79, - 0.78, dark );
+		paint( box( 0.62, 0.09, 0.05, 0, 1.24, - 0.4, b ) );
+		lamp( 0.12, 0.045, 0, 1.24, - 0.43 ); for ( const s of [ - 1, 1 ] ) { lamp( 0.12, 0.045, s * 0.2, 1.24, - 0.43 ); lamp( 0.07, 0.07, s * 0.33, 0.87, - 1.16 ); }
+		// Rear wings: a rounded flare behind the door
+		for ( const s of [ - 1, 1 ] ) {
+
+			const arch = paint( add( new THREE.CylinderGeometry( 0.44, 0.44, 0.2, 9, 1, true, 0, PI * 0.62 ).rotateZ( PI / 2 ).rotateX( - 0.4 ), b, s * 0.53, 0.42, - 0.78 ) ); arch.material.side = THREE.DoubleSide;
+			paint( slab( 0.03, [ [ - 0.36, 0.3 ], [ - 0.36, 0.86 ], [ - 0.72, 0.88 ], [ - 0.66, 0.84 ], [ - 0.52, 0.76 ], [ - 0.43, 0.64 ], [ - 0.38, 0.5 ] ], b, s * 0.455 ) );
+
+		}
+		// Spare wheel lying down, with red sand ladders strapped onto it
+		add( new THREE.CylinderGeometry( 0.28, 0.28, 0.17, 16 ), d, 0, 0.92, - 0.78 );
+		bundle( Array.from( { length: 18 }, ( _, i ) => brick( 0.05, 0.06, 0.03, Math.sin( i / 9 * PI ) * 0.28, 0.92 + ( i % 2 ? 0.045 : - 0.045 ), - 0.78 + Math.cos( i / 9 * PI ) * 0.28, 0, i / 9 * PI ) ), '#26262e' );
+		bundle( [ - 1, 1 ].flatMap( ( s ) => [ brick( 0.09, 0.02, 0.6, s * 0.12, 1.02, - 0.77 ), ...Array.from( { length: 7 }, ( _, i ) => brick( 0.11, 0.03, 0.025, s * 0.12, 1.025, - 0.52 - i * 0.083 ) ) ] ), red );
+		box( 0.5, 0.012, 0.05, 0, 1.045, - 0.77, d );
+		const bottle = add( new THREE.CylinderGeometry( 0.045, 0.045, 0.24, 10 ), red, 0.3, 1.13, - 0.56 ); bottle.rotation.x = 0.95;
+		// The engine: a flat four with nothing to hide, cooling fan, two pipes that end in the middle
+		box( 0.36, 0.24, 0.34, 0, 0.45, - 0.98, '#8b9098' ); box( 0.6, 0.14, 0.24, 0, 0.42, - 0.98, '#5d626b' );
+		bundle( [ - 1, 1 ].flatMap( ( s ) => Array.from( { length: 5 }, ( _, i ) => brick( 0.012, 0.17, 0.27, s * ( 0.2 + i * 0.025 ), 0.42, - 0.98 ) ) ), pale );
+		paint( add( new THREE.CylinderGeometry( 0.13, 0.13, 0.1, 14 ).rotateX( PI / 2 ), b, 0, 0.65, - 1.0 ) ); add( new THREE.CylinderGeometry( 0.05, 0.05, 0.12, 8 ).rotateX( PI / 2 ), d, 0, 0.65, - 1.03 );
+		bundle( [ ...twice( 0.028, [ 0.27, 0.36, - 0.98 ], [ 0.26, 0.38, - 1.13 ], [ 0.12, 0.47, - 1.18 ], [ 0.1, 0.52, - 1.26 ] ), ...twice( 0.022, [ 0.3, 0.36, - 0.88 ], [ 0.3, 0.44, - 1.12 ], [ 0.13, 0.5, - 1.16 ] ) ], '#a98d72' );
+		bundle( [ - 1, 1 ].map( ( s ) => coil( 0.045, 0.012, 7, [ s * 0.46, 0.37, - 0.68 ], [ s * 0.36, 0.92, - 0.56 ] ) ), spring );
+		bundle( twice( 0.026, [ 0.46, 0.35, - 0.68 ], [ 0.35, 0.95, - 0.55 ] ), d ); gloss( bundle( twice( 0.028, [ 0.45, 0.52, - 0.58 ], [ 0.37, 0.98, - 0.46 ] ), '#c9ced6' ), '#ffffff', 40 );
+		// Start number and what the sponsors paid for, all of them made up
+		const bar = ( s, z, y, high, long, out = 0.482 ) => brick( 0.008, high, long, s * out, y, z );
+		const four2 = ( s, z, y, h, out ) => { const t = h * 0.17, W = h * 0.42, at = ( u, v, high, long ) => bar( s, z - s * u, y + v, high, long, out ); return [ at( - 0.34 * h - W / 2 + t / 2, h * 0.24, h * 0.52, t ), at( - 0.34 * h, 0, t, W ), at( - 0.34 * h + W / 2 - t / 2, 0, h, t ), at( 0.34 * h, h / 2 - t / 2, t, W ), at( 0.34 * h + W / 2 - t / 2, h * 0.24, h * 0.4, t ), at( 0.34 * h, 0, t, W ), at( 0.34 * h - W / 2 + t / 2, - h * 0.24, h * 0.4, t ), at( 0.34 * h, - h / 2 + t / 2, t, W ) ]; };
+		const both = ( f ) => [ - 1, 1 ].flatMap( f );
+		bundle( both( ( s ) => [ bar( s, - 0.06, 0.62, 0.17, 0.21, 0.477 ), bar( s, 0.22, 0.7, 0.05, 0.09, 0.476 ), bar( s, - 0.27, 0.6, 0.05, 0.1, 0.477 ), bar( s, 0.0, 0.43, 0.012, 0.32, 0.483 ) ] ), w );
+		bundle( both( ( s ) => [ ...four2( s, - 0.06, 0.62, 0.12, 0.482 ), bar( s, - 0.27, 0.68, 0.045, 0.1, 0.476 ), bar( s, 0.22, 0.53, 0.05, 0.1, 0.479 ), bar( s, - 0.98, 0.88, 0.13, 0.17, 0.4 ) ] ), d );
+		bundle( both( ( s ) => four2( s, - 0.98, 0.88, 0.09, 0.405 ) ), w );
+		bundle( both( ( s ) => [ bar( s, 0.0, 0.43, 0.055, 0.5, 0.478 ), bar( s, - 0.27, 0.53, 0.05, 0.1, 0.479 ), bar( s, 0.3, 0.76, 0.03, 0.06, 0.462 ), bar( s, - 0.78, 0.86, 0.04, 0.12, 0.402 ) ] ), red );
+		bundle( both( ( s ) => [ bar( s, 0.22, 0.61, 0.07, 0.07, 0.478 ), bar( s, 0.12, 0.77, 0.03, 0.12, 0.462 ), bar( s, - 0.64, 0.86, 0.035, 0.07, 0.402 ) ] ), '#2456d6' );
+		bundle( both( ( s ) => [ bar( s, 0.14, 0.5, 0.045, 0.05, 0.481 ), bar( s, - 0.1, 0.77, 0.035, 0.14, 0.462 ) ] ), C.pink );
+		bundle( both( ( s ) => Array.from( { length: 8 }, ( _, i ) => bar( s, 0.16 - i * 0.05, 0.37 + ( i % 2 ) * 0.02, 0.02, 0.05, 0.47 ) ) ), d );
+		box( 0.28, 0.1, 0.012, 0, 0.88, - 1.158, w ); box( 0.2, 0.03, 0.014, 0, 0.9, - 1.16, red ); box( 0.16, 0.018, 0.014, 0, 0.865, - 1.16, d );
+		box( 0.8, 0.05, 1.1, 0, 0.32, 0, dark );
+		aerial( 1.3, - 0.16, 1.26, - 0.36, d, red );
+		axle( 0.8, 0.61, 0.305, 0.23, d, pale, true );
+		axle( - 0.78, 0.61, 0.305, 0.25, d, pale );
+		// Coarse blocks, silver rims with a yellow ring full of bolts
+		for ( const { w: tyre } of wheels ) {
+
+			const wide = tyre.geometry.parameters.height;
+			tyre.geometry.dispose(); tyre.geometry = new THREE.CylinderGeometry( 0.291, 0.291, wide, 18 ).rotateZ( PI / 2 );
+			tyre.children[ 0 ].visible = false;
+			bundle( Array.from( { length: 40 }, ( _, i ) => { const a = i / 40 * PI * 2; return brick( wide * 0.4, 0.024, 0.036, ( i % 2 ? 1 : - 1 ) * wide * 0.27, Math.cos( a ) * 0.294, Math.sin( a ) * 0.294, a ); } ), '#2a2a32', tyre );
+			add( new THREE.CylinderGeometry( 0.18, 0.18, wide + 0.012, 18 ).rotateZ( PI / 2 ), b, 0, 0, 0, tyre );
+			add( new THREE.CylinderGeometry( 0.145, 0.145, wide + 0.02, 18 ).rotateZ( PI / 2 ), '#c5cad2', 0, 0, 0, tyre );
+			bundle( [ ...Array.from( { length: 6 }, ( _, i ) => { const a = i / 6 * PI * 2; return brick( wide + 0.026, 0.045, 0.045, 0, Math.cos( a ) * 0.098, Math.sin( a ) * 0.098, a ); } ), ...Array.from( { length: 14 }, ( _, i ) => { const a = i / 14 * PI * 2; return brick( wide + 0.02, 0.012, 0.012, 0, Math.cos( a ) * 0.163, Math.sin( a ) * 0.163, a ); } ) ], '#3a3d46', tyre );
+			add( new THREE.CylinderGeometry( 0.042, 0.05, wide + 0.07, 8 ).rotateZ( PI / 2 ), b, 0, 0, 0, tyre );
+
+		}
+		jets( 0.1, 0.53, - 1.29, 0.95, '#ffb21a', '#fff7a0' );
+
+	},
 	cabrio( { box, add, ball, axle, jets, lamp, slab, wheels, flames, gloss, shell, strip, plate } ) {
 
 		const c = '#f6f1e2', d = '#17161b', chrome = '#dfe3ea', tan = '#b9713c', seam = '#955528', light = '#fff6d8', white = '#fbfaf5';

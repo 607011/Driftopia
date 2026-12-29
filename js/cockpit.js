@@ -2,7 +2,7 @@
 // pillars. For the vehicles in CABINS, all others are simply not there. Same measures as the bodies in cars.js:
 // from the middle of the car on the ground, x to the left, z ahead.
 import * as THREE from 'three';
-import { kit, disposeCar } from './cars.js';
+import { kit, disposeCar, bajaNose, tube, twice, brick, BAJA } from './cars.js';
 
 export const CABIN = {
 	turn: 2.1,            // rad the steering wheel turns at full lock
@@ -26,25 +26,25 @@ function picture( cv ) {
 }
 
 // A round gauge as a picture: a mark every `step`, figures at every `named`-th, red from `red` on. small: no figures but
-// two letters at the ends
-function dial( { most, step, named, red, unit, small } ) {
+// two letters at the ends. pale: a light face
+function dial( { most, step, named, red, unit, small, pale } ) {
 
 	const N = small ? 48 : 96, cv = document.createElement( 'canvas' ), c = cv.getContext( '2d' ), [ from, round ] = CABIN.sweep;
 	const disc = ( r, color ) => { c.fillStyle = color; c.beginPath(); c.arc( 0, 0, r, 0, 7 ); c.fill(); };
 	cv.width = cv.height = N;
 	c.translate( N / 2, N / 2 ); c.scale( N / 96, N / 96 );
-	disc( 48, '#d5dae4' ); disc( 43, small ? '#0c0d14' : '#e0c4cc' ); if ( ! small ) disc( 34, '#0c0d14' );
+	disc( 48, pale ? '#8d929b' : '#d5dae4' ); disc( 43, pale ? '#e6e8ec' : small ? '#0c0d14' : '#e0c4cc' ); if ( ! small && ! pale ) disc( 34, '#0c0d14' );
 	c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = `700 ${ small ? 34 : 20 }px "Pixelify Sans", monospace`;
 	for ( let i = 0; i * step <= most; i ++ ) {
 
 		const at = i * step, a = from - round * at / most, x = Math.cos( a ), y = - Math.sin( a ), full = i % named === 0;
-		c.strokeStyle = at >= red ? '#ff2a3c' : small ? '#f2f5ff' : '#1b1c25'; c.lineWidth = small ? 8 : full ? 5 : 3;
+		c.strokeStyle = at >= red ? '#ff2a3c' : small && ! pale ? '#f2f5ff' : '#1b1c25'; c.lineWidth = small ? 8 : full ? 5 : 3;
 		c.beginPath(); c.moveTo( x * ( small ? 28 : 35 ), y * ( small ? 28 : 35 ) ); c.lineTo( x * 42, y * 42 ); c.stroke();
-		c.fillStyle = '#f2f5ff';
+		c.fillStyle = pale ? '#1b1c25' : '#f2f5ff';
 		if ( full && ! small ) c.fillText( at, x * 23, y * 23 );
 
 	}
-	c.fillStyle = small ? '#ffd23a' : '#9aa0ad'; if ( ! small ) c.font = '700 13px "Pixelify Sans", monospace'; c.fillText( unit, 0, small ? 24 : 32 );
+	c.fillStyle = pale ? '#5a5f6d' : small ? '#ffd23a' : '#9aa0ad'; if ( ! small ) c.font = '700 13px "Pixelify Sans", monospace'; c.fillText( unit, 0, small ? 24 : 32 );
 	return picture( cv );
 
 }
@@ -83,12 +83,12 @@ function fittings( k ) {
 
 		},
 
-		// The speed in figures
-		figures( w, h, x, y, z, lean, ink ) {
+		// The speed in figures. gears: with the lever of an automatic below
+		figures( w, h, x, y, z, lean, ink, gears = true ) {
 
 			const cv = Object.assign( document.createElement( 'canvas' ), { width: 72, height: 64 } ), map = picture( cv ), m = add( new THREE.PlaneGeometry( w, h ), '#ffffff', x, y, z, body, true );
 			m.rotation.set( - lean, PI, 0, 'YXZ' ); m.material.map = map;
-			moving.figures = { c: cv.getContext( '2d' ), map, ink, shown: '' };
+			moving.figures = { c: cv.getContext( '2d' ), map, ink, gears, shown: '' };
 
 		},
 
@@ -219,6 +219,74 @@ const CABINS = {
 
 	},
 
+	// After photos from the user: a bare aluminium panel full of switches with labels, pale gauges, a wheel with drilled spokes, nets for
+	// windows, padded tubes and no windscreen. The tablet in its holder shows the small map, the trip computer the speed
+	kaefer( k, { wheel, gauge, figures, screen, leds, group } ) {
+
+		const { box, slab, gloss, add, bundle } = k, { b, shine, d, tube: grey, red } = BAJA, X = 0.19, alu = '#b4b9c0', dull = '#969ca5', chrome = '#dfe3ea', w = '#f4f4ee', amber = '#ff9a1a', soft = '#1f2027';
+		const paint = ( m ) => gloss( m, shine, 24 );
+		bajaNose( k );
+		box( 0.9, 0.02, 1.1, 0, 0.3, - 0.1, d );
+		// The panel, bolted together from sheets
+		gloss( slab( 0.86, [ [ 0.35, 0.925 ], [ 0.3, 0.955 ], [ 0.275, 0.945 ], [ 0.255, 0.73 ], [ 0.35, 0.73 ] ], alu ), '#ffffff', 30 );
+		const lean = 0.09, on = ( y ) => 0.273 - ( 0.945 - y ) * 0.093;   // the front of the panel at this height
+		const flat = ( wide, high, x, y, out = 0 ) => brick( wide, high, 0.004, x, y, on( y ) - 0.002 - out, lean );
+		bundle( [ flat( 0.13, 0.13, 0.01, 0.84 ), flat( 0.17, 0.12, - 0.17, 0.835 ), flat( 0.12, 0.13, - 0.34, 0.84 ) ], dull );
+		const bolts = [ [ - 0.05, 0.9 ], [ 0.07, 0.9 ], [ - 0.05, 0.78 ], [ 0.07, 0.78 ], [ - 0.095, 0.888 ], [ - 0.245, 0.888 ], [ - 0.095, 0.782 ], [ - 0.245, 0.782 ], [ 0.41, 0.93 ], [ 0.41, 0.76 ], [ - 0.41, 0.93 ] ];
+		bundle( bolts.map( ( [ x, y ] ) => flat( 0.009, 0.009, x, y, 0.003 ) ), chrome );
+		// Toggle switches and their labels
+		const toggles = [ [ 0.045, 0.875 ], [ - 0.005, 0.875 ], [ 0.045, 0.81 ], [ - 0.005, 0.81 ], [ 0.36, 0.86 ], [ 0.36, 0.8 ], [ - 0.31, 0.88 ], [ - 0.36, 0.88 ], [ - 0.31, 0.82 ], [ - 0.36, 0.82 ] ];
+		bundle( toggles.flatMap( ( [ x, y ], i ) => [ flat( 0.018, 0.018, x, y, 0.004 ), brick( 0.008, 0.008, 0.03, x, y + ( i % 3 ? 0.007 : - 0.007 ), on( y ) - 0.018, i % 3 ? 0.5 : - 0.4 ) ] ), d );
+		const signs = [ ...toggles.map( ( [ x, y ] ) => [ x, y + 0.024, 0.036 ] ), [ 0.3, 0.925, 0.12 ], [ - 0.17, 0.93, 0.1 ] ];
+		bundle( signs.map( ( [ x, y, l ] ) => flat( l, 0.013, x, y, 0.001 ) ), w );
+		bundle( signs.map( ( [ x, y, l ] ) => flat( l * 0.74, 0.005, x, y, 0.002 ) ), d );
+		for ( const [ x, y, color ] of [ [ 0.315, 0.895, amber ], [ 0.25, 0.895, red ], [ - 0.09, 0.925, amber ] ] ) { add( new THREE.CylinderGeometry( 0.013, 0.013, 0.012, 10 ).rotateX( PI / 2 ), chrome, x, y, on( y ) - 0.004 ); add( new THREE.CylinderGeometry( 0.0095, 0.0095, 0.02, 10 ).rotateX( PI / 2 ), color, x, y, on( y ) - 0.006, undefined, true ); }
+		// Gauges: engine speed on top by itself, with little lights for the nitro; how hot it is and how much nitro is left in the panel
+		gauge( 0.047, 0.045, 0.995, 0.235, 0.12, { most: 8, step: 0.5, named: 2, red: 7, unit: 'RPM', pale: true }, ( o ) => o.rpm / 1000 );
+		add( new THREE.CylinderGeometry( 0.05, 0.044, 0.04, 16 ).rotateX( PI / 2 ), '#8d929b', 0.045, 0.995, 0.259 ).rotation.x = 0.12;
+		gauge( 0.032, - 0.13, 0.842, on( 0.842 ) - 0.012, lean, { most: 1, step: 0.25, named: 9, red: 1, unit: 'H', small: true, pale: true }, ( o ) => o.heat );
+		gauge( 0.032, - 0.205, 0.842, on( 0.842 ) - 0.012, lean, { most: 1, step: 0.25, named: 9, red: 9, unit: 'N', small: true, pale: true }, ( o ) => o.nitro );
+		leds( 7, 0.045, 1.052, 0.24, 0.014, '#ffb21a', '#4a4030' );
+		// Tablet in a holder on an arm, trip computer beside it, the sat nav under its lid
+		bundle( [ brick( 0.128, 0.168, 0.012, - 0.065, 1.0, 0.232, 0.12 ), brick( 0.14, 0.02, 0.03, - 0.065, 0.918, 0.215, 0.12 ), brick( 0.14, 0.016, 0.026, - 0.065, 1.083, 0.236, 0.12 ), ...tube( 0.013, [ - 0.065, 0.97, 0.24 ], [ - 0.03, 0.94, 0.3 ] ) ], soft );
+		screen( 0.108, 0.144, - 0.065, 1.0, 0.224, 0.12 );
+		box( 0.15, 0.085, 0.05, - 0.235, 1.01, 0.275, soft ).rotation.x = 0.12; box( 0.165, 0.008, 0.085, - 0.235, 1.056, 0.262, soft );
+		bundle( [ 0, 1, 2 ].flatMap( ( i ) => [ - 0.18, - 0.199 ].map( ( x ) => brick( 0.015, 0.018, 0.004, x, 0.985 + i * 0.024, 0.246 + i * 0.003, 0.12 ) ) ), '#2f8fe0' );
+		bundle( [ brick( 0.022, 0.018, 0.004, - 0.292, 1.033, 0.252, 0.12 ), brick( 0.022, 0.018, 0.004, - 0.292, 1.009, 0.249, 0.12 ), brick( 0.07, 0.014, 0.004, - 0.247, 0.981, 0.246, 0.12 ) ], red );
+		figures( 0.062, 0.055, - 0.244, 1.013, 0.246, 0.12, '#c8f5b0', false );
+		gloss( box( 0.17, 0.1, 0.03, - 0.33, 0.905, 0.235, w ), '#ffffff', 40 ).rotation.x = 0.2; box( 0.1, 0.016, 0.004, - 0.33, 0.91, 0.217, '#2456d6' ).rotation.x = 0.2;
+
+		// The wheel: three chromed spokes full of holes, a yellow mark on top
+		const g = wheel( 0.142, 0.0115, X, 0.865, 0.155, 0.36, d, b );
+		for ( const a of [ 0.45, PI - 0.45, - PI / 2 ] ) {
+
+			const arm = group( 0, 0, 0, g ); arm.rotation.z = a;
+			gloss( box( 0.128, 0.03, 0.005, 0.072, 0, 0, chrome, arm ), '#ffffff', 60 );
+			bundle( [ 0.06, 0.086, 0.11 ].map( ( x, i ) => new THREE.CylinderGeometry( 0.0105 - i * 0.0015, 0.0105 - i * 0.0015, 0.008, 10 ).rotateX( PI / 2 ).translate( x, 0, 0 ) ), '#3a3d46', arm );
+
+		}
+		gloss( add( new THREE.CylinderGeometry( 0.036, 0.036, 0.012, 14 ).rotateX( PI / 2 ), chrome, 0, 0, 0, g ), '#ffffff', 60 );
+		bundle( [ [ 0, 0, 0.011 ], [ 0.021, 0.01, 0.007 ], [ - 0.021, 0.01, 0.007 ], [ 0, - 0.023, 0.007 ] ].map( ( [ x, y, r ] ) => new THREE.CylinderGeometry( r, r, 0.022, 8 ).rotateX( PI / 2 ).translate( x, y, 0 ) ), d, g );
+		add( new THREE.CylinderGeometry( 0.008, 0.008, 0.02, 8 ).rotateX( PI / 2 ), red, 0.112, 0.05, - 0.004, g );   // horn
+
+		// Around it: yellow frame, cage, nets, padding, a round mirror outside
+		const mesh = [];
+		for ( const s of [ - 1, 1 ] ) {
+
+			for ( let i = 0; i < 9; i ++ ) mesh.push( brick( 0.005, 0.44, 0.005, s * 0.452, 1.07, 0.13 - i * 0.062, 0, 0, s * 0.12 ) );
+			for ( let i = 0; i < 7; i ++ ) mesh.push( brick( 0.005, 0.005, 0.56, s * ( 0.474 - i * 0.0075 ), 0.88 + i * 0.062, - 0.12 ) );
+			box( 0.03, 0.55, 0.9, s * 0.475, 0.58, - 0.15, soft ); paint( box( 0.035, 0.02, 0.9, s * 0.475, 0.862, - 0.13, b ) );
+
+		}
+		bundle( mesh, '#0c0c11' );
+		paint( bundle( [ ...twice( 0.016, [ 0.43, 0.9, 0.36 ], [ 0.41, 1.33, 0.13 ] ), ...tube( 0.018, [ 0.42, 1.335, 0.13 ], [ - 0.42, 1.335, 0.13 ] ), ...tube( 0.012, [ 0.43, 0.945, 0.35 ], [ - 0.43, 0.945, 0.35 ] ) ], b ) );
+		bundle( [ ...twice( 0.014, [ 0.455, 0.86, 0.23 ], [ 0.42, 1.35, 0.07 ], [ 0.42, 1.36, - 0.4 ] ), ...tube( 0.013, [ - 0.015, 0.95, 0.31 ], [ 0.02, 1.35, 0.1 ] ), ...tube( 0.013, [ - 0.015, 0.95, 0.31 ], [ - 0.1, 1.35, 0.1 ] ), ...tube( 0.019, [ 0.42, 1.37, 0.06 ], [ - 0.42, 1.37, 0.06 ] ) ], grey );
+		for ( let i = 0; i < 3; i ++ ) for ( const y of [ 0.8, 0.735 ] ) add( new THREE.SphereGeometry( 0.05, 8, 6 ).scale( 0.65, 0.62, 1 ), '#ffe14a', - 0.43, y, 0.13 - i * 0.095 );
+		add( new THREE.CylinderGeometry( 0.05, 0.05, 0.012, 14 ).rotateX( PI / 2 ), b, - 0.545, 1.0, 0.22 ); add( new THREE.CylinderGeometry( 0.042, 0.042, 0.006, 14 ).rotateX( PI / 2 ), '#9fc4e8', - 0.545, 1.0, 0.212 );
+		bundle( tube( 0.006, [ 0, 0.55, 0.16 ], [ 0.01, 0.74, 0.12 ] ), chrome ); add( new THREE.SphereGeometry( 0.02, 10, 8 ), d, 0.01, 0.755, 0.117 );   // gear lever
+
+	},
+
 };
 
 export const hasCabin = ( id ) => id in CABINS;
@@ -274,7 +342,7 @@ export class Cabin {
 			c.fillStyle = '#0c0d13'; c.fillRect( 0, 0, 72, 64 );
 			c.textAlign = 'center'; c.fillStyle = F.ink; c.font = '700 34px "Pixelify Sans", monospace'; c.fillText( kmh, 36, 28 );
 			c.fillStyle = '#9aa0ad'; c.font = '500 12px "Pixelify Sans", monospace'; c.fillText( 'km/h', 36, 41 );
-			c.font = '700 15px "Pixelify Sans", monospace'; [ ...'PRND' ].forEach( ( l, i ) => { c.fillStyle = i === gear ? '#ffd23a' : '#5a5f6d'; c.fillText( l, 14 + i * 15, 59 ); } );
+			if ( F.gears ) c.font = '700 15px "Pixelify Sans", monospace', [ ...'PRND' ].forEach( ( l, i ) => { c.fillStyle = i === gear ? '#ffd23a' : '#5a5f6d'; c.fillText( l, 14 + i * 15, 59 ); } );
 
 		}
 		if ( N && nav?.width && ( N.wait -= dt ) <= 0 ) {
