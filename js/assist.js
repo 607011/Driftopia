@@ -44,12 +44,12 @@ export class Assist {
 	static allowed( track ) { return modeOf( track.def ) === 'race'; }
 
 	// Is there a course to follow right here?
-	static leads( car ) { return Assist.allowed( car.track ) && ! car.astray && ! car.falling; }
+	static leads( car ) { return Assist.allowed( car.track ) && ! car.chassis && ! car.astray && ! car.falling; }
 
 	// Takes what the player does and returns what the car gets
 	help( car, input, dt ) {
 
-		if ( ! Assist.allowed( car.track ) ) { this.eased = this.braked = 0; this.nudged = this.snuffed = this.brakes = false; return input; }
+		if ( ! Assist.allowed( car.track ) || car.chassis ) { this.eased = this.braked = 0; this.nudged = this.snuffed = this.brakes = false; return input; }
 		if ( this.share ) input = this.steer( car, input, dt ); else { this.lean( input, dt ); this.nudged = false; }
 		const got = this.gas || this.brake ? this.ease( car, input, dt ) : input, z = got.z || 0, fires = got.nitro && car.boost;
 		this.braked = Math.max( 0, - z - Math.max( 0, - ( input.z || 0 ) ) );

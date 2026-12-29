@@ -676,9 +676,9 @@ function disposeScene( s ) {
 // In one go, for the console
 function load( id ) { for ( const work = prepare( id ); ! work.next().done; ); }
 
-// Realistic physics, a prototype (chassis.js): only in a chase, in the Gymkhana and in Donut School, and only with the gamepad, because keys know no half throttle. Its runs do not count
+// Realistic physics, a prototype (chassis.js): everywhere but in multiplayer, the tutorial and a city without police, and only with the gamepad, because keys know no half throttle. Its runs do not count
 let byPad = false;
-const lifelike = () => realistic && byPad && ( chased( trackId ) || modeOf( TRACKS[ trackId ] ) === 'gymkhana' ) && REAL[ vehicleId ];
+const lifelike = () => realistic && byPad && ( chased( trackId ) || [ 'race', 'gymkhana' ].includes( modeOf( TRACKS[ trackId ] ) ) ) && REAL[ vehicleId ];
 function mount() {
 
 	byPad = input.padOn ?? !! input.padName;
@@ -1557,7 +1557,7 @@ const settings = new Settings( [
 	} } ),
 	sunRow( 'week', { id: 'opt-week', name: 'Calendar week', min: 1, max: weeksIn(), step: 1, show: ( v ) => showWeek( v, when.now ), hint: 'For the height of the sun. The weekday is that of today, the trams run by it' } ),
 	sunRow( 'lat', { id: 'opt-lat', name: 'Latitude', min: - 90, max: 90, step: 1, show: showLat, hint: () => `As far north or south as ${ placeAt( when.lat ) }` } ),
-	{ id: 'opt-real', head: 'Game', name: 'Realistic physics', hint: 'Prototype: wheels with springs, tyres and gears of their own, for every vehicle, the police included. Only with a gamepad, keys know no half throttle, and only in the chase, the Gymkhana and Donut School. Those runs do not count', hide: pausing, get: () => realistic, set( on ) { realistic = on; store.set( 'real', on ? 'on' : 'off' ); if ( car ) mount(); } },
+	{ id: 'opt-real', head: 'Game', name: 'Realistic physics', hint: 'Prototype: wheels with springs, tyres and gears of their own, for every vehicle, the police included. Only with a gamepad, keys know no half throttle, and not in multiplayer. The driving aids are off with it, and those runs do not count', hide: pausing, get: () => realistic, set( on ) { realistic = on; store.set( 'real', on ? 'on' : 'off' ); if ( car ) mount(); } },
 	{ id: 'opt-esp', name: 'Traction and stability control', hide: () => ! realistic, min: 0, max: 100, step: 10, show: ( v ) => v ? `${ v } %` : 'Off', hint() {
 
 		const { tc, esp } = REAL[ vehicleId ] || {}, { name } = VEHICLES[ vehicleId ];

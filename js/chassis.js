@@ -35,6 +35,11 @@ export const CHASSIS = {
 	// it falls asleep if the wheels are turned at least half way, and sleeps until the car is faster than the second, the sooner the more of it
 	// there is, at 100 % it never does; the third is how quickly it goes to sleep and wakes up per s. A slide out of speed never gets there, and push: against a car that goes straight on instead of round the bend it is gentler, share of the force, brakes and least drive left
 	esp: { from: 2.5, free: 0.25, brake: 0.9, cut: 3.6, grip: 0.95, slide: 5, loose: [ 0.7, 4, 8 ], spot: [ 7, 20, 4 ], push: [ 0.25, 0.2, 0.5 ] },
+	verge: 0.4,      // beside the road and on sand: share of the drag of the usual physics (offroad in setup.js), races only
+	hold: 1.2,       // m/s below which a car with no foot on the pedals stays put on a hill
+	// Rise per metre from which hills get no harder, up or down, races only: Ice Peak has 0.54, where two driven wheels spin on the
+	// spot. Then the same for pulling away uphill, and the speed in m/s up to which that fades out
+	steep: [ 0.24, 0.02, 5 ],
 	gap: [ 0.06, 0.4 ], rest: 0.25,   // s a change of gear takes and share of the drive meanwhile, s until the next one
 };
 

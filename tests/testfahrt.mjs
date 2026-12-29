@@ -28,7 +28,7 @@ import { patrolTest } from './patrol.mjs';
 import { oneWayTest } from './oneway.mjs';
 import { postTest } from './posts.mjs';
 import { fogTest } from './fog.mjs';
-import { guards, wheels, wheelsAll, wheelsOut, wheelsSpin, wheelsFlip, wheelsSchool } from './chassis.mjs';
+import { guards, wheels, wheelsAll, wheelsOut, wheelsSpin, wheelsFlip, wheelsRace, wheelsSchool } from './chassis.mjs';
 const third = ( n ) => Object.keys( VEHICLES ).filter( ( id, i ) => i % 3 === n );   // these three tracks share the work
 import { schoolDrive } from './schule.mjs';
 import { scoreTest } from './scores.mjs';
@@ -1246,6 +1246,9 @@ for ( const [ id, def ] of tracks ) {
 	check( race ? same < 300 : same === 300, `${ id }: driving aids ${ race ? 'do nothing' : 'step in' }` );
 
 }
+
+const racing = Object.keys( TRACKS ).filter( ( id ) => modeOf( TRACKS[ id ] ) === 'race' );
+for ( const [ id ] of tracks ) if ( racing.includes( id ) ) wheelsRace( check, id, racing.indexOf( id ), racing.length );
 
 for ( const [ id, def ] of tracks ) if ( def.airfield ) {
 

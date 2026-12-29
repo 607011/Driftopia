@@ -13,7 +13,7 @@ import { dash } from './dash.js';
 import { keepOut } from './ends.js';
 import { CITY } from './city.js';
 import { TRAMS } from './trams.js';
-import { Chassis } from './chassis.js';
+import { Chassis, CHASSIS } from './chassis.js';
 
 const KMH = 92.3;   // displayed km/h per unit of engine power
 
@@ -468,14 +468,28 @@ export class Car {
 		const push = ( this.boost || this.rocket ? T.nitroPush * Math.max( 0, 1 - ( this.speed / top ) ** 4 ) * ( this.grounded ? 1 : 0.4 ) : 0 ) + this.jet( input, T, top, dt );
 		if ( this.touching.rail ) this.yawRate *= 0.85;   // a wall holds the car
 		this.chassis.step( this, input, dt, { g: 9.81 * T.gravity, wet: slick ? slick.grip : 1, push, top } );
-		const u = this.throttle;
+		const u = this.throttle, { where, grounded } = this;
 		this.throttle = this.lag = u * 9 / KMH;
+		if ( grounded && ! this.falling && ! this.track.city && ! this.track.stunt ) {
+
+			const k = 1 - CHASSIS.verge * T.offroad * this.soft * dt;
+			this.vx *= k; this.vz *= k;
+			// The ball feels every hill by itself, so what is too much of it is given back
+			const { slope = 0, climb = slope, yaw, bank, roadYaw } = where, way = bank ? roadYaw : yaw, pull = ( m ) => 9.81 * T.gravity * m / ( 1 + m * m );
+			const [ most, start, fade ] = CHASSIS.steep, steep = climb * Math.cos( this.yaw - way ) * input.z > 0 ? lerp( start, most, Math.min( 1, this.speed / fade ) ) : most;
+			if ( Math.abs( climb ) > steep ) { const less = ( pull( climb ) - pull( Math.sign( climb ) * steep ) ) * dt; this.vx += Math.sin( way ) * less; this.vz += Math.cos( way ) * less; }
+			if ( ! input.z && ! this.boost && ! this.rocket && ! twirl && where.slope && this.speed < CHASSIS.hold ) { this.vx = this.vz = 0; for ( const o of this.chassis.wheels ) o.spin = 0; }
+
+		}
 		if ( this.wade ) { const k = 1 - Math.min( 1, this.wade / 0.3 ) * WADE * dt; this.vx *= k; this.vz *= k; } else if ( this.sunk ) { this.vx *= 1 - 3 * dt; this.vz *= 1 - 3 * dt; this.vy = Math.max( - 1.6, this.vy ); }
 		rigidBody.setLinearVelocity( this.world, this.ball, [ this.vx, this.vy, this.vz ] );
 		rigidBody.setAngularVelocity( this.world, this.ball, [ 0, 0, 0 ] );
 		if ( this.track.pads.length && ! this.falling ) dash( this, dt );
 
 	}
+
+	// How soft the ground is: share of the offroad drag
+	get soft() { return this.where.road ? this.where.loose ?? this.track.looseAt( this.where.s ) : this.astray ? WILD.drag : 1; }
 
 	// input: { x: -1..1 (right positive), z: -1..1 (throttle positive), nitro: bool }
 	step( input ) {
@@ -525,7 +539,7 @@ export class Car {
 
 		// Coasting (prototype, single player): off the throttle the car rolls on and only loses a little speed.
 		// The drive has to follow the speed for that, otherwise the damping of the ball brakes hard
-		const soft = this.where.road ? this.where.loose ?? this.track.looseAt( this.where.s ) : this.astray ? WILD.drag : 1;   // share of the offroad drag
+		const { soft } = this;
 		const goal = input.z * top, rolls = this.coast && ! this.boost && ! this.rocket && this.throttle > 0.01 && input.z >= 0 && goal < this.throttle;
 		if ( rolls ) {
 

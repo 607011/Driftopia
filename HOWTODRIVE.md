@@ -10,7 +10,7 @@ Buttons are those of an Xbox gamepad; the [README](README.md#controls) has the k
 
 The car goes once round its own axis while it keeps sliding the way it was going. In a donut the direction of travel turns as well, here it hardly does.
 
-**What you need:** *Realistic physics*, switched on in the settings. It works in the Chase, the Gymkhana and Donut School, and only with a gamepad. Turn *Traction and stability control* down to 0 %: at 50 % it rarely works, at 100 % never. And a long, wide straight with nothing beside it, because the car needs room on both sides.
+**What you need:** *Realistic physics*, switched on in the settings. It works in races, the Chase, the Gymkhana and Donut School, and only with a gamepad. Turn *Traction and stability control* down to 0 %: at 50 % it rarely works, at 100 % never. And a long, wide straight with nothing beside it, because the car needs room on both sides.
 
 **The flick**, for the Candy Buggy (from 170 to 190 km/h) and the Hellcandy Ram (from 225 to 255 km/h):
 

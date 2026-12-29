@@ -5,9 +5,50 @@ import { REAL } from '../js/specs.js';
 import { setupValues, Suspension } from '../js/setup.js';
 import { VEHICLES } from '../js/cars.js';
 import { drive } from '../js/driver.js';
+import { Pilot } from '../js/streets.js';
+import { Assist } from '../js/assist.js';
 import { Style } from '../js/style.js';
 import { TRACKS, buildTrack } from '../js/track.js';
 import { Badges } from '../js/badges.js';
+
+// A lap of a race track on four wheels, with the hands and feet of the patrol cars. Every vehicle has its turn on one of the
+// tracks (nth of so many), the Ram and the weakest one on all of them
+export function wheelsRace( check, id, n, many, ids = Object.keys( VEHICLES ).filter( ( v, i ) => i % many === n || v === 'ram' || v === 'pappe' ) ) {
+
+	const track = buildTrack( TRACKS[ id ] ), slick = track.def.rain === 'on' || track.def.snow, goal = track.open ? track.finishS - 1 : track.length, times = [];
+	for ( const v of ids ) {
+
+		const make = () => { const c = new Car( track, setupValues( VEHICLES[ v ].set, 'original' ), VEHICLES[ v ].hull ); c.mount( REAL[ v ] ); c.begin(); return c; };
+		const c = make(), hands = { car: c, gas: 0 };
+		let last = track.progress( c.where.s ), gone = track.open ? last : 0, t = 0, still = 0, back = 0, falls = 0;
+		for ( ; t < 900 && gone < goal; t += STEP ) {
+
+			const d = drive( c, { courage: slick ? 6 : 9, turn: 1, brake: slick ? 8 : 12 } );
+			still = c.speed < 0.5 ? still + STEP : 0; back -= STEP;
+			if ( still > 1.5 ) { still = 0; back = 1.2; }
+			c.step( back > 0 ? { x: Math.sign( c.where.side ) || 1, z: - 1 } : { ...Pilot.prototype.wheel.call( hands, c.yaw - d.x, c.speed - d.pace, d.pace ), nitro: d.nitro && Math.abs( c.slip ) < 0.1 } );
+			if ( c.event === 'fall' ) falls ++;
+			const s = track.progress( c.where.s ), ds = s - last;
+			gone += track.open || Math.abs( ds ) < track.length / 2 ? ds : ds - Math.sign( ds ) * track.length; last = s;
+
+		}
+		check( gone >= goal && falls < 2, `${ v } on four wheels does not get round ${ id }: ${ gone.toFixed() } of ${ goal.toFixed() } m, ${ falls } falls` );
+		times.push( `${ v } ${ t.toFixed() } s` );
+
+	}
+	console.log( `  Realistic physics: ${ times.join( ', ' ) }` );
+
+	// Stands still on the steepest hill, can be driven off again, and there are no driving aids
+	const c = new Car( track, setupValues( VEHICLES.pappe.set, 'original' ), VEHICLES.pappe.hull ), top = track.samples.reduce( ( a, b ) => ! b.sec && b.s < track.length - 40 && track.slopeAt( b.s ) > track.slopeAt( a.s ) ? b : a, track.samples[ 0 ] );
+	c.mount( REAL.pappe ); c.begin(); c.put( { x: top.x, y: top.y, z: top.z, yaw: top.yaw, s: top.s } );
+	for ( let i = 0; i < 240; i ++ ) c.step( { x: 0, z: 0 } );
+	const rolled = Math.abs( c.where.s - top.s ), aid = new Assist( 1, 1, 1 ), input = { x: 0.5, z: 1, nitro: false };
+	check( aid.help( c, input, STEP ) === input && ! Assist.leads( c ), `${ id }: driving aids step in with realistic physics` );
+	for ( let i = 0; i < 360; i ++ ) c.step( { x: 0, z: 1 } );
+	check( rolled < 1, `${ id }: a car without a foot on the pedals rolls ${ rolled.toFixed( 1 ) } m` );
+	check( Math.abs( c.where.s - top.s ) > 2 || c.touching.block, `${ id }: no getting away on a slope of ${ track.slopeAt( top.s ).toFixed( 2 ) }` );
+
+}
 
 // What there is to do in the Gymkhana can be done on four wheels
 export function wheelsOut( check ) {
