@@ -1,11 +1,10 @@
-// Knobs (tracks with knobs): pointed bumps for the wheels of one side. They are part of the ground; a car stands on
+// Knobs (tracks with knobs): bumps in the shape of a bell for the wheels of one side. They are part of the ground; a car stands on
 // them with its four wheels, not with the one point the ball touches (stand). Without graphics, drawn in world.js.
 import { rise, leaning } from './decks.js';
 
 export const KNOBS = {
 	wide: 1.5,             // m from the middle to the foot
 	high: 0.72,            // m
-	tip: 1.35,             // how pointed: 1 is a cone, more has a softer foot
 	yank: 6,               // rad/s² towards the side that is higher in front, at full speed
 	slow: 0.02,            // share of the speed a front wheel loses
 	full: 16,              // m/s from which it hits with full force
@@ -41,7 +40,7 @@ export class Knobs {
 		for ( const k of this.near( s ) || [] ) {
 
 			const d = Math.hypot( x - k.x, z - k.z ) / k.wide;
-			if ( d < 1 ) h = Math.max( h, k.high * ( 1 - d ) ** KNOBS.tip );
+			if ( d < 1 ) h = Math.max( h, k.high * ( 1 + Math.cos( d * Math.PI ) ) / 2 );   // a bell: round on top, runs out gently
 
 		}
 

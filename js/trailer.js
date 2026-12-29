@@ -112,7 +112,7 @@ export class Trailer {
 		// Across a slope it leans with the road
 		const tilt = this.y - g.y < 0.15 && g.slope ? g.slope * Math.sin( g.yaw - this.yaw ) : 0;
 		const tip = this.y - g.y < 0.15 && g.tip || 0;
-		this.tilt += tip - ( this.tip || 0 ); this.tip = tip;   // at once over pointed bumps
+		this.tilt += tip - ( this.tip || 0 ); this.tip = tip;   // at once over the bumps of knobs.js
 		this.tilt += ( tilt + tip - this.tilt ) * Math.min( 1, 20 * dt );
 
 	}

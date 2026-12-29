@@ -17,7 +17,7 @@
 //          angle on a hill: degrees its crest is turned to the course, so left and right wheels meet it one after the other (positive = the right side first).
 // waves:   the same in short, for tracks with dozens of them: [ leg, [ m along the leg, height, length, angle ], ... ].
 // drifts:  stretches of deep sand: { leg, at, length, sand }, sand as above.
-// knobs:   pointed bumps for the wheels of one side, see knobs.js: [ leg, [ m along the leg, side, size ], ... ].
+// knobs:   bumps for the wheels of one side, see knobs.js: [ leg, [ m along the leg, side, size ], ... ].
 // banks:   true = slopes of sand beside the road wherever it lies higher than the desert. Only without mountain.
 // arenas:  donut areas, very wide sections with guard rails (see style.js),
 //          rock = radius of the rock in the middle, outer = outer radius of the donut,

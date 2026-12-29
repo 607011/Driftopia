@@ -152,10 +152,10 @@ export function ribbon( track, from, to, inset, lift, vLen ) {
 
 }
 
-// Pointed bumps, see knobs.js: the picture and the brightness of the road go on across them (the user's wish)
+// The bumps of knobs.js: the picture and the brightness of the road go on across them (the user's wish)
 function bumps( track, list, from, vLen ) {
 
-	const pos = [], uv = [], col = [], idx = [], rings = 7, n = 18;
+	const pos = [], uv = [], col = [], idx = [], rings = 9, n = 20;
 	for ( const k of list ) {
 
 		const first = pos.length / 3, { b } = track.samples[ track.indexAt( k.s ) ];
