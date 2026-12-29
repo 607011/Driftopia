@@ -413,6 +413,7 @@ for ( const [ id, t ] of tracks ) if ( t.waves ) {
 		for ( const d of [ - 4, 0, 3 ] ) {
 
 			const [ x, z ] = offset( p, d ), g = track.ground( x, z, hint );
+			if ( track.knobs.at( x + e, z + e, s ) || track.knobs.at( x - e, z - e, s ) ) continue;   // those are for the wheels, see knobs.mjs
 			off = Math.max( off, Math.hypot( ( y( x + e, z ) - y( x - e, z ) ) / e / 2 - Math.sin( g.yaw ) * g.slope, ( y( x, z + e ) - y( x, z - e ) ) / e / 2 - Math.cos( g.yaw ) * g.slope ) );
 
 		}

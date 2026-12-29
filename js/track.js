@@ -17,7 +17,7 @@
 //          angle on a hill: degrees its crest is turned to the course, so left and right wheels meet it one after the other (positive = the right side first).
 // waves:   the same in short, for tracks with dozens of them: [ leg, [ m along the leg, height, length, angle ], ... ].
 // drifts:  stretches of deep sand: { leg, at, length, sand }, sand as above.
-// knobs:   pointed bumps for a single wheel, see knobs.js: [ leg, [ m along the leg, side, size ], ... ].
+// knobs:   pointed bumps for the wheels of one side, see knobs.js: [ leg, [ m along the leg, side, size ], ... ].
 // banks:   true = slopes of sand beside the road wherever it lies higher than the desert. Only without mountain.
 // arenas:  donut areas, very wide sections with guard rails (see style.js),
 //          rock = radius of the rock in the middle, outer = outer radius of the donut,
@@ -1223,6 +1223,7 @@ export function buildTrack( def ) {
 	track.pads = placePads( track );
 	if ( def.school ) track.school = placeSchool( track );
 	track.knobs = new Knobs( track, def.knobs );
+	if ( def.knobs ) { const { ground } = track; track.ground = ( ...a ) => { const g = ground( ...a ); if ( g.road ) g.y += track.knobs.at( a[ 0 ], a[ 1 ], g.s ); return g; }; }
 	if ( def.stunt ) track.stunt = { bays: [], home: ( ( { x, z, yaw } ) => ( { x, z, yaw } ) )( track.at( track.startS ) ), ...def.stunt, rings: [ ...def.stunt.rings || [], ...track.limbo.map( axles ), ...track.arenas.map( ( a ) => ( { x: a.x, z: a.z, inner: a.rock, outer: a.outer, arena: true } ) ) ] };
 	track.solids = def.airfield ? obstacles( track ) : track.wedges || [];
 	track.cartons = track.branches.filter( ( B ) => B.def.secret ).flatMap( ( B ) => cartons( track, B ) );

@@ -117,6 +117,9 @@ const glow = ( k, o ) => { const m = mat( o ); m.userData.glow = k; return m; };
 // Running arrows, in pictures per second: on ramps, corner boards and chicane blocks
 export const RUN = { ramp: 1.4, board: 1.1 };
 
+// Askew waves: crests bright, hollows dark, so that they can be seen coming
+const shade = ( up ) => 0.74 + 0.34 * Math.min( 1, Math.max( 0, up / 1.5 ) );
+
 // Ribbon across the full road width, inset = distance from the edge
 export function ribbon( track, from, to, inset, lift, vLen ) {
 
@@ -132,7 +135,7 @@ export function ribbon( track, from, to, inset, lift, vLen ) {
 			const [ x, z ] = offset( p, d );
 			pos.push( x, rise( p, d ) + lift, z );
 			uv.push( u, ( p.s - from ) / vLen );
-			if ( n > 1 ) { const v = 0.74 + 0.34 * Math.min( 1, Math.max( 0, ( rise( p, d ) - p.b ) / 1.5 ) ); col.push( v, v, v ); }   // crests bright, hollows dark, so that waves can be seen coming
+			if ( n > 1 ) { const v = shade( rise( p, d ) - p.b ); col.push( v, v, v ); }
 
 		}
 
@@ -143,6 +146,34 @@ export function ribbon( track, from, to, inset, lift, vLen ) {
 	g.setAttribute( 'position', new THREE.Float32BufferAttribute( pos, 3 ) );
 	g.setAttribute( 'uv', new THREE.Float32BufferAttribute( uv, 2 ) );
 	if ( n > 1 ) g.setAttribute( 'color', new THREE.Float32BufferAttribute( col, 3 ) );
+	g.setIndex( idx );
+	g.computeVertexNormals();
+	return g;
+
+}
+
+// Pointed bumps, see knobs.js: the picture and the brightness of the road go on across them (the user's wish)
+function bumps( track, list, from, vLen ) {
+
+	const pos = [], uv = [], col = [], idx = [], rings = 7, n = 18;
+	for ( const k of list ) {
+
+		const first = pos.length / 3, { b } = track.samples[ track.indexAt( k.s ) ];
+		for ( let r = 0; r <= rings; r ++ ) for ( let i = 0; i < n; i ++ ) {
+
+			const a = ( i + r % 2 / 2 ) / n * Math.PI * 2, d = k.wide * r / rings, p = track.at( k.s + Math.cos( a ) * d ), side = k.side + Math.sin( a ) * d, [ x, z ] = offset( p, side ), y = rise( p, side );
+			pos.push( x, y + ( r < rings ? track.knobs.at( x, z, k.s ) + 0.01 : - 0.03 ), z );
+			uv.push( ( side / track.halfAt( k.s ) + 1 ) / 2, ( k.s + Math.cos( a ) * d - from ) / vLen );
+			const v = track.askew?.length ? shade( y - b ) : 1; col.push( v, v, v );
+			if ( r ) { const o = first + r * n, q = o - n, j = ( i + 1 ) % n, e = r % 2; idx.push( q + i, q + j, o + ( e ? i : j ), o + i, q + ( e ? j : i ), o + j ); }
+
+		}
+
+	}
+	const g = new THREE.BufferGeometry();
+	g.setAttribute( 'position', new THREE.Float32BufferAttribute( pos, 3 ) );
+	g.setAttribute( 'uv', new THREE.Float32BufferAttribute( uv, 2 ) );
+	g.setAttribute( 'color', new THREE.Float32BufferAttribute( col, 3 ) );
 	g.setIndex( idx );
 	g.computeVertexNormals();
 	return g;
@@ -1182,7 +1213,15 @@ export function* raiseWorld( scene, track ) {
 
 	} );
 	const roads = [];   // their materials, for the rain
-	const lay = ( from, to, map, lift = 0 ) => { const m = mat( { map, flatShading: false, vertexColors: !! track.askew?.length } ); roads.push( m ); add( ribbon( track, from, to, 0, lift, ( to - from ) / Math.round( ( to - from ) / 8 ) ), m, false ); };
+	const lay = ( from, to, map, lift = 0 ) => {
+
+		const m = mat( { map, flatShading: false, vertexColors: !! track.askew?.length } ), v = ( to - from ) / Math.round( ( to - from ) / 8 );
+		roads.push( m );
+		add( ribbon( track, from, to, 0, lift, v ), m, false );
+		const own = track.knobs.list.filter( ( k ) => k.s >= from && k.s < to );
+		if ( own.length ) add( bumps( track, own, from, v ), m, false );
+
+	};
 	if ( track.branches.length && sugared( track.def ) ) {
 
 		lay( 0, L, roadTex );
@@ -1236,15 +1275,6 @@ export function* raiseWorld( scene, track ) {
 		lay( s, L, roadTex );
 
 	} else lay( 0, L, roadTex );
-	if ( track.knobs.list.length ) {   // sugar cones, in the colours of a warning
-
-		const cone = new THREE.LatheGeometry( [ [ 1.05, - 0.3 ], [ 1, 0 ], [ 0.55, 0.62 ], [ 0.16, 1 ], [ 0, 1.04 ] ].map( ( [ x, y ] ) => new THREE.Vector2( x, y ) ), 9 );
-		const m = new THREE.InstancedMesh( cone, mat( { side: THREE.DoubleSide } ), track.knobs.list.length ), o = new THREE.Object3D();
-		track.knobs.list.forEach( ( k, i ) => { o.position.set( k.x, k.y, k.z ); o.scale.set( k.wide, k.high, k.wide ); o.rotation.y = i; o.updateMatrix(); m.setMatrixAt( i, o.matrix ); m.setColorAt( i, new THREE.Color( [ '#38e0d2', '#ff4fae' ][ i % 2 ] ) ); } );
-		m.castShadow = m.receiveShadow = true; m.frustumCulled = false; scene.add( m );
-
-	}
-
 	if ( track.def.banks ) for ( const side of [ - 1, 1 ] ) { const m = banks( track, side ); m.receiveShadow = true; scene.add( m ); }
 	if ( track.decks ) scene.add( buildDecks( track, add, rnd, C ) );
 

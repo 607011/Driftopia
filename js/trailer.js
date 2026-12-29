@@ -35,7 +35,7 @@ export class Trailer {
 
 		const { hitch, length } = this.spec, reach = hitch + length, x = car.x - Math.sin( car.yaw ) * reach, z = car.z - Math.cos( car.yaw ) * reach;
 		const g = car.track?.ground( x, z, car.where.index );
-		Object.assign( this, { yaw: car.yaw, rate: 0, slide: 0, tilt: 0, vy: 0, index: g?.index, where: g, y: g ? g.y : car.y - 0.5 - ( car.slope || 0 ) * reach, x, z, v: null } );
+		Object.assign( this, { yaw: car.yaw, rate: 0, slide: 0, tilt: 0, tip: 0, vy: 0, index: g?.index, where: g, y: g ? g.y : car.y - 0.5 - ( car.slope || 0 ) * reach, x, z, v: null } );
 		this.at = this.pin( car );
 		this.prev = { yaw: this.yaw, y: this.y };
 		this.next?.place( this.lead( car ) );
@@ -72,7 +72,8 @@ export class Trailer {
 
 		}
 
-		const air = track && this.y - track.ground( this.x, this.z, this.index ).y > 0.15;
+		const floor = () => { const g = track.ground( this.x, this.z, this.index ); return track.knobs?.list.length ? track.knobs.carry( g, this.x, this.z, this.yaw ) : g; };
+		const air = track && this.y - floor().y > 0.15;
 		const grip = air ? 0 : TRAILER.grip * ( car.wet || track?.def.snow ? TRAILER.slick : 1 );
 		this.rate = clamp( this.rate + ( pull + clamp( this.slide * TRAILER.hold, grip ) ) / length * dt, 8 );
 		this.yaw += this.rate * dt;
@@ -91,7 +92,7 @@ export class Trailer {
 		if ( ! track ) { this.y = car.y - 0.5 - ( car.slope || 0 ) * ( length + this.spec.hitch ); return; }
 
 		// The rail holds the tail back
-		let g = track.ground( this.x, this.z, this.index );
+		let g = floor();
 		const over = Math.abs( g.side ) - g.half + TRAILER.room, side = Math.sign( g.side );
 		if ( over > 0 && over < 3 && Math.abs( car.where.side ) < car.where.half && track.hasWall( g, side ) ) {
 
@@ -99,7 +100,7 @@ export class Trailer {
 			this.yaw += wrap( Math.atan2( p[ 0 ] - x, p[ 1 ] - z ) - this.yaw );
 			if ( ( this.yaw - was ) * this.rate < 0 ) this.rate *= 0.3;
 			turn( fold + 0.2 ); drag();   // the rail is harder than the cab
-			g = track.ground( this.x, this.z, this.index );
+			g = floor();
 
 		}
 
@@ -110,7 +111,9 @@ export class Trailer {
 		if ( this.y <= g.y ) { this.y = g.y; this.vy = Math.min( 12, Math.max( - 20, ( g.y - this.prev.y ) / dt ) ); }
 		// Across a slope it leans with the road
 		const tilt = this.y - g.y < 0.15 && g.slope ? g.slope * Math.sin( g.yaw - this.yaw ) : 0;
-		this.tilt += ( tilt - this.tilt ) * Math.min( 1, 20 * dt );
+		const tip = this.y - g.y < 0.15 && g.tip || 0;
+		this.tilt += tip - ( this.tip || 0 ); this.tip = tip;   // at once over pointed bumps
+		this.tilt += ( tilt + tip - this.tilt ) * Math.min( 1, 20 * dt );
 
 	}
 

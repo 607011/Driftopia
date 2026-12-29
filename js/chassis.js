@@ -246,7 +246,7 @@ export class Chassis {
 
 			if ( ! ground ) { o.up = 0; continue; }
 			const x = sin * o.a - cos * o.b, z = cos * o.a + sin * o.b, there = car.track.ground( car.x + x, car.z + z, g.index );
-			o.up = clamp( there.y - g.y - ( g.slope || 0 ) * ( x * Math.sin( g.yaw ) + z * Math.cos( g.yaw ) ), - 0.3, 0.12 ) + ( car.track.knobs?.list.length ? car.track.knobs.at( car.x + x, car.z + z, g.s ) : 0 );
+			o.up = clamp( there.y - g.y - ( g.slope || 0 ) * ( x * Math.sin( g.yaw ) + z * Math.cos( g.yaw ) ), - 0.3, 0.12 );
 
 		}
 

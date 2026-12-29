@@ -33,7 +33,7 @@ export function placeLoot( track ) {
 
 			const s = mid + ( i - ( n - 1 ) / 2 ) * ( l.spacing || 5 ), p = track.at( s );
 			const d = ( l.side || 0 ) + Math.sin( i / Math.max( 1, n - 1 ) * Math.PI * 2 ) * ( l.swing || 0 ), [ x, z ] = offset( p, d );
-			return { kind: l.kind, s, x, y: rise( p, d ) + 0.95 + ( l.lift || 0 ), z, gone: 0 };
+			return { kind: l.kind, s, x, y: rise( p, d ) + ( track.knobs?.at( x, z, s ) || 0 ) + 0.95 + ( l.lift || 0 ), z, gone: 0 };
 
 		} );
 

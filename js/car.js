@@ -374,6 +374,7 @@ export class Car {
 	moveFloor( x, z ) {
 
 		const low = this.y - R, { wild } = this.track, g = this.track.ground( x, z, this.level( x, z ), this.roving );
+		if ( this.track.knobs?.list.length ) this.track.knobs.stand( g, this, x, z );
 		if ( g.rim && low > g.roadY + WILD.over ) g.y = g.roadY + WILD.rail;   // sliding along on top of the rail
 		if ( g.jump && low < g.y - 0.6 ) { g.y = 0; g.slope = 0; }
 		if ( g.ramp && low < g.y - 0.6 ) { g.y = WILD.floor; g.slope = 0; }   // beside a ramp, not on it
@@ -413,6 +414,7 @@ export class Car {
 		const { wild } = this.track, at = () => this.where = this.track.ground( this.x, this.z, this.level( this.x, this.z ), this.roving );
 		this.cut = false;
 		at();
+		if ( this.track.knobs?.list.length ) this.track.knobs.stand( this.where, this, this.x, this.z );
 		if ( this.track.city && this.y - R < - 0.7 ) this.track.city.river( this.where );
 		if ( ! this.roving ) return;
 		if ( ! this.astray ) {
@@ -650,7 +652,7 @@ export class Car {
 		this.airTime = this.grounded ? 0 : this.airTime + dt;
 		this.landed = this.grounded && wasAir > 0.25 ? wasAir : 0;
 
-		if ( this.track.knobs?.list.length ) this.track.knobs.feel( this );
+		if ( this.track.knobs?.list.length ) this.track.knobs.feel( this, dt );
 		this.soccer?.step( dt, this.hull );
 
 		// Angle between heading and direction of travel
