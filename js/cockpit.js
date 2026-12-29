@@ -49,10 +49,10 @@ function dial( { most, step, named, red, unit, small, pale, plain } ) {
 
 }
 
-// What moves in a cabin, with its parts: wheel (turns about z), needles ({ hand, most, of }), figures, screen, leds, wipers, dice
+// What moves in a cabin, with its parts: wheel (turns about z), needles ({ hand, most, of }), figures, screen, leds, wipers, charm (what hangs from the mirror)
 function fittings( k ) {
 
-	const { box, add, body } = k, moving = { wheel: null, needles: [], leds: [], wipers: [], dice: null, figures: null, screen: null };
+	const { box, add, body } = k, moving = { wheel: null, needles: [], leds: [], wipers: [], charm: null, figures: null, screen: null };
 	const group = ( x, y, z, parent = body ) => { const g = new THREE.Group(); g.position.set( x, y, z ); parent.add( g ); return g; };
 
 	return {
@@ -129,7 +129,7 @@ function fittings( k ) {
 
 		dice( x, y, z, one, two ) {
 
-			const g = moving.dice = group( x, y, z );
+			const g = moving.charm = group( x, y, z );
 			for ( const [ s, long, color ] of [ [ 1, 0.085, one ], [ - 1, 0.11, two ] ] ) {
 
 				box( 0.003, long, 0.003, s * 0.013, - long / 2, 0, '#f2e9ff', g );
@@ -138,6 +138,19 @@ function fittings( k ) {
 				for ( const [ a, b ] of [ [ - 0.008, 0.008 ], [ 0.008, - 0.008 ], [ 0, 0 ] ] ) box( 0.007, 0.007, 0.034, a, b, 0, '#fff6fb', d );
 
 			}
+			g.userData = { side: 0, fore: 0, vs: 0, vf: 0, pace: 0 };
+
+		},
+
+		// An air freshener on a loop of string: only its outline, no writing (the user's wish)
+		tree( x, y, z, color ) {
+
+			const g = moving.charm = group( x, y, z ), t = group( 0, - 0.026, 0, g );
+			for ( const s of [ - 1, 1 ] ) box( 0.002, 0.03, 0.002, s * 0.004, - 0.014, 0, '#d9b526', g ).rotation.z = s * 0.28;
+			const half = [ [ 0, 0 ], [ 4, 2 ], [ 8, 14 ], [ 19, 24 ], [ 20, 29 ], [ 11, 31 ], [ 17, 40 ], [ 31, 48 ], [ 32, 54 ], [ 19, 56 ], [ 26, 64 ], [ 42, 71 ], [ 43, 77 ], [ 28, 79 ], [ 36, 87 ], [ 50, 93 ], [ 51, 100 ], [ 44, 103 ], [ 24, 102 ], [ 12, 108 ], [ 12, 118 ], [ 31, 121 ], [ 31, 144 ] ];
+			const line = [ ...half, ...half.slice( 1 ).reverse().map( ( [ a, b ] ) => [ - a, b ] ) ].map( ( [ a, b ] ) => new THREE.Vector2( a * 0.00085, - b * 0.00085 ) );
+			add( new THREE.ExtrudeGeometry( new THREE.Shape( line ), { depth: 0.004, bevelEnabled: false } ), color, 0, 0, - 0.002, t );
+			t.rotation.y = 0.35;   // a little towards the driver
 			g.userData = { side: 0, fore: 0, vs: 0, vf: 0, pace: 0 };
 
 		},
@@ -232,7 +245,7 @@ const CABINS = {
 
 	// After photos from the user: soft black dashboard, silver trim, three round vents in the middle, a cluster in a silver frame with
 	// a blue display between engine speed and speed, and pale double pillars with a little window in between
-	familie( { box, slab, gloss, add, bundle, plate, ball }, { wheel, gauge, figures, screen, leds, wiper, group } ) {
+	familie( { box, slab, gloss, add, bundle, plate, ball }, { wheel, gauge, figures, screen, leds, wiper, group, tree } ) {
 
 		const X = 0.24, b = '#2146d6', d = '#0e0f15', soft = '#2b2d35', trim = '#1d1e25', silver = '#aeb4bf', chrome = '#dfe3ea', pale = '#b4b6b8', black = '#15161d', berry = '#4a3fa8', blue = '#2f62cf', amber = '#ffa21f', lean = 0.16;
 		const paint = ( m ) => gloss( m, '#c4d6ff', 12 ), shiny = ( m ) => gloss( m, '#ffffff', 40 );
@@ -325,6 +338,7 @@ const CABINS = {
 		}
 		box( 1.1, 0.04, 0.16, 0, 1.43, 0.15, pale );
 		box( 0.17, 0.05, 0.022, 0, 1.335, 0.36, d ); box( 0.155, 0.038, 0.005, 0, 1.335, 0.347, '#9fc4e8' ); box( 0.018, 0.07, 0.018, 0, 1.38, 0.35, d );
+		tree( 0, 1.312, 0.36, '#ffff1c' );   // vanilla
 
 	},
 
@@ -596,7 +610,7 @@ export class Cabin {
 	// rpm: engine speed, rain: do the wipers run? nav: a canvas for the screen
 	update( dt, car, rpm, rain, nav ) {
 
-		const { wheel, needles, leds, wipers, dice } = this, state = { rpm, kmh: car.speed * 9, nitro: car.nitro, heat: this.heat += ( 0.35 + ( car.boost ? 0.5 : 0.25 ) * Math.min( 1, rpm / 6000 ) - this.heat ) * ease( 0.15, dt ) };
+		const { wheel, needles, leds, wipers, charm } = this, state = { rpm, kmh: car.speed * 9, nitro: car.nitro, heat: this.heat += ( 0.35 + ( car.boost ? 0.5 : 0.25 ) * Math.min( 1, rpm / 6000 ) - this.heat ) * ease( 0.15, dt ) };
 		if ( wheel ) wheel.rotation.z += ( car.steer * CABIN.turn - wheel.rotation.z ) * ease( CABIN.hand, dt );
 		for ( const n of needles ) {
 
@@ -634,14 +648,14 @@ export class Cabin {
 		if ( rain || this.clock % time ) { const was = Math.floor( this.clock / time ); this.clock += dt; if ( ! rain && Math.floor( this.clock / time ) !== was ) this.clock = 0; }
 		for ( const w of wipers ) w.rotation.z = - ( 0.5 - Math.cos( this.clock / time * PI * 2 ) / 2 ) * round;
 
-		if ( dice ) {
+		if ( charm ) {
 
-			const u = dice.userData, [ pull, damp, most ] = CABIN.dice, h = Math.min( dt, 0.03 );
+			const u = charm.userData, [ pull, damp, most ] = CABIN.dice, h = Math.min( dt, 0.03 );
 			const push = Math.max( - 40, Math.min( 40, ( car.speed - u.pace ) / Math.max( dt, 1e-3 ) ) ), turn = Math.max( - 40, Math.min( 40, car.yawRate * car.speed ) );
 			u.pace = car.speed;
 			u.vs += ( turn * 1.4 - u.side * pull - u.vs * damp ) * h; u.side = Math.max( - most, Math.min( most, u.side + u.vs * h ) );
 			u.vf += ( push * 1.2 - u.fore * pull - u.vf * damp ) * h; u.fore = Math.max( - most, Math.min( most, u.fore + u.vf * h ) );
-			dice.rotation.set( u.fore, 0, u.side );
+			charm.rotation.set( u.fore, 0, u.side );
 
 		}
 
