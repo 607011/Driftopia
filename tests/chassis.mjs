@@ -7,6 +7,7 @@ import { VEHICLES } from '../js/cars.js';
 import { drive } from '../js/driver.js';
 import { Style } from '../js/style.js';
 import { TRACKS, buildTrack } from '../js/track.js';
+import { Badges } from '../js/badges.js';
 
 // What there is to do in the Gymkhana can be done on four wheels
 export function wheelsOut( check ) {
@@ -78,6 +79,38 @@ export function wheelsOut( check ) {
 
 	}
 	console.log( `  On four wheels, ${ VEHICLES[ id ].name }: donuts around the rings ${ around.join( ', ' ) }, ${ spins } on the spot, parks in ${ parked } bays` );
+
+}
+
+// The badge for spinning round while sliding straight on, as told in HOWTODRIVE.md: a flick, full lock on nitro, and once
+// the car stands across, the other way on the brakes until it has nearly come round. The Pepper Pony just holds the lock.
+// Neither a donut on nitro nor the usual physics win it, nor does it without nitro
+export function wheelsSpin( check ) {
+
+	const track = buildTrack( TRACKS.gymkhana );
+	const go = ( id, pace, side, { real = true, hot = true, flick = true, guard = 0 } = {} ) => {
+
+		const c = new Car( track, setupValues( VEHICLES[ id ].set, 'original' ), VEHICLES[ id ].hull ), b = new Badges( { get: () => null, set() {} } );
+		b.ctx = { vehicle: id, custom: real };
+		c.begin(); c.put( { x: flick ? - 240 : - 70, y: 0, z: flick ? - 60 : 38, yaw: Math.PI / 2, s: 0 } );   // where nothing is in the way
+		if ( real ) { c.mount( REAL[ id ] ); c.chassis.guard = guard; }
+		for ( let t = 0; t < 8 && c.speed * 9 < pace; t += STEP ) { c.step( { x: 0, z: 1, nitro: hot } ); b.spin( c ); }
+		c.nitro = 1; let deg = 0, was = c.yaw;
+		for ( let t = 0; t < 5; t += STEP ) {
+
+			c.step( flick && t < 0.6 ? { x: - side, z: 1, nitro: hot } : flick && deg > 90 && deg < 240 ? { x: - side, z: - 1, nitro: false } : { x: side, z: 1, nitro: hot } ); b.spin( c );
+			deg += Math.atan2( Math.sin( was - c.yaw ), Math.cos( was - c.yaw ) ) * side * 57.3; was = c.yaw;
+
+		}
+		return !! b.got.spin360;
+
+	};
+	const all = ( id, paces, o ) => paces.flatMap( ( pace ) => [ - 1, 1 ].map( ( side ) => go( id, pace, side, o ) ) );
+	const buggy = all( 'buggy', [ 170, 180, 188 ] ), ram = all( 'ram', [ 225, 240, 255 ] ), pony = all( 'pfefferpony', [ 200, 225, 250 ], { flick: false } );
+	console.log( `  Spinning straight on, left and right at three speeds: Candy Buggy ${ buggy.map( Number ).join( ' ' ) }, Hellcandy Ram ${ ram.map( Number ).join( ' ' ) }, Pepper Pony ${ pony.map( Number ).join( ' ' ) }` );
+	for ( const [ id, L ] of Object.entries( { buggy, ram, pony } ) ) check( L.filter( Boolean ).length > 4, `Spinning straight on with ${ id }: ${ L.join( ', ' ) }` );
+	check( ! go( 'pfefferpony', 225, 1, { hot: false, flick: false } ) && ! go( 'buggy', 175, 1, { hot: false } ), 'Spinning straight on: also without nitro' );
+	check( ! [ 'buggy', 'pfefferpony', 'ram' ].some( ( id ) => [ 60, 150, 200 ].some( ( pace ) => [ true, false ].some( ( flick ) => go( id, pace, 1, { real: false, flick } ) ) ) ), 'Spinning straight on: also for a donut, or with the usual physics' );
 
 }
 

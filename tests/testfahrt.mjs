@@ -26,8 +26,9 @@ import { SOCCER } from '../js/soccer.js';
 import { cityDrive } from './stadt.mjs';
 import { patrolTest } from './patrol.mjs';
 import { oneWayTest } from './oneway.mjs';
+import { postTest } from './posts.mjs';
 import { fogTest } from './fog.mjs';
-import { guards, wheels, wheelsAll, wheelsOut, wheelsSchool } from './chassis.mjs';
+import { guards, wheels, wheelsAll, wheelsOut, wheelsSpin, wheelsSchool } from './chassis.mjs';
 const third = ( n ) => Object.keys( VEHICLES ).filter( ( id, i ) => i % 3 === n );   // these three tracks share the work
 import { schoolDrive } from './schule.mjs';
 import { scoreTest } from './scores.mjs';
@@ -46,7 +47,7 @@ if ( share.part && only.length !== 1 ) throw new Error( 'A part needs exactly on
 const check = ( ok, text ) => { if ( ! ok ) { failed ++; console.log( '  ERROR:', text ); } };
 
 // Cities have no course, so nothing else in here applies to them
-if ( share.rest ) for ( const id of only.length ? only : Object.keys( TRACKS ) ) if ( TRACKS[ id ].city ) { cityDrive( id, check ); patrolTest( id, check ); oneWayTest( id, check ); fogTest( id, check ); wheels( check ); wheelsAll( check, third( 0 ) ); } else if ( TRACKS[ id ].school ) { schoolDrive( id, check ); scoreTest( check ); sunTest( check ); showroomTest( check ); } else if ( id === 'kringelschule' ) { wheelsSchool( check ); guards( check ); wheelsAll( check, third( 1 ) ); }
+if ( share.rest ) for ( const id of only.length ? only : Object.keys( TRACKS ) ) if ( TRACKS[ id ].city ) { cityDrive( id, check ); patrolTest( id, check ); oneWayTest( id, check ); postTest( id, check ); fogTest( id, check ); wheels( check ); wheelsAll( check, third( 0 ) ); } else if ( TRACKS[ id ].school ) { schoolDrive( id, check ); scoreTest( check ); sunTest( check ); showroomTest( check ); } else if ( id === 'kringelschule' ) { wheelsSchool( check ); guards( check ); wheelsAll( check, third( 1 ) ); }
 if ( ! courses.length ) { console.log( failed ? `\n${ failed } errors` : '\nAll good' ); process.exit( failed ? 1 : 0 ); }
 
 // How far a car may be beyond the edge: a bit more at a crash cushion, its flank lies next to the road
@@ -1248,7 +1249,7 @@ for ( const [ id, def ] of tracks ) {
 
 for ( const [ id, def ] of tracks ) if ( def.airfield ) {
 
-	wheelsOut( check );
+	wheelsOut( check ); wheelsSpin( check );
 	wheelsAll( check, third( 2 ) );
 	const track = buildTrack( def ), [ x0, x1, z0, z1 ] = def.airfield.fence, { home, bays, rings, kickers, pitch } = track.stunt;
 	const room = ( x, z ) => Math.min( ...track.solids.map( ( o ) => { const [ u, v ] = seenFrom( o, x, z ); return Math.hypot( Math.max( 0, Math.abs( u ) - o.w / 2 ), Math.max( 0, Math.abs( v ) - o.l / 2 ) ); } ) );

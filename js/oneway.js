@@ -105,19 +105,21 @@ export class OneWay {
 
 	}
 
-	// Any car knocks them over, they do not slow it down. Returns those that move
+	// Any car knocks them over, they do not slow it down. Returns those just hit, by: index of the car
 	knock( dt, cars ) {
 
+		const hit = [];
 		for ( const c of cars ) if ( c.speed > 1 && ! c.falling ) for ( const q of this.near.around( c.x - 3, c.x + 3, c.z - 3, c.z + 3 ) ) {
 
 			if ( q.down ) continue;
 			const dx = q.x - c.x, dz = q.z - c.z, s = Math.sin( c.yaw ), k = Math.cos( c.yaw );
-			if ( Math.abs( dx * s + dz * k ) < c.hull.reach + c.hull.radius && Math.abs( dx * k - dz * s ) < c.hull.radius && Math.abs( c.y ) < 3 ) { q.down = 1e-6; q.fall = Math.atan2( c.x - ( this.was.get( c )?.x ?? c.x - s ), c.z - ( this.was.get( c )?.z ?? c.z - k ) ); this.fresh ++; }
+			if ( Math.abs( dx * s + dz * k ) < c.hull.reach + c.hull.radius && Math.abs( dx * k - dz * s ) < c.hull.radius && Math.abs( c.y ) < 3 ) { q.down = 1e-6; q.fall = Math.atan2( c.x - ( this.was.get( c )?.x ?? c.x - s ), c.z - ( this.was.get( c )?.z ?? c.z - k ) ); this.fresh ++; q.by = cars.indexOf( c ); hit.push( q ); }
 
 		}
 
 		for ( const c of cars ) this.was.set( c, { x: c.x, z: c.z } );
 		for ( const q of this.signs ) if ( q.down && q.down < 1 ) { q.down = Math.min( 1, q.down + dt / WRONG.topple ); this.moved = true; }
+		return hit;
 
 	}
 

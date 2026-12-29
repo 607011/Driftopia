@@ -1608,7 +1608,8 @@ function tick( controls ) {
 
 		const red = track.city.lights.step( STEP, car, !! hunt?.out.length && hunt.seen );
 		if ( ! lap.done && ! car.falling ) style.points += car.speed * STEP;   // one for every metre
-		track.city.oneway.knock( STEP, [ car, ...hunt ? hunt.out.map( ( c ) => c.car ) : [] ] );
+		const bent = track.city.oneway.knock( STEP, [ car, ...hunt ? hunt.out.map( ( c ) => c.car ) : [] ] );
+		if ( hunt && ! hunt.mixed && ! lap.done ) badges.topple( car, down.filter( ( p ) => ! p.by ).length, bent.filter( ( q ) => ! q.by ).length );
 		if ( track.city.oneway.fresh ) { if ( track.city.oneway.signs.some( ( q ) => q.down && q.down < 0.1 && Math.hypot( q.x - car.x, q.z - car.z ) < 25 ) ) sound?.ding( 8 ); track.city.oneway.fresh = 0; }
 		const wrong = lap.done ? 0 : track.city.oneway.step( STEP, car );
 		if ( wrong ) { style.points += wrong * ( WRONG.pay - 1 ); if ( track.city.oneway.far > 10 && feedTimer < 0.9 ) feed( `Wrong Way +${ thousands( track.city.oneway.far * WRONG.pay ) }`, `${ WRONG.pay } points per metre against the traffic`, 0.4 ); }
@@ -1632,6 +1633,7 @@ function tick( controls ) {
 	arms.step( STEP, hunt ? [ rider, ...hunt.out ] : [ rider ] );
 	badges.ctx = { vehicle: vehicleId, custom: setup === 'eigen' || !! car.chassis, track: trackId, night: !! night, easy: !! hunt?.easy };
 	if ( car.shades && ! lap.done && track.city?.order && stare.step( STEP, track.city, car, camera ) ) badges.win( 'truth' );
+	if ( ! lap.done ) badges.spin( car );
 	if ( track.city?.trams && ! lap.done ) badges.hold( track.city.trams.delay );
 	if ( hunt && ! hunt.mixed ) { badges.escape( hunt.time ); badges.lurk( hunt.lurk?.t || 0 ); badges.fog( hunt.fogged ); }
 	if ( hunt && ! hunt.mixed && ! hunt.done && ! car.falling ) {

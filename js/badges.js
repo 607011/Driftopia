@@ -9,6 +9,7 @@ import { under } from './rumble.js';
 const TONES = { air: '#3ad8ff', drift: '#ff3fa4', reverse: '#a8f03a', donut: '#ff9a3c', speed: '#ff5a6e', clean: '#fff6fb', ring: '#5fce5a', scrape: '#ffd84a', silly: '#c79bff', chase: '#6f8cff' };
 export const DELAY = 30;   // s a tram has to be held up
 export const ESCAPES = [ 1, 2, 3, 5, 8, 13, 21, 34 ];   // min on the run from the police, Fibonacci
+export const POSTS = { time: 60, lamps: 20, signs: [ 8, 16 ], hot: 5, pause: 3 };   // s, so many within, lamps on one tank of nitro, s the nitro may be off in between
 export const STEALTH = 120;   // s in one place unseen by them, see lurk in hunt.js
 
 // mark: text on the medal. any: also with a custom setup. secret: hint only once won
@@ -35,6 +36,7 @@ export const BADGES = [
 	{ id: 'donutrock', tone: 'donut', mark: '◎', name: 'Rock Hugger', hint: 'A razor-sharp donut around the rock' },
 	{ id: 'donuthot', tone: 'donut', mark: 'N₂O', name: 'Deep-Fried', hint: 'A whole donut on nitro' },
 	{ id: 'donutback', tone: 'donut', mark: 'R◎', name: 'Inside-Out Donut', hint: 'A whole donut in reverse gear. Trailers may be pushed along sideways' },
+	{ id: 'spin360', tone: 'donut', mark: '360°', name: 'Straight Round the Bend', hint: 'Spin all the way round on nitro while sliding on almost straight ahead. A donut is something else! Takes realistic physics and a lot of speed', any: true },
 	{ id: 'speed300', tone: 'speed', mark: '300', name: 'Sugar Rush', hint: 'Reach 300 km/h' },
 	{ id: 'speed400', tone: 'speed', mark: '400', name: 'Tooth Rattler', hint: 'Reach 400 km/h' },
 	{ id: 'speed450', tone: 'speed', mark: '450', name: 'Melting Point', hint: 'Reach 450 km/h. Coins make you faster' },
@@ -67,6 +69,10 @@ export const BADGES = [
 	{ id: 'fog1', tone: 'chase', mark: '1 s', name: 'Patchy Fog', hint: 'Drive through the fog of a candle on nitro for 1 second. Turn round and take your own trail' },
 	{ id: 'fog2', tone: 'chase', mark: '2 s', name: 'Pea Soup', hint: 'Drive through the fog of a candle on nitro for 2 seconds in one go' },
 	{ id: 'fog3', tone: 'chase', mark: '3 s', name: 'Fog of War', hint: 'Drive through the fog of a candle on nitro for 3 seconds in one go. Small tanks need a refill from the stack on the way' },
+	{ id: 'lamps5', tone: 'chase', mark: '5×', name: 'One-Tank Blackout', hint: 'Run down 5 street lamps of the city, all of them on nitro and with a single tank. A big tank helps' },
+	{ id: 'lamps20', tone: 'chase', mark: '20×', name: 'Dark Ages', hint: 'Run down 20 street lamps of the city within a minute' },
+	{ id: 'signs8', tone: 'chase', mark: '8×', name: 'Sign Language', hint: 'Run down 8 "no entry" signs of the city within a minute' },
+	{ id: 'signs16', tone: 'chase', mark: '16×', name: 'No Entry? No Problem!', hint: 'Run down 16 "no entry" signs of the city within a minute. You will need a plan' },
 	// One for every city, see explore.js
 	...Object.entries( TRACKS ).filter( ( [ , t ] ) => t.city ).map( ( [ id, t ] ) => ( { id: 'explore.' + id, area: id, tone: 'chase', mark: '▦', name: `Explored all of ${ t.name }`, hint: 'Drive through every square of it with the police on your heels. As many chases as you like, the map remembers' } ) ),
 	{ id: 'scrape100', tone: 'scrape', mark: '100m', name: 'Chipped Paint', hint: 'Scrape along the rail for 100 m in one go' },
@@ -85,6 +91,9 @@ export const BADGES = [
 	{ id: 'slowphoto', tone: 'silly', mark: '<50', name: 'Say Cheese', hint: 'Speed camera photo at less than 50 km/h', any: true, secret: true },
 ];
 
+// turn: rad. course: rad the direction of travel may change meanwhile. hot: share of the time on nitro. time: s at most
+const SPIN = { turn: Math.PI * 2, course: Math.PI / 2, hot: 1 / 3, slow: 50 / 9, time: 5 };
+const wrap = ( a ) => Math.atan2( Math.sin( a ), Math.cos( a ) );
 const WHEELS = { tx: 0.55, tz: 0.65 };   // the same for all vehicles, so that the badge is equally hard
 const CURVE = [ 2010, 2034 ];   // the Karussell itself, m along the Green Hell
 
@@ -121,8 +130,25 @@ export class Badges {
 
 	}
 
-	reset() { this.drift = this.gap = this.curb = this.offCurb = this.scrape = this.picked = 0; this.newLap(); }
+	reset() { this.whirl = []; this.posts = { t: 0, burnt: 0, off: 0, lamps: [], signs: [], hot: [] }; this.drift = this.gap = this.curb = this.offCurb = this.scrape = this.picked = 0; this.newLap(); }
 	newLap() { Object.assign( this, { touched: false, braked: false, forward: false, fell: false, round: null, flown: new Set(), over: null, tight: null } ); }
+
+	// Once round its own axis while sliding on, in every mode. whirl: { yaw, course, hot } summed up, one per step.
+	// Not after oil, that would be too easy
+	spin( car ) {
+
+		const W = this.whirl, last = W.at( - 1 ), yaw = car.yaw, way = Math.atan2( car.vx, car.vz ), t = car.touching;
+		if ( ! car.grounded || car.falling || car.twirl || car.speed < SPIN.slow || t.rail || t.block || t.rock ) { W.length = 0; return; }
+		W.push( { yaw: last ? last.yaw + wrap( yaw - this.yaw ) : 0, course: last ? last.course + wrap( way - this.way ) : 0, hot: ( last?.hot || 0 ) + ( car.boost ? 1 : 0 ) } );
+		this.yaw = yaw; this.way = way;
+		if ( W.length > SPIN.time / STEP ) W.shift();
+		const now = W.at( - 1 );
+		let i = W.length - 1, from = now.course, to = now.course;
+		if ( ! car.boost && ! last?.hot ) return;
+		while ( i >= 0 && Math.abs( now.yaw - W[ i ].yaw ) < SPIN.turn ) { from = Math.min( from, W[ i ].course ); to = Math.max( to, W[ i ].course ); i --; }
+		if ( i >= 0 && to - from <= SPIN.course && now.hot - W[ i ].hot >= SPIN.hot * ( W.length - 1 - i ) ) this.win( 'spin360' );
+
+	}
 
 	// Every physics step of a timed run, after style.step
 	step( car, input, style ) {
@@ -217,6 +243,22 @@ export class Badges {
 
 	// So many seconds in one place while the police search elsewhere (hunt.lurk)
 	lurk( time ) { if ( time >= STEALTH ) this.win( 'stealth' ); }
+
+	// Every physics step in a city: how many lamps and signs the car has just run down. burnt: tanks of nitro so far
+	topple( car, lamps, signs ) {
+
+		const P = this.posts, late = ( L ) => { while ( P.t - L[ 0 ] > POSTS.time ) L.shift(); };
+		P.t += STEP;
+		if ( car.boost ) { P.burnt += STEP / car.tuning.nitroTime; P.off = 0; } else if ( ( P.off += STEP ) > POSTS.pause ) P.hot.length = 0;
+		for ( ; lamps > 0; lamps -- ) { P.lamps.push( P.t ); if ( car.boost ) P.hot.push( P.burnt ); }
+		for ( ; signs > 0; signs -- ) P.signs.push( P.t );
+		late( P.lamps ); late( P.signs );
+		while ( P.burnt - P.hot[ 0 ] > 1 ) P.hot.shift();
+		if ( P.hot.length >= POSTS.hot ) this.win( 'lamps5' );
+		if ( P.lamps.length >= POSTS.lamps ) this.win( 'lamps20' );
+		for ( const n of POSTS.signs ) if ( P.signs.length >= n ) this.win( 'signs' + n );
+
+	}
 
 	// So many seconds on nitro through fog in one go (hunt.fogged)
 	fog( time ) { for ( const t of [ 1, 2, 3 ] ) if ( time >= t - 1e-6 ) this.win( 'fog' + t ); }
