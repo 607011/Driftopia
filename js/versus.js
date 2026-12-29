@@ -6,6 +6,7 @@ import { TRACKS } from './track.js';
 import { padButton, showKeys, usePad } from './pads.js';
 import { VEHICLES, buildCar, disposeCar } from './cars.js';
 import { raiseWorld, Effects, C } from './world.js';
+import { Soot } from './soot.js';
 import { Race, LEVELS, LEVEL } from './race.js';
 import { ArmsView } from './armsview.js';
 import { LootView, POWERS, showStack, usePower } from './loot.js';
@@ -267,6 +268,7 @@ export class Versus {
 		document.body.classList.remove( 'inmenu' );
 		document.body.classList.add( 'versus' );
 		this.fx = new Effects( this.scene, this.track, 3 );
+		this.soot = new Soot( this.scene, 4 );
 		this.race = new Race( this.track, this.seats.map( ( s ) => ( { vehicle: s.vehicle, human: s.who !== null } ) ), ( kind, r, d ) => this.event( kind, r, d ), this.level, this.fight );
 		this.lootView = new LootView( this.scene, this.race.loot ); this.armsView = new ArmsView( this.scene, this.race.arms, this.fx ); this.gateView = new GateView( this.scene, this.race.track );
 		for ( const r of this.race.racers ) {
@@ -541,7 +543,7 @@ export class Versus {
 		}
 
 		this.listen( dt );
-		fx.update( dt );
+		fx.update( dt ); for ( const r of race.racers ) this.soot.feed( r.model, dt, ! r.car.sunk ); this.soot.update( dt );
 		this.lootView.update( dt ); this.armsView.update( dt ); this.gateView.update( dt, race.racers.map( ( r ) => r.car ) );
 		world.update( dt, race.racers );
 		const all = race.racers.map( ( r ) => r.car );

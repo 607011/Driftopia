@@ -2,6 +2,7 @@
 import { wobble } from './view.js';
 import * as THREE from 'three';
 import { C } from './world.js';
+import { Soot } from './soot.js';
 
 export function buildGarage() {
 
@@ -51,6 +52,7 @@ export function buildGarage() {
 
 	}
 
+	const soot = new Soot( scene );
 	let hop = 0;
 	return {
 		scene,
@@ -65,6 +67,7 @@ export function buildGarage() {
 			for ( const wh of model.wheels ) if ( wh.front ) wh.hub.rotation.y = Math.sin( performance.now() / 900 ) * 0.25;
 			if ( ! still ) for ( const f of model.fans ) f.rotation.z += dt * 5;
 			model.siren( ! still, performance.now() / 1000 );
+			soot.feed( model, dt ); soot.update( dt );
 			camera.aspect = w / h;
 			camera.fov = wide ? 34 : 46;
 			// Move the car into the free half of the picture: left of or above the text

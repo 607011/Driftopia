@@ -6,27 +6,36 @@ import { SMOKE } from './smoke.js';
 
 const NEAR = [ 7, 20 ];        // m from the camera from where on and up to where they get denser
 
+// One mesh for many puffs. `thick` (0 to 1, one per puff) says how many of its pixels are drawn. Phong on purpose, see glow.js
+export function sieved( geo, most, near, look ) {
+
+	const mat = new THREE.MeshPhongMaterial( { flatShading: true, shininess: 0, specular: '#000000', ...look } ), thick = new THREE.InstancedBufferAttribute( new Float32Array( most ), 1 ).setUsage( THREE.DynamicDrawUsage );
+	geo.setAttribute( 'thick', thick );
+	mat.onBeforeCompile = ( s ) => {
+
+		s.vertexShader = s.vertexShader.replace( '#include <common>', '#include <common>\nattribute float thick;\nvarying float vThick;' ).replace( '#include <project_vertex>', '#include <project_vertex>\nvThick = thick;' );
+		s.fragmentShader = s.fragmentShader.replace( '#include <common>', `#include <common>
+			varying float vThick;
+			float sieve( vec2 p ) { vec2 a = mod( p, 2. ), b = mod( floor( p / 2. ), 2. ); return ( mod( a.x * 2. + a.y * 3., 4. ) * 4. + mod( b.x * 2. + b.y * 3., 4. ) + .5 ) / 16.; }` )
+			.replace( '#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
+			if ( sieve( floor( gl_FragCoord.xy ) ) > vThick * smoothstep( ${ near[ 0 ].toFixed( 1 ) }, ${ near[ 1 ].toFixed( 1 ) }, length( vViewPosition ) ) ) discard;` );
+
+	};
+	mat.customProgramCacheKey = () => `sieve ${ near }`;   // otherwise the first of them gives all others its distances
+	const mesh = new THREE.InstancedMesh( geo, mat, most );
+	mesh.setColorAt( 0, new THREE.Color( '#ffffff' ) );
+	mesh.count = 0; mesh.frustumCulled = false;
+	return Object.assign( mesh, { thick } );
+
+}
+
 export class SmokeView {
 
 	constructor( scene, smoke ) {
 
 		this.smoke = smoke; this.o = new THREE.Object3D(); this.tone = new THREE.Color();
-		const geo = new THREE.IcosahedronGeometry( 1, 1 ), mat = new THREE.MeshPhongMaterial( { flatShading: true, shininess: 0, specular: '#000000', emissive: '#6a5f78', emissiveIntensity: 0.55 } );
-		this.thick = new THREE.InstancedBufferAttribute( new Float32Array( SMOKE.most ), 1 ).setUsage( THREE.DynamicDrawUsage );
-		geo.setAttribute( 'thick', this.thick );
-		mat.onBeforeCompile = ( s ) => {
-
-			s.vertexShader = s.vertexShader.replace( '#include <common>', '#include <common>\nattribute float thick;\nvarying float vThick;' ).replace( '#include <project_vertex>', '#include <project_vertex>\nvThick = thick;' );
-			s.fragmentShader = s.fragmentShader.replace( '#include <common>', `#include <common>
-				varying float vThick;
-				float sieve( vec2 p ) { vec2 a = mod( p, 2. ), b = mod( floor( p / 2. ), 2. ); return ( mod( a.x * 2. + a.y * 3., 4. ) * 4. + mod( b.x * 2. + b.y * 3., 4. ) + .5 ) / 16.; }` )
-				.replace( '#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
-				if ( sieve( floor( gl_FragCoord.xy ) ) > vThick * smoothstep( ${ NEAR[ 0 ].toFixed( 1 ) }, ${ NEAR[ 1 ].toFixed( 1 ) }, length( vViewPosition ) ) ) discard;` );
-
-		};
-		this.mesh = new THREE.InstancedMesh( geo, mat, SMOKE.most );
-		this.mesh.setColorAt( 0, this.tone.set( '#ffffff' ) );
-		this.mesh.count = 0; this.mesh.frustumCulled = false; scene.add( this.mesh );
+		this.mesh = sieved( new THREE.IcosahedronGeometry( 1, 1 ), SMOKE.most, NEAR, { emissive: '#6a5f78', emissiveIntensity: 0.55 } );
+		this.thick = this.mesh.thick; scene.add( this.mesh );
 
 	}
 

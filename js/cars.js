@@ -1045,7 +1045,7 @@ const BODIES = {
 		add( new THREE.BoxGeometry( 0.4, 0.2, 0.4 ), steel, 0, 0.88, 1.02 );   // supercharger
 		// The smoker: barrel, chimney, glowing firebox, ribs on the lid
 		add( new THREE.CylinderGeometry( 0.29, 0.29, 0.84, 10 ).rotateX( Math.PI / 2 ), steel, 0, 1.02, - 0.8 );
-		add( new THREE.CylinderGeometry( 0.07, 0.07, 0.5, 7 ), d, 0.18, 1.42, - 0.5 );
+		add( new THREE.CylinderGeometry( 0.07, 0.07, 0.5, 7 ), d, 0.18, 1.42, - 0.5 ).name = 'chimney';   // smokes, see soot.js
 		box( 0.34, 0.16, 0.03, 0, 1, - 1.23, '#ff7a1f', undefined, true );
 		for ( let i = 0; i < 4; i ++ ) { box( 0.36, 0.05, 0.1, 0, 1.32, - 0.66 - i * 0.14, meat ); for ( const x of [ - 0.21, 0.21 ] ) ball( 0.035, x, 1.33, - 0.66 - i * 0.14, cream ); }
 		box( 1.3, 0.05, 0.32, 0, 1.37, - 1.38, d );              // wing

@@ -46,6 +46,7 @@ import { FOOT } from './footbridges.js';
 import { WRONG } from './oneway.js';
 import { SMOKE, candles } from './smoke.js';
 import { SmokeView } from './smokeview.js';
+import { Soot } from './soot.js';
 import { LEAPS } from './leaps.js';
 import { Jingle, treats } from './maze.js';
 import { fieldAt, fieldBox, openFields } from './explore.js';
@@ -74,7 +75,7 @@ const camera = new THREE.PerspectiveCamera( 60, 1, 0.1, 900 );
 const springs = new Suspension(), ghostTow = new Suspension(), rumble = new Rumble();
 const garage = buildGarage();
 let vehicleId, model, ghostCar, mine;   // mine: the last one chosen that is not locked
-let trackId, track, car, scene, world, fx, night, rain, loot, lootView, arms, armsView, smokeView, shadesView, rider, gateView, wasAt = '';
+let trackId, track, car, scene, world, fx, night, rain, loot, lootView, arms, armsView, smokeView, soot, shadesView, rider, gateView, wasAt = '';
 
 // pixels: chosen in the settings. least: the split screen needs some more
 let pixels = Math.min( PIXEL_ROWS.max, Math.max( PIXEL_ROWS.min, parseInt( store.get( 'rows' ) ) || PIXEL_ROWS.usual ) ), least = 0;
@@ -743,6 +744,7 @@ function* prepare( id ) {
 	night = light.night ? new Night( scene, world, [ { model, vehicle: vehicleId, beams: 2 }, ...patrol.slice( 0, LOUD ).map( ( m ) => ( { model: m, vehicle: copId, beams: 1 } ) ) ], track.city?.lamps, light.dark ) : null;
 	if ( night ) patrol.forEach( ( m ) => night.lamps( m ) );
 	chopperView = hunt ? new ChopperView( scene, hunt.chopper, !! night, copId !== COP, fx ) : null;
+	soot = new Soot( scene );
 	fx = new Effects( scene, track, hunt ? HUNT.trail * 2 / 700 : 1 );   // the marks have to stay as long as the police can read them
 	fx.marks.material.color.multiplyScalar( 1 - 0.88 * light.dark );   // marks are unlit and would glow
 	rain = isWet( id ) ? new Rain( scene, world, track, fx, light.dark ) : null;
@@ -1288,7 +1290,7 @@ function draw( dt, t ) {
 	showGhost( dt );
 	world.follow( at.x, at.y, at.z );
 	world.update( dt, [ { car, vehicle: vehicleId } ] );
-	fx.update( dt );
+	fx.update( dt ); soot.feed( model, dt, ! car.sunk ); soot.update( dt );
 	shadesView.update( dt, car ); lootView.update( dt, car ); armsView.update( dt ); smokeView?.update( dt ); wreckView?.update();
 	gateView.update( dt, [ car ], style.gateLog );
 	blackboard?.update( dt, car, keysNow( input.padOn ?? !! input.padName, !! input.wheel.pad ) );
@@ -1310,7 +1312,9 @@ function draw( dt, t ) {
 	renderer.render( scene, camera );
 	model.root.visible = true;
 	if ( cabin ) cabin.root.visible = false;
+	soot.mesh.visible = false;   // the mirror is to stay of use
 	mirror.draw( scene, mirrored && !! hunt?.out.length && ! hunt.calm && ! hunt.done, at, chase.yaw, model.root, dt, hunt ? { seen: hunt.seen, threat: hunt.threat, cracked: hunt.warned !== null, cops: hunt.out.length } : {} );
+	soot.mesh.visible = true;
 
 }
 
