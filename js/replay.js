@@ -1,7 +1,10 @@
-// Sounds modelled on recordings, no audio files: tones that glide and bands of noise with an envelope each.
-// The numbers come from tools/klang.html, which plays its copies with the same function.
+// Sounds modelled on recordings, no audio files: tones that glide and bands of noise with an envelope each,
+// and for engines the wave of one working cycle, which follows the revs.
+// The numbers come from tools/synthi.html, which plays its copies with the same function.
 
-// m: { long (s), bands: [ [ Hz, Q, [ s, level, s, level … ] ] ], tones: [ [ [ s, Hz … ], [ s, level … ] ] ] }
+// m: { long (s), bands: [ [ Hz, Q, [ s, level, s, level … ] ] ], tones: [ [ [ s, Hz … ], [ s, level … ] ] ], engine }
+// engine (if there is one): { f: [ s, Hz … ] (working cycles per second), step (s from wave to wave), level,
+// waves: [ [ cos, sin, cos, sin … ] ] (one pair per harmonic, thousandths of level) }
 // noise: a buffer of white noise, at least a second. pitch: 2 is an octave higher and half as long
 export function replay( ctx, to, noise, m, t = ctx.currentTime, pitch = 1, loud = 1 ) {
 
@@ -15,6 +18,22 @@ export function replay( ctx, to, noise, m, t = ctx.currentTime, pitch = 1, loud 
 		for ( let i = 0; i < 2; i ++ ) { const b = ctx.createBiquadFilter(); b.type = 'bandpass'; b.frequency.value = Math.min( f * pitch, ctx.sampleRate * 0.45 ); b.Q.value = q; last = last.connect( b ); }
 		voice( last, env );
 		s.start( t, Math.random() * noise.duration ); s.stop( t + env.at( - 2 ) / pitch + 0.02 );
+
+	}
+
+	// All waves run at the same speed and in step, so fading from one to the next changes nothing but the colour
+	if ( m.engine ) for ( const [ i, w ] of m.engine.waves.entries() ) {
+
+		const { f, step, level, waves } = m.engine, o = ctx.createOscillator(), g = ctx.createGain(), at = ( n ) => t + n * step / pitch, k = level / 1000;
+		const part = ( odd ) => Float32Array.from( { length: w.length / 2 + 1 }, ( _, n ) => n ? w[ n * 2 - 2 + odd ] * k : 0 );
+		o.setPeriodicWave( ctx.createPeriodicWave( part( 0 ), part( 1 ), { disableNormalization: true } ) );
+		curve( o.frequency, f, pitch );
+		g.gain.setValueAtTime( i ? 0 : loud, t );
+		if ( i ) { g.gain.setValueAtTime( 0, at( i - 1 ) ); g.gain.linearRampToValueAtTime( loud, at( i ) ); }
+		const last = i === waves.length - 1, end = last ? t + m.long / pitch + 0.02 : at( i + 1 );
+		if ( last ) g.gain.setValueAtTime( loud, Math.max( at( i ), t + m.long / pitch ) );
+		g.gain.linearRampToValueAtTime( 0, end );
+		o.connect( g ).connect( to ); o.start( t ); o.stop( end );
 
 	}
 

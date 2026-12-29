@@ -4,6 +4,7 @@
 // engine speed. The fixed filters behind it are the exhaust, which is why its
 // character stays the same while the engine revs up.
 import { room, spread, SURROUND } from './surround.js';
+import { MOTORS, motorColour, motorLoop, motorRate } from './motors.js';
 import { DEBRIS, EXPLOSION, FIREWORKS, replay } from './replay.js';
 
 export const SOUND = {
@@ -12,6 +13,7 @@ export const SOUND = {
 };
 
 const BLASTS = { chopper: EXPLOSION, cop: DEBRIS, fireworks: FIREWORKS };
+const MOTOR = 4.6;   // loudness of engines from recordings next to the others
 const BASE_RPM = 1500, CYCLES = 24;
 const clamp = ( v, a = 0, b = 1 ) => Math.min( b, Math.max( a, v ) );
 
@@ -203,7 +205,7 @@ export class Sound {
 
 		this.spec = spec;
 		this.rpm = spec.idle || 0; this.gear = 0; this.load = 0; this.overrun = 0; this.step = 0; this.next = 0;
-		this.engine?.stop(); this.engine = null;
+		this.engine?.stop(); this.engine = null; this.port?.disconnect(); this.port = this.motor = null;
 		this.whine?.forEach( ( w ) => w.osc.stop() ); this.whine = null;
 		this.screw?.tones.forEach( ( w ) => w.osc.stop() ); this.screw?.out.disconnect(); this.screw = null;
 		this.set( this.engineGain.gain, 0, 0.01 ); this.set( this.knock.gain, 0, 0.01 );
@@ -271,8 +273,15 @@ export class Sound {
 
 		}
 
-		this.engine = this.loop( firingLoop( this.ctx, FIRING[ spec.type ] ) );
-		if ( FIRING[ spec.type ].knock ) {
+		this.motor = MOTORS[ spec.type ];
+		if ( this.motor ) {
+
+			// From a recording: brings its own exhaust along, so past distortion and resonances
+			this.engine = this.loop( motorLoop( this.ctx, this.motor ) );
+			this.engine.connect( this.port = this.ctx.createGain() ).connect( motorColour( this.ctx, this.motor ) ).connect( this.muffler );
+
+		} else this.engine = this.loop( firingLoop( this.ctx, FIRING[ spec.type ] ) );
+		if ( this.motor ) { /* connected already */ } else if ( FIRING[ spec.type ].knock ) {
 
 			const split = this.ctx.createChannelSplitter( 2 );
 			this.engine.connect( split ); split.connect( this.drive, 0 ); split.connect( this.block, 1 );
@@ -735,7 +744,8 @@ export class Sound {
 		const before = this.load;
 		this.load += ( gas * ( this.shift ? 0.25 : 1 ) - this.load ) * ( 1 - Math.exp( - 14 * dt ) );
 		const r = clamp( ( this.rpm - S.idle ) / ( S.redline - S.idle ) ), l = this.load;
-		this.set( this.engine.playbackRate, this.rpm / BASE_RPM * this.pitch );
+		this.set( this.engine.playbackRate, this.motor ? motorRate( this.ctx, this.rpm * this.pitch ) : this.rpm / BASE_RPM * this.pitch );
+		if ( this.port ) this.set( this.port.gain, MOTOR * ( 0.05 + 0.95 * this.rpm / this.motor.rpm ) );   // the cycle is as loud at any revs, a real one is not
 		this.set( this.drive.gain, 0.7 + l * 0.6 + r * 0.2 );
 		this.set( this.exhaust.frequency, S.tone * ( 55 + r * 38 ) );
 		this.set( this.muffler.frequency, Math.min( 9000, S.tone * ( 650 + r * 650 + l * ( 750 + r * 1100 ) ) ) );

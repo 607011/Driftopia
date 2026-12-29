@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <title>Sound to numbers</title>
 <meta name="viewport" content="width=device-width">
-<!-- Not part of the game: takes a recording apart into tones and bands of noise, plays the copy next to it
-and gives the numbers for js/sound.js. Everything stays in the browser. The work is done in klang.mjs. -->
+<!-- Not part of the game: takes a recording apart into engines, tones and bands of noise, plays the copy next to it
+and gives the numbers for js/sound.js. Everything stays in the browser. The work is done in synthi.mjs. -->
 <style>
 @font-face{font-family:"Pixelify Sans";font-weight:500;src:url(../vendor/fonts/pixelify-sans-latin-500-normal.woff2) format("woff2")}
 *{box-sizing:border-box}
@@ -19,6 +19,7 @@ button:disabled{opacity:.4;cursor:default}button.small{background:#fff6fb}
 #status{min-height:1.4em;margin:12px 0}
 #sides{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:16px}
 canvas{display:block;width:100%;height:260px;margin-bottom:8px;background:#1b0a45;border:3px solid #fff6fb;image-rendering:pixelated}
+#garage{margin:16px 0}#garage[hidden]{display:none}#rpm{display:block;width:100%;margin:8px 0;accent-color:#ff3fa4}
 #knobs{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px 20px;margin:16px 0}#knobs input{display:block;width:100%;accent-color:#ff3fa4}output{color:#ffe14d}
 textarea{width:100%;height:200px;padding:10px;font:14px/1.4 ui-monospace,Menlo,Consolas,monospace;color:#fff6fb;background:#1b0a45;border:3px solid #fff6fb}
 small{color:#ffb8e4}
@@ -27,7 +28,7 @@ small{color:#ffb8e4}
 <body>
 <h1>Sound to numbers</h1>
 <div id="drop"><label id="pick">Choose a recording<input id="file" type="file" accept="audio/*"></label> or drop it here. Examples: <span id="examples"></span><br><small>It stays in your browser. At most 6 seconds are used, stereo becomes mono.</small></div>
-<p id="status" role="status">Short noises work best: bangs, clanks, horns.</p>
+<p id="status" role="status">Short noises work best: bangs, clanks, horns. For engines turn up the harmonics, 80 is a good start.</p>
 <div id="sides">
 <section><h2>Original</h2><canvas id="was" width="480" height="200" aria-label="Spectrogram of the original"></canvas><button id="playwas" disabled>1: Play original</button></section>
 <section><h2>Copy</h2><canvas id="is" width="480" height="200" aria-label="Spectrogram of the copy"></canvas><button id="playis" disabled>2: Play copy</button><button id="both" class="small" disabled>3: One after the other</button></section>
@@ -36,15 +37,22 @@ small{color:#ffb8e4}
 <div id="knobs">
 <label>Bands of noise: <output id="bandsout"></output><input id="bands" type="range" min="4" max="32" value="14"></label>
 <label>Tones, at most: <output id="tonesout"></output><input id="tones" type="range" min="0" max="32" value="8"></label>
+<label>Engine, harmonics: <output id="harmonicsout"></output><input id="harmonics" type="range" min="0" max="120" step="5" value="0"></label>
+<label>Its speed, roughly: <output id="aboutout"></output><input id="about" type="range" min="0" max="15000" step="250" value="0"></label>
 <label>Envelopes off by: <output id="detailout"></output><input id="detail" type="range" min="0.5" max="6" step="0.5" value="2"></label>
 <label>Start: <output id="fromout"></output><input id="from" type="range" min="0" max="0" step="0.01" value="0"></label>
 <label>Length: <output id="longout"></output><input id="long" type="range" min="0.1" max="6" step="0.05" value="6"></label>
 </div>
+<section id="garage" hidden>
+<h2>Rev it</h2>
+<label>Revs: <output id="rpmout"></output><input id="rpm" type="range" min="600" max="8000" step="50" value="900"></label>
+<button id="run" type="button">4: Start the engine</button><button id="blip" type="button" class="small">5: Up through the gears</button><button id="copymotor" type="button" class="small">Copy the engine for js/motors.js</button> <small id="motorcount"></small>
+</section>
 <h2>Numbers for js/sound.js <span id="count"></span></h2>
 <textarea id="numbers" readonly spellcheck="false" aria-label="Numbers"></textarea>
 <button id="copy" disabled>Copy the numbers</button><button id="player" class="small">Copy the player</button>
 <script type="module">
-import { analyse, apart, count, example, EXAMPLES, KLANG, looks, replay, spectra } from './klang.mjs';
+import { analyse, apart, count, example, EXAMPLES, SYNTHI, looks, motorColour, motorLoop, motorOf, motorRate, replay, spectra } from './synthi.mjs';
 
 const $ = ( id ) => document.getElementById( id ), RATE = 44100, MOST = 6;
 let ctx = null, whole = null, name = '', original = null, copy = null, model = null, job = 0, playing = [], waiting = 0;
@@ -66,7 +74,7 @@ const RAMP = [ [ 27, 10, 69 ], [ 107, 38, 168 ], [ 255, 63, 164 ], [ 255, 225, 7
 // Loudest spot of a sound, so that both pictures share one scale
 function picture( canvas, x, peak = 0 ) {
 
-	const g = canvas.getContext( '2d' ), { width: w, height: h } = canvas, n = looks( x ), size = 2048, rows = Array.from( { length: h + 1 }, ( _, y ) => KLANG.low * ( KLANG.high / KLANG.low ) ** ( y / h ) * size / RATE ), P = new Float32Array( n * h );
+	const g = canvas.getContext( '2d' ), { width: w, height: h } = canvas, n = looks( x ), size = 2048, rows = Array.from( { length: h + 1 }, ( _, y ) => SYNTHI.low * ( SYNTHI.high / SYNTHI.low ) ** ( y / h ) * size / RATE ), P = new Float32Array( n * h );
 	spectra( x, size, ( f, re, im ) => { for ( let y = 0; y < h; y ++ ) { let m = 0; const a = Math.round( rows[ y ] ); for ( let k = a; k <= Math.max( a, rows[ y + 1 ] - 0.5 ); k ++ ) m = Math.max( m, re[ k ] ** 2 + im[ k ] ** 2 ); P[ f * h + y ] = m; } } );
 	if ( ! peak ) for ( const v of P ) peak = Math.max( peak, v );
 	const img = g.createImageData( w, h );
@@ -84,7 +92,7 @@ function picture( canvas, x, peak = 0 ) {
 }
 
 // ---------- Listening ----------
-function hush() { for ( const s of playing ) try { s.stop(); } catch { /* over already */ } playing = []; }
+function hush() { stall(); for ( const s of playing ) try { s.stop(); } catch { /* over already */ } playing = []; }
 function play( ...sounds ) {
 
 	hush();
@@ -102,9 +110,39 @@ function play( ...sounds ) {
 }
 const peakOf = ( x ) => x.reduce( ( a, v ) => Math.max( a, Math.abs( v ) ), 0 );
 
+// ---------- An engine to play with ----------
+let motor = null, runs = null;
+function stall() { if ( ! runs ) return; runs.s.stop(); clearInterval( runs.timer ); runs = null; $( 'run' ).textContent = '4: Start the engine'; }
+function rev( rpm, lag = 0.05 ) { $( 'rpmout' ).textContent = `${ Math.round( rpm / 10 ) * 10 } rpm`; if ( ! runs ) return; const t = ctx.currentTime; runs.s.playbackRate.setTargetAtTime( motorRate( ctx, rpm ), t, lag ); runs.g.gain.setTargetAtTime( 0.6 * ( 0.05 + 0.95 * rpm / motor.rpm ), t, lag ); }
+function start() {
+
+	hush(); stall();
+	ctx ??= new AudioContext(); ctx.resume();
+	const s = ctx.createBufferSource(), g = ctx.createGain();
+	s.buffer = motorLoop( ctx, motor ); s.loop = true; g.gain.value = 0;
+	s.connect( motorColour( ctx, motor ) ).connect( g ).connect( ctx.destination ); s.start();
+	runs = { s, g }; $( 'run' ).textContent = '4: Stop the engine';
+	rev( + $( 'rpm' ).value );
+
+}
+// Four gears at full throttle and back to idle
+function sweep() {
+
+	start(); const from = performance.now();
+	runs.timer = setInterval( () => {
+
+		const t = ( performance.now() - from ) / 1000, gear = Math.floor( t / 1.6 ), u = t / 1.6 - gear;
+		const rpm = t < 6.4 ? ( gear ? 4300 : 900 ) + ( gear ? 2900 : 6300 ) * u ** 0.8 : Math.max( 900, 7200 - ( t - 6.4 ) * 3800 );
+		$( 'rpm' ).value = rpm; rev( rpm, 0.02 );
+		if ( t > 9 ) { clearInterval( runs.timer ); }
+
+	}, 20 );
+
+}
+
 // ---------- Work ----------
-const KNOBS = { bands: '', tones: '', detail: ' dB', from: ' s', long: ' s' };
-const show = () => { for ( const [ id, unit ] of Object.entries( KNOBS ) ) $( id + 'out' ).textContent = $( id ).value + unit; };
+const KNOBS = { bands: '', tones: '', detail: ' dB', harmonics: '', about: ' rpm', from: ' s', long: ' s' };
+const show = () => { for ( const [ id, unit ] of Object.entries( KNOBS ) ) $( id + 'out' ).textContent = $( id ).value + unit; if ( ! + $( 'about' ).value ) $( 'aboutout' ).textContent = 'found by itself'; };
 
 // Where does it begin, where has it faded away?
 function take( x, called ) {
@@ -125,6 +163,7 @@ async function work() {
 	const mine = ++ job, from = Math.round( $( 'from' ).value * RATE ), x = whole.slice( from, from + Math.round( $( 'long' ).value * RATE ) );
 	show(); hush();
 	for ( const id of [ 'playwas', 'playis', 'both', 'copy' ] ) $( id ).disabled = true;
+	let sure = 1;
 	original = x; copy = null;
 	const peak = picture( $( 'was' ), x );
 	$( 'is' ).getContext( '2d' ).clearRect( 0, 0, 480, 200 );
@@ -132,18 +171,22 @@ async function work() {
 	const gone = Symbol();
 	try {
 
-		const r = await analyse( x, RATE, { bands: + $( 'bands' ).value, tones: + $( 'tones' ).value, detail: + $( 'detail' ).value }, async ( m ) => { await new Promise( ( ok ) => setTimeout( ok ) ); if ( mine !== job ) throw gone; return render( m, x.length ); }, ( u, text ) => say( `${ name }: ${ text } …` ) );
+		const r = await analyse( x, RATE, { bands: + $( 'bands' ).value, tones: + $( 'tones' ).value, detail: + $( 'detail' ).value, harmonics: + $( 'harmonics' ).value, about: $( 'about' ).value / 120 }, async ( m ) => { await new Promise( ( ok ) => setTimeout( ok ) ); if ( mine !== job ) throw gone; return render( m, x.length ); }, ( u, text ) => say( `${ name }: ${ text } …` ) );
 		const y = await render( r.model, x.length );
 		if ( mine !== job ) return;
-		model = r.model; copy = y;
+		model = r.model; copy = y; sure = r.score;
 
 	} catch ( e ) { if ( e !== gone ) { say( `That went wrong: ${ e.message }` ); console.error( e ); } return; }
 
 	picture( $( 'is' ), copy, peak );
+	stall();
+	motor = model.engine ? motorOf( model.engine, x, RATE ) : null; $( 'garage' ).hidden = ! motor;
+	if ( motor ) { $( 'motorcount' ).textContent = `(${ motor.colour.length + motor.waves.flat().length } numbers)`; rev( + $( 'rpm' ).value ); }
+	const E = model.engine, revs = E?.f.filter( ( _, i ) => i % 2 ).map( ( f ) => Math.round( f * 12 ) * 10 );
 	const id = name.toUpperCase().replace( /[^A-Z0-9]+/g, '_' ).replace( /^(?=\d)|^_+|_+$/g, '' ) || 'SOUND', row = ( v ) => '\t\t' + JSON.stringify( v ).replace( /,/g, ', ' ).replace( /\[/g, '[ ' ).replace( /\]/g, ' ]' ) + ',\n';
-	$( 'numbers' ).value = `const ${ /^\d/.test( id ) ? 'S_' + id : id } = {\n\tlong: ${ model.long },\n\tbands: [\n${ model.bands.map( row ).join( '' ) }\t],\n\ttones: [\n${ model.tones.map( row ).join( '' ) }\t],\n};\n`;
+	$( 'numbers' ).value = `const ${ /^\d/.test( id ) ? 'S_' + id : id } = {\n\tlong: ${ model.long },\n\tbands: [\n${ model.bands.map( row ).join( '' ) }\t],\n\ttones: [\n${ model.tones.map( row ).join( '' ) }\t],\n${ E ? `\tengine: {\n\t\tstep: ${ E.step }, level: ${ E.level },\n\t\tf: ${ row( E.f ).trim() }\n\t\twaves: [\n${ E.waves.map( ( w ) => '\t' + row( w ) ).join( '' ) }\t\t],\n\t},\n` : '' }};\n`;
 	$( 'count' ).textContent = `(${ count( model ) } instead of ${ x.length.toLocaleString( 'en-GB' ) } samples)`;
-	say( `${ name }: ${ model.tones.length } tones and ${ model.bands.length } bands of noise, on average ${ apart( x, copy, RATE ).toFixed( 1 ) } dB off. Even the same noise made twice differs by up to 1.5 dB.` );
+	say( `${ name }: ${ model.tones.length } tones and ${ model.bands.length } bands of noise, on average ${ apart( x, copy, RATE ).toFixed( 1 ) } dB off. Even the same noise made twice differs by up to 1.5 dB.${ E ? ` The engine turns at ${ Math.min( ...revs ) } to ${ Math.max( ...revs ) } rpm${ sure < 0.8 ? ', but that is a guess: try setting its speed by hand' : '' }.` : '' }` );
 	for ( const id of [ 'playis', 'both', 'copy' ] ) $( id ).disabled = false;
 
 }
@@ -173,7 +216,7 @@ async function clip( text, button ) {
 for ( const [ id, e ] of Object.entries( EXAMPLES ) ) {
 
 	const b = Object.assign( document.createElement( 'button' ), { type: 'button', className: 'small', textContent: e.name } );
-	b.addEventListener( 'click', () => take( example( id, RATE ), e.name ) );
+	b.addEventListener( 'click', () => { $( 'harmonics' ).value = e.harmonics || 0; $( 'about' ).value = 0; take( example( id, RATE ), e.name ); } );
 	$( 'examples' ).append( b );
 
 }
@@ -188,7 +231,11 @@ $( 'playis' ).addEventListener( 'click', () => play( copy ) );
 $( 'both' ).addEventListener( 'click', () => play( original, copy ) );
 $( 'copy' ).addEventListener( 'click', () => clip( $( 'numbers' ).value, $( 'copy' ) ) );
 $( 'player' ).addEventListener( 'click', () => clip( replay.toString() + '\n', $( 'player' ) ) );
-addEventListener( 'keydown', ( e ) => { const b = { 1: 'playwas', 2: 'playis', 3: 'both' }[ e.key ]; if ( b && ! e.metaKey && ! e.ctrlKey && ! e.altKey ) $( b ).click(); } );
+$( 'rpm' ).addEventListener( 'input', () => { clearInterval( runs?.timer ); rev( + $( 'rpm' ).value ); } );
+$( 'run' ).addEventListener( 'click', () => runs ? stall() : start() );
+$( 'blip' ).addEventListener( 'click', sweep );
+$( 'copymotor' ).addEventListener( 'click', () => { const list = ( v ) => '[ ' + v.join( ', ' ) + ' ]'; clip( `\t{\n\t\trpm: ${ motor.rpm }, air: ${ motor.air },\n\t\tcolour: ${ list( motor.colour ) },\n\t\twaves: [\n${ motor.waves.map( ( w ) => `\t\t\t${ list( w ) },\n` ).join( '' ) }\t\t],\n\t},\n`, $( 'copymotor' ) ); } );
+addEventListener( 'keydown', ( e ) => { const b = { 1: 'playwas', 2: 'playis', 3: 'both', 4: 'run', 5: 'blip' }[ e.key ]; if ( b && ! e.metaKey && ! e.ctrlKey && ! e.altKey && ! ( $( 'garage' ).hidden && e.key > 3 ) ) $( b ).click(); } );
 show();
 </script>
 </body>

@@ -72,11 +72,11 @@ export const VEHICLES = {
 		sound: { type: 'v10', idle: 3800, redline: 15500, gears: [ 0.5, 0.82, 1.14, 1.46, 1.8, 2.2 ], tone: 3.4, pops: 1, level: 0.62 },
 	},
 	raid: {
-		name: 'Dune Praline', text: 'Built for the desert rally: soft as nougat, flies far, and hardly notices when the road ends.', par: 0.97, wetPar: 1.08,
+		name: 'Dune Praline', text: 'Built for the desert rally: soft as nougat, a V8 that shouts across the dunes, flies far, and hardly notices when the road ends.', par: 0.97, wetPar: 1.08,
 		hull: { reach: 0.65, radius: 0.72, mass: 1.7 },
 		stats: [ 0.6, 0.6, 0.55, 0.6 ],
 		set: { topSpeed: 192, accel: 1.8, grip: 4.8, steer: 2.7, brakeForce: 7.5, gravity: 1.35, airSteer: 0.8, offroad: 0.3, hillDrag: 1, nitroTime: 3, nitroPush: 9, springRate: 1.25, springDamping: 0.24, travel: 1.7 },
-		sound: { type: 'v8', idle: 650, redline: 4300, gears: [ 0.24, 0.44, 0.68, 0.94, 1.3 ], tone: 0.9, pops: 1, level: 1 },
+		sound: { type: 'baja', idle: 900, redline: 7200, gears: [ 0.24, 0.44, 0.68, 0.94, 1.3 ], tone: 2.4, pops: 1.4, level: 1 },
 	},
 	// From here on modelled on real cars, by top speed (as driven, without nitro), slowest first
 	ape: {
@@ -144,7 +144,7 @@ export const VEHICLES = {
 	},
 	van: {
 		name: 'Huckleberry Van', text: 'A nineties American van in midnight blue, chrome wherever chrome would stick. The lazy V8 drinks like a sailor, the bench sleeps four, and the ladder leads to nothing but a very nice view.', par: 1.22, wetPar: 1.18, boost: 'Four-Barrel',
-		hull: { reach: 0.78, radius: 0.66, mass: 2.19 },
+		hull: { reach: 0.78, radius: 0.66, mass: 1.6 },
 		stats: [ 0.45, 0.3, 0.36, 0.72 ],
 		set: { topSpeed: 155, accel: 1.4, grip: 4, steer: 2.6, steerResponse: 4.2, brakeForce: 7.2, nitroTime: 4.2, nitroRefill: 18, nitroDrift: 5.5, nitroPush: 9, springRate: 2.3, springDamping: 0.4, travel: 0.55 },
 		sound: { type: 'v8', idle: 600, redline: 4800, gears: [ 0.35, 0.66, 1.08, 1.54 ], tone: 0.78, pops: 0.6, level: 0.72, revs: 6, shift: 0.24 },

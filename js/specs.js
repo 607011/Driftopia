@@ -72,7 +72,7 @@ export const REAL = {
 	// Lada 1600
 	marmelade: spec( { mass: 1035, front: 0.54, idle: 875, redline: 6000, nm: 116, from: 2600, to: 3400, ps: 75, at: 5400, gears: [ 3.242, 1.989, 1.289, 1 ], axle: 4.1, tyre: 0.29, drag: 0.83, grip: 0.76, rear: 0.94, rate: 1.6, base: 1.54, track: 1 } ),
 	// Chevrolet Van G20
-	van: spec( { mass: 2740, front: 0.5, idle: 600, redline: 4800, nm: 420, from: 2000, to: 2800, ps: 196, at: 4000, auto: true, gears: [ 3.06, 1.63, 1, 0.7 ], axle: 3.42, tyre: 0.36, drag: 1.94, grip: 0.76, rear: 0.92, rate: 1.4, stiff: 0.6, base: 1.72, track: 1.06, height: 0.38 } ),
+	van: spec( { mass: 2000, front: 0.5, idle: 600, redline: 4800, nm: 420, from: 2000, to: 2800, ps: 196, at: 4000, auto: true, gears: [ 3.06, 1.63, 1, 0.7 ], axle: 3.42, tyre: 0.36, drag: 1.94, grip: 0.76, rear: 0.92, rate: 1.4, stiff: 0.6, base: 1.72, track: 1.06, height: 0.38 } ),
 	// Baja Bug, unlimited class: flat four behind the back axle, crew and spare wheel on board. All estimated, there is no data sheet
 	kaefer: spec( { mass: 1250, front: 0.4, idle: 1000, redline: 7000, nm: 250, from: 3500, to: 5200, ps: 200, at: 6300, inertia: 0.1, gears: [ 3.2, 1.95, 1.35, 1 ], axle: 4.86, tyre: 0.43, drag: 1.15, grip: 0.88, rear: 0.88, rate: 1.35, damping: 0.4, stiff: 0.55, base: 1.58, track: 1.22, height: 0.4 } ),
 	// Mercedes-Benz 300 SE Cabriolet
