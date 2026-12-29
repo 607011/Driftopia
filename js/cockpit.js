@@ -102,6 +102,17 @@ function fittings( k ) {
 
 		},
 
+		// Something painted: draw( context, width, height ) at pixels per m
+		sticker( w, h, x, y, z, lean, draw, pixels = 700 ) {
+
+			const cv = Object.assign( document.createElement( 'canvas' ), { width: Math.round( w * pixels ), height: Math.round( h * pixels ) } );
+			draw( cv.getContext( '2d' ), cv.width, cv.height );
+			const m = add( new THREE.PlaneGeometry( w, h ), '#ffffff', x, y, z, body, true );
+			m.rotation.set( - lean, PI, 0, 'YXZ' ); Object.assign( m.material, { map: picture( cv ), transparent: true, alphaTest: 0.5 } );
+			return m;
+
+		},
+
 		// A row of little lights for the nitro
 		leds( n, x, y, z, gap, on, off ) { for ( let i = 0; i < n; i ++ ) moving.leds.push( { m: box( gap * 0.7, 0.009, 0.006, x - ( i - ( n - 1 ) / 2 ) * gap, y, z, off, body, true ), on, off, from: ( i + 0.3 ) / n } ); },
 
@@ -393,6 +404,91 @@ const CABINS = {
 		}
 		box( 0.94, 0.02, 0.6, 0, 1.165, - 0.16, pale ); box( 0.88, 0.012, 0.012, 0, 1.152, 0.14, d );
 		box( 0.13, 0.037, 0.016, 0, 1.1, 0.19, d ); box( 0.118, 0.028, 0.004, 0, 1.1, 0.181, '#9fc4e8' ); box( 0.007, 0.05, 0.007, 0, 1.14, 0.18, chrome );
+
+	},
+
+	// After photos from the user: three round clocks in one hood, the big one for the engine speed with the speed in figures inside, shiny black
+	// middle with a silver ring, red lettering, three spokes. Over the wings one looks between two crests
+	rhabarber( { box, slab, shell, gloss, add, bundle }, { wheel, gauge, figures, screen, sticker, leds, wiper, group } ) {
+
+		const X = 0.21, r = '#c60815', sheen = '#ff7a4a', d = '#0d0e13', soft = '#292b32', trim = '#1a1b21', shine = '#0b0b10', silver = '#aab0bb', chrome = '#e2e6ed', red = '#e0202c', glow = '#ff3a2c', lean = 0.2;
+		const paint = ( m ) => gloss( m, sheen, 30 ), shiny = ( m ) => gloss( m, '#ffffff', 50 );
+		const round = ( k, l, x, y, z, color, parent ) => add( new THREE.CylinderGeometry( k, k, l, 18 ).rotateX( PI / 2 ), color, x, y, z, parent );
+		const ring = ( k, thick, x, y, z, color = chrome, parent, arc = PI * 2, from = 0 ) => shiny( add( new THREE.TorusGeometry( k, thick, 5, 24, arc ).rotateZ( from ), color, x, y, z, parent ) );
+		// The front, as on the outside, with the rotor in the bonnet
+		shell( [
+			[ 1.36, 0.3, 0.2, 0.38, 0.27, 0.39, 0.36, 0.36, 0.44, 0.31, 0.475, 0.2, 0.495, 0, 0.505 ],
+			[ 1.24, 0.48, 0.17, 0.53, 0.28, 0.535, 0.4, 0.5, 0.505, 0.43, 0.545, 0.28, 0.555, 0, 0.575 ],
+			[ 1.05, 0.57, 0.16, 0.605, 0.3, 0.605, 0.46, 0.58, 0.635, 0.5, 0.672, 0.36, 0.612, 0, 0.64 ],
+			[ 0.82, 0.58, 0.16, 0.625, 0.32, 0.625, 0.52, 0.597, 0.71, 0.515, 0.752, 0.375, 0.668, 0, 0.7 ],
+			[ 0.6, 0.57, 0.16, 0.605, 0.32, 0.605, 0.55, 0.582, 0.705, 0.525, 0.745, 0.41, 0.71, 0, 0.745 ],
+			[ 0.46, 0.565, 0.16, 0.595, 0.32, 0.595, 0.56, 0.572, 0.7, 0.53, 0.735, 0.45, 0.755, 0, 0.782 ],
+		], () => r, r, sheen, 30 );
+		const bulge = paint( add( new THREE.CylinderGeometry( 0.12, 0.25, 0.035, 3, 1 ), r, 0, 0.722, 0.74 ) ); bulge.scale.z = 1.35; bulge.rotation.x = 0.21;
+		box( 1.0, 0.02, 0.07, 0, 0.768, 0.45, d ); box( 1.1, 0.02, 1.2, 0, 0.24, - 0.2, d );
+		wiper( 0.44, 0.788, 0.43, 0.38, 1.05 ); wiper( 0.0, 0.788, 0.43, 0.38, 1.05 );
+
+		// Dashboard, low and smooth. The hood over the clocks has three humps
+		slab( 1.12, [ [ 0.46, 0.765 ], [ 0.4, 0.78 ], [ 0.27, 0.792 ], [ 0.21, 0.778 ], [ 0.19, 0.73 ], [ 0.2, 0.6 ], [ 0.46, 0.6 ] ], soft );
+		slab( 0.3, [ [ 0.21, 0.788 ], [ 0.182, 0.784 ], [ 0.172, 0.735 ], [ 0.2, 0.728 ] ], trim, - 0.4 );   // lid in front of the passenger
+		const Y = 0.752, clocks = [ [ 0.104, 0.044, 0.182 ], [ - 0.104, 0.044, 0.182 ], [ 0, 0.063, 0.174 ] ];
+		for ( const [ x, k, z ] of clocks ) {
+
+			const hood = add( new THREE.CylinderGeometry( k + 0.009, k + 0.012, 0.07, 22, 1, true ).rotateX( - PI / 2 ), soft, X + x, Y + 0.002, z + 0.028 ); hood.material.side = THREE.DoubleSide;
+			round( k + 0.008, 0.004, X + x, Y, z + 0.008, d ).rotation.x = lean;
+			ring( k + 0.002, 0.0026, X + x, Y, z - 0.001 ).rotation.x = lean;
+
+		}
+		gauge( 0.044, X + 0.104, Y, 0.181, lean, { most: 1, step: 0.25, named: 9, red: 9, unit: 'C', small: true }, ( o ) => o.nitro );
+		gauge( 0.044, X - 0.104, Y, 0.181, lean, { most: 1, step: 0.25, named: 9, red: 1, unit: 'H', small: true }, ( o ) => o.heat );
+		gauge( 0.063, X, Y, 0.173, lean, { most: 10, step: 0.5, named: 4, red: 9, unit: '', plain: true }, ( o ) => o.rpm / 1000 );
+		figures( 0.046, 0.041, X, Y - 0.042, 0.159, lean, '#ffffff', false );
+		leds( 6, X, Y + 0.079, 0.17, 0.013, glow, '#3a1a1c' );
+
+		// Vents: one in the corner on either side
+		for ( const x of [ 0.45, - 0.5 ] ) { round( 0.045, 0.02, x, 0.742, 0.192, trim ); ring( 0.037, 0.0035, x, 0.742, 0.18 ); round( 0.034, 0.01, x, 0.742, 0.184, d ); bundle( [ - 0.5, 0, 0.5 ].map( ( t ) => brick( 0.064 * Math.sqrt( 1 - t * t ), 0.004, 0.006, x, 0.742 + t * 0.034, 0.177, 0, 0, 0.35 ) ), soft ); }
+
+		// The middle: red lettering under a lid, two vents, below them the sat nav in a silver ring, all of it black and shiny
+		const M = - 0.075;
+		slab( 0.2, [ [ 0.36, 0.79 ], [ 0.24, 0.808 ], [ 0.178, 0.798 ], [ 0.19, 0.78 ], [ 0.36, 0.78 ] ], trim, M );
+		shiny( slab( 0.2, [ [ 0.2, 0.792 ], [ 0.176, 0.788 ], [ 0.166, 0.6 ], [ 0.2, 0.6 ] ], shine, M ) );
+		for ( const s of [ - 1, 1 ] ) slab( 0.012, [ [ 0.3, 0.802 ], [ 0.17, 0.796 ], [ 0.155, 0.6 ], [ 0.2, 0.6 ] ], soft, M + s * 0.106 );
+		sticker( 0.172, 0.019, M, 0.782, 0.172, 0.06, ( c, w, h ) => { c.fillStyle = '#5a0a10'; c.fillRect( 0, 0, w, h ); c.fillStyle = '#ff5a4a'; c.font = `700 ${ h }px "Pixelify Sans", monospace`; c.textBaseline = 'middle'; c.textAlign = 'left'; c.fillText( 'JAM FM', 5, h / 2 + 1 ); c.textAlign = 'right'; c.fillText( '99.9', w - 5, h / 2 + 1 ); } );
+		for ( const s of [ - 1, 1 ] ) { box( 0.082, 0.027, 0.004, M + s * 0.046, 0.754, 0.172, d ); bundle( [ - 1, 0, 1 ].map( ( i ) => brick( 0.08, 0.0035, 0.008, M + s * 0.046, 0.754 + i * 0.008, 0.169, 0.3 ) ), '#3a3c45' ); box( 0.012, 0.008, 0.006, M + s * 0.046, 0.754, 0.164, silver ); }
+		shiny( add( new THREE.CylinderGeometry( 0.024, 0.024, 0.006, 14, 1, false, - PI / 2, PI ).rotateX( PI / 2 ), silver, M, 0.734, 0.167 ) ); box( 0.01, 0.007, 0.003, M, 0.738, 0.163, red, undefined, true );
+		box( 0.108, 0.08, 0.006, M, 0.689, 0.168, d ); screen( 0.1, 0.0725, M, 0.689, 0.1635, 0.06 );
+		ring( 0.077, 0.003, M, 0.69, 0.165, chrome, undefined, PI + 0.5, PI - 0.25 );
+		const keys = [ - 1, 1 ].flatMap( ( s ) => [ 0, 1, 2, 3 ].map( ( i ) => brick( 0.022, 0.014, 0.006, M + s * 0.0705, 0.717 - i * 0.017, 0.166 ) ) ); shiny( bundle( keys, '#5b5f6a' ) );
+		for ( const s of [ - 1, 1 ] ) { round( 0.018, 0.012, M + s * 0.062, 0.62, 0.162, silver ); round( 0.013, 0.016, M + s * 0.062, 0.62, 0.16, d ); }
+		// What it sounds like, as a sticker
+		sticker( 0.085, 0.05, - 0.246, 0.752, 0.165, 0.2, ( c, w, h ) => {
+
+			const star = ( k, color ) => { c.fillStyle = color; c.beginPath(); for ( let i = 0; i < 22; i ++ ) { const a = i / 22 * PI * 2, q = ( i % 2 ? 0.7 : 1 ) * k; c.lineTo( w / 2 + Math.cos( a ) * w / 2 * q, h / 2 + Math.sin( a ) * h / 2 * q ); } c.fill(); };
+			star( 1, '#e0202c' ); star( 0.86, '#ffd21f' );
+			c.translate( w / 2, h / 2 ); c.rotate( - 0.12 ); c.font = `700 ${ Math.round( h * 0.46 ) }px "Pixelify Sans", monospace`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#1b1c25'; c.fillText( 'BRAP!', 0, 0 );
+
+		} );
+
+		// The wheel: thick rim, round hub in a silver ring, two shiny arms with buttons, one down. In the middle the rotor
+		const w = wheel( 0.148, 0.0125, X, 0.703, 0.06, 0.36, d, red );
+		for ( const s of [ - 1, 1 ] ) { shiny( box( 0.085, 0.036, 0.012, s * 0.1, 0.004, 0, shine, w ) ); bundle( [ [ 0.085, 0.011 ], [ 0.108, 0.011 ], [ 0.085, - 0.004 ], [ 0.108, - 0.004 ] ].map( ( [ x, y ] ) => brick( 0.018, 0.009, 0.004, s * x, y, - 0.008 ) ), '#7b808c', w ); }
+		for ( const s of [ - 1, 1 ] ) box( 0.012, 0.085, 0.012, s * 0.02, - 0.1, 0, soft, w );
+		shiny( box( 0.03, 0.085, 0.01, 0, - 0.1, 0.001, shine, w ) );
+		round( 0.052, 0.026, 0, - 0.002, - 0.004, soft, w ); ring( 0.032, 0.004, 0, 0.002, - 0.018, silver, w ); round( 0.03, 0.004, 0, 0.002, - 0.017, shine, w );
+		const rotor = shiny( add( new THREE.CylinderGeometry( 0.021, 0.021, 0.005, 3 ).rotateX( PI / 2 ), chrome, 0, 0.002, - 0.02, w ) ); round( 0.0065, 0.007, 0, 0.002, - 0.021, shine, w ); rotor.rotation.z = 0;
+		bundle( [ - 1, 1 ].flatMap( ( s ) => [ brick( 0.075, 0.011, 0.011, X + s * 0.105, 0.717, 0.115, 0, 0, s * 0.12 ), brick( 0.02, 0.019, 0.016, X + s * 0.15, 0.7225, 0.113, 0, 0, s * 0.12 ) ] ), shine );   // stalks
+
+		// Around it: dark roof, raked pillars, doors, mirrors
+		for ( const s of [ - 1, 1 ] ) {
+
+			slab( 0.03, [ [ 0.47, 0.79 ], [ 0.4, 0.79 ], [ - 0.13, 1.11 ], [ - 0.06, 1.11 ] ], trim, s * 0.5 );
+			box( 0.07, 0.04, 1.0, s * 0.56, 0.745, - 0.25, soft ); box( 0.05, 0.5, 1.0, s * 0.57, 0.48, - 0.25, trim );
+			shiny( box( 0.012, 0.018, 0.09, s * 0.52, 0.69, 0.04, chrome ) );
+			box( 0.1, 0.025, 0.05, s * 0.6, 0.755, 0.33, d ); paint( box( 0.14, 0.085, 0.1, s * 0.685, 0.8, 0.315, r ) ); box( 0.12, 0.068, 0.006, s * 0.685, 0.802, 0.262, '#9fc4e8' );
+
+		}
+		box( 1.02, 0.03, 0.5, 0, 1.12, - 0.34, trim );
+		box( 0.12, 0.034, 0.014, 0, 1.065, 0.03, d ); box( 0.108, 0.025, 0.003, 0, 1.065, 0.022, '#9fc4e8' ); box( 0.01, 0.05, 0.01, 0, 1.095, 0.02, d );
 
 	},
 
