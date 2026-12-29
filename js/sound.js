@@ -45,8 +45,6 @@ const FIRING = {
 	flat6: { fires: [ 0, 1, 2, 3, 4, 5 ].map( ( i ) => [ i / 6 + ( i % 2 ) * 0.008, i % 2 ? 0.66 : 1 ] ), decay: 32, jitter: 0.004, wild: 0.2 },
 	// Old straight six: perfectly even and soft, a hum rather than a bark
 	six: { fires: [ 1, 0.92, 0.97, 0.9, 1, 0.94 ].map( ( loud, i ) => [ i / 6, loud ] ), decay: 22, jitter: 0.003, wild: 0.12 },
-	// Boxer four in the open air: pipes of unequal length, so the beats limp and burble
-	flat4: { fires: [ [ 0, 1 ], [ 0.285, 0.58 ], [ 0.5, 0.92 ], [ 0.79, 0.5 ] ], decay: 28, jitter: 0.009, wild: 0.4 },
 	kart: { fires: [ [ 0, 1 ], [ 0.5, 0.9 ] ], decay: 9, jitter: 0.004, wild: 0.16 },
 	putt: { fires: [ [ 0, 1 ], [ 0.25, 0.55 ], [ 0.5, 0.85 ], [ 0.75, 0.6 ] ], decay: 24, jitter: 0.01, wild: 0.35 },
 	// Big straight six: even firing, but no two cylinders are equally strong, which gives the slow
