@@ -39,12 +39,11 @@
 // forest:  true = broadleaf trees and lush green, together with nature.
 // pretzel: [ x, z ] of a giant pretzel as a landmark.
 // nature:  true = firs, rock and snow instead of the candy world.
-// night:   'on' = is night unless switched off there. The others go by the night mode in the settings (night.js).
 // snow:    true = ski piste: slippery (SNOW in setup.js), candy winter, safety nets instead of rails.
 // gates:   slalom gates worth points (style.js): { from, to, count, swing, width } spreads count gates between
 //          two places ({ leg, at } or { s }), alternately swing metres right and left of the middle.
 // lift:    [ x, z, x, z ] chairlift from the valley to the top, together with snow.
-// rain:    the same for rain (see rain.js).
+// rain:    true = can rain there, 'on' = rains unless switched off there (rain.js).
 // spice:   true = hot and savoury world instead of candy (spice.js).
 // airfield: an abandoned airport all around, flat tarmac without guard rails: only painted strips, and a
 //          fence far out. { fence: [ x0, x1, z0, z1 ], props: [ { kind, x, z, yaw } ] }, kinds in PROPS.
@@ -999,11 +998,10 @@ export const TRACKS = {
 	},
 	karamellgewitter: {
 		name: 'Toffee Thunder',
-		text: 'A stormy night in the desert: three bridges, hairpins, one enormous sweeper, and oncoming traffic just across the rail',
+		text: 'A storm in the desert: three bridges, hairpins, one enormous sweeper, and oncoming traffic just across the rail',
 		medals: [ 153, 166, 190 ],
 		laps: 2,
 		desert: true,
-		night: 'on',
 		rain: 'on',
 		width: 11,
 		start: { leg: 1, at: 0.24 },

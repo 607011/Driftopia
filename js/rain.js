@@ -42,14 +42,15 @@ function cloudySky( [ top, mid, low ], haze ) {
 
 export class Rain {
 
+	// night: 0 to 1, how dark it is (sun.js)
 	constructor( scene, world, track, fx, night, cars = 1 ) {
 
 		Object.assign( this, { track, due: 0, sprayDue: 0, i: 0 } );
-		const { sun, hemi, dome } = world, [ clouds, haze ] = night ? [ DARK, DARKHAZE ] : [ CLOUDS, HAZE ];
-		if ( night ) scene.fog.far *= 0.8;   // the light belongs to night.js
-		else { sun.intensity *= RAIN.sun; hemi.intensity *= RAIN.sky; hemi.color.set( '#dfe4ff' ); [ scene.fog.near, scene.fog.far ] = RAIN.haze; }
+		const { sun, hemi, dome } = world, mix = ( a, b ) => new THREE.Color( a ).lerp( new THREE.Color( b ), night ), clouds = CLOUDS.map( ( c, i ) => `#${ mix( c, DARK[ i ] ).getHexString() }` ), haze = `#${ mix( HAZE, DARKHAZE ).getHexString() }`, part = ( day, dark ) => day + ( dark - day ) * night, { fog } = scene;
+		sun.intensity *= part( RAIN.sun, 1 ); world.ambient = hemi.intensity *= part( RAIN.sky, 1 ); hemi.color.lerp( new THREE.Color( '#dfe4ff' ), 1 - night );
+		fog.near = part( RAIN.haze[ 0 ], fog.near ); fog.far = part( RAIN.haze[ 1 ], fog.far * 0.8 );
 		scene.fog.color.set( haze );
-		for ( const o of dome.children ) o.visible = false;   // no moon behind the clouds
+		for ( const o of dome.children ) o.visible = false;   // neither sun nor moon behind the clouds
 		dome.material.map.dispose();
 		dome.material.map = cloudySky( clouds, haze );
 		dome.material.map.generateMipmaps = false; dome.material.map.minFilter = THREE.NearestFilter;
@@ -57,7 +58,7 @@ export class Rain {
 		// The road gets darker, with pale patches where the water stands. The shine picks up the headlights
 		for ( const m of world.roads ) m.color.multiplyScalar( 0.68 );
 		const water = pixels( 80, 128, ( px ) => { for ( let i = 0; i < 46; i ++ ) { const w = 3 + Math.random() * 12 | 0, x = 6 + Math.random() * ( 66 - w ) | 0, y = 2 + Math.random() * 120 | 0; px( '#ffffff', x, y, w, 2 ); px( '#ffffff', x + 1, y - 1, w - 2, 4 ); } } );
-		const sheen = new THREE.MeshPhongMaterial( { map: water, color: night ? '#5a6cb0' : '#c3caf0', specular: '#ffffff', shininess: 25, transparent: true, opacity: 0.3, depthWrite: false, polygonOffset: true, polygonOffsetFactor: - 2, polygonOffsetUnits: - 2 } );
+		const sheen = new THREE.MeshPhongMaterial( { map: water, color: mix( '#c3caf0', '#5a6cb0' ), specular: '#ffffff', shininess: 25, transparent: true, opacity: 0.3, depthWrite: false, polygonOffset: true, polygonOffsetFactor: - 2, polygonOffsetUnits: - 2 } );
 		const wet = new THREE.Mesh( ribbon( track, 0, track.length, 0.6, 0.02, 16 ), sheen );
 		wet.receiveShadow = true;
 		scene.add( wet );
@@ -78,8 +79,8 @@ export class Rain {
 			return { g, pos, color, box, drops: Array.from( { length: n }, () => [ ...box.map( ( l ) => Math.random() * l ), 0.85 + Math.random() * 0.3 ] ) };
 
 		};
-		const paint = { color: night ? '#6f82c8' : '#f4f7ff', vertexColors: true, transparent: true, depthWrite: false };
-		this.strength = night ? 0.6 : 1;
+		const paint = { color: mix( '#f4f7ff', '#6f82c8' ), vertexColors: true, transparent: true, depthWrite: false };
+		this.strength = part( 1, 0.6 );
 		this.far = layer( RAIN.drops, RAIN.box, 2 ); this.near = layer( RAIN.close, RAIN.closeBox, 4 );
 		this.near.g.setIndex( Array.from( { length: RAIN.close }, ( _, i ) => [ 0, 1, 2, 2, 1, 3 ].map( ( k ) => i * 4 + k ) ).flat() );
 		for ( const m of [ new THREE.LineSegments( this.far.g, new THREE.LineBasicMaterial( paint ) ), new THREE.Mesh( this.near.g, new THREE.MeshBasicMaterial( { ...paint, side: THREE.DoubleSide } ) ) ] ) { m.frustumCulled = false; scene.add( m ); }

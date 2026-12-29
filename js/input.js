@@ -41,7 +41,7 @@ export class Input {
 			if ( e.target.type === 'range' && e.code.startsWith( 'Arrow' ) && ! ( this.menu && e.target.closest( '#settings' ) ) ) return;   // slider via keyboard; the settings see to theirs
 			if ( this.menu ) {
 
-				const go = { ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', KeyN: 'night', KeyR: 'rain', KeyB: 'badges', KeyO: 'settings', KeyC: 'level', KeyF: 'fight', KeyL: 'aid', KeyG: 'pedals', Delete: 'delete', KeyH: 'scores', Enter: 'ok', Space: 'ok', Escape: 'back', Backspace: 'back' }[ e.code ];
+				const go = { ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', KeyR: 'rain', KeyB: 'badges', KeyO: 'settings', KeyC: 'level', KeyF: 'fight', KeyL: 'aid', KeyG: 'pedals', Delete: 'delete', KeyH: 'scores', Enter: 'ok', Space: 'ok', Escape: 'back', Backspace: 'back' }[ e.code ];
 				if ( e.repeat && go && ! this.fresh.has( e.code ) ) { e.preventDefault(); return; }   // still held down from driving
 				this.fresh.add( e.code );
 				if ( go === 'ok' && e.repeat ) { e.preventDefault(); return; }   // still held down from the page before
@@ -73,7 +73,7 @@ export class Input {
 	// What is held down when a menu opens does not count for it
 	enter() { this.menu = true; this.fresh.clear(); this.navHeld = Object.fromEntries( [ 'left', 'right', 'up', 'down', 'ok', 'back', 'help', 'badges', 'settings', 'scores' ].map( ( k ) => [ k, true ] ) ); this.sticky = true; }
 
-	// Menu control with the gamepad: d-pad or stick, A = continue, B = back, X = controls or day/night, LB = badges or rain, RB = settings, Y = highscores
+	// Menu control with the gamepad: d-pad or stick, A = continue, B = back, X = controls, LB = badges or rain, RB = settings, Y = highscores
 	pollMenu() {
 
 		let pads = [];
@@ -91,6 +91,10 @@ export class Input {
 
 		}
 
+		// A slider goes on moving while the button is held
+		const side = now.left ? 'left' : now.right ? 'right' : '', t = performance.now();
+		if ( side !== this.side ) Object.assign( this, { side, again: t + 400 } );
+		else if ( side && this.menu && t > this.again ) { this.again = t + 50; this.on.hold?.( side ); }
 		this.navHeld = now;
 		this.padHeld = { 8: b( 8 ), 9: b( 9 ), 3: b( 3 ), 4: b( 4 ), 5: b( 5 ), 11: b( 11 ) };
 

@@ -928,6 +928,7 @@ export function* raiseWorld( scene, track ) {
 	sun.shadow.mapSize.setScalar( 1024 );
 	Object.assign( sun.shadow.camera, { left: - 38, right: 38, top: 38, bottom: - 38, near: 1, far: 130 } );
 	sun.shadow.bias = - 0.002;
+	const aim = new THREE.Vector3( 32, 55, - 26 );   // where the light comes from, set by daylight.js
 	const hemi = new THREE.HemisphereLight( '#ffffff', C.bounce, snow ? 1.7 : 2 );
 	scene.add( sun, sun.target, hemi );
 
@@ -988,7 +989,7 @@ export function* raiseWorld( scene, track ) {
 
 		dome.position.set( x, hill ? y * 0.8 : 0, z );
 		ridge?.position.set( x, y * 0.86, z );
-		sun.position.set( x + 32, y + 55, z - 26 );
+		sun.position.set( x, y, z ).add( aim );
 		sun.target.position.set( x, y, z );
 
 	}
@@ -1001,7 +1002,7 @@ export function* raiseWorld( scene, track ) {
 		const strips = [], flow = () => strips.forEach( ( [ t, axis, speed, n ] ) => { t.offset[ axis ] = Math.floor( clock * speed * n ) / n % 1; } );
 		new DashView( scene, track, { pixels, mat, glow, run: ( t, axis, speed ) => { strips.push( [ t, axis, speed, t.image.height ] ); return t; } } );
 		clouds();
-		return { sun, hemi, dome, eyes: [], roads: view.roads, lamps: view.lamps, flash() {}, update( dt, cars = [] ) { view.blink(); view.fall(); view.roll( dt ); if ( ! still ) { flow( dt ); view.update( clock += dt ); } view.read( clock, cars.some( ( { car } ) => car.shades > 0 ) ); }, follow: chase };
+		return { sun, hemi, dome, aim, sky: C.sky, eyes: [], roads: view.roads, lamps: view.lamps, flash() {}, update( dt, cars = [] ) { view.blink(); view.fall(); view.roll( dt ); if ( ! still ) { flow( dt ); view.update( clock += dt ); } view.read( clock, cars.some( ( { car } ) => car.shades > 0 ) ); }, follow: chase };
 
 	}
 
@@ -1446,7 +1447,7 @@ export function* raiseWorld( scene, track ) {
 
 	clouds();
 
-	return { sun, hemi, dome, eyes, roads, flash( i, on ) { if ( flashes[ i ] ) flashes[ i ].visible = on; }, update( dt, cars = [] ) {   // cars: [ { car, vehicle } ], for things that react to them
+	return { sun, hemi, dome, aim, sky: C.sky, eyes, roads, flash( i, on ) { if ( flashes[ i ] ) flashes[ i ].visible = on; }, update( dt, cars = [] ) {   // cars: [ { car, vehicle } ], for things that react to them
 
 		busy?.( dt, cars, still );
 		if ( still ) return;

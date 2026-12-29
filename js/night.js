@@ -1,7 +1,6 @@
-// Night: faint moonlight, headlights, and a few things that glow by themselves.
-// Laid over a finished world; the day is not touched.
+// Night, from sunset on: headlights, and a few things that glow by themselves. Laid over a finished world after
+// daylight.js, which sees to sky and moonlight; the day is not touched.
 import * as THREE from 'three';
-import { pixels } from './world.js';
 import { LampLight } from './glow.js';
 
 export const NIGHT = {
@@ -23,48 +22,23 @@ const LAMPS = {
 	sattelzug: [ 1.35, 0.64, 80 ], gliederzug: [ 1.35, 0.64, 80 ],
 };
 
-const SKY = '#060923', HAZE = '#070a26';
-
-function starrySky() {
-
-	return pixels( 1024, 512, ( px ) => {
-
-		for ( let y = 0; y < 512; y ++ ) px( y < 120 ? '#03051a' : y < 192 ? '#04071e' : y < 240 ? SKY : HAZE, 0, y, 1024 );
-		for ( let i = 0; i < 700; i ++ ) px( [ '#ffffff', '#b9ccff', '#ffd9ef', '#6d7fc4' ][ i % 4 ], Math.random() * 1022 | 0, 20 + Math.random() * 215 | 0, i % 9 ? 1 : 2, i % 9 ? 1 : 2 );
-
-	} );
-
-}
-
 export class Night {
 
 	// cars: [ { model, vehicle } ]. A single car gets two beams, several get one each: lights are expensive
 	// lamps: street lamps of a city
-	constructor( scene, world, cars, lamps = null ) {
+	// dark: 0 to 1, see sun.js. At dusk everything glows less, there is still light enough
+	constructor( scene, world, cars, lamps = null, dark = 1 ) {
 
 		this.world = world; this.white = 0;
-		const { sun, hemi, dome } = world;
-		sun.color.set( '#9db8ff' ); sun.intensity = NIGHT.moon;
-		hemi.color.set( '#7f98ff' ); hemi.groundColor.set( '#3a2c78' );
-		scene.fog.color.set( HAZE ); [ scene.fog.near, scene.fog.far ] = NIGHT.haze;
-
-		dome.material.map.dispose();
-		dome.material.map = starrySky();
-		dome.material.map.generateMipmaps = false; dome.material.map.minFilter = THREE.NearestFilter;
-		const moon = new THREE.Mesh( new THREE.CircleGeometry( 17, 14 ), new THREE.MeshBasicMaterial( { color: '#fff6d6', fog: false } ) );
-		moon.position.set( 32, 55, - 26 ).setLength( 395 );   // where its light comes from
-		moon.lookAt( 0, 0, 0 );
-		dome.add( moon );
-
+		const k = 0.3 + 0.7 * dark;
 		// Things that glow: userData.glow is set in world.js
 		const done = new Set();
 		scene.traverse( ( { material: m } ) => {
 
-			if ( m?.userData.far ) m.color.set( '#1a2140' );   // snow caps in the moonlight
 			if ( ! m?.userData.glow || done.has( m ) ) return;
 			done.add( m );
 			m.emissive.set( '#ffffff' ); if ( m.map ) m.emissiveMap = m.userData.lit || m.map; else m.emissive.copy( m.color );
-			m.emissiveIntensity = m.userData.glow * NIGHT.glow;
+			m.emissiveIntensity = m.userData.glow * NIGHT.glow * k;
 			m.needsUpdate = true;
 
 		} );
@@ -89,7 +63,7 @@ export class Night {
 			return { model, beams, rear, full, reach };
 
 		} );
-		if ( lamps ) this.streets = new LampLight( scene, lamps, world.lamps );
+		if ( lamps ) this.streets = new LampLight( scene, lamps, world.lamps, k );
 		this.update( cars.map( () => ( { skid: 0 } ) ), 0 );
 
 	}
@@ -102,7 +76,7 @@ export class Night {
 
 		this.rigs.forEach( ( rig, i ) => this.shine( rig, cars[ i ] ) );
 		this.white = Math.max( 0, this.white - dt * NIGHT.flash * Math.max( 0.15, this.white ) );
-		this.world.hemi.intensity = NIGHT.sky + this.white * 3;
+		this.world.hemi.intensity = this.world.ambient + this.white * 3;
 
 	}
 
@@ -130,6 +104,6 @@ export class Night {
 	}
 
 	// The flash of a speed camera briefly turns night into day
-	flash() { this.white = 1; this.world.hemi.intensity = NIGHT.sky + 3; }
+	flash() { this.white = 1; this.world.hemi.intensity = this.world.ambient + 3; }
 
 }

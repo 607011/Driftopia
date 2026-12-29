@@ -583,8 +583,7 @@ function police( id, check, track, stock, seeded, open ) {
 		// Twenty times as fast: the clock runs ahead, more trams, still none too close (above), and back to normal
 		TRAMS.lapse = 20; T.reset( RUSH ); for ( let i = 0; i < 600; i ++ ) T.step( 0.05, [] );
 		check( Math.abs( T.now - RUSH - 600e3 ) < 100 && T.trams.length > 3, `${ id }: the timetable does not run faster` );
-		TRAMS.lapse = lapse; T.reset();
-		check( Math.abs( T.now - Date.now() ) < 5000, `${ id }: the trams do not start out from the real time` );
+		TRAMS.lapse = lapse;
 		T.reset( RUSH );
 		check( T.parked.length > 2, `${ id }: only ${ T.parked.length } trams in the depot` );
 		// A car standing on the tracks: with room to brake the tram does not even touch it. One that drives into its side bounces off

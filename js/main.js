@@ -32,6 +32,8 @@ import { racingLine } from './driver.js';
 import { Versus } from './versus.js';
 import { padButton, showKeys } from './pads.js';
 import { Night, NIGHT } from './night.js';
+import { daylight } from './daylight.js';
+import { SUN, moment, placeAt, rise, showDay, showHour, showLat, sunlight } from './sun.js';
 import { Rain, RAIN } from './rain.js';
 import { Hunt, HUNT, COP } from './hunt.js';
 import { CHOPPER } from './chopper.js';
@@ -124,7 +126,7 @@ function struck( kind, by, cop, name, points ) {
 
 }
 
-function resetTimer() { assist.reset(); ranked = []; boardIn = 0; Object.assign( lap, { run: Date.now(), progress: - 6, n: 0, t: 0, last: null, splits: [], done: false, mixed: false } ); tape = []; shift = track.stunt ? new Shift( track ) : null; hunt?.reset( debug.on && gentle ); if ( car.chassis ) { lap.mixed = PROTOTYPE; if ( hunt ) hunt.mixed = PROTOTYPE; } track.city?.lights?.reset(); relight( track.city?.lamps?.reset() ); wrecks?.reset(); track.city?.trams?.reset(); track.city?.footbridges?.reset(); track.city?.oneway?.reset(); track.city?.leaps?.reset(); for ( const b of track.city?.bays || [] ) b.soot = 0; style.reset(); badges.reset(); school?.reset(); hidePhoto(); feedTimer = 0.01; }
+function resetTimer() { assist.reset(); ranked = []; boardIn = 0; Object.assign( lap, { run: Date.now(), progress: - 6, n: 0, t: 0, last: null, splits: [], done: false, mixed: false } ); tape = []; shift = track.stunt ? new Shift( track ) : null; hunt?.reset( debug.on && gentle ); if ( car.chassis ) { lap.mixed = PROTOTYPE; if ( hunt ) hunt.mixed = PROTOTYPE; } track.city?.lights?.reset(); relight( track.city?.lamps?.reset() ); wrecks?.reset(); track.city?.trams?.reset( moment( when ) ); track.city?.footbridges?.reset(); track.city?.oneway?.reset(); track.city?.leaps?.reset(); for ( const b of track.city?.bays || [] ) b.soot = 0; style.reset(); badges.reset(); school?.reset(); hidePhoto(); feedTimer = 0.01; }
 
 function restart() {
 
@@ -416,14 +418,16 @@ function toggleGhost() { if ( school ) return; ghostOn = ! ghostOn; store.set( '
 // ---------- Garage ----------
 // Every preset has its own best times and its own ghost, and so does 'eigen' (custom).
 let setup = 'original';
-// Night drives also have their own. The switch counts for all tracks but those with night: 'on', where it is
-// night unless switched off, which is remembered per track
-const weather = ( kind, id, wanted ) => TRACKS[ id ][ kind ] === 'on' ? store.get( `${ kind }.${ id }` ) !== '0' : wanted;
-let dark = store.get( 'night' ) === '1';
-const isNight = ( id ) => ! TRACKS[ id ].school && weather( 'night', id, dark );
-// The same for the rain. Both go together
+// Night drives also have their own: from sunset on. Time, date and latitude count for all tracks but the tutorial
+if ( store.get( 'hour' ) === null && store.get( 'night' ) === '1' ) store.set( 'hour', 0 );   // the night mode there used to be
+const setting = ( key, least, most ) => { const v = parseFloat( store.get( key ) ); return isNaN( v ) ? SUN.usual[ key ] : Math.min( most, Math.max( least, v ) ); };
+const when = { hour: setting( 'hour', 0, 24 ), day: setting( 'day', 1, 365 ), lat: setting( 'lat', - 90, 90 ) };
+const sunOver = ( id ) => sunlight( TRACKS[ id ].school ? SUN.usual : when ), isNight = ( id ) => sunOver( id ).night;
+// A slider for one of them. Not while pausing, it would change the record this run counts for
+const sunRow = ( key, row ) => ( { hide: pausing, get: () => when[ key ], set( v ) { when[ key ] = v; store.set( key, v ); }, ...row } );
+// The same for the rain, only with rain: true or 'on'. 'on' = rains unless switched off, which is remembered per track
 let pouring = store.get( 'rain' ) === '1';
-const isWet = ( id ) => !! TRACKS[ id ].rain && weather( 'rain', id, pouring );   // only with rain: true or 'on'
+const isWet = ( id ) => !! TRACKS[ id ].rain && ( TRACKS[ id ].rain === 'on' ? store.get( `rain.${ id }` ) !== '0' : pouring );
 // Coasting, a prototype: off the throttle the car rolls on, so corners need the brake
 let coasting = store.get( 'coast' ) === '1';
 // Steering, throttle and brake assist in percent, single player; in multiplayer everybody chooses for themselves. With any of them no lap counts
@@ -711,12 +715,14 @@ function* prepare( id ) {
 	patrol = []; night = null; copId = copFor( vehicleId );
 	wailers?.forEach( ( w ) => { if ( w.voice.spec !== PATROL[ copId ].sound ) w.voice.voice( PATROL[ copId ].sound ); } );
 	if ( hunt ) muster();
-	night = isNight( id ) ? new Night( scene, world, [ { model, vehicle: vehicleId, beams: 2 }, ...patrol.slice( 0, LOUD ).map( ( m ) => ( { model: m, vehicle: copId, beams: 1 } ) ) ], track.city?.lamps ) : null;
+	const light = sunOver( id );
+	daylight( scene, world, light );
+	night = light.night ? new Night( scene, world, [ { model, vehicle: vehicleId, beams: 2 }, ...patrol.slice( 0, LOUD ).map( ( m ) => ( { model: m, vehicle: copId, beams: 1 } ) ) ], track.city?.lamps, light.dark ) : null;
 	if ( night ) patrol.forEach( ( m ) => night.lamps( m ) );
 	chopperView = hunt ? new ChopperView( scene, hunt.chopper, !! night, copId !== COP, fx ) : null;
 	fx = new Effects( scene, track, hunt ? HUNT.trail * 2 / 700 : 1 );   // the marks have to stay as long as the police can read them
-	if ( night ) fx.marks.material.color.multiplyScalar( 0.12 );   // marks are unlit and would glow
-	rain = isWet( id ) ? new Rain( scene, world, track, fx, !! night ) : null;
+	fx.marks.material.color.multiplyScalar( 1 - 0.88 * light.dark );   // marks are unlit and would glow
+	rain = isWet( id ) ? new Rain( scene, world, track, fx, light.dark ) : null;
 	car.wet = !! rain;
 	school = track.school ? new School( track, teach ) : null;
 	blackboard = school && new SchoolView( scene, track, school );
@@ -898,9 +904,7 @@ function showTracks() {
 
 function showNight() {
 
-	$( 'nightbtn' ).hidden = menu.page !== 'track'; $( 'scoresbtn' ).hidden = menu.page !== 'track' || practice( menu.pick );
-	$( 'nightbtn' ).textContent = isNight( menu.pick ) ? 'Night: on' : 'Night: off';
-	$( 'nightbtn' ).setAttribute( 'aria-pressed', String( isNight( menu.pick ) ) );
+	$( 'scoresbtn' ).hidden = menu.page !== 'track' || practice( menu.pick );
 	$( 'copbtn' ).hidden = menu.page !== 'track' || ! TRACKS[ menu.pick ].city;
 	$( 'copbtn' ).textContent = chased( menu.pick ) || ! TRACKS[ menu.pick ].city ? fighting() ? 'Police: on' : 'Police: patrol' : 'Police: off';
 	$( 'copbtn' ).setAttribute( 'aria-pressed', String( chased( menu.pick ) ) );
@@ -919,17 +923,6 @@ function toggleRain() {
 	showTracks();
 
 }
-
-function toggleNight() {
-
-	if ( menu.page !== 'track' ) return;
-	if ( TRACKS[ menu.pick ].night === 'on' ) store.set( `night.${ menu.pick }`, isNight( menu.pick ) ? '0' : '1' );
-	else setNight( ! dark );
-	showTracks();
-
-}
-
-function setNight( on ) { dark = on; store.set( 'night', on ? '1' : '0' ); }
 
 function openMenu( page = 'main' ) {
 
@@ -1102,8 +1095,7 @@ function nav( dir ) {
 	else if ( dir === 'rain' ) toggleRain();
 	else if ( dir === 'ok' ) goOn();
 	else if ( dir === 'back' ) goBack();
-	else if ( dir === 'night' ) toggleNight();
-	else if ( dir === 'help' ) { if ( menu.page === 'track' ) toggleNight(); else toggleHelp(); }
+	else if ( dir === 'help' ) { if ( menu.page !== 'track' ) toggleHelp(); }
 	else if ( menu.page === 'car' ) { if ( dir === 'left' ) showCar( - 1 ); if ( dir === 'right' ) showCar( 1 ); if ( dir === 'down' ) album.step( 1 ); if ( dir === 'up' ) album.step( - 1 ); }
 	else if ( menu.page === 'track' ) {
 
@@ -1129,7 +1121,6 @@ press( 'badgesclose', () => badgeCase.show( false ) );
 press( 'setbtn', () => settings.show( true ) );
 press( 'setclose', () => settings.show( false ) );
 press( 'scoresbtn', () => nav( 'scores' ) );
-press( 'nightbtn', toggleNight );
 press( 'rainbtn', toggleRain );
 press( 'copbtn', toggleRain );
 press( 'menubtn', () => { if ( ! licenseOpen() && ! board.open ) pause( true ); } );
@@ -1138,6 +1129,7 @@ for ( const b of document.querySelectorAll( '[data-track]' ) ) b.addEventListene
 
 // ---------- Input ----------
 const input = new Input( {
+	hold( side ) { if ( settings.open ) settings.nav( side ); },
 	start() { $( 'help' ).hidden = true; },
 	wheel( text ) { $( 'wheelsay' ).textContent = text; },
 	reset() { if ( versus.mode ) { versus.act( 'keys', 'reset' ); return; } if ( hunt?.done ) return; if ( hunt?.close ) { toast( 'No beaming away from the police!' ); return; } style.lose(); car.rescue(); chase.snap = true; },
@@ -1528,7 +1520,7 @@ const versus = new Versus( {
 	pause: () => pause( true ), pausing, nav, stepped: () => debug.stepped(),
 	raise: ( name, work ) => loader.start( name, work ),
 	// Rain only where it belongs to the track: on the others the computer has not learnt to drive in the wet
-	isNight, isWet: ( id ) => TRACKS[ id ].rain === 'on' && isWet( id ),
+	sunOver, isWet: ( id ) => TRACKS[ id ].rain === 'on' && isWet( id ),
 	keep: ( vehicle, shot ) => album.add( vehicle, shot ), gallery,
 	cars: () => doors.cars, aids: () => aids,
 	level: parseInt( store.get( 'level' ) ), setLevel( n ) { store.set( 'level', n ); },
@@ -1537,9 +1529,15 @@ const versus = new Versus( {
 
 // ---------- Settings ----------
 const settings = new Settings( [
-	{ id: 'opt-night', head: 'Game', name: 'Night mode', get: () => dark, set: setNight, hide: pausing,   // would change the record this run counts for
-		hint: () => `All tracks in the dark, with best times of their own. ${ ids.filter( ( id ) => TRACKS[ id ].night === 'on' ).map( ( id ) => TRACKS[ id ].name ).join( ', ' ) } has its own switch` },
-	{ id: 'opt-real', name: 'Realistic physics', hint: 'Prototype: wheels with springs, tyres and gears of their own, for every vehicle, the police included. Only with a gamepad, keys know no half throttle, and only in the chase, the Gymkhana and Donut School. Those runs do not count', hide: pausing, get: () => realistic, set( on ) { realistic = on; store.set( 'real', on ? 'on' : 'off' ); if ( car ) mount(); } },
+	sunRow( 'hour', { id: 'opt-hour', head: 'Sun', name: 'Time of day', min: 0, max: 24, step: 0.5, show: showHour, hint() {
+
+		const up = rise( when ), { high, night } = sunlight( when );
+		return `${ up ? `The sun is up from ${ showHour( up[ 0 ] ) } to ${ showHour( up[ 1 ] ) }, highest at 12:00` : high > 0 ? 'The sun never sets' : 'The sun never rises' }. ${ night ? 'It is night now, with best times of its own. ' : '' }The trams run by this clock, too`;
+
+	} } ),
+	sunRow( 'day', { id: 'opt-day', name: 'Date', min: 1, max: 365, step: 1, show: showDay, hint: 'For the height of the sun and the timetable of the trams' } ),
+	sunRow( 'lat', { id: 'opt-lat', name: 'Latitude', min: - 90, max: 90, step: 1, show: showLat, hint: () => `As far north or south as ${ placeAt( when.lat ) }` } ),
+	{ id: 'opt-real', head: 'Game', name: 'Realistic physics', hint: 'Prototype: wheels with springs, tyres and gears of their own, for every vehicle, the police included. Only with a gamepad, keys know no half throttle, and only in the chase, the Gymkhana and Donut School. Those runs do not count', hide: pausing, get: () => realistic, set( on ) { realistic = on; store.set( 'real', on ? 'on' : 'off' ); if ( car ) mount(); } },
 	{ id: 'opt-esp', name: 'Traction and stability control', hide: () => ! realistic, min: 0, max: 100, step: 10, show: ( v ) => v ? `${ v } %` : 'Off', hint() {
 
 		const { tc, esp } = REAL[ vehicleId ] || {}, { name } = VEHICLES[ vehicleId ];

@@ -33,7 +33,7 @@ function patch( shader ) {
 export class LampLight {
 
 	// lamps: see lamps.js
-	constructor( scene, lamps, { sweet, height } ) {
+	constructor( scene, lamps, { sweet, height }, share = 1 ) {
 
 		const [ x0, x1, z0, z1 ] = lamps.city.area, r = GLOW.reach, k = GLOW.fine, canvas = document.createElement( 'canvas' );
 		Object.assign( this, { lamps, x0: x0 - r, z0: z0 - r } );
@@ -42,7 +42,7 @@ export class LampLight {
 		this.g.setTransform( k, 0, 0, k, - this.x0 * k, - this.z0 * k );
 		this.map = new THREE.CanvasTexture( canvas );
 		this.map.flipY = false; this.map.generateMipmaps = false; this.map.minFilter = THREE.LinearFilter;
-		shared.lampMap.value = this.map; shared.lampPower.value = GLOW.power * Math.PI; shared.lampArea.value.set( this.x0, this.z0, x1 - x0 + r * 2, z1 - z0 + r * 2 );
+		shared.lampMap.value = this.map; shared.lampPower.value = GLOW.power * Math.PI * share; shared.lampArea.value.set( this.x0, this.z0, x1 - x0 + r * 2, z1 - z0 + r * 2 );
 		this.paint();
 		sweet.fog = false; sweet.userData.lit = this.map;   // goes when the scene goes
 

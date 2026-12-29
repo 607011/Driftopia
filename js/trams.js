@@ -1,5 +1,5 @@
-// Trams of a city: the net of their tracks, the lines, when they come (by the real timetable, timetable.js, and the
-// clock of Hannover) and how they drive: slow in bends, a rest at every stop,
+// Trams of a city: the net of their tracks, the lines, when they come (by the real timetable, timetable.js, at the
+// time and date in the settings) and how they drive: slow in bends, a rest at every stop,
 // one after the other where tracks meet, and brakes and the bell for whoever is in the way. To everybody else they
 // are walls that move (tramway in car.js). Without graphics, those are in tramview.js.
 import { Grid, away } from './city.js';
@@ -8,7 +8,6 @@ import { departures, midnight } from './timetable.js';
 export const TRAMS = {
 	lapse: 3,          // how many times faster than real time the timetable runs, so there are that many times more trams. They do not drive any faster
 	early: 6,          // s before its time a tram gets to the first stop, on top of the rest there
-	gone: 20,          // s the game may stand still until the trams are put where they should be by now
 	shown: 3,          // departures on a board
 	wide: 2.5, high: 3.4,
 	parts: [ 10, 7, 10 ],      // m, length of the sections, the first and the last one with a cab
@@ -34,7 +33,7 @@ export class Trams {
 	// ways: { yard, one, P }, stops: [ x, z ] with their names. lines: see LINES in timetable.js
 	constructor( city, { ways, stops, names }, lines ) {
 
-		Object.assign( this, { city, ways, stops, names, live: false, trams: [], parked: [], boards: [], near: new Grid(), now: 0, until: 0, last: null } );
+		Object.assign( this, { city, ways, stops, names, live: false, trams: [], parked: [], boards: [], near: new Grid(), now: 0, until: 0 } );
 		for ( const w of ways ) for ( let i = 1; i < w.P.length; i ++ ) { const [ a, b ] = [ w.P[ i - 1 ], w.P[ i ] ]; this.near.add( { a, b }, city.grown( a, b, 3 ) ); }
 		this.net();
 		this.routes = lines.map( ( l ) => this.route( l ) );
@@ -139,18 +138,18 @@ export class Trams {
 
 	}
 
-	// Everything where it is by the timetable at the moment. now: another moment, in ms like Date.now(), from which the
-	// clock then goes on with every step instead of by itself (for tests)
+	// Everything where it is by the timetable at this moment (ms like Date.now(), see moment in sun.js). From there the
+	// clock goes on with every step, so it stands still while the game does
 	reset( now ) {
 
-		this.live = true; this.delay = 0; this.last = now === undefined ? Date.now() : null;
+		this.live = true; this.delay = 0;
 		if ( ! this.parked.length ) this.park();
-		this.settle( now ?? this.last );
+		this.settle( now );
 
 	}
 
-	// Lets the last minutes pass without anybody watching. cars: where nobody may appear out of nowhere
-	settle( now, cars = [] ) {
+	// Lets the last minutes pass without anybody watching
+	settle( now ) {
 
 		const { lapse } = TRAMS, dt = 0.1;
 		this.trams = []; this.held.clear(); this.count = 0;
@@ -164,7 +163,6 @@ export class Trams {
 		}
 
 		this.now = now;
-		for ( const t of this.trams ) if ( cars.some( ( c ) => t.parts.some( ( b ) => Math.hypot( b.x - c.x, b.z - c.z ) < b.l / 2 + 4 ) ) ) this.drop( t );
 
 	}
 
@@ -245,16 +243,7 @@ export class Trams {
 	step( dt, cars ) {
 
 		if ( ! this.live ) return;
-		if ( this.last === null ) this.now += dt * 1000 * TRAMS.lapse;
-		else {
-
-			// Always the real time, also after a pause
-			const real = Date.now(), gone = real - this.last;
-			this.last = real; this.now += gone * TRAMS.lapse;
-			if ( Math.abs( gone ) > TRAMS.gone * 1000 ) return this.settle( this.now, cars );
-
-		}
-
+		this.now += dt * 1000 * TRAMS.lapse;
 		this.run( dt, cars );
 
 	}

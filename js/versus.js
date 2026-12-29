@@ -14,6 +14,7 @@ import { Rumble } from './rumble.js';
 import { Chase, pose, trails } from './view.js';
 import { Photo } from './photo.js';
 import { Night } from './night.js';
+import { daylight } from './daylight.js';
 import { Rain } from './rain.js';
 import { padControls } from './input.js';
 import { Sound, SOUND, hear } from './sound.js';
@@ -36,7 +37,7 @@ const LAYOUTS = {
 
 export class Versus {
 
-	// host: what main.js provides (renderer, input, built, fmt, drawTrack, fitted, setRows, dispose, backdrop, sound, muted, leave, isNight, isWet, keep, level, setLevel, fight, setFight)
+	// host: what main.js provides (renderer, input, built, fmt, drawTrack, fitted, setRows, dispose, backdrop, sound, muted, leave, sunOver, isWet, keep, level, setLevel, fight, setFight)
 	constructor( host ) {
 
 		Object.assign( this, { host, mode: '', held: {}, aided: new Map(), seats: [], sounds: [], rivals: [], race: null, level: LEVELS[ host.level ] ? host.level : LEVEL, fight: host.fight } );
@@ -116,7 +117,7 @@ export class Versus {
 
 		} );
 		const n = this.humans().length;
-		$( 'vstrack' ).textContent = `Track: ${ TRACKS[ this.trackId ].name }${ [ this.host.isNight( this.trackId ) && ', night', this.host.isWet( this.trackId ) && ', rain' ].filter( Boolean ).join( '' ) }`;
+		$( 'vstrack' ).textContent = `Track: ${ TRACKS[ this.trackId ].name }${ [ this.host.sunOver( this.trackId ).night && ', night', this.host.isWet( this.trackId ) && ', rain' ].filter( Boolean ).join( '' ) }`;
 		$( 'vslevel' ).textContent = `Computer: ${ LEVELS[ this.level ].name } ${ this.level + 1 }/${ LEVELS.length }`;
 		$( 'vsfight' ).textContent = `Fight: ${ this.fight ? 'on' : 'off' }`;
 		$( 'vshint' ).textContent = n ? `Press ${ padButton( 0 ) } or Enter to go. ▲ ▼ changes the track.${ n < SEATS ? ' The computer drives the free seats.' : '' }` : `To join, press ${ padButton( 9 ) } on the gamepad or Enter on the keyboard.`;
@@ -281,9 +282,11 @@ export class Versus {
 
 		}
 
-		this.night = host.isNight( this.trackId ) ? new Night( this.scene, this.world, this.race.racers ) : null;
-		if ( this.night ) this.fx.marks.material.color.multiplyScalar( 0.12 );   // like in main.js
-		this.rain = host.isWet( this.trackId ) ? new Rain( this.scene, this.world, this.track, this.fx, !! this.night, SEATS ) : null;
+		const light = host.sunOver( this.trackId );
+		daylight( this.scene, this.world, light );
+		this.night = light.night ? new Night( this.scene, this.world, this.race.racers, null, light.dark ) : null;
+		this.fx.marks.material.color.multiplyScalar( 1 - 0.88 * light.dark );   // like in main.js
+		this.rain = host.isWet( this.trackId ) ? new Rain( this.scene, this.world, this.track, this.fx, light.dark, SEATS ) : null;
 		const map = $( 'vsmap' );
 		this.fit = host.fitted( this.track, map.width, map.height, 12 );
 		this.arrange();
