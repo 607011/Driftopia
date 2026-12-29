@@ -17,7 +17,7 @@ export const COCKPIT = {
 	eye: [ 0.9, 0.1 ],   // m above the ground and ahead of the middle of the car, for all that are not in eyes. A third one: m to the left
 	eyes: {
 		kart: [ 0.75, - 0.1 ], eiswagen: [ 1.3, 0.5 ], zitrusbus: [ 1.5, 1.5 ], sattelzug: [ 1.5, 0.6 ], gliederzug: [ 1.5, 0.7 ], formel: [ 0.65, 0.1 ], grandprix: [ 0.65, 0.1 ], raid: [ 1.2, 0 ],
-		ape: [ 1.15, 0.4 ], rauchlaster: [ 1.1, 0.1 ], ram: [ 1.33, - 0.1, 0.28 ], van: [ 1.15, 0.5 ], kaefer: [ 1.12, - 0.14, 0.19 ], familie: [ 1, 0.2 ], kirsche: [ 1, 0.2 ], rhabarber: [ 0.86, 0 ], elfer: [ 0.82, 0.1 ], zehner: [ 0.82, 0.1 ],
+		ape: [ 1.15, 0.4 ], rauchlaster: [ 1.1, 0.1 ], ram: [ 1.33, - 0.1, 0.28 ], pappe: [ 1.02, - 0.16, 0.2 ], van: [ 1.15, 0.5 ], kaefer: [ 1.12, - 0.14, 0.19 ], familie: [ 1.15, - 0.02, 0.24 ], kirsche: [ 1, 0.2 ], rhabarber: [ 0.86, 0 ], elfer: [ 0.82, 0.1 ], zehner: [ 0.82, 0.1 ],
 	},
 	sway: 0.5,           // share of the diving and leaning of the body
 	drift: [ 0.45, 0.6 ],   // how far the eyes follow the direction of travel in a drift, and at most in rad

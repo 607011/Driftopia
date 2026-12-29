@@ -26,19 +26,19 @@ function picture( cv ) {
 }
 
 // A round gauge as a picture: a mark every `step`, figures at every `named`-th, red from `red` on. small: no figures but
-// two letters at the ends. pale: a light face
-function dial( { most, step, named, red, unit, small, pale } ) {
+// two letters at the ends. pale: a light face, plain: a black one without a ring
+function dial( { most, step, named, red, unit, small, pale, plain } ) {
 
 	const N = small ? 48 : 96, cv = document.createElement( 'canvas' ), c = cv.getContext( '2d' ), [ from, round ] = CABIN.sweep;
 	const disc = ( r, color ) => { c.fillStyle = color; c.beginPath(); c.arc( 0, 0, r, 0, 7 ); c.fill(); };
 	cv.width = cv.height = N;
 	c.translate( N / 2, N / 2 ); c.scale( N / 96, N / 96 );
-	disc( 48, pale ? '#8d929b' : '#d5dae4' ); disc( 43, pale ? '#e6e8ec' : small ? '#0c0d14' : '#e0c4cc' ); if ( ! small && ! pale ) disc( 34, '#0c0d14' );
+	disc( 48, pale ? '#8d929b' : plain ? '#2b2c33' : '#d5dae4' ); disc( 43, pale ? '#e6e8ec' : small || plain ? '#0c0d14' : '#e0c4cc' ); if ( ! small && ! pale ) disc( 34, '#0c0d14' );
 	c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = `700 ${ small ? 34 : 20 }px "Pixelify Sans", monospace`;
 	for ( let i = 0; i * step <= most; i ++ ) {
 
 		const at = i * step, a = from - round * at / most, x = Math.cos( a ), y = - Math.sin( a ), full = i % named === 0;
-		c.strokeStyle = at >= red ? '#ff2a3c' : small && ! pale ? '#f2f5ff' : '#1b1c25'; c.lineWidth = small ? 8 : full ? 5 : 3;
+		c.strokeStyle = at >= red ? '#ff2a3c' : ( small || plain ) && ! pale ? '#f2f5ff' : '#1b1c25'; c.lineWidth = small ? 8 : full ? 5 : 3;
 		c.beginPath(); c.moveTo( x * ( small ? 28 : 35 ), y * ( small ? 28 : 35 ) ); c.lineTo( x * 42, y * 42 ); c.stroke();
 		c.fillStyle = pale ? '#1b1c25' : '#f2f5ff';
 		if ( full && ! small ) c.fillText( at, x * 23, y * 23 );
@@ -83,12 +83,12 @@ function fittings( k ) {
 
 		},
 
-		// The speed in figures. gears: with the lever of an automatic below
-		figures( w, h, x, y, z, lean, ink, gears = true ) {
+		// The speed in figures. gears: with the lever of an automatic below. back: colour of the display
+		figures( w, h, x, y, z, lean, ink, gears = true, back = '#0c0d13' ) {
 
 			const cv = Object.assign( document.createElement( 'canvas' ), { width: 72, height: 64 } ), map = picture( cv ), m = add( new THREE.PlaneGeometry( w, h ), '#ffffff', x, y, z, body, true );
 			m.rotation.set( - lean, PI, 0, 'YXZ' ); m.material.map = map;
-			moving.figures = { c: cv.getContext( '2d' ), map, ink, gears, shown: '' };
+			moving.figures = { c: cv.getContext( '2d' ), map, ink, gears, back, shown: '' };
 
 		},
 
@@ -97,7 +97,7 @@ function fittings( k ) {
 
 			const m = add( new THREE.PlaneGeometry( w, h ), '#ffffff', x, y, z, body, true );
 			m.rotation.set( - lean, PI, 0, 'YXZ' );
-			moving.screen = { m, shape: w / h, cv: Object.assign( document.createElement( 'canvas' ), { width: 120, height: 160 } ), wait: 0 };
+			moving.screen = { m, shape: w / h, cv: Object.assign( document.createElement( 'canvas' ), w > h ? { width: 160, height: 116 } : { width: 120, height: 160 } ), wait: 0 };
 			m.material.map = moving.screen.map = picture( moving.screen.cv );
 
 		},
@@ -216,6 +216,183 @@ const CABINS = {
 		box( 1.14, 0.05, 0.16, 0, 1.6, 0.28, pale );
 		box( 0.2, 0.055, 0.025, - 0.06, 1.52, 0.4, d ); box( 0.18, 0.04, 0.005, - 0.06, 1.52, 0.386, '#9fc4e8' ); box( 0.02, 0.06, 0.02, - 0.06, 1.565, 0.4, d );
 		dice( - 0.06, 1.495, 0.4, red, '#ff5fb0' );
+
+	},
+
+	// After photos from the user: soft black dashboard, silver trim, three round vents in the middle, a cluster in a silver frame with
+	// a blue display between engine speed and speed, and pale double pillars with a little window in between
+	familie( { box, slab, gloss, add, bundle, plate, ball }, { wheel, gauge, figures, screen, leds, wiper, group } ) {
+
+		const X = 0.24, b = '#2146d6', d = '#0e0f15', soft = '#2b2d35', trim = '#1d1e25', silver = '#aeb4bf', chrome = '#dfe3ea', pale = '#b4b6b8', black = '#15161d', berry = '#4a3fa8', blue = '#2f62cf', amber = '#ffa21f', lean = 0.16;
+		const paint = ( m ) => gloss( m, '#c4d6ff', 12 ), shiny = ( m ) => gloss( m, '#ffffff', 40 );
+		const round = ( r, l, x, y, z, color, parent ) => add( new THREE.CylinderGeometry( r, r, l, 16 ).rotateX( PI / 2 ), color, x, y, z, parent );
+		// The bonnet falls away steeply, only its edge shows
+		paint( slab( 0.96, [ [ 1.33, 0.6 ], [ 1.25, 0.735 ], [ 1.0, 0.8 ], [ 0.76, 0.855 ], [ 0.68, 0.87 ], [ 0.68, 0.6 ] ], b ) );
+		for ( const s of [ - 1, 1 ] ) paint( slab( 0.1, [ [ 1.22, 0.6 ], [ 1.12, 0.74 ], [ 0.9, 0.795 ], [ 0.68, 0.835 ], [ 0.68, 0.6 ] ], b, s * 0.52 ) );
+		box( 1.08, 0.02, 0.12, 0, 0.868, 0.7, d ); box( 1.1, 0.02, 1.3, 0, 0.3, 0, d );
+		wiper( 0.47, 0.9, 0.7, 0.4, 0.95 ); wiper( 0.02, 0.9, 0.7, 0.4, 0.95 );
+
+		// Dashboard, sweeping up to the windscreen, with a silver line across the passenger's side
+		slab( 1.12, [ [ 0.74, 0.9 ], [ 0.66, 0.935 ], [ 0.56, 0.945 ], [ 0.5, 0.932 ], [ 0.476, 0.905 ], [ 0.47, 0.6 ], [ 0.74, 0.6 ] ], soft );
+		box( 0.17, 0.012, 0.1, - 0.115, 0.945, 0.58, trim );
+		shiny( slab( 0.36, [ [ 0.478, 0.862 ], [ 0.46, 0.862 ], [ 0.455, 0.845 ], [ 0.478, 0.838 ] ], silver, - 0.4 ) );
+		slab( 0.36, [ [ 0.478, 0.838 ], [ 0.462, 0.838 ], [ 0.466, 0.7 ], [ 0.478, 0.7 ] ], trim, - 0.4 );
+		// The hood over the cluster
+		slab( 0.38, [ [ 0.64, 0.93 ], [ 0.58, 0.968 ], [ 0.46, 0.985 ], [ 0.42, 0.976 ], [ 0.424, 0.966 ], [ 0.47, 0.965 ], [ 0.47, 0.9 ] ], soft, X );
+		for ( const s of [ - 1, 1 ] ) slab( 0.016, [ [ 0.6, 0.92 ], [ 0.56, 0.965 ], [ 0.425, 0.974 ], [ 0.455, 0.82 ], [ 0.6, 0.82 ] ], soft, X + s * 0.189 );
+
+		// Cluster in its silver frame. Speed and engine speed, how warm it is, and the AdBlue in the place of the fuel
+		const mid = 0.895, panel = ( w, h, y, z, color, top = w ) => { const m = plate( [ [ - w / 2, - h / 2 ], [ - top / 2, h / 2 ], [ top / 2, h / 2 ], [ w / 2, - h / 2 ] ], 0, color, 0.004 ); m.position.set( X, y, z ); m.rotation.x = lean; return m; };
+		shiny( panel( 0.35, 0.142, mid, 0.449, silver, 0.31 ) );
+		panel( 0.335, 0.13, mid, 0.446, d, 0.297 );
+		shiny( panel( 0.15, 0.024, mid + 0.052, 0.45, silver, 0.17 ) ); panel( 0.14, 0.017, mid + 0.052, 0.447, d, 0.158 );
+		gauge( 0.052, X + 0.107, mid - 0.004, 0.441, lean, { most: 6, step: 0.5, named: 2, red: 5, unit: 'RPM' }, ( o ) => o.rpm / 1000 );
+		gauge( 0.052, X - 0.107, mid - 0.004, 0.441, lean, { most: 260, step: 20, named: 4, red: 999, unit: 'km/h' }, ( o ) => o.kmh );
+		gauge( 0.018, X - 0.128, mid - 0.037, 0.43, lean, { most: 1, step: 0.25, named: 9, red: 9, unit: 'A', small: true }, ( o ) => o.nitro );
+		gauge( 0.018, X - 0.086, mid - 0.037, 0.43, lean, { most: 1, step: 0.25, named: 9, red: 1, unit: 'H', small: true }, ( o ) => o.heat );
+		panel( 0.108, 0.082, mid - 0.006, 0.444, blue );
+		figures( 0.072, 0.074, X - 0.015, mid - 0.006, 0.441, lean, '#ffffff', true, blue );
+		// The car itself on the left of the display, as if somebody had left a door open
+		for ( const [ w, h, x, y, color ] of [ [ 0.017, 0.042, 0.037, 0, '#e8eefc' ], [ 0.013, 0.009, 0.037, 0.008, '#6a86c4' ], [ 0.012, 0.006, 0.037, - 0.013, '#6a86c4' ], [ 0.007, 0.003, 0.049, 0.001, '#e8eefc' ] ] ) { const m = box( w, h, 0.002, X + x, mid - 0.004 + y, 0.4395 + ( color[ 1 ] === '6' ? - 0.0015 : 0 ), color, undefined, true ); m.rotation.x = lean; }
+		leds( 7, X, mid + 0.052, 0.442, 0.018, amber, '#3a2c18' );
+
+		// Round vents: three in the middle, one in the corner
+		for ( const [ x, y, r ] of [ [ - 0.045, 0.902, 0.027 ], [ - 0.112, 0.902, 0.027 ], [ - 0.179, 0.902, 0.027 ], [ 0.492, 0.885, 0.028 ], [ - 0.51, 0.895, 0.026 ] ] ) {
+
+			shiny( round( r, 0.012, x, y, 0.466, chrome ) ); round( r * 0.84, 0.012, x, y, 0.4645, d );
+			bundle( [ - 0.4, 0, 0.4 ].map( ( t ) => brick( r * 1.5 * Math.sqrt( 1 - t * t ), r * 0.13, 0.004, x, y + t * r, 0.458 ) ), soft );
+			shiny( box( r * 0.9, r * 0.2, 0.004, x, y, 0.4565, silver ) );
+
+		}
+		// Middle: a row of buttons, the sat nav between two columns of silver keys, and below it the air conditioning
+		const wide = 0.225, x0 = - 0.112;
+		shiny( slab( wide, [ [ 0.478, 0.874 ], [ 0.452, 0.868 ], [ 0.45, 0.6 ], [ 0.478, 0.6 ] ], black, x0 ) );
+		for ( const s of [ - 1, 1 ] ) shiny( slab( 0.008, [ [ 0.478, 0.88 ], [ 0.446, 0.872 ], [ 0.442, 0.6 ], [ 0.478, 0.6 ] ], silver, x0 + s * wide / 2 ) );
+		bundle( [ - 2, - 1, 1, 2 ].map( ( i ) => brick( 0.036, 0.009, 0.006, x0 + i * 0.041, 0.863, 0.45 ) ), silver ); box( 0.036, 0.011, 0.007, x0, 0.863, 0.45, '#d8202a' );
+		box( 0.128, 0.09, 0.008, x0, 0.803, 0.449, d );
+		screen( 0.118, 0.0855, x0, 0.803, 0.443, 0.06 );
+		const keys = [ - 1, 1 ].flatMap( ( s ) => [ 0, 1, 2, 3, 4 ].map( ( i ) => [ x0 + s * 0.081, 0.838 - i * 0.0175 ] ) );
+		shiny( bundle( keys.map( ( [ x, y ] ) => brick( 0.026, 0.0145, 0.006, x, y, 0.447 ) ), chrome ) );
+		bundle( keys.map( ( [ x, y ] ) => brick( 0.015, 0.003, 0.002, x, y, 0.4435 ) ), '#5a5f6d' );
+		shiny( box( 0.19, 0.034, 0.008, x0, 0.728, 0.446, silver ) );
+		for ( const x of [ - 0.075, 0, 0.075 ] ) { round( 0.014, 0.018, x0 + x, 0.728, 0.44, x ? chrome : trim ); box( 0.003, 0.01, 0.002, x0 + x, 0.735, 0.43, '#d8202a' ); }
+		// Gear lever in its silver collar, start button
+		shiny( box( 0.12, 0.012, 0.14, x0, 0.62, 0.36, silver ) ); bundle( tube( 0.009, [ x0, 0.62, 0.36 ], [ x0, 0.7, 0.34 ] ), black ); ball( 0.02, x0, 0.715, 0.337, d ); shiny( box( 0.012, 0.03, 0.008, x0, 0.712, 0.32, chrome ) );
+		shiny( round( 0.015, 0.012, 0.035, 0.845, 0.462, chrome ) ); round( 0.011, 0.014, 0.035, 0.845, 0.461, d );
+		// Lights: a big knob left of the wheel
+		box( 0.075, 0.045, 0.01, 0.492, 0.822, 0.465, black ); shiny( round( 0.016, 0.02, 0.492, 0.822, 0.458, chrome ) ); box( 0.006, 0.026, 0.01, 0.492, 0.822, 0.447, d );
+
+		// The wheel: a broad pad, silver spokes with buttons across, two silver legs. In the middle a blueberry
+		const w = wheel( 0.158, 0.0115, X, 0.868, 0.305, 0.36, d, silver );
+		for ( const s of [ - 1, 1 ] ) {
+
+			const arm = shiny( box( 0.062, 0.044, 0.012, s * 0.1, - 0.004, 0, silver, w ) ); arm.rotation.z = s * - 0.12;
+			box( 0.03, 0.026, 0.004, s * 0.1, 0.004, - 0.008, chrome, w ); box( 0.009, 0.009, 0.004, s * 0.1, 0.004, - 0.011, d, w );
+			bundle( [ 0, 1, 2 ].map( ( i ) => brick( 0.021, 0.013, 0.012, s * ( 0.083 - i * 0.002 ), - 0.033 - i * 0.016, - 0.003 ) ), black, w );
+			const leg = shiny( box( 0.026, 0.1, 0.012, s * 0.078, - 0.098, 0, silver, w ) ); leg.rotation.z = s * 0.62;
+
+		}
+		const pad = add( new THREE.CylinderGeometry( 0.078, 0.082, 0.03, 8 ).rotateY( PI / 8 ).rotateX( PI / 2 ), soft, 0, - 0.018, - 0.008, w ); pad.scale.y = 0.82;
+		box( 0.05, 0.009, 0.002, 0, - 0.058, - 0.024, trim, w );
+		const badge = shiny( round( 0.02, 0.006, 0, 0.004, - 0.025, chrome, w ) ); badge.scale.x = 1.35;
+		add( new THREE.IcosahedronGeometry( 0.0145, 1 ), berry, 0, 0.004, - 0.026, w ).scale.z = 0.6;
+		bundle( [ 0, 1, 2, 3, 4 ].map( ( i ) => brick( 0.004, 0.006, 0.003, Math.sin( i * 1.257 ) * 0.005, 0.004 + Math.cos( i * 1.257 ) * 0.005, - 0.035, 0, 0, - i * 1.257 ) ), '#8f86e8', w );
+		// Stalks
+		bundle( [ - 1, 1 ].flatMap( ( s ) => [ brick( 0.075, 0.013, 0.013, X + s * 0.1, 0.864, 0.36, 0, 0, s * 0.2 ), brick( 0.022, 0.022, 0.018, X + s * 0.142, 0.873, 0.358, 0, 0, s * 0.2 ) ] ), black );
+
+		// Around it: double pillars with a small window in between, roof with visors, doors, mirrors
+		for ( const s of [ - 1, 1 ] ) {
+
+			slab( 0.035, [ [ 0.74, 0.91 ], [ 0.68, 0.91 ], [ 0.17, 1.42 ], [ 0.24, 1.42 ] ], pale, s * 0.535 );
+			slab( 0.035, [ [ 0.45, 0.9 ], [ 0.4, 0.9 ], [ 0.1, 1.42 ], [ 0.16, 1.42 ] ], pale, s * 0.555 );
+			slab( 0.012, [ [ 0.46, 0.895 ], [ 0.445, 0.895 ], [ 0.15, 1.42 ], [ 0.17, 1.42 ] ], black, s * 0.55 );
+			box( 0.07, 0.045, 1.3, s * 0.59, 0.885, - 0.18, trim ); box( 0.05, 0.6, 1.3, s * 0.6, 0.57, - 0.18, soft );
+			shiny( box( 0.012, 0.012, 0.34, s * 0.55, 0.862, 0.2, silver ) ); shiny( box( 0.02, 0.024, 0.09, s * 0.55, 0.815, 0.28, chrome ) );
+			paint( box( 0.17, 0.12, 0.09, s * 0.72, 0.965, 0.5, b ) ); box( 0.145, 0.095, 0.01, s * 0.72, 0.967, 0.45, '#9fc4e8' ); box( 0.09, 0.03, 0.05, s * 0.62, 0.915, 0.5, d );
+			box( 0.4, 0.075, 0.018, s * 0.27, 1.4, 0.2, '#a2a4a7' ).rotation.x = 0.9;   // visors
+
+		}
+		box( 1.1, 0.04, 0.16, 0, 1.43, 0.15, pale );
+		box( 0.17, 0.05, 0.022, 0, 1.335, 0.36, d ); box( 0.155, 0.038, 0.005, 0, 1.335, 0.347, '#9fc4e8' ); box( 0.018, 0.07, 0.018, 0, 1.38, 0.35, d );
+
+	},
+
+	// After photos from the user: a plastic dashboard with one round clock in a hood of its own, buttons like sweets, the gear lever on the
+	// column, a felt shelf. There never was a sat nav, so the small map is a page of the road atlas under a clip
+	pappe( { box, slab, gloss, add, bundle, ball }, { wheel, gauge, screen, wiper, group } ) {
+
+		const X = 0.2, b = '#e2d6b2', d = '#141418', top = '#4b505d', face = '#25262d', knob = '#3b3d46', chrome = '#d6dbe1', felt = '#a4562a', door = '#c67a36', pale = '#d9d4c4', amber = '#f59a1c', red = '#d8202a', green = '#1f7a55';
+		const paint = ( m ) => gloss( m, '#ffffff', 26 ), shiny = ( m ) => gloss( m, '#ffffff', 40 );
+		const round = ( r, l, x, y, z, color, parent ) => add( new THREE.CylinderGeometry( r, r, l, 16 ).rotateX( PI / 2 ), color, x, y, z, parent );
+		// Bonnet between its two wings, the lamps in their pots at the end
+		paint( slab( 0.66, [ [ 1.0, 0.5 ], [ 1.0, 0.662 ], [ 0.92, 0.7 ], [ 0.62, 0.742 ], [ 0.42, 0.768 ], [ 0.42, 0.5 ] ], b ) );
+		for ( const s of [ - 1, 1 ] ) {
+
+			paint( slab( 0.15, [ [ 1.0, 0.5 ], [ 1.0, 0.676 ], [ 0.92, 0.697 ], [ 0.62, 0.72 ], [ 0.42, 0.735 ], [ 0.42, 0.5 ] ], b, s * 0.4 ) );
+			paint( add( new THREE.CylinderGeometry( 0.115, 0.1, 0.16, 14 ).rotateX( PI / 2 ), b, s * 0.415, 0.6, 0.99 ) );
+
+		}
+		shiny( round( 0.022, 0.012, 0, 0.69, 0.965, chrome ) ).rotation.x = - 0.3; ball( 0.013, 0, 0.697, 0.97, '#ff5fa2' );
+		box( 0.9, 0.02, 0.06, 0, 0.784, 0.42, d ); box( 0.92, 0.02, 1.0, 0, 0.27, - 0.1, felt );
+		wiper( 0.4, 0.805, 0.405, 0.34, 0.65 ); wiper( 0.02, 0.805, 0.405, 0.34, 0.65 );
+
+		// Dashboard: grey on top with its little press studs, black in front
+		slab( 0.92, [ [ 0.4, 0.8 ], [ 0.36, 0.838 ], [ 0.29, 0.85 ], [ 0.25, 0.838 ], [ 0.243, 0.825 ], [ 0.4, 0.8 ] ], top );
+		slab( 0.92, [ [ 0.4, 0.8 ], [ 0.246, 0.826 ], [ 0.238, 0.818 ], [ 0.246, 0.735 ], [ 0.3, 0.72 ], [ 0.4, 0.72 ] ], face );
+		bundle( [ 0.03, - 0.2, - 0.33, 0.42 ].map( ( x ) => new THREE.CylinderGeometry( 0.006, 0.007, 0.006, 8 ).translate( x, 0.849, 0.285 ) ), d );
+		slab( 0.09, [ [ 0.33, 0.844 ], [ 0.325, 0.862 ], [ 0.285, 0.864 ], [ 0.28, 0.848 ] ], d, - 0.02 );   // ashtray
+		// The clock: speed, and beside it the oil that is left for the nitro
+		const S = X - 0.032, Y = 0.8, tilt = 0.2;
+		add( new THREE.CylinderGeometry( 0.0615, 0.064, 0.085, 20, 1, true ).rotateX( PI / 2 ), top, S, Y + 0.004, 0.251 ).material.side = THREE.DoubleSide;
+		add( new THREE.TorusGeometry( 0.0605, 0.0045, 6, 20 ), face, S, Y + 0.004, 0.209 );
+		round( 0.06, 0.004, S, Y + 0.004, 0.238, d );
+		gauge( 0.052, S, Y + 0.002, 0.228, tilt, { most: 120, step: 10, named: 4, red: 999, unit: 'km/h', plain: true }, ( o ) => o.kmh );
+		shiny( round( 0.031, 0.01, S - 0.096, 0.784, 0.238, chrome ) );
+		gauge( 0.027, S - 0.096, 0.784, 0.2315, 0.1, { most: 1, step: 0.25, named: 9, red: 9, unit: 'O', small: true }, ( o ) => o.nitro );
+		// Buttons and knobs on the left
+		box( 0.11, 0.046, 0.004, S + 0.127, 0.789, 0.24, d );
+		for ( const [ x, color ] of [ [ 0.092, red ], [ 0.121, green ], [ 0.15, amber ] ] ) { const m = shiny( box( 0.022, 0.036, 0.012, S + x, 0.789, 0.236, color ) ); m.rotation.x = 0.1; box( 0.01, 0.007, 0.002, S + x, 0.794, 0.2288, '#fff6e0', undefined, true ); }
+		shiny( round( 0.0075, 0.014, S + 0.172, 0.8, 0.236, red ) ); round( 0.0075, 0.012, S + 0.172, 0.779, 0.236, green );
+		for ( const x of [ 0.2, 0.245 ] ) { round( 0.018, 0.02, S + x, 0.788, 0.234, knob ); round( 0.0125, 0.024, S + x, 0.788, 0.233, '#6b6f7a' ); }
+
+		// Cassette radio, the atlas under its clip, the open pocket
+		const R = - 0.022;
+		box( 0.13, 0.048, 0.012, R, 0.784, 0.238, d ); shiny( box( 0.126, 0.003, 0.004, R, 0.8065, 0.231, chrome ) );
+		for ( const s of [ - 1, 1 ] ) shiny( round( 0.0105, 0.02, R + s * 0.051, 0.782, 0.227, chrome ) );
+		box( 0.07, 0.014, 0.004, R, 0.794, 0.231, '#f3e3b0', undefined, true ); box( 0.002, 0.014, 0.003, R - 0.012, 0.794, 0.2285, red, undefined, true );
+		bundle( [ - 2, - 1, 0, 1, 2 ].map( ( i ) => brick( 0.006, 0.004, 0.002, R + i * 0.0125, 0.794, 0.2285 ) ), '#5b4a2a' );
+		bundle( [ - 2, - 1, 0, 1, 2 ].map( ( i ) => brick( 0.012, 0.009, 0.008, R + i * 0.0145, 0.774, 0.23 ) ), '#8b9099' );
+		box( 0.112, 0.136, 0.01, - 0.146, 0.79, 0.226, '#b5232f' ).rotation.x = 0.08; box( 0.1, 0.124, 0.006, - 0.146, 0.79, 0.2205, '#fbf3dc' ).rotation.x = 0.08;
+		screen( 0.087, 0.112, - 0.146, 0.789, 0.2155, 0.08 );
+		shiny( box( 0.036, 0.014, 0.014, - 0.146, 0.856, 0.224, chrome ) );
+		box( 0.17, 0.056, 0.006, - 0.32, 0.786, 0.239, d ); box( 0.155, 0.032, 0.006, - 0.32, 0.79, 0.2365, felt ); bundle( [ 0, 1, 2, 3 ].map( ( i ) => brick( 0.16, 0.003, 0.012, - 0.32, 0.758 + i * 0.0045, 0.234 ) ), knob );
+		// Shelf below, all the way across
+		box( 0.92, 0.012, 0.16, 0, 0.66, 0.27, felt ); box( 0.92, 0.024, 0.014, 0, 0.665, 0.19, door );
+
+		// The wheel: thin and large, a broad pad with four arms like an X. In the middle a bonbon
+		const w = wheel( 0.139, 0.009, X, 0.782, 0.12, 0.42, d, pale ), hide = '#2b2c33';
+		for ( const s of [ - 1, 1 ] ) { box( 0.085, 0.03, 0.01, s * 0.093, 0.006, 0, hide, w ).rotation.z = s * - 0.06; box( 0.032, 0.09, 0.01, s * 0.072, - 0.074, 0, hide, w ).rotation.z = s * 0.72; }
+		box( 0.125, 0.062, 0.018, 0, - 0.012, - 0.003, hide, w ); box( 0.07, 0.006, 0.003, 0.012, 0.009, - 0.013, '#50535e', w );
+		round( 0.0165, 0.004, 0, - 0.02, - 0.012, '#50535e', w );
+		add( new THREE.IcosahedronGeometry( 0.0085, 1 ), '#ff5fa2', 0, - 0.02, - 0.014, w ).scale.z = 0.5;
+		for ( const s of [ - 1, 1 ] ) add( new THREE.ConeGeometry( 0.006, 0.009, 4 ).rotateZ( s * PI / 2 ), '#ff9cc6', s * 0.0115, - 0.02, - 0.014, w );
+		// Gear lever: a bent chromed cane with a black handle, reaching out from the column. Indicators on the other side
+		shiny( bundle( [ ...tube( 0.0065, [ X - 0.03, 0.748, 0.2 ], [ X - 0.075, 0.742, 0.18 ], [ X - 0.12, 0.752, 0.17 ] ) ], chrome ) ); bundle( tube( 0.0095, [ X - 0.12, 0.752, 0.17 ], [ X - 0.185, 0.764, 0.16 ] ), d );
+		box( 0.075, 0.055, 0.12, X, 0.735, 0.21, face ); bundle( tube( 0.004, [ X + 0.03, 0.752, 0.18 ], [ X + 0.15, 0.768, 0.165 ] ), d );
+
+		// Around it: thin pillars with their rubber, roof, visors, doors in caramel, mirrors
+		for ( const s of [ - 1, 1 ] ) {
+
+			slab( 0.026, [ [ 0.4, 0.8 ], [ 0.355, 0.8 ], [ 0.09, 1.16 ], [ 0.135, 1.16 ] ], b, s * 0.452 );
+			slab( 0.012, [ [ 0.395, 0.8 ], [ 0.375, 0.8 ], [ 0.11, 1.16 ], [ 0.13, 1.16 ] ], d, s * 0.435 );
+			paint( box( 0.05, 0.03, 0.95, s * 0.485, 0.735, - 0.13, b ) ); box( 0.03, 0.4, 0.95, s * 0.485, 0.52, - 0.13, door );
+			box( 0.02, 0.014, 0.075, s * 0.462, 0.69, 0.03, d );
+			box( 0.07, 0.02, 0.02, s * 0.52, 0.765, 0.3, d ); box( 0.1, 0.075, 0.04, s * 0.575, 0.795, 0.3, d ); box( 0.086, 0.061, 0.006, s * 0.575, 0.795, 0.278, '#9fc4e8' );
+			box( 0.34, 0.05, 0.01, s * 0.2, 1.146, 0.11, '#c2bdae' ).rotation.x = 1.35;
+
+		}
+		box( 0.94, 0.02, 0.6, 0, 1.165, - 0.16, pale ); box( 0.88, 0.012, 0.012, 0, 1.152, 0.14, d );
+		box( 0.13, 0.037, 0.016, 0, 1.1, 0.19, d ); box( 0.118, 0.028, 0.004, 0, 1.1, 0.181, '#9fc4e8' ); box( 0.007, 0.05, 0.007, 0, 1.14, 0.18, chrome );
 
 	},
 
@@ -339,10 +516,10 @@ export class Cabin {
 
 			const { c } = F;
 			F.shown = shown; F.map.needsUpdate = true;
-			c.fillStyle = '#0c0d13'; c.fillRect( 0, 0, 72, 64 );
+			c.fillStyle = F.back; c.fillRect( 0, 0, 72, 64 );
 			c.textAlign = 'center'; c.fillStyle = F.ink; c.font = '700 34px "Pixelify Sans", monospace'; c.fillText( kmh, 36, 28 );
-			c.fillStyle = '#9aa0ad'; c.font = '500 12px "Pixelify Sans", monospace'; c.fillText( 'km/h', 36, 41 );
-			if ( F.gears ) c.font = '700 15px "Pixelify Sans", monospace', [ ...'PRND' ].forEach( ( l, i ) => { c.fillStyle = i === gear ? '#ffd23a' : '#5a5f6d'; c.fillText( l, 14 + i * 15, 59 ); } );
+			const dim = F.back === '#0c0d13'; c.fillStyle = dim ? '#9aa0ad' : F.ink; c.font = '500 12px "Pixelify Sans", monospace'; c.fillText( 'km/h', 36, 41 );
+			if ( F.gears ) c.font = '700 15px "Pixelify Sans", monospace', [ ...'PRND' ].forEach( ( l, i ) => { c.fillStyle = i === gear ? '#ffd23a' : dim ? '#5a5f6d' : '#a9c4f5'; c.fillText( l, 14 + i * 15, 59 ); } );
 
 		}
 		if ( N && nav?.width && ( N.wait -= dt ) <= 0 ) {
@@ -352,7 +529,7 @@ export class Cabin {
 			c.fillStyle = '#3a2a7a'; c.fillRect( 0, 0, W, H );
 			c.drawImage( nav, ( W - w ) / 2, ( H - 14 - h ) / 2, w, h );
 			c.fillStyle = '#14101f'; c.fillRect( 0, H - 14, W, 14 );
-			[ '#ff5fb0', '#ffd23a', '#6ff0ff', '#8fe36a', '#8a5cff' ].forEach( ( color, i ) => { c.fillStyle = color; c.fillRect( 8 + i * 23, H - 11, 12, 8 ); } );
+			[ '#ff5fb0', '#ffd23a', '#6ff0ff', '#8fe36a', '#8a5cff' ].forEach( ( color, i ) => { c.fillStyle = color; c.fillRect( 8 + i * ( W - 5 ) / 5, H - 11, 12, 8 ); } );
 
 		}
 
