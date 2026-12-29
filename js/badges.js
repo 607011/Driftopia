@@ -48,6 +48,7 @@ export const BADGES = [
 	{ id: 'limbo', tone: 'drift', mark: '⟂', name: 'Limbo Lord', hint: 'Drift sideways under every lorry of the Gymkhana in one run' },
 	{ id: 'parkback', tone: 'reverse', mark: 'P', name: 'Valet Service', hint: 'Park in reverse in a marked bay of the Gymkhana, perfect fit' },
 	{ id: 'parkside', tone: 'drift', mark: 'P!', name: 'Parking Is Such Sweet Sorrow', hint: 'Drift sideways into a marked bay of the Gymkhana and stop there' },
+	{ id: 'soot', tone: 'reverse', mark: 'P↓', name: 'Rückwärts eingeparkt', hint: 'Park in reverse under the sign in the city that forbids it. Think of the poor wall! Looking back while you do it (d-pad down) pays double', any: true },
 	{ id: 'gatecrash', tone: 'silly', mark: '⚡', name: 'Gatecrasher', hint: 'Tear the gate in the far corner of the airport off its hinges' },
 	{ id: 'goal', tone: 'ring', mark: '⚽', name: 'Top Scorer', hint: 'Score a goal on the football pitch behind the gate' },
 	{ id: 'salami', tone: 'ring', mark: '?!', name: 'Secret Ingredient', hint: 'Found the hollow salami', any: true, secret: true },
@@ -77,6 +78,7 @@ export const BADGES = [
 	{ id: 'nightbus', tone: 'silly', mark: 'N1', name: 'Night Bus', hint: 'Up Ice Peak by night in the Citrus Bus', any: true, secret: true },
 	{ id: 'delay', tone: 'silly', mark: `+${ DELAY }`, name: 'Verzögerung im Betriebsablauf', hint: `Bring a tram to a standstill for more than ${ DELAY } seconds in one go. We apologise for any inconvenience`, any: true },
 	{ id: 'truth', tone: 'silly', mark: '●●', name: 'Bitter Truth', hint: 'Put on the sunglasses and read what the giant sign really says, for 5 seconds', any: true, secret: true },
+	{ id: 'maze', tone: 'chase', mark: '×7', name: 'Smart Cookie', hint: 'Every golden butter biscuit of the Ihme-Zentrum in a single run', any: true, secret: true },
 	{ id: 'slowphoto', tone: 'silly', mark: '<50', name: 'Say Cheese', hint: 'Speed camera photo at less than 50 km/h', any: true, secret: true },
 ];
 
@@ -191,6 +193,8 @@ export class Badges {
 		else if ( kind === 'gate' ) { if ( d.i === d.total - 1 && d.hits === d.total && this.ctx?.track === 'puderpiste' ) this.win( 'allgates' ); }
 		else if ( kind === 'goal' ) this.win( 'goal' );
 		else if ( kind === 'gatecrash' ) { if ( d.torn ) this.win( 'gatecrash' ); }
+		else if ( kind === 'biscuit' ) { if ( d.n >= d.of && ! this.ctx?.easy ) this.win( 'maze' ); }
+		else if ( kind === 'park' && d.city ) { if ( d.kind === 'back' && ! this.ctx?.easy ) this.win( 'soot' ); }
 		else if ( kind === 'park' ) { if ( d.kind === 'back' && d.fit > 0.7 ) this.win( 'parkback' ); if ( d.kind === 'side' ) this.win( 'parkside' ); }
 		else if ( kind === 'limbo' ) { if ( d.done === d.total ) this.win( 'limbo' ); }
 		else if ( kind === 'trap' ) {

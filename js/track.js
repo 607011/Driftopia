@@ -1074,6 +1074,8 @@ export const TRACKS = {
 			{ x: 208, z: 56, outer: 13 }, { x: - 52, z: - 4, outer: 13 }, { x: - 361, z: - 209, outer: 13 }, { x: - 113, z: - 238, outer: 8.3 },
 			{ x: 75, z: - 12, outer: 13, open: true },   // in the middle of the roundabout, for the head start
 		], shops: [ { x: - 87.6, z: - 97.1, yaw: 2.751, gate: - 1 } ],   // drive-thru, between the main street and the river
+		lots: [ { x: 87.3, z: 151.57, yaw: - 1.637, count: 7 } ],   // at the car park of the Friederikenstift
+		treats: [ [ - 421, 180 ], [ - 408, 131 ], [ - 364, 140 ], [ - 370, 172 ], [ - 318, 225 ], [ - 443, 54 ], [ - 463, 168 ] ],   // in the passages and yards of the Ihme-Zentrum
 		// Houses that are not left to chance (houses.js), by the area their middle lies in
 		places: [
 			{ kind: 'old', look: 'stone', area: [ - 260, - 226, - 214, - 184 ], dome: [ - 245.7, - 185.9 ], sign: 'SAFFRON BAR' },   // after Safrans Bar

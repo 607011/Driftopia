@@ -6,6 +6,7 @@ import { Lamps } from './lamps.js';
 import { Ads, ORDER } from './ads.js';
 import { Trams } from './trams.js';
 import { Footbridges } from './footbridges.js';
+import { Leaps } from './leaps.js';
 
 export const CITY = {
 	river: - 3,       // m, surface of the water below the street
@@ -17,6 +18,7 @@ export const CITY = {
 	lawn: 0.3,        // share of the usual drag beside the road
 	hall: { long: 14, half: 3.2, wall: 0.4, high: 5.4 },   // m, the drive-thru workshop: length, half its width inside, walls, height
 	gate: [ 0.3, 0.25 ],   // m, its gate: thickness, how far inside the end
+	lot: { pitch: 3.1, back: 2.6 },   // m, parking bays: from one to the next, and from the wall to the middle
 	stack: 1.3,       // m, radius of the stack of donuts in a backyard
 	tall: 40,         // m, nobody jumps over a wall
 };
@@ -65,16 +67,20 @@ export class City {
 	// yards: places to drive donuts, { x, z, outer } with a stack of donuts in the middle, firm ground and no trees.
 	// Hidden from the streets, except with open
 	// shops: drive-thru workshops, { x, z, yaw } of the middle, open at both ends. gate: the end with a gate, 1 ahead or - 1 behind
+	// lots: rows of parking bays with their back to a wall, { x, z, yaw } of the middle of it, yaw points away from the wall, count
+	// treats: golden biscuits, [ x, z ], see maze.js
 	// rails, trams: tracks and lines, see trams.js
 	// order: the giant sign, { x, z, yaw }, see ORDER in ads.js
-	constructor( { data, start, jumps = [], yards = [], shops = [], rails = null, trams = [], places = [], order = null } ) {
+	constructor( { data, start, jumps = [], yards = [], shops = [], lots = [], treats = [], rails = null, trams = [], places = [], order = null } ) {
 
 		this.rails = rails; this.lines = trams; this.places = places; this.order = order;
 
 		this.start = start;
 		this.jumps = jumps.map( ( j ) => ( { height: 4, length: 14, half: 2.6, ...j } ) );
 		this.yards = yards.map( ( y ) => ( { ...y, rock: CITY.stack } ) );
-		this.shops = shops;
+		this.shops = shops; this.lots = lots; this.treats = treats;
+		const { pitch, back } = CITY.lot;
+		this.bays = lots.flatMap( ( { x, z, yaw, count } ) => Array.from( { length: count }, ( _, i ) => { const u = ( i - ( count - 1 ) / 2 ) * pitch; return { x: x + Math.sin( yaw ) * back + Math.cos( yaw ) * u, z: z + Math.cos( yaw ) * back - Math.sin( yaw ) * u, yaw, soot: 0 }; } ) );   // soot: times somebody has reversed in
 		this.area = data.area; this.rest = data.rest;
 		this.streets = data.streets.map( ( [ width, flags, lanes, kind, name, P ] ) => ( { width: width / 10, flags, lanes, kind, name, P: unpack( P ) } ) );
 		this.water = data.water.map( ( P ) => shape( unpack( P ) ) );
@@ -110,6 +116,7 @@ export class City {
 		this.lamps = new Lamps( this );
 		this.trams?.signs();
 		this.footbridges = new Footbridges( this );
+		this.leaps = new Leaps( this );
 		this.build();
 		this.ads = new Ads( this );
 		return this;

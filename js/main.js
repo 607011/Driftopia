@@ -40,6 +40,8 @@ import { Mirror } from './mirror.js';
 import { Debug } from './debug.js';
 import { LIGHTS } from './lights.js';
 import { FOOT } from './footbridges.js';
+import { LEAPS } from './leaps.js';
+import { Jingle, treats } from './maze.js';
 import { fieldAt, fieldBox, openFields } from './explore.js';
 import { LAMPS, lampPoints } from './lamps.js';
 import { List, MODES, modeOf, rankedAs } from './lists.js';
@@ -118,7 +120,7 @@ function struck( kind, by, cop, name, points ) {
 
 }
 
-function resetTimer() { assist.reset(); ranked = []; boardIn = 0; Object.assign( lap, { run: Date.now(), progress: - 6, n: 0, t: 0, last: null, splits: [], done: false, mixed: false } ); tape = []; shift = track.stunt ? new Shift( track ) : null; hunt?.reset( debug.on && gentle ); if ( car.chassis ) { lap.mixed = PROTOTYPE; if ( hunt ) hunt.mixed = PROTOTYPE; } track.city?.lights?.reset(); relight( track.city?.lamps?.reset() ); wrecks?.reset(); track.city?.trams?.reset(); track.city?.footbridges?.reset(); style.reset(); badges.reset(); school?.reset(); hidePhoto(); feedTimer = 0.01; }
+function resetTimer() { assist.reset(); ranked = []; boardIn = 0; Object.assign( lap, { run: Date.now(), progress: - 6, n: 0, t: 0, last: null, splits: [], done: false, mixed: false } ); tape = []; shift = track.stunt ? new Shift( track ) : null; hunt?.reset( debug.on && gentle ); if ( car.chassis ) { lap.mixed = PROTOTYPE; if ( hunt ) hunt.mixed = PROTOTYPE; } track.city?.lights?.reset(); relight( track.city?.lamps?.reset() ); wrecks?.reset(); track.city?.trams?.reset(); track.city?.footbridges?.reset(); track.city?.leaps?.reset(); for ( const b of track.city?.bays || [] ) b.soot = 0; style.reset(); badges.reset(); school?.reset(); hidePhoto(); feedTimer = 0.01; }
 
 function restart() {
 
@@ -557,6 +559,8 @@ const style = new Style( ( kind, d ) => {
 
 	} else if ( kind === 'gatecrash' ) { if ( d.torn ) sound?.boom( 0.7 ); sound?.crash( d.torn ? 1 : 0.4, true ); }
 	else if ( kind === 'coin' ) sound?.coin( d.coins );
+	else if ( kind === 'biscuit' ) sound?.coin( 6 );
+	else if ( kind === 'park' ) { if ( d.city && d.kind === 'back' && VEHICLES[ vehicleId ].sound.type !== 'electric' ) { d.bay.soot ++; for ( let i = 0; i < 6; i ++ ) fx.puff( car.x - Math.sin( car.yaw ) * 1.2, car.y + 0.3, car.z - Math.cos( car.yaw ) * 1.2, 1 ); } }
 	else if ( kind === 'shades' ) { sound?.coin( 6 ); feed( 'Sunglasses!', 'Now you see it' ); }
 	else if ( kind === 'dash' ) { sound?.fizz( d.hot ); if ( ! d.wide && feedTimer < 0.9 ) feed( d.hot ? 'MEGA SHERBET!' : 'Sherbet!', `+${ d.gain }`, 0.7 ); }
 	else if ( kind === 'used' ) { feed( `${ POWERS[ d.kind ] }!`, { nitro: 'Go, go, go!', rocket: `${ LOOT.rocketTime } s of thrust`, magnet: 'Coins come flying', oil: 'Do not go back there', iskandy: hunt && arms.target( rider, [ rider, ...hunt.out ] ) ? 'Straight for the closest patrol car' : 'Nobody to aim at? Fireworks!', stinger: arms.locks( car ) ? 'Locked on to the helicopter' : 'Nobody up there? Fireworks!' }[ d.kind ] ); sound?.fanfare( 4 ); }
@@ -714,7 +718,7 @@ function* prepare( id ) {
 	if ( aided() && Assist.leads( car ) ) racingLine( track );   // work it out now, not while driving
 	loadRecords();
 	if ( ! school ) store.set( 'track', id );
-	loot = new Loot( track, true, [ ...hunt ? stash( track.city, hunt.net ) : [], ...hiddenShades( track.city ) ] ); shadesView = new ShadesView( scene ); lootView = new LootView( scene, loot, track.city ? STASH.seen : Infinity ); arms = new Arms( track, armed, struck ); rider = { i: 0, car, style, vehicle: vehicleId, progress: 0 }; arms.sky = hunt?.chopper; armsView = new ArmsView( scene, arms, fx ); wrecks = hunt ? new Wrecks( track.city.lamps, bits[ copId ] ??= carBits( copId ) ) : null; wreckView = hunt && new WreckView( scene, wrecks, fx );
+	loot = new Loot( track, true, [ ...hunt ? stash( track.city, hunt.net ) : [], ...hiddenShades( track.city ), ...treats( track.city ) ] ); shadesView = new ShadesView( scene ); lootView = new LootView( scene, loot, track.city ? STASH.seen : Infinity ); arms = new Arms( track, armed, struck ); rider = { i: 0, car, style, vehicle: vehicleId, progress: 0 }; arms.sky = hunt?.chopper; armsView = new ArmsView( scene, arms, fx ); wrecks = hunt ? new Wrecks( track.city.lamps, bits[ copId ] ??= carBits( copId ) ) : null; wreckView = hunt && new WreckView( scene, wrecks, fx );
 	if ( hunt ) night?.streets?.touch( { traverse: ( f ) => f( { material: wreckView.skin } ) } );
 	 gateView = new GateView( scene, track ); wasAt = '';
 	$( 'license' ).hidden = true;
@@ -1271,7 +1275,7 @@ function draw( dt, t ) {
 
 }
 
-const stare = new Stare();
+const stare = new Stare(), jingle = new Jingle();
 let wasCarton = 0;
 function afterStep() {
 
@@ -1389,6 +1393,8 @@ function drawAround() {
 	// Bridges for walkers and cyclists
 	for ( const { a, b } of track.city.footbridges.list ) for ( const [ r, c ] of [ [ 7, C.night ], [ 4, C.pink ] ] ) { mg.lineWidth = r; mg.strokeStyle = c; mg.beginPath(); for ( const [ x, z ] of [ a, b ] ) mg.lineTo( w + ( x - car.x ) * k, h + ( z - car.z ) * k ); mg.stroke(); }
 	// Ramps over the river, pointing the way they throw
+	// Parking bays
+	for ( const p of track.city.lots ) { const x = Math.round( w + ( p.x + Math.sin( p.yaw ) * 3 - car.x ) * k ), y = Math.round( h + ( p.z + Math.cos( p.yaw ) * 3 - car.z ) * k ); mg.fillStyle = C.white; mg.fillRect( x - 7, y - 7, 14, 14 ); mg.fillStyle = '#2468e8'; mg.fillRect( x - 6, y - 6, 12, 12 ); mg.fillStyle = C.white; mg.fillRect( x - 3, y - 4, 2, 9 ); mg.fillRect( x - 1, y - 4, 4, 2 ); mg.fillRect( x + 2, y - 3, 2, 3 ); mg.fillRect( x - 1, y, 4, 2 ); }
 	for ( const j of track.city.jumps ) { mg.save(); mg.translate( w + ( j.x - car.x ) * k, h + ( j.z - car.z ) * k ); mg.rotate( Math.PI - j.yaw ); for ( const [ r, c ] of [ [ 6, C.night ], [ 4, C.yellow ] ] ) { mg.fillStyle = c; mg.beginPath(); mg.moveTo( 0, - r ); mg.lineTo( r, r ); mg.lineTo( - r, r ); mg.fill(); } mg.restore(); }
 	// The workshop: a spanner, at the edge of the map if it is further away. With a damaged car it blinks
 	for ( const s of track.city.shops ) {
@@ -1577,6 +1583,7 @@ function tick( controls ) {
 	if ( track.city?.trams?.trams.some( ( t ) => t.rung && Math.hypot( t.parts[ 0 ].x - car.x, t.parts[ 0 ].z - car.z ) < 60 ) ) sound?.gong();
 	car.step( lap.done ? { x: controls.x, z: car.speed > 2 ? - 1 : 0 } : controls );   // coast to a stop after the finish
 	springs.step( car, STEP );
+	style.look = input.peek === Math.PI;
 	hunt?.step();
 	if ( track.city ) {
 
@@ -1594,6 +1601,9 @@ function tick( controls ) {
 		if ( ! lap.done && ! car.falling ) style.points += car.speed * STEP;   // one for every metre
 		style.crowd = hunt?.crowd || 0;
 		if ( ! lap.done ) style.yard( car, STEP );
+		if ( ! lap.done && style.park( car, STEP ) ) style.timer = LIGHTS.combo;
+		const leap = ! lap.done && track.city.leaps.step( STEP, car, style.crowd, hunt?.cops );
+		if ( leap ) { if ( leap.soggy ) style.award( 'Soggy Pursuit', leap.points, LEAPS.nitro, car, 'They tried to follow you' ); else style.award( leap.crowd ? 'Cheeky River Jump' : 'River Jump', leap.points, LEAPS.nitro, car, `${ Math.round( leap.far ) } m at ${ leap.kmh } km/h${ leap.crowd ? `, ${ leap.crowd } patrol car${ leap.crowd > 1 ? 's' : '' } watching: ×${ 2 ** leap.crowd }!` : leap.n > 1 ? `, number ${ leap.n } here` : '' }` ); style.timer = LIGHTS.combo; }
 		const foot = ! lap.done && track.city.footbridges.step( STEP, car, style.crowd );
 		if ( foot ) { style.award( foot.crowd ? 'Cheeky Footbridge' : 'Footbridge', foot.points, FOOT.nitro, car, `${ foot.kmh } km/h${ foot.crowd ? `, ${ foot.crowd } patrol car${ foot.crowd > 1 ? 's' : '' } watching: ×${ 2 ** foot.crowd }!` : foot.n > 1 ? `, number ${ foot.n } here` : ', mind the cyclists' }` ); style.timer = LIGHTS.combo; }
 		if ( style.timer > 0 && ( style.timer -= STEP ) <= 0 ) style.combo = 1;
@@ -1602,11 +1612,11 @@ function tick( controls ) {
 	}
 
 	loot.tick( STEP );
-	if ( ! lap.done ) loot.collect( car, style );
+	if ( ! lap.done ) { loot.collect( car, style ); const near = track.city ? jingle.step( STEP, car, loot.items ) : 0; if ( near ) sound?.jingle( near ); }
 	wrecks?.step( STEP );
 	if ( hunt ) loot.sky( hunt.chopper.here && ! hunt.chopper.down );
 	arms.step( STEP, hunt ? [ rider, ...hunt.out ] : [ rider ] );
-	badges.ctx = { vehicle: vehicleId, custom: setup === 'eigen' || !! car.chassis, track: trackId, night: !! night };
+	badges.ctx = { vehicle: vehicleId, custom: setup === 'eigen' || !! car.chassis, track: trackId, night: !! night, easy: !! hunt?.easy };
 	if ( car.shades && ! lap.done && track.city?.order && stare.step( STEP, track.city, car, camera ) ) badges.win( 'truth' );
 	if ( track.city?.trams && ! lap.done ) badges.hold( track.city.trams.delay );
 	if ( hunt && ! hunt.mixed ) { badges.escape( hunt.time ); badges.lurk( hunt.lurk?.t || 0 ); }

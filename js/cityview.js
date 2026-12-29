@@ -5,6 +5,7 @@ import { LAMPS } from './lamps.js';
 import { buildHouses } from './houseview.js';
 import { buildAds, buildOrder } from './adsview.js';
 import { buildTrams } from './tramview.js';
+import { STUNT } from './stunt.js';
 import { CITY, BRIDGE, PATH, PASSAGE, ONEWAY } from './city.js';
 
 const PX = 4;        // pixels per metre of the painted ground
@@ -59,6 +60,19 @@ export function* buildCity( city, scene, { add, mat, pixels, rnd, C, land } ) {
 				line( [ [ px, pz ], [ px + Math.sin( b ) * 0.8, pz + Math.cos( b ) * 0.8 ] ], 0.3, [ C.white, C.yellow, C.blue, C.lime ][ i % 4 ] );
 
 			}
+
+		}
+
+		// Parking bays, open towards the front
+		const [ bw, bl ] = STUNT.bay;
+		for ( const { x, z, yaw } of city.bays ) {
+
+			g.save(); g.translate( x, z ); g.rotate( - yaw );
+			g.fillStyle = lot; g.fillRect( - CITY.lot.pitch / 2, - CITY.lot.back, CITY.lot.pitch, bl / 2 + CITY.lot.back );
+			g.fillStyle = C.white; for ( const e of [ - 1, 1 ] ) g.fillRect( e * CITY.lot.pitch / 2 - 0.13, - bl / 2, 0.26, bl );
+			g.fillRect( - bw / 2, - bl / 2 - 0.1, bw, 0.25 );
+			g.font = '700 2px "Pixelify Sans", monospace'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText( 'P', 0, 0.3 );
+			g.restore();
 
 		}
 
@@ -265,6 +279,28 @@ export function* buildCity( city, scene, { add, mat, pixels, rnd, C, land } ) {
 
 	}
 
+	// ---------- Parking bays: the sign on the wall that nobody obeys, and the soot of those who did not ----------
+	const smut = pixels( 24, 20, ( px, c ) => { c.clearRect( 0, 0, 24, 20 ); for ( let i = 0; i < 260; i ++ ) { const a = i * 2.4, r = ( i / 260 ) ** 0.8; px( `rgba( 24, 16, 30, ${ 0.95 - r * 0.7 } )`, 12 + Math.cos( a ) * r * 11 | 0, 11 + Math.sin( a ) * r * 8 | 0, 1, 1 ); } } ), stains = [];
+	for ( const { x, z, yaw } of city.lots ) {
+
+		const text = pixels( 256, 72, ( px, c ) => {
+
+			px( C.white, 0, 0, 256, 72 ); px( '#e0263c', 0, 0, 256, 5 ); px( '#e0263c', 0, 67, 256, 5 ); px( '#e0263c', 0, 0, 5, 72 ); px( '#e0263c', 251, 0, 5, 72 );
+			c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#e0263c'; c.font = '700 27px "Pixelify Sans", monospace'; c.fillText( 'NO REVERSE PARKING', 128, 25, 236 );
+			c.fillStyle = C.night; c.font = '600 18px "Pixelify Sans", monospace'; c.fillText( 'Exhaust fumes stain our wall!', 128, 51, 236 );
+
+		} ), sign = new THREE.Mesh( new THREE.PlaneGeometry( 7.5, 7.5 * 72 / 256 ), new THREE.MeshLambertMaterial( { map: text, emissive: '#ffffff', emissiveMap: text, emissiveIntensity: 0.25 } ) );
+		sign.position.set( x + Math.sin( yaw ) * 0.08, 3.6, z + Math.cos( yaw ) * 0.08 ); sign.rotation.y = yaw; scene.add( sign );
+
+	}
+
+	for ( const bay of city.bays ) {
+
+		const d = CITY.lot.back - 0.06, m = new THREE.Mesh( new THREE.PlaneGeometry( 1.9, 1.6 ), new THREE.MeshLambertMaterial( { map: smut, transparent: true, depthWrite: false } ) );
+		m.position.set( bay.x - Math.sin( bay.yaw ) * d, 0.85, bay.z - Math.cos( bay.yaw ) * d ); m.rotation.y = bay.yaw; m.visible = false; scene.add( m ); stains.push( { bay, m } );
+
+	}
+
 	// ---------- Ramps over the rivers: a biscuit with striped flanks ----------
 	for ( const j of city.jumps ) {
 
@@ -288,6 +324,6 @@ export function* buildCity( city, scene, { add, mat, pixels, rnd, C, land } ) {
 	yield 0.97;
 	const blinkers = buildAds( city.ads, { add, mat } ), order = city.order && buildOrder( city.order, { scene, mat } ), trams = city.trams && buildTrams( city.trams, scene, { add, mat, pixels, C } );
 
-	return { roads: [ ground ], lamps: posts, blink, roll( dt ) { for ( const s of shutters ) { s.down = Math.max( 0, Math.min( 1, s.down + ( s.g.shut ? dt / 0.28 : - dt / 0.6 ) ) ); s.m.visible = s.down > 0; s.m.scale.y = Math.max( 0.01, s.down ); s.m.position.y = CITY.arch * ( 1 - s.down / 2 ); } }, fall() { trams?.(); const now = city.lamps.flying; if ( now.length || moving.length ) posts.move( [ ...now, ...moving ] ); moving = now; }, read: ( t, truth ) => order?.( t, truth ), update: ( t ) => { blinkers( t ); soda.offset.y = Math.floor( t * 0.06 * 48 ) / 48 % 1; } };
+	return { roads: [ ground ], lamps: posts, blink, roll( dt ) { for ( const { bay, m } of stains ) { m.visible = bay.soot > 0; m.material.opacity = Math.min( 1, 0.45 + bay.soot * 0.2 ); } for ( const s of shutters ) { s.down = Math.max( 0, Math.min( 1, s.down + ( s.g.shut ? dt / 0.28 : - dt / 0.6 ) ) ); s.m.visible = s.down > 0; s.m.scale.y = Math.max( 0.01, s.down ); s.m.position.y = CITY.arch * ( 1 - s.down / 2 ); } }, fall() { trams?.(); const now = city.lamps.flying; if ( now.length || moving.length ) posts.move( [ ...now, ...moving ] ); moving = now; }, read: ( t, truth ) => order?.( t, truth ), update: ( t ) => { blinkers( t ); soda.offset.y = Math.floor( t * 0.06 * 48 ) / 48 % 1; } };
 
 }

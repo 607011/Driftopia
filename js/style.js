@@ -6,6 +6,7 @@ import { FAR } from './track.js';
 import { Fade, Parking, STUNT } from './stunt.js';
 import { SOCCER } from './soccer.js';
 import { DASH } from './dash.js';
+import { MAZE } from './maze.js';
 
 export const STYLE = {
 	minAir: 0.45,       // seconds of air time from which a jump counts
@@ -54,10 +55,10 @@ const OPEN = { x: 0, z: 0, rock: 0, outer: 0 };
 
 export class Style {
 
-	// on( kind, data ): 'award' | 'drift' | 'driftSecond' | 'rush' | 'rushEnd' | 'trap' | 'lost' | 'cost' | 'scrape' | 'donut' | 'donutEnd' | 'gate' | 'limbo' | 'park' | 'goal' | 'gatecrash' | 'dash'
+	// on( kind, data ): 'award' | 'drift' | 'driftSecond' | 'rush' | 'rushEnd' | 'trap' | 'lost' | 'cost' | 'scrape' | 'donut' | 'donutEnd' | 'gate' | 'limbo' | 'park' | 'goal' | 'gatecrash' | 'dash' | 'biscuit'
 	constructor( on ) { this.on = on; this.reset(); }
 
-	reset() { Object.assign( this, { points: 0, combo: 1, timer: 0, rush: 0, rushPoints: 0, rushTop: 0, best: - Infinity, traps: new Set(), takeoff: null, drift: 0, driftBoost: 0, driftWide: 0, driftTop: 0, gap: 0, scrape: 0, scraped: 0, clean: 0, shock: 0, impact: null, spin: 0, donuts: 0, donutSum: 0, orbit: 0, orbitSlide: 0, orbitWide: 0, orbitHot: 0, orbitBack: 0, spinPath: 0, spinHot: 0, spinBack: 0, whirl: 0, angle: 0, spinGap: 0, place: null, fades: new Fade(), parking: new Parking(), donutClock: STYLE.donutTime, crowd: 0, lastYaw: null, sliding: false } ); this.clearGates(); }
+	reset() { Object.assign( this, { points: 0, combo: 1, timer: 0, rush: 0, rushPoints: 0, rushTop: 0, best: - Infinity, traps: new Set(), takeoff: null, drift: 0, driftBoost: 0, driftWide: 0, driftTop: 0, gap: 0, scrape: 0, scraped: 0, clean: 0, shock: 0, impact: null, spin: 0, donuts: 0, donutSum: 0, orbit: 0, orbitSlide: 0, orbitWide: 0, orbitHot: 0, orbitBack: 0, spinPath: 0, spinHot: 0, spinBack: 0, whirl: 0, angle: 0, spinGap: 0, place: null, fades: new Fade(), parking: new Parking(), donutClock: STYLE.donutTime, crowd: 0, look: false, lots: new Fade(), biscuits: 0, lastYaw: null, sliding: false } ); this.clearGates(); }
 
 	award( name, base, nitro, car, detail, chain = true ) {
 
@@ -76,6 +77,14 @@ export class Style {
 	loot( kind, car ) {
 
 		if ( kind === 'shades' ) { this.on( 'shades' ); return; }
+		if ( kind === 'biscuit' ) {
+
+			const n = ++ this.biscuits, of = car.track.city.treats.length;
+			if ( n < of ) this.award( 'Golden Biscuit', MAZE.first * n, 0.3, car, `${ n } of ${ of }` ); else this.jackpot( 'All the Biscuits!', MAZE.all + MAZE.first * n, car, `${ of } of ${ of }, not a crumb left` );
+			this.on( 'biscuit', { n, of } );
+			return;
+
+		}
 		if ( kind !== 'coin' ) { this.award( POWERS[ kind ], 200, 0, car, 'Stashed for later' ); this.on( 'power', { kind } ); return; }
 		this.points += LOOT.coinPoints * this.combo;
 		if ( this.combo > 1 ) this.timer = Math.max( this.timer, STYLE.comboTime * 0.5 );
@@ -241,7 +250,7 @@ export class Style {
 	}
 
 	// Circuit: every lap counts for itself
-	newLap() { this.points = 0; this.fades = new Fade(); this.traps.clear(); this.clearGates(); }
+	newLap() { this.points = 0; this.fades = new Fade(); this.lots = new Fade(); this.traps.clear(); this.clearGates(); }
 
 	// gateLog[ i ]: whether gate i was hit, one entry for each one behind the car
 	clearGates() { this.limboDone = new Set(); this.limboLast = - 1; this.limboFrom = null; this.gateLog = []; this.gateRow = this.gateHits = 0; this.gateFrom = null; }
@@ -303,14 +312,17 @@ export class Style {
 
 	}
 
-	// Reverse or sideways into a marked bay (stunt.js)
+	// Reverse or sideways into a marked bay (stunt.js). In a city the same bay is worth less until the car has been in another one,
+	// and every patrol car watching doubles the points. look: the driver is looking back, set by main.js. Returns whether it has parked
 	park( car, dt ) {
 
-		const p = this.parking.step( car, dt );
-		if ( ! p ) return;
-		const share = this.fade( car, `park${ p.i }${ p.kind }` );
-		this.award( STUNT.names[ p.kind ], STUNT.points[ p.kind ] * ( 0.5 + 0.5 * p.fit ) * share, p.kind === 'nose' ? 0 : 0.4, car, p.fit > 0.7 ? 'Perfect fit!' : p.fit > 0.35 ? 'Neatly done' : 'Only just in', p.kind !== 'nose' );
-		this.on( 'park', { ...p, share } );
+		const p = this.parking.step( car, dt, this.look );
+		if ( ! p ) return false;
+		const city = !! car.track.city, { crowd } = this, share = city ? this.lots.again( p.i ) : this.fade( car, `park${ p.i }${ p.kind }` );
+		const say = [ p.fit > 0.7 ? 'Perfect fit!' : p.fit > 0.35 ? 'Neatly done' : 'Only just in', city && p.kind === 'back' && 'And strictly forbidden!', p.look && `Eyes on the wall: ×${ STUNT.look[ 0 ] }`, city && crowd && `${ crowd } patrol car${ crowd > 1 ? 's' : '' } watching: ×${ 2 ** crowd }!` ];
+		this.award( STUNT.names[ p.kind ], STUNT.points[ p.kind ] * ( 0.5 + 0.5 * p.fit ) * share * ( p.look ? STUNT.look[ 0 ] : 1 ) * ( city ? 2 ** crowd : 1 ), p.kind === 'nose' ? 0 : 0.4, car, say.filter( Boolean ).join( '   ' ), p.kind !== 'nose' );
+		this.on( 'park', { ...p, share, city } );
+		return true;
 
 	}
 

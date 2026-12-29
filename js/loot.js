@@ -67,10 +67,10 @@ export class Loot {
 			if ( q.gone > 0 || q.off ) continue;
 			const dx = q.x - car.x, dz = q.z - car.z, reach = q.kind === 'coin' && car.magnet > 0 ? LOOT.magnetReach : LOOT.reach;
 			if ( dx * dx + dz * dz > reach * reach || Math.abs( q.y - car.y ) > 3 ) continue;
-			if ( q.kind !== 'coin' && q.kind !== 'shades' && car.stack.length >= LOOT.stack ) continue;
+			if ( q.kind !== 'coin' && q.kind !== 'shades' && q.kind !== 'biscuit' && car.stack.length >= LOOT.stack ) continue;
 			q.gone = q.back || LOOT.back;
 			const kind = q.kind === 'nitro' && ! car.tuning.nitroTime ? 'rocket' : q.kind;   // cars without a tank get a rocket instead
-			if ( kind === 'coin' ) car.coins ++; else if ( kind === 'shades' ) car.shades = SHADES.time; else car.stack.push( kind );
+			if ( kind === 'coin' ) car.coins ++; else if ( kind === 'shades' ) car.shades = SHADES.time; else if ( kind !== 'biscuit' ) car.stack.push( kind );
 			style.loot( kind, car );
 
 		}
@@ -180,6 +180,13 @@ export function model( kind ) {
 		put( new THREE.ConeGeometry( 0.31, 0.95, 9 ), '#a8f03a', 0, 1.26 );
 		for ( let a = 0; a < 4; a ++ ) { const f = put( new THREE.BoxGeometry( 0.08, 0.45, 0.4 ), '#a8f03a', Math.sin( a * Math.PI / 2 ) * 0.42, - 0.62, Math.cos( a * Math.PI / 2 ) * 0.42 ); f.rotation.y = a * Math.PI / 2; }
 		put( new THREE.ConeGeometry( 0.22, 0.6, 7 ).rotateX( Math.PI ), '#ff8a1f', 0, - 1.1 );
+
+	} else if ( kind === 'biscuit' ) {
+
+		// Butter biscuit with a toothed edge and dimples, in gold
+		put( new THREE.BoxGeometry( 1.5, 1.05, 0.2 ), '#ffc21f' );
+		for ( const e of [ - 1, 1 ] ) { for ( let i = 0; i < 7; i ++ ) put( new THREE.BoxGeometry( 0.14, 0.14, 0.2 ), '#ffd84a', - 0.66 + i * 0.22, e * 0.56 ); for ( let i = 0; i < 5; i ++ ) put( new THREE.BoxGeometry( 0.14, 0.14, 0.2 ), '#ffd84a', e * 0.79, - 0.44 + i * 0.22 ); }
+		for ( let i = 0; i < 12; i ++ ) put( new THREE.BoxGeometry( 0.09, 0.09, 0.24 ), '#b9780a', - 0.48 + i % 4 * 0.32, - 0.3 + ( i / 4 | 0 ) * 0.3 );
 
 	} else if ( kind === 'shades' ) {
 

@@ -595,6 +595,20 @@ export class Sound {
 
 	}
 
+	// Something precious is close by: three tiny bells, louder and higher the closer (near from 0 to 1)
+	jingle( near ) {
+
+		const c = this.ctx, loud = 0.012 + 0.06 * near;
+		for ( const [ i, f ] of [ 1568, 2093, 2637 ].entries() ) {
+
+			const o = c.createOscillator(), g = c.createGain(), t = c.currentTime + i * 0.055;
+			o.frequency.value = f * ( 1 + near * 0.12 ); g.gain.setValueAtTime( 0.0001, c.currentTime ); g.gain.setValueAtTime( loud, t ); g.gain.exponentialRampToValueAtTime( 0.0003, t + 0.32 );
+			o.connect( g ).connect( this.master ); o.start( t ); o.stop( t + 0.34 );
+
+		}
+
+	}
+
 	// One tick per full second of drifting, climbing the scale
 	tick( n ) {
 

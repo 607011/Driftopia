@@ -13,6 +13,7 @@ export const STUNT = {
 	backing: 3,        // m in reverse gear right before
 	slide: [ 4, 35, 9 ],   // sideways: m/s and degrees it takes, and how many m before the standstill at most
 	points: { side: 6000, back: 3000, nose: 400 },   // with a perfect fit, before the combo; half of it if only just in
+	look: [ 2, 0.5 ],  // times the points for reversing in while looking back, and the share of the way it takes
 	names: { side: 'Drift Parking', back: 'Reverse Parking', nose: 'Parked. How Sensible' },
 };
 
@@ -64,14 +65,14 @@ export class Shift {
 
 export class Parking {
 
-	constructor() { Object.assign( this, { tail: 0, swung: 0, still: 0, last: null } ); }
+	constructor() { Object.assign( this, { tail: 0, seen: 0, swung: 0, still: 0, last: null } ); }
 
-	// Returns { kind, fit (0 to 1), bay, i } once the car has come to a standstill in a bay
-	step( car, dt ) {
+	// look: is the driver looking back? Returns { kind, fit (0 to 1), look, bay, i } once the car has come to a standstill in a bay
+	step( car, dt, look = false ) {
 
-		const { bays } = car.track.stunt, [ fast, deg, reach ] = STUNT.slide;
+		const { bays } = car.track.stunt || car.track.city, [ fast, deg, reach ] = STUNT.slide;
 		const ahead = car.vx * Math.sin( car.yaw ) + car.vz * Math.cos( car.yaw );
-		if ( ahead < - 0.3 ) this.tail += car.speed * dt; else if ( ahead > 0.3 ) this.tail = 0;
+		if ( ahead < - 0.3 ) { this.tail += car.speed * dt; if ( look ) this.seen += car.speed * dt; } else if ( ahead > 0.3 ) this.tail = this.seen = 0;
 		this.swung = car.grounded && car.speed > fast && Math.abs( car.skid ) * DEG > deg ? reach : Math.max( 0, this.swung - car.speed * dt );
 		if ( this.last && Math.hypot( car.x - this.last.x, car.z - this.last.z ) > STUNT.bay[ 1 ] ) this.last = null;
 
@@ -84,7 +85,8 @@ export class Parking {
 			if ( ( this.still += dt ) < STUNT.still ) return null;
 			this.last = bay; this.still = 0;
 			const off = Math.max( Math.abs( u ) / STUNT.fit[ 0 ], Math.abs( v ) / STUNT.fit[ 1 ], askew / STUNT.askew );
-			return { kind: this.swung ? 'side' : this.tail > STUNT.backing ? 'back' : 'nose', fit: 1 - off, bay, i };
+			const kind = this.swung ? 'side' : this.tail > STUNT.backing ? 'back' : 'nose';
+			return { kind, fit: 1 - off, look: kind === 'back' && this.seen >= this.tail * STUNT.look[ 1 ], bay, i };
 
 		}
 

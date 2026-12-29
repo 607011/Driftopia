@@ -27,6 +27,7 @@ import { CHOPPER } from '../js/chopper.js';
 import { CITY, BRIDGE, PASSAGE, PATH } from '../js/city.js';
 import { Badges, BADGES, DELAY, STEALTH } from '../js/badges.js';
 import { Assist } from '../js/assist.js';
+import { extras } from './treats.mjs';
 import { FIELD, fieldsOf, fieldAt, fieldBox, openFields } from '../js/explore.js';
 
 export function cityDrive( id, check ) {
@@ -327,6 +328,7 @@ export function cityDrive( id, check ) {
 	check( CITY.reach - CITY.stride > 20, 'City: walls appear too late for fast cars' );
 
 	jumps( id, check, track, stock );
+	extras( id, check, track, stock );
 	lights( id, check, track );
 	yards( id, check, track, stock );
 	police( id, check, track, stock, seeded, open );
