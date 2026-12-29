@@ -14,10 +14,10 @@ const spot = new THREE.Vector3(), tip = new THREE.Quaternion(), nod = new THREE.
 
 // The driver's view (Chase.ride)
 export const COCKPIT = {
-	eye: [ 0.9, 0.1 ],   // m above the ground and ahead of the middle of the car, for all that are not in eyes
+	eye: [ 0.9, 0.1 ],   // m above the ground and ahead of the middle of the car, for all that are not in eyes. A third one: m to the left
 	eyes: {
 		kart: [ 0.75, - 0.1 ], eiswagen: [ 1.3, 0.5 ], zitrusbus: [ 1.5, 1.5 ], sattelzug: [ 1.5, 0.6 ], gliederzug: [ 1.5, 0.7 ], formel: [ 0.65, 0.1 ], grandprix: [ 0.65, 0.1 ], raid: [ 1.2, 0 ],
-		ape: [ 1.15, 0.4 ], rauchlaster: [ 1.1, 0.1 ], ram: [ 1.25, 0.1 ], van: [ 1.15, 0.5 ], familie: [ 1, 0.2 ], kirsche: [ 1, 0.2 ], rhabarber: [ 0.86, 0 ], elfer: [ 0.82, 0.1 ], zehner: [ 0.82, 0.1 ],
+		ape: [ 1.15, 0.4 ], rauchlaster: [ 1.1, 0.1 ], ram: [ 1.33, - 0.1, 0.28 ], van: [ 1.15, 0.5 ], familie: [ 1, 0.2 ], kirsche: [ 1, 0.2 ], rhabarber: [ 0.86, 0 ], elfer: [ 0.82, 0.1 ], zehner: [ 0.82, 0.1 ],
 	},
 	sway: 0.5,           // share of the diving and leaning of the body
 	drift: [ 0.45, 0.6 ],   // how far the eyes follow the direction of travel in a drift, and at most in rad
@@ -158,14 +158,16 @@ export class Chase {
 	}
 
 	// The driver's view, after follow, which keeps the usual one ready. The car has to be hidden here as well
-	ride( model, vehicle, car, flare, dt, snap ) {
+	// cabin: what there is to see of it from the inside (cockpit.js)
+	ride( model, vehicle, car, flare, dt, snap, cabin ) {
 
-		const { camera } = this, { root, body } = model, [ high, ahead ] = COCKPIT.eyes[ vehicle ] || COCKPIT.eye, { sway, drift: [ share, most ], fov } = COCKPIT;
+		const { camera } = this, { root, body } = model, eyes = COCKPIT.eyes[ vehicle ] || COCKPIT.eye, [ high, ahead, aside = 0 ] = eyes, { sway, drift: [ share, most ], fov } = COCKPIT;
 		this.leave();
 		const k = snap ? 1 : ease( COCKPIT.turn, dt ), wide = camera.aspect < 1 ? 14 : 0;
 		this.glance += ( Math.max( - most, Math.min( most, - car.skid * share ) ) - this.glance ) * k;
 		tip.setFromEuler( nod.set( body.rotation.x * sway, 0, body.rotation.z * sway ) ).premultiply( root.quaternion );
-		camera.position.set( 0, high + body.position.y * sway, ahead ).applyQuaternion( root.quaternion ).add( root.position );
+		camera.position.set( aside, high + body.position.y * sway, ahead ).applyQuaternion( root.quaternion ).add( root.position );
+		cabin?.sit( camera.position, tip, eyes );
 		// Forwards, or up to the helicopter
 		fwd.set( Math.sin( this.glance ), - COCKPIT.down, Math.cos( this.glance ) ).applyQuaternion( tip );
 		if ( this.up > 0.01 && this.last ) fwd.normalize().lerp( spot.copy( this.last ).sub( camera.position ).normalize(), this.up );

@@ -216,7 +216,8 @@ export const PATROL = {
 
 const mat = ( o ) => new THREE.MeshLambertMaterial( { flatShading: true, ...o } );
 
-function kit() {
+// Also for the cabins in cockpit.js
+export function kit() {
 
 	const root = new THREE.Group(), body = new THREE.Group(), wheels = [], flames = [];
 	root.add( body );

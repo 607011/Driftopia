@@ -39,6 +39,7 @@ import { Hunt, HUNT, COP } from './hunt.js';
 import { CHOPPER } from './chopper.js';
 import { ChopperView } from './chopperview.js';
 import { Mirror } from './mirror.js';
+import { Cabin, hasCabin } from './cockpit.js';
 import { Debug } from './debug.js';
 import { LIGHTS } from './lights.js';
 import { FOOT } from './footbridges.js';
@@ -637,6 +638,7 @@ function chooseVehicle( id, keep = true ) {
 
 	if ( ! VEHICLES[ id ] ) id = 'buggy';
 	if ( model ) { disposeCar( model ); disposeCar( ghostCar ); }
+	cabin?.dispose(); cabin = null;
 	vehicleId = id;
 	model = buildCar( id );
 	ghostCar = buildGhost( id );
@@ -701,6 +703,7 @@ function* prepare( id ) {
 	when.now = new Date();
 	if ( ! TRACKS[ id ] ) id = 'eisgipfel';
 	model.root.removeFromParent(); ghostCar.root.removeFromParent();
+	cabin?.dispose(); cabin = null;
 	if ( scene ) disposeScene( scene );
 	trackId = id;
 	track = built[ id ];
@@ -1239,7 +1242,7 @@ showMute();
 // ---------- Camera and car ----------
 const chase = new Chase( camera ), mirror = new Mirror( renderer, $( 'mirror' ) );
 let mirrored = store.get( 'mirror' ) !== 'off';
-let cockpit = store.get( 'cockpit' ) === 'on', riding = false;   // the driver's view: wanted, and on right now
+let cockpit = store.get( 'cockpit' ) === 'on', riding = false, cabin = null;   // the driver's view: wanted, and on right now; what there is to see of the car then
 let gentle = store.get( 'easy' ) === 'on';   // easy chase, only in debug mode, from the next start on
 const debug = new Debug( renderer, $( 'debug' ), $( 'times' ) );
 debug.set( store.get( 'debug' ) === 'on' );
@@ -1254,7 +1257,13 @@ function draw( dt, t ) {
 	chase.follow( car, at, style, model.flare, dt );
 	// From outside again when the car is lost and when the run is over, there is more to see
 	const inside = cockpit && ! car.falling && ! car.sunk && ! lap.done;
-	if ( inside ) chase.ride( model, vehicleId, car, model.flare, dt, ! riding );
+	if ( inside ) {
+
+		if ( ! cabin && hasCabin( vehicleId ) ) { cabin = new Cabin( vehicleId ); scene.add( cabin.root ); night?.streets?.touch( cabin.root ); }
+		chase.ride( model, vehicleId, car, model.flare, dt, ! riding, cabin );
+		cabin?.update( dt, car, car.chassis?.rpm ?? sound?.rpm ?? 0, !! rain, map );
+
+	}
 	riding = inside;
 	chopperView?.update( dt, car );
 	showGhost( dt );
@@ -1277,9 +1286,11 @@ function draw( dt, t ) {
 	const out = input.peek ?? null;
 	if ( out !== null ) chase.peek( model, out );
 	if ( out !== null || inside ) model.root.visible = false;
+	if ( cabin ) cabin.root.visible = inside && out === null;
 	if ( shotDue ) { shotDue = false; gallery.take( renderer, { track: track.name, car: VEHICLES[ vehicleId ].name }, innerWidth * devicePixelRatio, innerHeight * devicePixelRatio, () => renderer.render( scene, camera ) ); sound?.shutter(); toast( 'Click!', 0.6 ); }
 	renderer.render( scene, camera );
 	model.root.visible = true;
+	if ( cabin ) cabin.root.visible = false;
 	mirror.draw( scene, mirrored && !! hunt?.out.length && ! hunt.calm && ! hunt.done, at, chase.yaw, model.root, dt, hunt ? { seen: hunt.seen, threat: hunt.threat, cracked: hunt.warned !== null, cops: hunt.out.length } : {} );
 
 }
