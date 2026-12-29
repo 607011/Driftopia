@@ -794,7 +794,7 @@ const loader = {
 function armed( kind, r, d ) {
 
 	if ( kind === 'launch' ) sound?.launch();
-	else if ( kind === 'boom' ) { armsView.boom( d.aim, ! d.target ); if ( burst ) sound?.blast( 'cop' ); else sound?.boom( 0.6 ); burst = false; }
+	else if ( kind === 'boom' ) { armsView.boom( d.aim, ! d.target ); if ( burst || ! d.target ) sound?.blast( burst ? 'cop' : 'fireworks' ); else sound?.boom( 0.6 ); burst = false; }
 	else if ( kind === 'smoke' ) sound?.hiss( SMOKE.burn );
 	else if ( kind !== 'lock' ) sound?.splat();
 	if ( kind === 'slip' && r === rider ) feed( 'Slipped on your own oil!', 'Serves you right', 1, 1, false, true );

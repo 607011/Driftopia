@@ -423,7 +423,7 @@ export class Versus {
 		else {
 
 			this.armsView.boom( data.aim, ! data.target );
-			for ( const q of this.race.racers ) q.sound?.boom( Math.max( 0.12, 1 - Math.hypot( q.car.x - data.aim.x, q.car.z - data.aim.z ) / 90 ) );
+			for ( const q of this.race.racers ) { const near = Math.max( 0.12, 1 - Math.hypot( q.car.x - data.aim.x, q.car.z - data.aim.z ) / 90 ); if ( data.target ) q.sound?.boom( near ); else q.sound?.blast( 'fireworks', near ); }
 
 		}
 
