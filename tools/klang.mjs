@@ -232,33 +232,8 @@ export function calm( v, wide, off = 5 ) {
 
 const short = ( v, n = 3 ) => + v.toPrecision( n ), ms = ( t ) => Math.round( t * 1000 ) / 1000;
 
-// ---------- The other way round: plays a model. This is what goes into the game ----------
-// m: { long (s), bands: [ [ Hz, Q, [ s, level, s, level … ] ] ], tones: [ [ [ s, Hz … ], [ s, level … ] ] ] }
-// noise: a buffer of white noise, at least a second. pitch: 2 is an octave higher and half as long
-export function replay( ctx, to, noise, m, t = ctx.currentTime, pitch = 1, loud = 1 ) {
-
-	const curve = ( p, L, k ) => { p.setValueAtTime( L[ 1 ] * k, t + L[ 0 ] / pitch ); for ( let i = 2; i < L.length; i += 2 ) p.exponentialRampToValueAtTime( L[ i + 1 ] * k, t + L[ i ] / pitch ); };
-	const voice = ( s, env ) => { const g = ctx.createGain(); g.gain.value = 0; curve( g.gain, env, loud ); g.gain.linearRampToValueAtTime( 0, t + env.at( - 2 ) / pitch + 0.02 ); s.connect( g ).connect( to ); };
-	for ( const [ f, q, env ] of m.bands ) {
-
-		const s = ctx.createBufferSource();
-		let last = s;
-		s.buffer = noise; s.loop = true;
-		for ( let i = 0; i < 2; i ++ ) { const b = ctx.createBiquadFilter(); b.type = 'bandpass'; b.frequency.value = Math.min( f * pitch, ctx.sampleRate * 0.45 ); b.Q.value = q; last = last.connect( b ); }
-		voice( last, env );
-		s.start( t, Math.random() * noise.duration ); s.stop( t + env.at( - 2 ) / pitch + 0.02 );
-
-	}
-
-	for ( const [ f, env ] of m.tones ) {
-
-		const o = ctx.createOscillator();
-		curve( o.frequency, f, pitch ); voice( o, env );
-		o.start( t + env[ 0 ] / pitch ); o.stop( t + env.at( - 2 ) / pitch + 0.02 );
-
-	}
-
-}
+// ---------- The other way round: plays a model, the same player as in the game ----------
+export { replay } from '../js/replay.js';
 
 // ---------- Recording to model ----------
 // x: samples, one channel. render( model ): promise of the samples of a model, as long as x. detail: dB the

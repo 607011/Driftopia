@@ -238,7 +238,7 @@ function hunted( kind, d ) {
 	}
 	else if ( kind === 'spotted' ) { toast( 'Spotted!', 1.2 ); sound?.alarm( true ); }
 	else if ( kind === 'chopper' ) { toast( 'Look up!', 3 ); feed( d ? 'Another helicopter' : 'Police helicopter', `${ input.padName ? `Hold ${ padButton( 4 ) }` : 'Hold V' } to see it. Get under a roof, or find the Stingerbread missile!`, 5, 1, false, true ); sound?.alarm(); }
-	else if ( kind === 'crashed' ) { armsView.boom( d ); sound?.boom( 1 ); }
+	else if ( kind === 'crashed' ) { armsView.boom( d ); sound?.blast( 1 ); }
 	else if ( kind === 'radio' ) { if ( d.news ) { toast( `Helicopter: “${ d.street }!”`, 1.6 ); sound?.alarm( true ); } }
 	else if ( kind === 'marks' ) toast( 'They found your tyre marks!', 1.8 );
 	else if ( kind === 'neighbours' ) { toast( 'A neighbour called the police!', 3 ); feed( 'Disturbing the peace!', 'And dangerous interference with road traffic', 3, 1, false, true ); sound?.alarm(); }

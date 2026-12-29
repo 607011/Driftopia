@@ -4,9 +4,10 @@
 // engine speed. The fixed filters behind it are the exhaust, which is why its
 // character stays the same while the engine revs up.
 import { room, spread, SURROUND } from './surround.js';
+import { EXPLOSION, replay } from './replay.js';
 
 export const SOUND = {
-	volume: 0.75, engine: 0.42, squeal: 1.5, pops: 1.2, nitro: 0.75, rain: 0.16, rival: 0.5,
+	volume: 0.75, engine: 0.42, squeal: 1.5, pops: 1.2, nitro: 0.75, rain: 0.16, rival: 0.5, blast: 0.3,
 		squealFrom: 0.34, squealFull: 0.95,       // slip angle in radians
 };
 
@@ -644,6 +645,7 @@ export class Sound {
 	launch() { this.burst( this.master, 0.6, 1.1, 1500 ); this.burst( this.master, 0.4, 1.4, 420, 0.1 ); this.slide( 'sawtooth', 110, 700, 1.1, 0.07 ); }
 	alarm( last ) { for ( let i = 0; i < ( last ? 5 : 3 ); i ++ ) this.slide( 'square', last ? 1250 : 880, last ? 1250 : 700, last ? 0.07 : 0.16, 0.11, i * ( last ? 0.12 : 0.24 ) ); }
 	boom( power ) { this.burst( this.master, 1.1 * power, 0.9, 520 ); this.burst( this.master, 0.7 * power, 0.25, 3000 ); this.slide( 'sine', 95, 26, 0.8, 0.8 * power ); }
+	blast( power ) { replay( this.ctx, this.master, this.noise, EXPLOSION, this.ctx.currentTime, 1, SOUND.blast * power ); }   // the helicopter, bigger and longer
 
 	splash( power ) { this.burst( this.master, 0.35 + 0.6 * power, 0.5, 2400 ); this.burst( this.master, 0.5 * power, 0.9, 900, 0.05 ); this.slide( 'sine', 300, 110, 0.18, 0.2 * power, 0.03 ); }
 
