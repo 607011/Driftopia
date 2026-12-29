@@ -420,7 +420,7 @@ let coasting = store.get( 'coast' ) === '1';
 const percent = ( key ) => store.get( key ) === 'on' ? 100 : Math.min( 100, Math.max( 0, parseInt( store.get( key ) ) || 0 ) );
 const aids = { share: percent( 'aid' ), gas: percent( 'aid.gas' ), brake: percent( 'aid.brake' ) }, aided = () => aids.share || aids.gas || aids.brake;
 const assist = new Assist( aids.share / 100, aids.gas / 100, aids.brake / 100 );
-let realistic = store.get( 'real' ) === 'on';
+let realistic = store.get( 'real' ) === 'on', guarded = store.get( 'esp' ) !== 'off';   // guarded: traction control and stability program, for vehicles that have them
 const PROTOTYPE = 'realistic physics is a prototype';
 // A slider for one of them
 const aidRow = ( kind, key, row ) => ( { min: 0, max: 100, step: 5, show: ( v ) => v ? `${ v } %` : 'Off', get: () => aids[ kind ],
@@ -663,6 +663,7 @@ function mount() {
 
 	byPad = input.padOn ?? !! input.padName;
 	car.mount( lifelike() || null );
+	if ( car.chassis ) car.chassis.guard = guarded;
 	if ( car.chassis ) { lap.mixed ||= PROTOTYPE; if ( hunt ) hunt.mixed ||= PROTOTYPE; }
 
 }
@@ -1453,6 +1454,14 @@ function hud( dt, controls = { z: 0 } ) {
 	$( 'last' ).textContent = fmt( lap.last );
 	$( 'best' ).textContent = shift ? thousands( bestPoints ) : fmt( hunt ? longest || null : best );
 	$( 'speed' ).textContent = Math.round( car.speed * 9 );
+	{
+
+		// Like in a real car: dim while it is on guard, flashing while it is at work
+		const C = car.chassis, has = C?.guard && C.spec.tc, busy = has && ( C.esp || C.tc );
+		$( 'lamp' ).hidden = ! has;
+		if ( has ) { $( 'lamp' ).textContent = C.spec.esp ? 'ESP' : 'TC'; $( 'lamp' ).className = busy && performance.now() % 240 < 150 ? 'on' : ''; }
+
+	}
 	$( 'points' ).textContent = thousands( Math.floor( style.points ) );
 	$( 'combo' ).textContent = style.combo > 1 ? `×${ style.combo }` : '';
 	$( 'comboleft' ).style.width = `${ style.combo > 1 ? Math.min( 1, style.timer / STYLE.comboTime ) * 100 : 0 }%`;
@@ -1498,7 +1507,13 @@ const versus = new Versus( {
 const settings = new Settings( [
 	{ id: 'opt-night', head: 'Game', name: 'Night mode', get: () => dark, set: setNight, hide: pausing,   // would change the record this run counts for
 		hint: () => `All tracks in the dark, with best times of their own. ${ ids.filter( ( id ) => TRACKS[ id ].night === 'on' ).map( ( id ) => TRACKS[ id ].name ).join( ', ' ) } has its own switch` },
-	{ id: 'opt-real', name: 'Realistic physics', hint: 'Prototype: wheels with springs, tyres and gears of their own, for every vehicle. Only with a gamepad, keys know no half throttle, and only in the chase, the Gymkhana and Donut School. Those runs do not count', hide: pausing, get: () => realistic, set( on ) { realistic = on; store.set( 'real', on ? 'on' : 'off' ); if ( car ) mount(); } },
+	{ id: 'opt-real', name: 'Realistic physics', hint: 'Prototype: wheels with springs, tyres and gears of their own, for every vehicle, the police included. Only with a gamepad, keys know no half throttle, and only in the chase, the Gymkhana and Donut School. Those runs do not count', hide: pausing, get: () => realistic, set( on ) { realistic = on; store.set( 'real', on ? 'on' : 'off' ); if ( car ) mount(); } },
+	{ id: 'opt-esp', name: 'Traction and stability control', hint() {
+
+		const { tc, esp } = REAL[ vehicleId ] || {}, { name } = VEHICLES[ vehicleId ];
+		return `With realistic physics: takes back the engine and brakes single wheels before the car spins, never steers. Only modern vehicles have it. ${ name }: ${ esp ? 'has both, switch them off for donuts' : tc ? 'traction control only' : 'has neither' }`;
+
+	}, get: () => guarded, set( on ) { guarded = on; store.set( 'esp', on ? 'on' : 'off' ); if ( car?.chassis ) car.chassis.guard = on; } },
 	{ id: 'opt-fight', name: 'Fight mode', hint: 'Multiplayer: points for ramming, plus oil and missiles', hide: pausing, get: () => versus.fight, set( on ) { versus.fight = on; store.set( 'fight', on ? 'on' : 'off' ); } },
 	aidRow( 'share', 'aid', { id: 'opt-aid', head: 'Driving aids', name: 'Steering assist', hint: 'Pulls the car to the racing line, the gamepad gives a short rumble when it steps in' } ),
 	aidRow( 'gas', 'aid.gas', { id: 'opt-gas', name: 'Throttle assist', hint: 'Lifts off where you are too fast for the bend. From 75 % it switches off the nitro there as well. It never steps on it for you. The gamepad buzzes faintly meanwhile and rumbles hard when the nitro goes out' } ),

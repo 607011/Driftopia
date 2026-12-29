@@ -15,6 +15,7 @@ import { Wrecks, WRECK } from '../js/wreck.js';
 import { carBits, PATROL } from '../js/cars.js';
 import { ADS, ORDER } from '../js/ads.js';
 import { TRAMS } from '../js/trams.js';
+import { REAL } from '../js/specs.js';
 import { clock } from '../js/timetable.js';
 import { furnish, storeys, plots } from '../js/houses.js';
 import { Style } from '../js/style.js';
@@ -580,6 +581,49 @@ function police( id, check, track, stock, seeded, open ) {
 		if ( near === Infinity ) missed ++;
 		check( busted || hunt.sent > 1, `${ id }: no reinforcements` );
 		check( stuck < HUNT.lost * 2 + 0.1 && ! house, `${ id }: the police are stuck for ${ stuck.toFixed( 1 ) } s or in a house (${ house }) chasing ${ vid }` );
+
+	}
+
+	// The same with realistic physics, for everybody. Whoever changes over in the middle takes the police along
+	const real = [];
+	for ( const vid of [ 'muscle', 'ape', 'zehner' ] ) {
+
+		let near = 0, n = 0, stuck = 0, house = 0, spins = 0, goal = some(), t = 0, busted = 0;
+		const { car, springs, hunt } = chase( vid, ( kind, d ) => { if ( kind === 'busted' ) busted = d; } ), pilot = new Pilot( net, car );
+		car.mount( REAL[ vid ] );
+		for ( ; t < 75 && ! busted; t += STEP ) {
+
+			if ( pilot.lost > 4 || Math.hypot( goal.x - car.x, goal.z - car.z ) < 12 ) { goal = some(); pilot.reset(); }
+			car.step( pilot.steer( goal ) ); springs.step( car, STEP ); hunt.step();
+			for ( const c of hunt.out ) {
+
+				n ++; if ( Math.hypot( c.car.x - car.x, c.car.z - car.z ) < 40 ) near ++;
+				stuck = Math.max( stuck, c.pilot.lost ); if ( ! open( c.car.x, c.car.z ) ) house ++;
+				const round = c.car.sideways > 1.2 && c.car.speed > 5; if ( round && ! c.round ) spins ++; c.round = round;
+				if ( ! c.car.chassis || ! Number.isFinite( c.car.x + c.car.yaw + c.car.chassis.h ) ) house += 1e6;
+
+			}
+
+		}
+
+		real.push( `${ vid } ${ busted ? `arrested after ${ busted.toFixed() } s` : 'got away' }, ${ spins } spins` );
+		check( near > 0 && stuck < HUNT.lost * 2 + 0.1 && ! house, `${ id }: realistic police chasing ${ vid }: close ${ near } of ${ n } steps, stuck for ${ stuck.toFixed( 1 ) } s, in a house or without wheels ${ house }` );
+		check( spins < 12, `${ id }: realistic police spin ${ spins } times chasing ${ vid }` );
+		car.mount( null ); hunt.done = false; hunt.held = 0; hunt.step();
+		check( hunt.out.every( ( c ) => ! c.car.chassis ), `${ id }: the police keep realistic physics when the player goes back to the usual one` );
+
+	}
+
+	console.log( `  Realistic police: ${ real.join( '; ' ) }` );
+	// Standing still they get everybody that way, too
+	for ( let i = 0; i < 6; i ++ ) {
+
+		let busted = false;
+		const { car, hunt } = chase( 'buggy', ( kind ) => { busted ||= kind === 'busted'; } ), p = some();
+		car.mount( REAL.buggy ); car.put( { x: p.x, y: 0, z: p.z, yaw: rnd() * 6, s: 0 } );
+		hunt.running = true; hunt.clock = HUNT.start;
+		for ( let t = 0; t < 90 && ! busted; t += STEP ) { car.step( { x: 0, z: 0 } ); hunt.step(); }
+		check( busted, `${ id }: realistic police do not arrest a car standing at ${ p.x.toFixed() }, ${ p.z.toFixed() }` );
 
 	}
 

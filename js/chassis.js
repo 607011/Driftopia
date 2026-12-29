@@ -26,6 +26,13 @@ export const CHASSIS = {
 	up: [ 0.46, 0.477 ], down: [ 0.292, 0.523 ],   // share of the redline at which it changes up and down, and how much more on full throttle
 	stall: 0.346,    // share of the redline the engine pulls away with on full throttle
 	boost: 0.9,      // what a torque converter adds to the torque from a standstill
+	// Traction control: slip of the driven wheels, 1 is the best a tyre can do, from which it takes back the engine, how firmly, how quickly
+	// it lets go again per s, and the share of the drive it always leaves
+	tc: [ 1, 0.8, 4, 0.1 ],
+	// Stability program: m/s from which it is awake, rad/s the car may turn more or less than the wheels ask for, how firmly it brakes
+	// single wheels against that, how firmly it takes back the engine, share of the grip it reckons with, how it counts sliding sideways
+	// on top, and push: against a car that goes straight on instead of round the bend it is gentler, share of the force, brakes and least drive left
+	esp: { from: 2.5, free: 0.25, brake: 0.9, cut: 3.6, grip: 0.95, slide: 5, push: [ 0.25, 0.2, 0.5 ] },
 	gap: [ 0.06, 0.4 ], rest: 0.25,   // s a change of gear takes and share of the drive meanwhile, s until the next one
 };
 
@@ -42,6 +49,8 @@ export class Chassis {
 		this.wheels = [ [ a, - t, spec.front / 2 ], [ a, t, spec.front / 2 ], [ - b, - t, ( 1 - spec.front ) / 2 ], [ - b, t, ( 1 - spec.front ) / 2 ] ].map( ( [ a, b, share ] ) => ( { a, b, share, front: a > 0 } ) );
 		if ( spec.solo ) this.wheels.splice( 0, 2, { a, b: 0, share: spec.front, front: true } );
 		for ( const w of this.wheels ) { const mates = this.wheels.filter( ( q ) => q.front === w.front ); w.mate = mates.find( ( q ) => q !== w ) || w; w.drive = ( w.front ? spec.split : 1 - spec.split ) / mates.length; w.grip = w.front ? 1 : spec.rear; }
+		this.guard = true;   // traction control and stability program switched on, for vehicles that have them (tc, esp in specs.js)
+		this.force = 1;   // times the torque of the engine, for patrol cars (hunt.js)
 		this.inertia = { yaw: a * b, pitch: a * b * 0.9, roll: ( spec.track * 0.38 ) ** 2 };
 		this.reset();
 
@@ -50,10 +59,26 @@ export class Chassis {
 	// h: body above its place of rest in m, p: nose down, l: right side down, both in rad. spin: speed of the tread in m/s
 	reset() {
 
-		Object.assign( this, { turning: 0, steer: 0, gear: 0, rpm: this.spec.idle, shift: 0, wait: 0, h: 0, vh: 0, p: 0, vp: 0, l: 0, vl: 0, ax: 0, ay: 0, slide: 0, back: false, air: false } );
-		for ( const w of this.wheels ) Object.assign( w, { spin: 0, load: 0, slip: 0, up: 0 } );
+		Object.assign( this, { turning: 0, steer: 0, gear: 0, rpm: this.spec.idle, shift: 0, wait: 0, h: 0, vh: 0, p: 0, vp: 0, l: 0, vl: 0, ax: 0, ay: 0, slide: 0, back: false, air: false, leash: 1, reins: 1, tc: false, esp: false } );
+		for ( const w of this.wheels ) Object.assign( w, { spin: 0, load: 0, slip: 0, up: 0, race: 0, pinch: 0 } );
 
 	}
+
+	// hp per kg, the engine at its best
+	get power() { return Math.max( ...this.spec.torque.map( ( [ rpm, nm ] ) => rpm * nm ) ) / 7022 / this.spec.mass; }
+
+	// How far the stick has to go to turn the wheels to this angle, right is positive. For the computer
+	stick( angle, car ) {
+
+		const { most, loose } = this.reach( car ), want = Math.abs( angle ), useful = Math.min( CHASSIS.lock, most + ( angle * loose > 0 ? Math.abs( loose ) : 0 ) );
+		let a = 0, b = 1;
+		for ( let i = 0; i < 12; i ++ ) { const x = ( a + b ) / 2; if ( x * ( useful + ( CHASSIS.lock - useful ) * x ** CHASSIS.last ) < want ) a = x; else b = x; }
+		return Math.sign( angle ) * b;
+
+	}
+
+	// most: angle of the wheels up to which the tyres still gain at this speed. loose: how far the car slides to the side, rad
+	reach( { speed, slip }, grip = this.spec.grip, g = 14.7 ) { return { most: Math.min( CHASSIS.lock, Math.atan( this.spec.base * grip * g / Math.max( 1, speed * speed ) ) + CHASSIS.across * CHASSIS.margin ), loose: slip }; }
 
 	pull( rpm ) {
 
@@ -93,8 +118,9 @@ export class Chassis {
 		const boost = 1 + ( S.auto ? C.boost : 0 ) * gas * ( stall && Math.max( 0, 1 - turns / stall ) );   // the converter slips at low speed and multiplies the torque meanwhile
 		this.rpm = Math.min( S.redline * 1.03, rpm );
 		const limit = this.back ? 5 : top;
-		let drive = ( this.shift ? C.gap[ 1 ] : 1 ) * gas * this.pull( rpm ) * boost * clamp( ( limit - Math.abs( f ) ) * 1.5, 0, 1 ) * ratio * S.loss / S.tyre / S.mass * scale;
+		let drive = ( this.shift ? C.gap[ 1 ] : 1 ) * gas * this.force * this.pull( rpm ) * boost * clamp( ( limit - Math.abs( f ) ) * 1.5, 0, 1 ) * ratio * S.loss / S.tyre / S.mass * scale;
 		if ( this.back ) drive = - drive;
+		const pedal = drive;
 		const drag = gas < 0.05 ? C.coast * Math.min( 1, rpm / S.redline * 1.86 ) : 0;
 		const engine = S.inertia * ( ratio / S.tyre ) ** 2 / S.mass;   // what has to be spun up along with the driven wheels
 
@@ -106,6 +132,10 @@ export class Chassis {
 		const loose = speed > 3 && f > 0 ? Math.atan2( r, f ) : 0, x = input.x || 0, useful = Math.min( C.lock, most + ( x * loose > 0 ? Math.abs( loose ) : 0 ) ), want = x * ( useful + ( C.lock - useful ) * Math.abs( x ) ** C.last );
 		this.steer += clamp( want - this.steer, - C.turn * dt, C.turn * dt );
 		const sin = Math.sin( this.steer ), cos = Math.cos( this.steer );
+
+		// The electronics
+		this.watch( f, r, w, grip, g, gas, dt );
+		drive = pedal * Math.min( this.leash, this.reins );
 
 		// Springs: the body falls onto them after a jump
 		const ground = car.grounded && ! car.falling;
@@ -134,8 +164,9 @@ export class Chassis {
 				const own = drive * o.drive - Math.sign( o.spin ) * drag * ( S.split % 1 ? 0.25 : o.drive ) * Math.min( 1, Math.abs( o.spin ) ) + ( mate.spin - o.spin ) * ( o.front ? C.diff[ 0 ] : S.lock ) * 0.5 + ( S.split % 1 ? ( mean - o.spin ) * C.diff[ 1 ] * 0.5 : 0 );
 				const heavy = 0.02 + engine * ( S.split % 1 ? 0.25 : o.drive ), all = heavy + sub * K;
 				let spin = ( o.spin * heavy + sub * ( own + K * uf ) ) / all;
-				if ( foot ) { const stop = foot * C.brake * hold * ( o.spin * Math.sign( uf ) < Math.abs( uf ) * ( 1 - C.bias ) - 0.3 ? 0.4 : 1 ) * sub / all; spin = Math.abs( spin ) < stop ? 0 : spin - Math.sign( spin ) * stop; }
-				o.spin = spin; o.slip = s;
+				const hard = Math.max( foot, o.pinch );
+				if ( hard ) { const stop = hard * C.brake * hold * ( o.spin * Math.sign( uf ) < Math.abs( uf ) * ( 1 - C.bias ) - 0.3 ? 0.4 : 1 ) * sub / all; spin = Math.abs( spin ) < stop ? 0 : spin - Math.sign( spin ) * stop; }
+				o.spin = spin; o.slip = s; o.race = Math.abs( spin ) > Math.abs( uf ) ? Math.abs( spin - uf ) / base / C.along : 0;
 				const Ff = clamp( K * ( spin - uf ), - hold, hold ), Fr = hold * curve * sr;
 				const F1 = o.front ? Ff * cos - Fr * sin : Ff, F2 = o.front ? Ff * sin + Fr * cos : Fr;
 				sumF += F1; sumR += F2; turn += o.a * F2 - o.b * F1;
@@ -169,6 +200,31 @@ export class Chassis {
 		this.slide = slide;
 		car.throttle = this.wheels.reduce( ( s, o ) => s + o.spin, 0 ) / this.wheels.length;   // in m/s, car.js turns it into its own unit
 		car.steer = this.steer / 0.5;   // as view.js shows it
+
+	}
+
+	// Traction control and stability program, as in a real car: they take back the engine and brake single wheels, they never steer.
+	// f, r, w: speed ahead and to the right, and turning. tc, esp: at work right now, for the lamp
+	watch( f, r, w, grip, g, gas, dt ) {
+
+		const S = this.spec, { tc, esp } = CHASSIS, awake = this.guard && ! this.air;
+		for ( const o of this.wheels ) o.pinch = 0;
+
+		const race = Math.max( ...this.wheels.map( ( o ) => o.drive ? o.race : 0 ) ), over = race - tc[ 0 ];
+		if ( ! S.tc || ! awake || ! gas ) this.leash = 1;
+		else this.leash = over > 0 ? Math.max( tc[ 3 ], Math.min( this.leash, 1 / ( 1 + over * tc[ 1 ] ) ) - over * tc[ 1 ] * dt * 4 ) : Math.min( 1, this.leash + tc[ 2 ] * dt );
+		this.tc = this.leash < 0.9;
+
+		this.reins = 1; this.esp = false;
+		if ( ! S.esp || ! awake || this.back || f < esp.from ) return;
+		// What the driver asks for with the wheels, as far as the tyres go along
+		const most = esp.grip * grip * g / f, want = clamp( f * Math.tan( this.steer ) / S.base, - most, most ), side = Math.sign( Math.abs( w ) > 0.05 ? w : want ) || 1;
+		const beta = Math.atan2( r, f ), skid = Math.max( 0, - beta * side - S.esp ) * esp.slide;   // the tail hangs out to the other side
+		const much = ( w - want ) * side - esp.free + skid, less = ( want - w ) * side - esp.free;
+		if ( much > 0 ) { for ( const o of this.wheels ) if ( o.front && o.b * side < 0 ) o.pinch = Math.min( 1, much * esp.brake ); }
+		else if ( less > 0 && ! skid ) { for ( const o of this.wheels ) if ( ! o.front && o.b * side > 0 ) o.pinch = Math.min( esp.push[ 1 ], less * esp.brake * esp.push[ 0 ] ); }
+		else return;
+		this.reins = much > 0 ? 1 / ( 1 + much * esp.cut ) : Math.max( esp.push[ 2 ], 1 / ( 1 + less * esp.cut * esp.push[ 0 ] ) ); this.esp = true;
 
 	}
 

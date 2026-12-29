@@ -28,7 +28,7 @@ body{margin:0;overflow:hidden;background:#5fd6ff;color:var(--white);font:500 18p
 .photo.on{transform:rotate(-3deg);visibility:visible;transition:transform .28s ease-out}
 .photo canvas{display:block;width:100%;image-rendering:pixelated;background:#888}
 .photo figcaption{display:grid;font-size:14px;line-height:1.3;margin-top:6px}.photo b{font-size:26px;line-height:1.05}.photo .fine{color:#c4125f;font-weight:700}
-#kmh{right:16px;bottom:12px;text-align:right}
+#kmh{right:16px;bottom:12px;text-align:right}#lamp{margin-right:10px;opacity:.35}#lamp[hidden]{display:none}#lamp.on{color:var(--yellow);opacity:1}
 #speed{font-size:60px;font-weight:700;line-height:.9;color:var(--yellow)}
 #pedals{position:fixed;right:200px;bottom:16px;display:flex;gap:5px;pointer-events:none}#pedals[hidden]{display:none}
 #pedals div{width:18px;height:76px;display:flex;align-items:flex-end;background:var(--night);border:3px solid var(--white)}
@@ -180,7 +180,7 @@ dt{color:#ffb8e4}dd{margin:0}
 <div id="pedals" hidden aria-hidden="true"><div><i id="brake"></i></div><div><i id="gas"></i></div></div>
 <div class="hud stack" id="stack"></div>
 <div class="hud" id="nitro"><span id="nitroname">Nitro</span><div><i id="tank"></i></div></div>
-<div class="hud" id="kmh"><div id="speed">0</div>km/h</div>
+<div class="hud" id="kmh"><div id="speed">0</div><span id="lamp" hidden></span>km/h</div>
 <section id="shop" hidden>
 <header><h2>Garage</h2><button id="shopclose" type="button">Close</button></header>
 <p id="setname"></p>

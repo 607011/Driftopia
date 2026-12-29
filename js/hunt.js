@@ -4,6 +4,7 @@
 import { Car, STEP } from './car.js';
 import { setupValues, Suspension } from './setup.js';
 import { VEHICLES } from './cars.js';
+import { REAL } from './specs.js';
 import { bump } from './race.js';
 import { CITY } from './city.js';
 import { Pilot, StreetNet } from './streets.js';
@@ -46,6 +47,7 @@ export const HUNT = {
 	daze: { oil: 3 },     // s a patrol car stays where it is after that: it sees nothing and arrests nobody
 	reach: 6.5,           // m, close enough for an arrest
 	slow: 5,              // m/s, slow enough for an arrest
+	force: [ 0.6, 4 ],  // realistic physics: times the torque of a patrol car, so that it has about as many hp per kg as the hunted car, within these limits
 	hold: 3,              // s both have to last
 	ease: 0.3,            // how quickly the danger fades afterwards, as a share of that
 	brisk: 50 / 9,        // m/s, time only counts from this speed on. The police do not wait
@@ -493,10 +495,19 @@ export class Hunt {
 
 	}
 
+	// The same rules for everybody: with realistic physics for the player the patrol cars have it as well (the user's explicit wish)
+	equal( { car: c, springs, pilot } ) {
+
+		const { chassis } = this.player.car;
+		if ( !! chassis !== !! c.chassis ) { c.mount( chassis ? REAL[ COP ] : null ); springs.reset(); pilot.look = 0; }
+
+	}
+
 	// One step of a patrol car. Returns whether it has got the hunted car
 	drive( cop, rank, far ) {
 
 		const { player } = this, { car } = player, { car: c, pilot } = cop, { seen } = this;
+		this.equal( cop );
 		if ( this.done || cop.daze > 0 ) { cop.pedals = { x: 0, z: c.speed > 1 ? - 1 : 0, nitro: false }; if ( ! this.done && ( cop.daze -= STEP ) <= 0 ) pilot.reset(); if ( ! this.done ) c.siren = false; }
 		else {
 
@@ -504,6 +515,7 @@ export class Hunt {
 			const goal = this.aim( cop, rank ), [ near, extra, most ] = HUNT.chase, T = c.tuning;
 			const share = ( Math.min( HUNT.rise[ 1 ], HUNT.pace + this.clock * HUNT.rise[ 0 ] ) + ( seen ? extra * Math.max( 0, Math.min( 1, ( far - near ) / ( most - near ) ) ) : 0 ) ) * ( seen ? 1 : HUNT.stroll );
 			T.topSpeed = car.tuning.topSpeed * share; pilot.nerve = Math.min( HUNT.nerve, share ); T.accel = Math.max( 0.9, Math.min( 2, car.tuning.accel * 1.05 ) );
+			if ( c.chassis ) c.chassis.force = Math.max( HUNT.force[ 0 ], Math.min( HUNT.force[ 1 ], car.chassis.power / c.chassis.power * share ** 2 ) );
 			cop.pedals = pilot.steer( goal );
 			c.siren = seen ? true : 'quiet';
 			// Hold it, do not push it all through town: brake after a while of shoving, and next to a car that hardly moves

@@ -168,11 +168,23 @@ export class StreetNet {
 }
 
 // Drives a car to a place that may move: along the streets, straight once there is nothing in between
+// How the driver handles realistic physics
+const WHEEL = {
+	turn: 1.1,        // rad the wheels are turned per rad the car is off its way
+	damp: 0.06,       // s, against swinging
+	calm: 0.12,       // rad of sliding from which it lifts
+	spin: 1.6,        // slip of the driven wheels, 1 is the best a tyre can do
+	least: 0.12,      // as far as it lifts for that
+	near: 1,          // m/s below the pace for a tight bend from which on it goes easy on the throttle
+	back: 1.7,         // times as long in reverse
+	feed: 5, lift: 9,   // how quickly the foot goes down and up, per s
+};
+
 export class Pilot {
 
 	constructor( net, car ) { Object.assign( this, { net, car, nerve: 1 } ); this.reset(); }   // nerve: how fast into bends, 1 is safe
 
-	reset() { Object.assign( this, { path: null, wait: 0, aim: null, look: 0, wet: false, direct: false, still: 0, back: 0, turn: 0, tries: 0, lost: 0, spot: { x: this.car.x, z: this.car.z } } ); }
+	reset() { Object.assign( this, { path: null, wait: 0, aim: null, look: 0, gas: 0, wet: false, direct: false, still: 0, back: 0, turn: 0, tries: 0, lost: 0, spot: { x: this.car.x, z: this.car.z } } ); }
 
 	// Points on the path from here on: the place d metres ahead, the end beyond that
 	ahead( d ) {
@@ -204,6 +216,21 @@ export class Pilot {
 
 		this.leg = leg; this.foot = foot;
 		return best;
+
+	}
+
+	// Realistic physics (chassis.js): on real tyres it takes a driver who countersteers and feeds in the throttle. Only stick and pedals, no help.
+	// to: where to go, rad. over: m/s too fast for what is coming, at most `most`
+	wheel( to, over, most ) {
+
+		const { car } = this, { chassis: C } = car, W = WHEEL, slide = car.speed > 3 ? car.slip : 0, off = wrap( to - car.yaw );   // left is positive
+		// The wheels point where the car is going, plus what it takes to get to where it should
+		const turn = - wrap( off + slide ) * W.turn, angle = clamp( slide + turn + car.yawRate * W.damp, - 0.6, 0.6 );
+		const spin = Math.max( ...C.wheels.map( ( w ) => w.drive ? w.slip : 0 ) ), loose = Math.abs( slide );
+		const gas = ( over > 0 ? 0 : most < 11 ? clamp( - over / W.near, 0.25, 1 ) : 1 ) * clamp( 1 - ( loose - W.calm ) / 0.3, 0.15, 1 );
+		this.gas = gas < this.gas ? gas : Math.min( gas, this.gas + STEP * W.feed );
+		if ( spin > W.spin && car.speed > 1 ) this.gas = Math.max( W.least, this.gas - STEP * W.lift );
+		return { x: C.stick( angle, car ), z: over > 0.5 ? - clamp( over / 4, 0.1, 1 ) * clamp( 1.3 - loose * 1.5, 0.3, 1 ) : this.gas, nitro: false };
 
 	}
 
@@ -244,7 +271,7 @@ export class Pilot {
 
 		// Not getting anywhere: back up, a bit further every time
 		this.still = car.speed < 1 && ! ( this.direct && far < 4 ) ? this.still + STEP : 0;
-		if ( this.still > 0.7 && this.back <= 0 ) { this.still = 0; this.back = 0.8 + 0.4 * ( this.tries ++ % 4 ); this.turn = Math.sign( e ) || 1; }
+		if ( this.still > 0.7 && this.back <= 0 ) { this.still = 0; this.back = ( 0.8 + 0.4 * ( this.tries ++ % 4 ) ) * ( car.chassis ? WHEEL.back : 1 ); this.turn = Math.sign( e ) || 1; }
 		if ( ( this.back -= STEP ) > 0 ) return { x: this.turn * ( this.tries % 3 ? 1 : - 1 ), z: - 1, nitro: false };
 		if ( Math.hypot( car.x - this.spot.x, car.z - this.spot.z ) > 8 || far < 8 ) { this.spot = { x: car.x, z: car.z }; this.lost = this.tries = 0; } else this.lost += STEP;
 
@@ -265,6 +292,7 @@ export class Pilot {
 		}
 
 		const over = car.speed - most;
+		if ( car.chassis ) return this.wheel( to, car.speed - most, most );
 		return { x: clamp( - e * 2.4 ), z: over > 0 ? - clamp( over / 4, 0.1, 1 ) : most < 11 ? clamp( - over / 3, 0.25, 1 ) : 1, nitro: false };
 
 	}

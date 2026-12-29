@@ -23,7 +23,7 @@ import { Shift, seenFrom } from '../js/stunt.js';
 import { modeOf } from '../js/lists.js';
 import { SOCCER } from '../js/soccer.js';
 import { cityDrive } from './stadt.mjs';
-import { wheels, wheelsAll, wheelsOut, wheelsSchool } from './chassis.mjs';
+import { guards, wheels, wheelsAll, wheelsOut, wheelsSchool } from './chassis.mjs';
 const third = ( n ) => Object.keys( VEHICLES ).filter( ( id, i ) => i % 3 === n );   // these three tracks share the work
 import { schoolDrive } from './schule.mjs';
 import { scoreTest } from './scores.mjs';
@@ -38,7 +38,7 @@ if ( only.some( ( id ) => ! TRACKS[ id ] ) ) throw new Error( `Unknown track, av
 const check = ( ok, text ) => { if ( ! ok ) { failed ++; console.log( '  ERROR:', text ); } };
 
 // Cities have no course, so nothing else in here applies to them
-for ( const id of only.length ? only : Object.keys( TRACKS ) ) if ( TRACKS[ id ].city ) { cityDrive( id, check ); wheels( check ); wheelsAll( check, third( 0 ) ); } else if ( TRACKS[ id ].school ) { schoolDrive( id, check ); scoreTest( check ); showroomTest( check ); } else if ( id === 'kringelschule' ) { wheelsSchool( check ); wheelsAll( check, third( 1 ) ); }
+for ( const id of only.length ? only : Object.keys( TRACKS ) ) if ( TRACKS[ id ].city ) { cityDrive( id, check ); wheels( check ); wheelsAll( check, third( 0 ) ); } else if ( TRACKS[ id ].school ) { schoolDrive( id, check ); scoreTest( check ); showroomTest( check ); } else if ( id === 'kringelschule' ) { wheelsSchool( check ); guards( check ); wheelsAll( check, third( 1 ) ); }
 if ( ! tracks.length ) { console.log( failed ? `\n${ failed } errors` : '\nAll good' ); process.exit( failed ? 1 : 0 ); }
 
 // How far a car may be beyond the edge: a bit more at a crash cushion, its flank lies next to the road

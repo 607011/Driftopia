@@ -13,7 +13,7 @@ export function wheelsOut( check ) {
 
 	const track = buildTrack( TRACKS.gymkhana ), { bays, rings, kickers } = track.stunt, id = 'ram';
 	const wrap = ( a ) => Math.atan2( Math.sin( a ), Math.cos( a ) ), clamp = ( v ) => Math.max( - 1, Math.min( 1, v ) );
-	const at = ( x, z, yaw, far = 0 ) => { const c = new Car( track, setupValues( VEHICLES[ id ].set, 'original' ), VEHICLES[ id ].hull ); c.mount( REAL[ id ] ); c.begin(); c.put( { x: x - Math.sin( yaw ) * far, y: 0, z: z - Math.cos( yaw ) * far, yaw, s: c.where.s } ); return c; };
+	const at = ( x, z, yaw, far = 0 ) => { const c = new Car( track, setupValues( VEHICLES[ id ].set, 'original' ), VEHICLES[ id ].hull ); c.mount( REAL[ id ] ); c.chassis.guard = false; c.begin(); c.put( { x: x - Math.sin( yaw ) * far, y: 0, z: z - Math.cos( yaw ) * far, yaw, s: c.where.s } ); return c; };
 
 	// Donuts around the rings: first on open tarmac, to know where the middle of a drift held with small corrections
 	// ends up, then the same beside each ring. And spinning on the spot with stick and throttle simply held
@@ -85,7 +85,7 @@ export function wheelsOut( check ) {
 export function wheelsSchool( check ) {
 
 	const track = buildTrack( TRACKS.kringelschule ), id = 'ram', laps = [], around = [];
-	const make = () => { const c = new Car( track, setupValues( VEHICLES[ id ].set, 'original' ), VEHICLES[ id ].hull ); c.mount( REAL[ id ] ); c.begin(); return c; };
+	const make = () => { const c = new Car( track, setupValues( VEHICLES[ id ].set, 'original' ), VEHICLES[ id ].hull ); c.mount( REAL[ id ] ); c.chassis.guard = false; c.begin(); return c; };
 	const c = make(); let way = 0, from = 0, touched = false;
 	c.placeAt( track.startS - 6 );
 	for ( let t = 0, last = track.progress( c.where.s ); t < 60 && laps.length < 2; t += STEP ) {
@@ -116,7 +116,7 @@ export function wheelsSchool( check ) {
 export function wheels( check ) {
 
 	const city = buildTrack( TRACKS.butterkeks ), field = buildTrack( TRACKS.gymkhana ), id = 'ram';
-	const make = ( track ) => { const c = new Car( track, setupValues( VEHICLES[ id ].set, 'original' ), VEHICLES[ id ].hull ); c.mount( REAL[ id ] ); c.begin(); return c; };
+	const make = ( track ) => { const c = new Car( track, setupValues( VEHICLES[ id ].set, 'original' ), VEHICLES[ id ].hull ); c.mount( REAL[ id ] ); c.chassis.guard = false; c.begin(); return c; };
 	// On the flat, where nothing stands in the way
 	const lane = () => { const c = make( field ); c.put( { x: - 240, y: 0, z: - 60, yaw: Math.PI / 2, s: 0 } ); return c; };
 	const run = ( kmh ) => { const c = lane(); for ( let i = 0; i < 900 && c.speed * 9 < kmh; i ++ ) c.step( { x: 0, z: 1 } ); return c; };
@@ -226,8 +226,9 @@ export function wheelsAll( check, ids = Object.keys( VEHICLES ) ) {
 
 			c = lane(); for ( let i = 0; i < 100; i ++ ) c.step( { x: 0, z: 1 } );
 			for ( let i = 0; i < 100; i ++ ) { c.step( { x: 1, z } ); slip = Math.max( slip, Math.abs( c.skid ) ); if ( i > 15 ) least = Math.min( least, c.chassis.steer / CHASSIS.lock ); if ( i > 15 && c.yawRate > 0.05 ) against ++; }
-			for ( let i = 0; i < 180; i ++ ) c.step( { x: 0, z: 0 } );
-			check( Math.abs( c.skid ) < 0.1 || c.speed < 1, `${ id } on four wheels does not catch itself, ${ ( c.skid * 57 ).toFixed() } degrees` );
+			let rest = c.skid;   // up to where something stands in the way
+			for ( let i = 0; i < 180; i ++ ) { c.step( { x: 0, z: 0 } ); if ( c.touching.rail || c.touching.block ) { check( i > 40, `${ id } on four wheels: no room to catch itself` ); break; } rest = c.speed < 1 ? 0 : c.skid; }
+			check( Math.abs( rest ) < 0.1, `${ id } on four wheels does not catch itself, ${ ( rest * 57 ).toFixed() } degrees` );
 
 		}
 		check( least > 0.99 && ! against, `${ id } on four wheels: ${ ( least * 100 ).toFixed() } % of full lock, against the stick in ${ against } steps` );
@@ -282,5 +283,39 @@ export function wheelsAll( check, ids = Object.keys( VEHICLES ) ) {
 
 	}
 	console.log( `  On four wheels, as the real ones: ${ rows.join( ', ' ) }` );
+
+}
+
+// Traction control and stability program: only modern vehicles have them, they keep the car from spinning, and never steer
+export function guards( check ) {
+
+	const track = buildTrack( TRACKS.gymkhana ), rows = [];
+	const lane = ( id, on ) => { const c = new Car( track, setupValues( VEHICLES[ id ].set, 'original' ), VEHICLES[ id ].hull ); c.mount( REAL[ id ] ); c.chassis.guard = on; c.begin(); c.put( { x: - 240, y: 0, z: - 60, yaw: Math.PI / 2, s: 0 } ); return c; };
+	// Flat out in the bend: how far does it slide, how fast is it afterwards, do the wheels go where the stick says
+	const bend = ( id, on, x, z = 1 ) => {
+
+		const c = lane( id, on ); let slide = 0, own = 0, busy = 0;
+		for ( let i = 0; i < 600 && c.speed * 9 < 100 && c.x < 60; i ++ ) c.step( { x: 0, z: 1 } );
+		for ( let i = 0; i < 120; i ++ ) { c.step( { x, z } ); slide = Math.max( slide, c.sideways ); if ( i > 15 && c.chassis.steer * x < 0 ) own ++; if ( c.chassis.esp || c.chassis.tc ) busy ++; }
+		return { slide: slide * 57, own, busy, end: `${ c.x } ${ c.z } ${ c.yaw }` };
+
+	};
+	for ( const id of [ 'pappe', 'marmelade', 'cabrio', 'van', 'muscle', 'streife', 'formel' ] ) {
+
+		check( ! REAL[ id ].tc && ! REAL[ id ].esp, `${ id } is too old for traction control, or not allowed to have it` );
+		const a = bend( id, true, 1 ), b = bend( id, false, 1 );
+		check( a.end === b.end && ! a.busy, `${ id } has no electronics, but they act` );
+
+	}
+	for ( const id in REAL ) if ( REAL[ id ].tc ) for ( const x of [ 0.5, 1 ] ) {
+
+		const a = bend( id, true, x ), b = bend( id, false, x );
+		check( a.slide < 20 && a.slide < b.slide + 8 && ! a.own, `${ id } with stability control slides by ${ a.slide.toFixed() } degrees, ${ b.slide.toFixed() } without, steers by itself in ${ a.own } steps` );
+		check( ! b.busy, `${ id }: the electronics act although they are switched off` );
+		if ( b.slide > 25 ) rows.push( `${ id } ${ a.slide.toFixed() } instead of ${ b.slide.toFixed() }` );
+
+	}
+	check( rows.length > 3, `Stability control has nothing to do: ${ rows.join( ', ' ) }` );
+	console.log( `  Stability control, degrees of sliding: ${ rows.join( ', ' ) }` );
 
 }

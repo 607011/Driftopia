@@ -7,7 +7,9 @@
 // to the front wheels. tyre: rolling radius in m. grip: tyre on dry tarmac at its best. rear: grip of the back wheels against
 // that, wider tyres. down: kg of downforce at so many km/h. auto: torque converter. stiff: share of the front axle in what
 // resists rolling, more means understeer. solo: a single wheel in front. lock: how firmly the back wheels are tied together. rate, damping: springs, Hz and
-// share of critical damping. base, track, height: wheels and centre of gravity of the model in m
+// share of critical damping. tc: has traction control. esp: has a stability program, rad of sliding it lets pass, more in sports
+// cars. Only modern vehicles have them, and only what the real one has: GT3 racers no esp, Formula 1 in 2004 traction control,
+// Formula E nothing, it is banned there. base, track, height: wheels and centre of gravity of the model in m
 const curve = ( { idle, redline, nm, from, to, ps, at } ) => {
 
 	const last = ps * 7022 / at;
@@ -38,13 +40,13 @@ export const REAL = {
 	kart: spec( { mass: 165, front: 0.43, idle: 2500, redline: 14000, nm: 24, from: 8000, to: 10000, ps: 36, at: 12000, inertia: 0.003, gears: [ 1 ], axle: 4.4, tyre: 0.14, drag: 0.45, grip: 1.7, lock: 8, rate: 3.5, stiff: 0.6, base: 1.02, track: 1.08, height: 0.16 } ),
 	eiswagen: spec( { mass: 2300, front: 0.54, idle: 750, redline: 4600, nm: 320, from: 1700, to: 2600, ps: 140, at: 3800, gears: [ 4.2, 2.3, 1.45, 1, 0.78 ], axle: 3.9, tyre: 0.33, drag: 1.35, grip: 0.76, stiff: 0.6, base: 1.44, track: 1.2, height: 0.42 } ),
 	// City bus, engine in the back
-	zitrusbus: spec( { mass: 12000, front: 0.38, idle: 550, redline: 2400, nm: 1650, from: 1100, to: 1700, ps: 360, at: 2100, inertia: 2.5, auto: true, gears: [ 3.43, 2.01, 1.42, 1, 0.83, 0.59 ], axle: 5.2, tyre: 0.48, drag: 4.5, grip: 0.76, rear: 1.12, stiff: 0.6, base: 2.04, track: 1.24, height: 0.46 } ),
-	sattelzug: spec( { mass: 18000, front: 0.42, idle: 550, redline: 2100, nm: 2500, from: 1000, to: 1400, ps: 530, at: 1800, inertia: 3, auto: true, gears: [ 11.3, 7.1, 4.5, 2.9, 1.9, 1.35, 1, 0.78 ], axle: 2.85, tyre: 0.5, drag: 5.4, grip: 0.76, rear: 1.12, stiff: 0.6, base: 1.22, track: 1.2, height: 0.42 } ),
-	gliederzug: spec( { mass: 26000, front: 0.44, idle: 500, redline: 2000, nm: 3000, from: 1000, to: 1400, ps: 620, at: 1800, inertia: 3.5, auto: true, gears: [ 11.3, 7.1, 4.5, 2.9, 1.9, 1.35, 1, 0.78 ], axle: 2.9, tyre: 0.5, drag: 6, grip: 0.76, rear: 1.12, stiff: 0.6, base: 1.98, track: 1.2, height: 0.42 } ),
+	zitrusbus: spec( { tc: true, esp: 0.08, mass: 12000, front: 0.38, idle: 550, redline: 2400, nm: 1650, from: 1100, to: 1700, ps: 360, at: 2100, inertia: 2.5, auto: true, gears: [ 3.43, 2.01, 1.42, 1, 0.83, 0.59 ], axle: 5.2, tyre: 0.48, drag: 4.5, grip: 0.76, rear: 1.12, stiff: 0.6, base: 2.04, track: 1.24, height: 0.46 } ),
+	sattelzug: spec( { tc: true, esp: 0.08, mass: 18000, front: 0.42, idle: 550, redline: 2100, nm: 2500, from: 1000, to: 1400, ps: 530, at: 1800, inertia: 3, auto: true, gears: [ 11.3, 7.1, 4.5, 2.9, 1.9, 1.35, 1, 0.78 ], axle: 2.85, tyre: 0.5, drag: 5.4, grip: 0.76, rear: 1.12, stiff: 0.6, base: 1.22, track: 1.2, height: 0.42 } ),
+	gliederzug: spec( { tc: true, esp: 0.08, mass: 26000, front: 0.44, idle: 500, redline: 2000, nm: 3000, from: 1000, to: 1400, ps: 620, at: 1800, inertia: 3.5, auto: true, gears: [ 11.3, 7.1, 4.5, 2.9, 1.9, 1.35, 1, 0.78 ], axle: 2.9, tyre: 0.5, drag: 6, grip: 0.76, rear: 1.12, stiff: 0.6, base: 1.98, track: 1.2, height: 0.42 } ),
 	// Formula E, third generation, driver included
 	formel: spec( { mass: 860, front: 0.45, electric: true, redline: 21000, nm: 260, ps: 476, inertia: 0.02, gears: [ 1 ], axle: 10, tyre: 0.33, drag: 0.95, grip: 1.45, down: [ 450, 200 ], rate: 3.6, stiff: 0.6, base: 1.9, track: 1.24, height: 0.18 } ),
 	// Formula 1 of 2004, driver included
-	grandprix: spec( { mass: 605, front: 0.45, idle: 4500, redline: 19000, nm: 370, from: 13000, to: 16000, ps: 930, at: 18300, inertia: 0.02, gears: [ 2.9, 2.2, 1.78, 1.48, 1.25, 1.08, 0.95 ], axle: 6.2, tyre: 0.33, drag: 0.6, grip: 1.75, rear: 1.02, down: [ 950, 200 ], rate: 4, stiff: 0.62, base: 2.1, track: 1.28, height: 0.16 } ),
+	grandprix: spec( { tc: true, mass: 605, front: 0.45, idle: 4500, redline: 19000, nm: 370, from: 13000, to: 16000, ps: 930, at: 18300, inertia: 0.02, gears: [ 2.9, 2.2, 1.78, 1.48, 1.25, 1.08, 0.95 ], axle: 6.2, tyre: 0.33, drag: 0.6, grip: 1.75, rear: 1.02, down: [ 950, 200 ], rate: 4, stiff: 0.62, base: 2.1, track: 1.28, height: 0.16 } ),
 	// Desert racer
 	raid: spec( { mass: 2100, front: 0.5, redline: 6500, idle: 750, nm: 700, from: 3500, to: 4800, ps: 520, at: 6000, split: 0.4, gears: [ 3.6, 2.3, 1.6, 1.2, 0.95 ], axle: 4.1, tyre: 0.46, drag: 1.7, grip: 0.9, rear: 0.94, rate: 1.5, base: 1.78, track: 1.36, height: 0.42 } ),
 	// Three wheels, with a much bigger engine than Piaggio ever dared
@@ -56,7 +58,7 @@ export const REAL = {
 	// Chevrolet C10, lowered, with two turbos
 	rauchlaster: spec( { mass: 1800, front: 0.55, idle: 750, redline: 6300, nm: 760, from: 2800, to: 4400, ps: 600, at: 5900, auto: true, gears: [ 2.97, 2.07, 1.43, 1, 0.71 ], axle: 3.4, tyre: 0.36, drag: 1.25, grip: 0.98, rear: 1.02, rate: 2, base: 1.84, track: 1.36, height: 0.3 } ),
 	// The real one: Ram 1500 TRX. mass, front, axle and gears as published, the rest estimated (torque curve from 702 hp and 881 Nm)
-	ram: spec( {
+	ram: spec( { tc: true, esp: 0.12,
 		mass: 2880, front: 0.57, idle: 650, redline: 6500, auto: true,
 		torque: [ [ 600, 420 ], [ 1500, 640 ], [ 2500, 760 ], [ 3500, 830 ], [ 4800, 881 ], [ 5600, 850 ], [ 6200, 790 ], [ 6500, 740 ], [ 6700, 0 ] ],
 		gears: [ 4.71, 3.14, 2.1, 1.67, 1.29, 1, 0.84, 0.67 ], reverse: 3.3, axle: 3.55, tyre: 0.43, inertia: 0.2, drag: 1.9, split: 0.35, base: 2, track: 1.12, height: 0.4, grip: 0.9, rate: 1.7,
@@ -74,15 +76,15 @@ export const REAL = {
 	// Mercedes-Benz 300 SE Cabriolet
 	cabrio: spec( { mass: 1690, front: 0.54, idle: 700, redline: 6000, nm: 249, from: 3000, to: 4200, ps: 170, at: 5400, auto: true, gears: [ 3.98, 2.52, 1.58, 1 ], axle: 3.75, tyre: 0.33, drag: 0.9, grip: 0.8, rear: 0.94, rate: 1.4, base: 1.69, track: 1.04 } ),
 	// Ford S-Max 2.0 TDCi
-	familie: spec( { mass: 1736, front: 0.57, idle: 800, redline: 4800, nm: 320, from: 1750, to: 2240, ps: 136, at: 4000, split: 1, gears: [ 3.58, 1.95, 1.24, 0.87, 0.7, 0.58 ], axle: 4.06, tyre: 0.33, drag: 0.85, grip: 0.98, rate: 1.8, base: 1.6, track: 1.02, height: 0.32 } ),
+	familie: spec( { tc: true, esp: 0.08, mass: 1736, front: 0.57, idle: 800, redline: 4800, nm: 320, from: 1750, to: 2240, ps: 136, at: 4000, split: 1, gears: [ 3.58, 1.95, 1.24, 0.87, 0.7, 0.58 ], axle: 4.06, tyre: 0.33, drag: 0.85, grip: 0.98, rate: 1.8, base: 1.6, track: 1.02, height: 0.32 } ),
 	// Mazda CX-5 Skyactiv-D 184 AWD
-	kirsche: spec( { mass: 1674, front: 0.58, idle: 800, redline: 5400, nm: 445, from: 1900, to: 2200, ps: 184, at: 4000, split: 0.6, loss: 0.8, gears: [ 3.49, 1.99, 1.45, 1, 0.71, 0.6 ], axle: 4.09, tyre: 0.35, drag: 0.81, grip: 1, rate: 1.8, base: 1.56, track: 1.04, height: 0.34 } ),
+	kirsche: spec( { tc: true, esp: 0.08, mass: 1674, front: 0.58, idle: 800, redline: 5400, nm: 445, from: 1900, to: 2200, ps: 184, at: 4000, split: 0.6, loss: 0.8, gears: [ 3.49, 1.99, 1.45, 1, 0.71, 0.6 ], axle: 4.09, tyre: 0.35, drag: 0.81, grip: 1, rate: 1.8, base: 1.56, track: 1.04, height: 0.34 } ),
 	// Mercedes-AMG GT3
-	nachtschicht: spec( { mass: 1285, front: 0.48, idle: 1000, redline: 7600, nm: 650, from: 4300, to: 5300, ps: 550, at: 7300, inertia: 0.1, gears: [ 2.61, 1.95, 1.56, 1.3, 1.12, 0.99 ], axle: 3.4, tyre: 0.35, drag: 1.09, grip: 1.5, down: [ 650, 200 ], rate: 3.2, base: 1.52, track: 1.13, height: 0.22 } ),
+	nachtschicht: spec( { tc: true, mass: 1285, front: 0.48, idle: 1000, redline: 7600, nm: 650, from: 4300, to: 5300, ps: 550, at: 7300, inertia: 0.1, gears: [ 2.61, 1.95, 1.56, 1.3, 1.12, 0.99 ], axle: 3.4, tyre: 0.35, drag: 1.09, grip: 1.5, down: [ 650, 200 ], rate: 3.2, base: 1.52, track: 1.13, height: 0.22 } ),
 	// Porsche 911 GT3 R
-	elfer: spec( { mass: 1250, front: 0.42, idle: 1200, redline: 9250, nm: 500, from: 5800, to: 7000, ps: 565, at: 8500, inertia: 0.08, gears: [ 2.75, 2, 1.58, 1.31, 1.13, 1 ], axle: 4.07, tyre: 0.35, drag: 1.07, grip: 1.5, rear: 0.9, down: [ 650, 200 ], rate: 3.2, stiff: 0.6, base: 1.46, track: 1.12, height: 0.22 } ),
+	elfer: spec( { tc: true, mass: 1250, front: 0.42, idle: 1200, redline: 9250, nm: 500, from: 5800, to: 7000, ps: 565, at: 8500, inertia: 0.08, gears: [ 2.75, 2, 1.58, 1.31, 1.13, 1 ], axle: 4.07, tyre: 0.35, drag: 1.07, grip: 1.5, rear: 0.9, down: [ 650, 200 ], rate: 3.2, stiff: 0.6, base: 1.46, track: 1.12, height: 0.22 } ),
 	// Audi R8 V10 GT RWD, both final drives worked into the gears
-	zehner: spec( { mass: 1570, front: 0.4, idle: 900, redline: 8700, nm: 565, from: 6000, to: 7000, ps: 620, at: 8000, inertia: 0.1, gears: [ 3.133, 2.083, 1.576, 1.244, 0.979, 0.785, 0.677 ], axle: 4.893, tyre: 0.34, drag: 0.84, grip: 1.25, rear: 0.95, down: [ 150, 250 ], rate: 2.5, stiff: 0.6, base: 1.66, track: 1.09, height: 0.24 } ),
+	zehner: spec( { tc: true, esp: 0.15, mass: 1570, front: 0.4, idle: 900, redline: 8700, nm: 565, from: 6000, to: 7000, ps: 620, at: 8000, inertia: 0.1, gears: [ 3.133, 2.083, 1.576, 1.244, 0.979, 0.785, 0.677 ], axle: 4.893, tyre: 0.34, drag: 0.84, grip: 1.25, rear: 0.95, down: [ 150, 250 ], rate: 2.5, stiff: 0.6, base: 1.66, track: 1.09, height: 0.24 } ),
 	// Tesla Model S Plaid
-	stromer: spec( { mass: 2183, front: 0.48, electric: true, redline: 20000, nm: 1424, ps: 1020, inertia: 0.06, split: 0.4, gears: [ 1 ], axle: 7.56, tyre: 0.35, drag: 0.49, grip: 1.25, rate: 2.2, base: 1.78, track: 1.04, height: 0.24 } ),
+	stromer: spec( { tc: true, esp: 0.12, mass: 2183, front: 0.48, electric: true, redline: 20000, nm: 1424, ps: 1020, inertia: 0.06, split: 0.4, gears: [ 1 ], axle: 7.56, tyre: 0.35, drag: 0.49, grip: 1.25, rate: 2.2, base: 1.78, track: 1.04, height: 0.24 } ),
 };
