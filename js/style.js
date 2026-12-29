@@ -140,8 +140,8 @@ export class Style {
 
 	}
 
-	// Where points go against the clock (stunt.js), a feat pays less and less at the same place
-	fade( car, key ) { return car.track.stunt ? this.fades.next( key ) : 1; }
+	// Where points go against the clock (stunt.js), a feat pays less and less at the same place, but not while practising
+	fade( car, key ) { return car.track.stunt?.time ? this.fades.next( key ) : 1; }
 
 	// The ring to drive a donut around, or on open tarmac just a spot to spin on
 	ring( car ) {

@@ -1180,7 +1180,7 @@ for ( const [ id, def ] of tracks ) for ( const w of def.widths || [] ) if ( w.w
 // The abandoned airport of the Gymkhana: free roaming, garage, clock, bays, rings, pizza boxes, gate and football
 for ( const [ id, def ] of tracks ) if ( def.stunt && ! def.airfield ) {
 
-	// Donut School: the same rules, but between two lines on the road instead of a garage
+	// Donut School: practice, no clock, so neither time nor coming back to the start ends it
 	const track = buildTrack( def ), { home, rings } = track.stunt, start = track.at( track.startS );
 	check( rings.length === 3 && Math.hypot( home.x - start.x, home.z - start.z ) < 0.1 && modeOf( def ) === 'gymkhana', `${ id }: not a Gymkhana` );
 	const shift = ( back ) => {
@@ -1199,10 +1199,10 @@ for ( const [ id, def ] of tracks ) if ( def.stunt && ! def.airfield ) {
 		return said.join();
 
 	};
-	check( shift( true ) === 'go,home', `${ id }: once around and back to the start: ${ shift( true ) }` );
-	check( shift( false ) === 'go,warn,late', `${ id }: staying away: ${ shift( false ) }` );
+	check( ! def.stunt.time && ! def.medals && shift( true ) === 'go', `${ id }: once around and back to the start ends the practice` );
+	check( shift( false ) === 'go', `${ id }: there is a clock` );
 	const s = new Style( () => {} ), c = new Car( track );
-	check( [ 1, 2, 3 ].every( ( n ) => Math.abs( s.fade( c, 'x' ) - 1 / n ) < 1e-9 ), `${ id }: repeating a donut does not wear off` );
+	check( [ 1, 2, 3 ].every( ( n ) => n && s.fade( c, 'x' ) === 1 ), `${ id }: repeating something wears off while practising` );
 
 }
 

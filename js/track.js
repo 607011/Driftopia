@@ -48,7 +48,7 @@
 // spice:   true = hot and savoury world instead of candy (spice.js).
 // airfield: an abandoned airport all around, flat tarmac without guard rails: only painted strips, and a
 //          fence far out. { fence: [ x0, x1, z0, z1 ], props: [ { kind, x, z, yaw } ] }, kinds in PROPS.
-// stunt:   points against the clock instead of laps, see stunt.js: { time (s), home (the garage; without one the start of the course), bays (to park in),
+// stunt:   points against the clock instead of laps, see stunt.js: { time (s, without it there is no end, no medals and no highscores, just practice), home (the garage; without one the start of the course), bays (to park in),
 //          kickers (ramps anywhere on the tarmac: x, z, yaw, width, length, height), rings (to drive donuts around), pitch (football, soccer.js) }
 // limbo:   lorries parked across the road ({ leg, at, cargo }); drifting underneath earns points (style.js).
 // decks:   roads that float above the course, most without rails (decks.js): { name, corners, width, features, rails: leg from
@@ -882,10 +882,9 @@ export const TRACKS = {
 	},
 	kringelschule: {
 		name: 'Donut School',
-		text: 'Three rocks, small, medium, huge, and a minute and a half to drive donuts around them. Be back between the start lines when the time is up',
-		medals: [ 60000, 30000, 10000 ],   // points
+		text: 'Three rocks, small, medium, huge, and all the time in the world to drive donuts around them. No clock, no highscores, just practice',
 		rev: 2,   // 1 was driven in laps
-		stunt: { time: 90 },
+		stunt: {},   // no time: practice
 		width: 10,
 		start: { leg: 0, at: 0.14 },
 		corners: [

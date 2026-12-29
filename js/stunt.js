@@ -40,16 +40,18 @@ export class Fade {
 
 }
 
-// The clock runs from leaving the garage. step returns 'go', 'warn', 'home', 'late' or ''
+// The clock runs from leaving the garage, if there is one: without a time it goes on for ever.
+// step returns 'go', 'warn', 'home', 'late' or ''
 export class Shift {
 
-	constructor( track ) { this.track = track; this.left = track.stunt.time; this.running = this.done = this.away = false; }
+	constructor( track ) { this.track = track; this.left = track.stunt.time ?? Infinity; this.running = this.done = this.away = false; }
 
 	step( car, dt ) {
 
 		if ( this.done ) return '';
 		const home = atHome( this.track, car );
 		if ( ! this.running ) { if ( home ) return ''; this.running = true; return 'go'; }
+		if ( this.left === Infinity ) return '';
 		const before = this.left, h = this.track.stunt.home;
 		this.left = Math.max( 0, this.left - dt );
 		if ( Math.hypot( car.x - h.x, car.z - h.z ) > STUNT.away ) this.away = true;

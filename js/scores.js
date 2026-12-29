@@ -26,7 +26,7 @@ export function readKey( key, vehicles ) {
 
 export class Scores {
 
-	// store: get, set, keys. modeOf( id ): mode of a track, undefined for none. revOf( id ): number of its course
+	// store: get, set, keys. modeOf( id ): mode of a track, undefined for none (rankedAs in lists.js). revOf( id ): number of its course
 	constructor( store, vehicles, modeOf, revOf ) {
 
 		Object.assign( this, { store, vehicles, modeOf, revOf } );

@@ -324,6 +324,13 @@ export function guards( check ) {
 		console.log( `  Stability control from 10 to 100 %, ${ id }: slides by ${ wide.map( ( a ) => a.toFixed() ).join( ', ' ) } degrees` );
 
 	}
+	// Donuts out of a standstill, full lock and full throttle: up to half way as many as without electronics
+	for ( const id of [ 'rhabarber', 'zehner', 'elfer', 'ram' ] ) {
+
+		const count = [ 0, 0.1, 0.3, 0.5 ].map( ( g ) => { let n = 0; const c = lane( id, g ), style = new Style( ( kind, d ) => { if ( kind === 'donut' && ! d.rock ) n ++; } ); for ( let t = 0; t < 12; t += STEP ) { c.step( { x: 1, z: 1 } ); style.step( c, 0, STEP ); } return n; } );
+		check( count[ 0 ] > 2 && count.every( ( n ) => n >= count[ 0 ] - 1 ), `${ id }: ${ count.join( ', ' ) } donuts with 0, 10, 30 and 50 % of stability control` );
+
+	}
 	check( rows.length > 3, `Stability control has nothing to do: ${ rows.join( ', ' ) }` );
 	console.log( `  Stability control, degrees of sliding: ${ rows.join( ', ' ) }` );
 

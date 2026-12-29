@@ -31,8 +31,10 @@ export const CHASSIS = {
 	tc: [ 1, 0.8, 4, 0.1 ],
 	// Stability program: m/s from which it is awake, rad/s the car may turn more or less than the wheels ask for, how firmly it brakes
 	// single wheels against that, how firmly it takes back the engine, share of the grip it reckons with, how it counts sliding sideways
-	// on top, loose: what it lets pass on top the further it is turned down, in rad of sliding, rad/s of turning and slip of the driven wheels, so that a slide can be held and only spinning is caught, and push: against a car that goes straight on instead of round the bend it is gentler, share of the force, brakes and least drive left
-	esp: { from: 2.5, free: 0.25, brake: 0.9, cut: 3.6, grip: 0.95, slide: 5, loose: [ 0.7, 4, 8 ], push: [ 0.25, 0.2, 0.5 ] },
+	// on top, loose: what it lets pass on top the further it is turned down, in rad of sliding, rad/s of turning and slip of the driven wheels, so that a slide can be held and only spinning is caught, spot: for donuts. Below the first in m/s
+	// it falls asleep if the wheels are turned at least half way, and sleeps until the car is faster than the second, the sooner the more of it
+	// there is, at 100 % it never does; the third is how quickly it goes to sleep and wakes up per s. A slide out of speed never gets there, and push: against a car that goes straight on instead of round the bend it is gentler, share of the force, brakes and least drive left
+	esp: { from: 2.5, free: 0.25, brake: 0.9, cut: 3.6, grip: 0.95, slide: 5, loose: [ 0.7, 4, 8 ], spot: [ 7, 20, 4 ], push: [ 0.25, 0.2, 0.5 ] },
 	gap: [ 0.06, 0.4 ], rest: 0.25,   // s a change of gear takes and share of the drive meanwhile, s until the next one
 };
 
@@ -59,7 +61,7 @@ export class Chassis {
 	// h: body above its place of rest in m, p: nose down, l: right side down, both in rad. spin: speed of the tread in m/s
 	reset() {
 
-		Object.assign( this, { turning: 0, steer: 0, gear: 0, rpm: this.spec.idle, shift: 0, wait: 0, h: 0, vh: 0, p: 0, vp: 0, l: 0, vl: 0, ax: 0, ay: 0, slide: 0, back: false, air: false, leash: 1, reins: 1, tc: false, esp: false } );
+		Object.assign( this, { turning: 0, steer: 0, gear: 0, rpm: this.spec.idle, shift: 0, wait: 0, h: 0, vh: 0, p: 0, vp: 0, l: 0, vl: 0, ax: 0, ay: 0, slide: 0, back: false, air: false, leash: 1, reins: 1, alert: 1, play: false, tc: false, esp: false } );
 		for ( const w of this.wheels ) Object.assign( w, { spin: 0, load: 0, slip: 0, up: 0, race: 0, pinch: 0 } );
 
 	}
@@ -208,9 +210,12 @@ export class Chassis {
 	watch( f, r, w, grip, g, gas, dt ) {
 
 		const S = this.spec, { tc, esp } = CHASSIS, { loose } = esp, { guard } = this, awake = guard > 0 && ! this.air, free = 1 - guard;
+		const pace = Math.hypot( f, r ), [ slow, fast, turn ] = esp.spot;
+		this.play = pace < free * fast && ( this.play || pace < slow && Math.abs( this.steer ) > CHASSIS.lock / 2 );
+		const alert = this.alert = clamp( this.alert + ( this.play ? - dt : dt ) * turn, 0, 1 );
 		for ( const o of this.wheels ) o.pinch = 0;
 
-		const race = Math.max( ...this.wheels.map( ( o ) => o.drive ? o.race : 0 ) ), over = race - tc[ 0 ] - free * loose[ 2 ];
+		const race = Math.max( ...this.wheels.map( ( o ) => o.drive ? o.race : 0 ) ), over = ( race - tc[ 0 ] - free * loose[ 2 ] ) * alert;
 		if ( ! S.tc || ! awake || ! gas ) this.leash = 1;
 		else this.leash = over > 0 ? Math.max( tc[ 3 ], Math.min( this.leash, 1 / ( 1 + over * tc[ 1 ] ) ) - over * tc[ 1 ] * dt * 4 ) : Math.min( 1, this.leash + tc[ 2 ] * dt );
 		this.tc = this.leash < 0.9;
@@ -220,7 +225,7 @@ export class Chassis {
 		// What the driver asks for with the wheels, as far as the tyres go along
 		const most = esp.grip * grip * g / f, want = clamp( f * Math.tan( this.steer ) / S.base, - most, most ), side = Math.sign( Math.abs( w ) > 0.05 ? w : want ) || 1;
 		const beta = Math.atan2( r, f ), skid = Math.max( 0, - beta * side - S.esp - free * loose[ 0 ] ) * esp.slide;   // the tail hangs out to the other side
-		const much = ( w - want ) * side - esp.free - free * loose[ 1 ] / ( 1 + skid ) + skid, less = ( ( want - w ) * side - esp.free ) * guard;
+		const much = ( ( w - want ) * side - esp.free - free * loose[ 1 ] / ( 1 + skid ) + skid ) * alert, less = ( ( want - w ) * side - esp.free ) * guard * alert;
 		if ( much > 0 ) { for ( const o of this.wheels ) if ( o.front && o.b * side < 0 ) o.pinch = Math.min( 1, much * esp.brake ); }
 		else if ( less > 0 && ! skid ) { for ( const o of this.wheels ) if ( ! o.front && o.b * side > 0 ) o.pinch = Math.min( esp.push[ 1 ], less * esp.brake * esp.push[ 0 ] ); }
 		else return;

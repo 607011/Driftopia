@@ -8,6 +8,8 @@ export const MODES = {
 	chase: { name: 'Chase', note: 'Outrun more and more police', ask: 'Choose where to run', has: ( t ) => !! t.city },
 	gymkhana: { name: 'Gymkhana', note: 'Stunts and donuts for points', ask: 'Choose your playground', has: ( t ) => !! t.stunt },
 };
+// The mode whose highscores a track belongs to: none while practising
+export const rankedAs = ( track ) => track.stunt && ! track.stunt.time ? undefined : modeOf( track );
 export const modeOf = ( track ) => Object.keys( MODES ).find( ( m ) => MODES[ m ].has( track ) );
 
 export class List {

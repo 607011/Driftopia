@@ -42,7 +42,7 @@ import { LIGHTS } from './lights.js';
 import { FOOT } from './footbridges.js';
 import { fieldAt, fieldBox, openFields } from './explore.js';
 import { LAMPS, lampPoints } from './lamps.js';
-import { List, MODES, modeOf } from './lists.js';
+import { List, MODES, modeOf, rankedAs } from './lists.js';
 import { Scores, nth } from './scores.js';
 import { ScoreBoard } from './scoreview.js';
 import { School, SCHOOL, LINES } from './school.js';
@@ -162,7 +162,7 @@ function finish() {
 }
 
 // ---------- Highscores ----------
-const scores = new Scores( store, Object.keys( VEHICLES ), ( id ) => TRACKS[ id ] && modeOf( TRACKS[ id ] ), ( id ) => TRACKS[ id ].rev || 1 );
+const scores = new Scores( store, Object.keys( VEHICLES ), ( id ) => TRACKS[ id ] && rankedAs( TRACKS[ id ] ), ( id ) => TRACKS[ id ].rev || 1 );
 const board = new ScoreBoard( scores, {
 	show: ( kind, v ) => kind.id === 'points' ? `${ thousands( v ) }${ kind === scores.kinds( board.track.id )[ 0 ] ? '' : ' points' }` : fmt( v ),
 	names: Object.fromEntries( Object.entries( VEHICLES ).map( ( [ id, v ] ) => [ id, v.name ] ) ),
@@ -297,21 +297,21 @@ function graduate() {
 
 }
 
-// Gymkhana: what counts is points, and being back in the garage (in Donut School between the two start lines) in time
-const base = () => track.def.airfield ? 'garage' : 'start';
+// Gymkhana: what counts is points, and being back in the garage in time. Donut School is for practice: no clock, so it never ends
+const practice = ( id = trackId ) => !! TRACKS[ id ].stunt && ! TRACKS[ id ].stunt.time;
 function stunts() {
 
 	const now = shift.step( car, STEP );
-	lap.t = track.stunt.time - shift.left;
-	if ( now === 'go' ) { lap.n = 1; lap.mixed = car.chassis ? PROTOTYPE : false; style.newLap(); badges.newLap(); car.empty(); toast( 'Show them!' ); }
-	else if ( now === 'warn' ) { toast( `${ STUNT.warn } seconds left\nBack to the ${ base() }!`, 2.6 ); sound?.fanfare( 2 ); }
+	lap.t = practice() ? lap.n ? lap.t + STEP : 0 : track.stunt.time - shift.left;
+	if ( now === 'go' ) { lap.n = 1; lap.mixed = car.chassis ? PROTOTYPE : false; style.newLap(); badges.newLap(); car.empty(); toast( practice() ? 'Take your time!' : 'Show them!' ); }
+	else if ( now === 'warn' ) { toast( `${ STUNT.warn } seconds left\nBack to the garage!`, 2.6 ); sound?.fanfare( 2 ); }
 	else if ( now ) {
 
 		lap.done = true;
 		doors.drove( 'gymkhana' );
 		style.endDonuts();
 		const home = now === 'home', again = `Again: Enter or ${ padButton( 9 ) }`;
-		if ( ! home ) { sound?.crash( 0.5, false ); toast( `Too late, ${ track.def.airfield ? 'the garage is shut' : 'time is up' }!\n${ thousands( style.points ) } points gone\n${ again }`, 1e9 ); return; }
+		if ( ! home ) { sound?.crash( 0.5, false ); toast( `Too late, the garage is shut!\n${ thousands( style.points ) } points gone\n${ again }`, 1e9 ); return; }
 		if ( lap.mixed ) { toast( `${ thousands( style.points ) } points\nNot counted: ${ lap.mixed }\n${ again }`, 1e9 ); return; }
 		const points = savePoints(), places = rank( {} ), medal = setup === 'original' && medalFor( style.points );
 		if ( points ) sound?.fanfare( 6 );
@@ -425,16 +425,16 @@ const assist = new Assist( aids.share / 100, aids.gas / 100, aids.brake / 100 );
 let realistic = store.get( 'real' ) === 'on', guarded = store.get( 'esp' ) ? percent( 'esp' ) : 100;   // guarded: traction control and stability program in percent, for vehicles that have them
 const PROTOTYPE = 'realistic physics is a prototype';
 // A slider for one of them
-const aidRow = ( kind, key, row ) => ( { min: 0, max: 100, step: 5, show: ( v ) => v ? `${ v } %` : 'Off', get: () => aids[ kind ],
+const aidRow = ( kind, key, row ) => ( { hide: () => realistic, min: 0, max: 100, step: 5, show: ( v ) => v ? `${ v } %` : 'Off', get: () => aids[ kind ],
 	set( v ) { aids[ kind ] = v; assist[ kind ] = v / 100; store.set( key, v ); if ( v && track && Assist.leads( car ) ) racingLine( track ); }, ...row } );
 // Key for best time, splits and ghost: track, vehicle, setup, night, rain, coasting
 const recordKey = ( kind, id = trackId, tune = setup ) => `${ kind }.${ id }.${ TRACKS[ id ].rev || 1 }${ vehicleId === 'buggy' ? '' : '.' + vehicleId }${ tune === 'original' ? '' : '.' + tune }${ isNight( id ) ? '.night' : '' }${ isWet( id ) ? '.rain' : '' }${ coasting ? '.coast' : '' }`;
 const setupKey = () => vehicleId === 'buggy' ? 'setup' : 'setup.' + vehicleId;
 
 const MEDALS = [ 'Gold', 'Silver', 'Bronze' ];
-const medalTimes = ( id ) => TRACKS[ id ].medals.map( ( m ) => Math.round( m * VEHICLES[ vehicleId ].par * ( isWet( id ) && TRACKS[ id ].rain !== 'on' ? VEHICLES[ vehicleId ].wetPar : 1 ) * 2 ) / 2 );
+const medalTimes = ( id ) => ( TRACKS[ id ].medals || [] ).map( ( m ) => Math.round( m * VEHICLES[ vehicleId ].par * ( isWet( id ) && TRACKS[ id ].rain !== 'on' ? VEHICLES[ vehicleId ].wetPar : 1 ) * 2 ) / 2 );
 // Gymkhana: points instead of times, the slower the vehicle the fewer
-const medalPoints = ( id ) => TRACKS[ id ].medals.map( ( m ) => Math.round( m / VEHICLES[ vehicleId ].par / 500 ) * 500 );
+const medalPoints = ( id ) => ( TRACKS[ id ].medals || [] ).map( ( m ) => Math.round( m / VEHICLES[ vehicleId ].par / 500 ) * 500 );
 const medalFor = ( v, id = trackId ) => MEDALS[ TRACKS[ id ].stunt ? medalPoints( id ).findIndex( ( m ) => v >= m ) : medalTimes( id ).findIndex( ( m ) => v <= m ) ];
 
 function loadRecords() {
@@ -828,6 +828,7 @@ function swapCar( turn ) { showCar( turn ); showTracks(); }
 // The record of this vehicle, '' without one
 function bestOf( id ) {
 
+	if ( practice( id ) ) return '';
 	const kind = { race: 'best', chase: 'escape', gymkhana: 'points' }[ modeOf( TRACKS[ id ] ) ], v = parseFloat( store.get( recordKey( kind, id ) ) );
 	return ! v ? '' : kind === 'points' ? `${ thousands( v ) } points` : fmt( v );
 
@@ -836,6 +837,7 @@ function bestOf( id ) {
 function showTracks() {
 
 	showNight();
+	$( 'scoresbtn' ).hidden = practice( menu.pick );
 	for ( const b of document.querySelectorAll( '[data-track]' ) ) {
 
 		b.hidden = ! levels().includes( b.dataset.track );
@@ -857,11 +859,12 @@ function showTracks() {
 
 			const top = pts ? medalPoints( id ).findLastIndex( ( m ) => pts < m ) : 2;
 			drawStunt( g, tr, f );
-			q( '.facts' ).textContent = `${ tr.def.airfield ? 'Free roaming' : 'Donuts' }, ${ fmt( tr.stunt.time ).slice( 0, 4 ) } min on the clock`;
+			q( '.facts' ).textContent = practice( id ) ? 'Donuts, no clock' : `Free roaming, ${ fmt( tr.stunt.time ).slice( 0, 4 ) } min on the clock`;
 			q( '.rec' ).textContent = pts ? `Points record ${ thousands( pts ) }${ setup === 'original' && medalFor( pts, id ) ? ', ' + medalFor( pts, id ) : '' }` : 'No points record yet';
 			q( '.rec' ).dataset.medal = pts && setup === 'original' ? medalFor( pts, id ) || '' : '';
 			q( '.pts' ).textContent = '';
 			q( '.aim' ).textContent = setup !== 'original' ? 'Medals require the Stock setup' : top < 0 ? 'All gold!' : `${ MEDALS[ top ] } from ${ thousands( medalPoints( id )[ top ] ) }`;
+			if ( practice( id ) ) { q( '.rec' ).textContent = 'Just for practice'; q( '.rec' ).dataset.medal = q( '.aim' ).textContent = ''; }
 
 		}
 
@@ -883,7 +886,7 @@ function showTracks() {
 
 function showNight() {
 
-	$( 'nightbtn' ).hidden = $( 'scoresbtn' ).hidden = menu.page !== 'track';
+	$( 'nightbtn' ).hidden = menu.page !== 'track'; $( 'scoresbtn' ).hidden = menu.page !== 'track' || practice( menu.pick );
 	$( 'nightbtn' ).textContent = isNight( menu.pick ) ? 'Night: on' : 'Night: off';
 	$( 'nightbtn' ).setAttribute( 'aria-pressed', String( isNight( menu.pick ) ) );
 	$( 'copbtn' ).hidden = menu.page !== 'track' || ! TRACKS[ menu.pick ].city;
@@ -1042,7 +1045,7 @@ const pauseList = new List( 'pauselist', [
 	{ id: 'level', name: 'Change track', hide: () => !! versus.mode || !! school, run() { menu.mode = modeOf( track.def ); menu.pick = trackId; openMenu( 'track' ); } },
 	{ id: 'car', name: 'Change vehicle', hide: () => !! versus.mode || !! school, run() { menu.mode = modeOf( track.def ); menu.pick = trackId; openMenu( 'car' ); } },
 	{ id: 'lobby', name: 'Back to the lobby', note: 'Other vehicles, track or players', hide: () => ! versus.mode, run() { pause( false ); versus.lobby(); } },
-	{ id: 'scores', name: 'Highscores', hide: () => !! versus.mode || !! school, run: () => openBoard( trackId, true ) },
+	{ id: 'scores', name: 'Highscores', hide: () => !! versus.mode || !! school || practice(), run: () => openBoard( trackId, true ) },
 	{ id: 'shots', name: 'Screenshots', run: () => showGallery() },
 	{ id: 'settings', name: 'Settings', run: () => settings.show( true ) },
 	{ id: 'controls', name: 'Controls', run: () => toggleHelp() },
@@ -1058,7 +1061,7 @@ function nav( dir ) {
 	if ( settings.open ) { settings.nav( dir ); return; }
 	if ( board.open ) { board.nav( dir ); return; }
 	if ( gallery.open ) { gallery.nav( dir ); return; }
-	if ( dir === 'scores' ) { if ( ! versus.mode && ! pausing() && ! badgeCase.open && menu.page === 'track' ) openBoard( menu.pick ); return; }
+	if ( dir === 'scores' ) { if ( ! versus.mode && ! pausing() && ! badgeCase.open && menu.page === 'track' && ! practice( menu.pick ) ) openBoard( menu.pick ); return; }
 	if ( pausing() ) {
 
 		if ( ! $( 'help' ).hidden ) { if ( dir === 'back' || dir === 'ok' ) $( 'help' ).hidden = true; }
@@ -1451,12 +1454,12 @@ function hud( dt, controls = { z: 0 } ) {
 
 	const place = track.placeName( car.where.s );
 	$( 'times' ).classList.toggle( 'hurry', !! shift?.running && shift.left <= STUNT.warn && ! lap.done );
-	$( 'time' ).hidden = !! track.city && ! hunt || !! school; 	$( 'bust' ).hidden = ! hunt?.held || hunt.done;
+	$( 'time' ).hidden = !! track.city && ! hunt || !! school || practice(); 	$( 'bust' ).hidden = ! hunt?.held || hunt.done;
 	$( 'mend' ).hidden = ! hunt?.mending || hunt.done;
 	$( 'mended' ).style.width = `${ ( hunt?.mending || 0 ) / HUNT.repair * 100 }%`;
 	$( 'time' ).style.opacity = hunt?.running && hunt.paused && ! hunt.done ? 0.4 : '';
 	$( 'busted' ).style.width = `${ ( hunt?.held || 0 ) * 100 }%`;
-	$( 'lap' ).textContent = school ? school.now ? `Lesson ${ school.at + 1 } of ${ school.lessons.length }: ${ school.now.name }` : 'Off you go' : track.city ? track.city.street( car.x, car.z ) : shift ? ! lap.n ? 'Off you go' : shift.left <= STUNT.warn ? `Back to the ${ base() }!` : 'Time left' : track.open ? `Altitude ${ altitude( track, Math.max( 0, car.y - 0.5 ) ) } m` : `Lap ${ Math.max( 1, lap.n ) }${ place ? ` · ${ place }` : '' }`;
+	$( 'lap' ).textContent = school ? school.now ? `Lesson ${ school.at + 1 } of ${ school.lessons.length }: ${ school.now.name }` : 'Off you go' : track.city ? track.city.street( car.x, car.z ) : shift ? ! lap.n ? 'Off you go' : shift.left <= STUNT.warn ? 'Back to the garage!' : practice() ? 'Practice' : 'Time left' : track.open ? `Altitude ${ altitude( track, Math.max( 0, car.y - 0.5 ) ) } m` : `Lap ${ Math.max( 1, lap.n ) }${ place ? ` · ${ place }` : '' }`;
 	$( 'coins' ).textContent = [ track.gates.length && `Gates ${ style.gateHits }/${ track.gates.length }`, car.coins && `${ car.coins } ${ car.coins === 1 ? 'coin' : 'coins' }` ].filter( Boolean ).join( ' · ' );
 	if ( school?.now ) $( 'coins' ).textContent = school.now.miss && school.done ? 'Done!' : `${ school.now.goal }${ school.progress && ` · ${ school.progress }` }`;
 	if ( hunt?.running && ! hunt.done ) $( 'coins' ).textContent = hunt.still > 1 ? 'Faster! The clock only runs from 50 km/h' : hunt.out.length ? `${ hunt.out.length > 1 ? hunt.out.length + ' patrol cars' : 'Police' } ${ Math.round( hunt.far ) } m · ${ hunt.seen ? 'They see you!' : hunt.chopper.sees ? 'Watched from above' : 'Out of sight' }${ hunt.warned !== null ? ' · Damaged!' : '' }` : `Police in ${ Math.ceil( hunt.wait ) }`;
@@ -1464,7 +1467,7 @@ function hud( dt, controls = { z: 0 } ) {
 	showStack( $( 'stack' ), car, input.pad ? padButton( 3 ) : 'Q' );
 	if ( place !== wasAt && ( ! track.stunt || Math.abs( car.where.side ) < car.where.half + 1 ) ) { wasAt = place; const B = ( track.decks || track.branches )[ Math.round( car.where.s / FAR ) - 1 ]; if ( B ) toast( B.name ); }
 	$( 'time' ).textContent = fmt( shift ? shift.left : hunt ? hunt.time : lap.t );
-	$( 'last' ).parentNode.hidden = !! shift || !! track.city || !! school; $( 'best' ).parentNode.hidden = !! track.city && ! hunt || !! school;
+	$( 'last' ).parentNode.hidden = !! shift || !! track.city || !! school; $( 'best' ).parentNode.hidden = !! track.city && ! hunt || !! school || practice();
 	$( 'last' ).textContent = fmt( lap.last );
 	$( 'best' ).textContent = shift ? thousands( bestPoints ) : fmt( hunt ? longest || null : best );
 	$( 'speed' ).textContent = Math.round( car.speed * 9 );
@@ -1522,10 +1525,10 @@ const settings = new Settings( [
 	{ id: 'opt-night', head: 'Game', name: 'Night mode', get: () => dark, set: setNight, hide: pausing,   // would change the record this run counts for
 		hint: () => `All tracks in the dark, with best times of their own. ${ ids.filter( ( id ) => TRACKS[ id ].night === 'on' ).map( ( id ) => TRACKS[ id ].name ).join( ', ' ) } has its own switch` },
 	{ id: 'opt-real', name: 'Realistic physics', hint: 'Prototype: wheels with springs, tyres and gears of their own, for every vehicle, the police included. Only with a gamepad, keys know no half throttle, and only in the chase, the Gymkhana and Donut School. Those runs do not count', hide: pausing, get: () => realistic, set( on ) { realistic = on; store.set( 'real', on ? 'on' : 'off' ); if ( car ) mount(); } },
-	{ id: 'opt-esp', name: 'Traction and stability control', min: 0, max: 100, step: 10, show: ( v ) => v ? `${ v } %` : 'Off', hint() {
+	{ id: 'opt-esp', name: 'Traction and stability control', hide: () => ! realistic, min: 0, max: 100, step: 10, show: ( v ) => v ? `${ v } %` : 'Off', hint() {
 
 		const { tc, esp } = REAL[ vehicleId ] || {}, { name } = VEHICLES[ vehicleId ];
-		return `With realistic physics: takes back the engine and brakes single wheels before the car spins, never steers. The less of it, the wider you can slide, in between it catches only what goes too far. Only modern vehicles have it. ${ name }: ${ esp ? 'has both, turn them off for donuts' : tc ? 'traction control only' : 'has neither' }`;
+		return `Takes back the engine and brakes single wheels before the car spins, never steers. The less of it, the wider you can slide, in between it catches only what goes too far. Only modern vehicles have it. ${ name }: ${ esp ? 'has both, 40 % or less for donuts' : tc ? 'traction control only' : 'has neither' }`;
 
 	}, get: () => guarded, set( v ) { guarded = v; store.set( 'esp', v ); if ( car?.chassis ) car.chassis.guard = v / 100; } },
 	{ id: 'opt-fight', name: 'Fight mode', hint: 'Multiplayer: points for ramming, plus oil and missiles', hide: pausing, get: () => versus.fight, set( on ) { versus.fight = on; store.set( 'fight', on ? 'on' : 'off' ); } },
