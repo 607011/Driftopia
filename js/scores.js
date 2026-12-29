@@ -12,14 +12,14 @@ export const LISTS = { race: [ TIME, POINTS ], chase: [ ESCAPE, POINTS ], gymkha
 
 export const nth = ( n ) => n + ( n % 100 > 10 && n % 100 < 14 ? 'th' : [ 'th', 'st', 'nd', 'rd' ][ n % 10 ] || 'th' );
 
-// What a key of a single record says (recordKey in main.js): { kind, id, rev, vehicle, setup, night, rain, coast }, null for anything else
+// What a key of a single record says (recordKey in main.js): { kind, id, rev, vehicle, setup, night, rain, coast, real }, null for anything else
 export function readKey( key, vehicles ) {
 
 	const [ kind, id, rev, ...rest ] = key.split( '.' );
 	if ( ! [ 'best', 'escape', 'points' ].includes( kind ) || ! rev ) return null;
 	if ( rest.includes( 'aid' ) ) return null;   // from the first days of the steering assist, no longer counts
 	const d = { kind, id, rev: + rev, vehicle: 'buggy', setup: 'original' };
-	for ( const r of rest ) if ( [ 'night', 'rain', 'coast' ].includes( r ) ) d[ r ] = true; else if ( vehicles.includes( r ) ) d.vehicle = r; else d.setup = r;
+	for ( const r of rest ) if ( [ 'night', 'rain', 'coast', 'real' ].includes( r ) ) d[ r ] = true; else if ( vehicles.includes( r ) ) d.vehicle = r; else d.setup = r;
 	return d;
 
 }
@@ -36,10 +36,11 @@ export class Scores {
 
 	get who() { return this.store.get( 'initials' ) || ''; }
 	kinds( id ) { return LISTS[ this.modeOf( id ) ] || []; }
-	key( kind, id ) { return `top.${ kind.id }.${ id }.${ this.revOf( id ) }`; }
+	// real: the lists for realistic physics, everything apart from the others
+	key( kind, id, real = false ) { return `top.${ kind.id }.${ id }.${ this.revOf( id ) }${ real ? '.real' : '' }`; }
 
 	// Entries, best first: { v, o (the other value, null if unknown), who ('' if not signed), car, setup, night, rain, coast, at (ms, 0 if unknown), run }
-	list( kind, id ) { try { const l = JSON.parse( this.store.get( this.key( kind, id ) ) ); return Array.isArray( l ) ? l.filter( ( e ) => ! e?.aid ) : []; } catch { return []; } }
+	list( kind, id, real ) { try { const l = JSON.parse( this.store.get( this.key( kind, id, real ) ) ); return Array.isArray( l ) ? l.filter( ( e ) => ! e?.aid ) : []; } catch { return []; } }
 
 	// The value first, then the other one, then whoever was first
 	sort( kind, id, list ) {
@@ -49,25 +50,25 @@ export class Scores {
 
 	}
 
-	put( kind, id, entry ) {
+	put( kind, id, entry, real ) {
 
-		const list = this.sort( kind, id, [ ...this.list( kind, id ), entry ] ), own = {};
+		const list = this.sort( kind, id, [ ...this.list( kind, id, real ), entry ] ), own = {};
 		const kept = list.filter( ( e, i ) => { own[ e.car ] = ( own[ e.car ] || 0 ) + 1; return i < SCORES.most || own[ e.car ] <= SCORES.most; } );
-		this.store.set( this.key( kind, id ), JSON.stringify( kept ) );
+		this.store.set( this.key( kind, id, real ), JSON.stringify( kept ) );
 		const at = list.indexOf( entry ) + 1, mine = list.filter( ( e ) => e.car === entry.car ).indexOf( entry ) + 1;
 		return { kind, all: at <= SCORES.most ? at : 0, own: mine <= SCORES.most ? mine : 0 };
 
 	}
 
-	// A run that counts. values: { time | escape, points }, run: vehicle and conditions. Returns the places it made: [ { kind, all, own } ], 0 is none
-	add( id, values, run ) {
+	// A run that counts. values: { time | escape, points }, run: vehicle and conditions, real: with realistic physics. Returns the places it made: [ { kind, all, own } ], 0 is none
+	add( id, values, run, real ) {
 
 		const kinds = this.kinds( id ), out = [];
 		for ( const kind of kinds ) {
 
 			const v = values[ kind.id ], other = kinds.find( ( k ) => k !== kind );
 			if ( ! ( v > 0 ) ) continue;
-			const p = this.put( kind, id, { v, o: other ? values[ other.id ] ?? null : null, who: this.who, ...run } );
+			const p = this.put( kind, id, { v, o: other ? values[ other.id ] ?? null : null, who: this.who, ...run }, real );
 			if ( p.own || p.all ) out.push( p );
 
 		}
@@ -90,8 +91,8 @@ export class Scores {
 			this.store.set( key, JSON.stringify( list ) );
 
 		};
-		if ( first ) for ( const key of this.store.keys() ) if ( /^top\.\w+\.\w+\.\d+$/.test( key ) ) change( key, ( e ) => ! e.who || e.who === nobody );
-		if ( run ) for ( const kind of this.kinds( id ) ) change( this.key( kind, id ), ( e ) => e.run === run );
+		if ( first ) for ( const key of this.store.keys() ) if ( /^top\.\w+\.\w+\.\d+(\.real)?$/.test( key ) ) change( key, ( e ) => ! e.who || e.who === nobody );
+		if ( run ) for ( const kind of this.kinds( id ) ) for ( const real of [ false, true ] ) change( this.key( kind, id, real ), ( e ) => e.run === run );
 
 	}
 
@@ -102,7 +103,7 @@ export class Scores {
 
 			const d = readKey( key, this.vehicles ), kind = d && this.kinds( d.id ).find( ( k ) => k.old === d.kind ), v = kind && parseFloat( this.store.get( key ) );
 			if ( ! ( v > 0 ) || d.rev !== this.revOf( d.id ) ) continue;
-			this.put( kind, d.id, { v, o: null, who: '', car: d.vehicle, setup: d.setup, night: d.night, rain: d.rain, coast: d.coast, at: 0 } );
+			this.put( kind, d.id, { v, o: null, who: '', car: d.vehicle, setup: d.setup, night: d.night, rain: d.rain, coast: d.coast, at: 0 }, d.real );
 
 		}
 

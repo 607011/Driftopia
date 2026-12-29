@@ -11,7 +11,7 @@ export class ScoreBoard {
 
 		Object.assign( this, { scores, show, names, setups, on, ready: 0, letter: - 1 } );
 		const click = ( id, dir ) => $( id ).addEventListener( 'click', () => { this.nav( dir, true ); $( id ).blur(); } );
-		click( 'scoresclose', 'back' ); click( 'scorelist', 'scores' ); click( 'scorecar', 'help' ); click( 'scoresign', 'badges' ); click( 'scoreagain', 'ok' );
+		click( 'scoresclose', 'back' ); click( 'scorelist', 'scores' ); click( 'scorecar', 'help' ); click( 'scoresign', 'badges' ); click( 'scorereal', 'settings' ); click( 'scoreagain', 'ok' );
 		// Initials can be typed as well. Ahead of the keys for the menus, some of which are letters
 		addEventListener( 'keydown', ( e ) => {
 
@@ -29,11 +29,11 @@ export class ScoreBoard {
 
 	get open() { return ! $( 'scores' ).hidden; }
 
-	// track: { id, name }. car: the vehicle to filter by. run: whose entries are marked and can be signed. places: see Scores.add. again: whether the run is over
-	start( { track, car, run = null, places = [], again = false } ) {
+	// track: { id, name }. car: the vehicle to filter by. real: the lists for realistic physics. run: whose entries are marked and can be signed. places: see Scores.add. again: whether the run is over
+	start( { track, car, real = false, run = null, places = [], again = false } ) {
 
 		const kinds = this.scores.kinds( track.id ), best = places.find( ( p ) => p.all ) || places[ 0 ];
-		Object.assign( this, { track, car, run, again, kinds, kind: best?.kind || kinds[ 0 ], own: !! best && ! best.all, letter: - 1, ready: performance.now() + ( again ? 700 : 0 ) } );   // ms
+		Object.assign( this, { track, car, real, run, again, kinds, kind: best?.kind || kinds[ 0 ], own: !! best && ! best.all, letter: - 1, ready: performance.now() + ( again ? 700 : 0 ) } );   // ms
 		$( 'scores' ).hidden = false;
 		document.body.classList.add( 'scoring' );
 		if ( run && places.length && ! this.scores.who ) this.edit();
@@ -50,12 +50,13 @@ export class ScoreBoard {
 
 	fill() {
 
-		const { track, kind, kinds, own, run, letter } = this, other = kinds.find( ( k ) => k !== kind ), editing = letter >= 0;
-		const list = this.scores.list( kind, track.id ).filter( ( e ) => ! own || e.car === this.car ).slice( 0, SCORES.most );
+		const { track, kind, kinds, own, real, run, letter } = this, other = kinds.find( ( k ) => k !== kind ), editing = letter >= 0;
+		const list = this.scores.list( kind, track.id, real ).filter( ( e ) => ! own || e.car === this.car ).slice( 0, SCORES.most );
 		$( 'scorename' ).textContent = track.name;
-		$( 'scorekind' ).textContent = `${ kind.name }${ own ? `, ${ this.names[ this.car ] }` : '' }`;
+		$( 'scorekind' ).textContent = `${ kind.name }${ real ? ', realistic physics' : '' }${ own ? `, ${ this.names[ this.car ] }` : '' }`;
 		$( 'scorelist' ).hidden = kinds.length < 2; $( 'scorelist' ).textContent = other ? `Show ${ other.name.toLowerCase() }` : '';
 		$( 'scorecar' ).textContent = own ? 'All vehicles' : `Only ${ this.names[ this.car ] }`;
+		$( 'scorereal' ).textContent = real ? 'Usual physics' : 'Realistic physics';
 		$( 'scoreagain' ).hidden = ! this.again;
 		$( 'scoresign' ).textContent = editing ? 'Sign' : 'Change initials';
 		$( 'scorehint' ).textContent = editing ? 'Your initials, please! Type them, or up and down for the letter, left and right for the place' : list.length ? '' : 'Nobody yet. Be the first!';
@@ -99,6 +100,7 @@ export class ScoreBoard {
 		else if ( dir === 'ok' ) { if ( this.again ) this.on.again(); else this.on.close(); return; }
 		else if ( dir === 'badges' || dir === 'level' ) this.edit();
 		else if ( dir === 'help' || dir === 'fight' ) this.own = ! this.own;
+		else if ( dir === 'settings' ) this.real = ! this.real;
 		else if ( [ 'scores', 'left', 'right' ].includes( dir ) ) this.kind = this.kinds.find( ( k ) => k !== this.kind ) || this.kind;
 		else if ( dir === 'up' || dir === 'down' ) $( 'scorerows' ).scrollBy( 0, dir === 'up' ? - 120 : 120 );
 		this.fill();

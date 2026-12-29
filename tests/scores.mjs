@@ -49,6 +49,20 @@ export function scoreTest( check ) {
 	check( v( s, lap, 1 ) === '4200' && v( s, 'butterkeks' ) === '212' && Object.entries( old ).every( ( [ k, w ] ) => s.data[ k ] === w ), 'Highscores: old points or escapes are lost' );
 	check( v( make( s.data ), lap ) === '61.5,88', 'Highscores: old records are taken over twice' );
 	check( readKey( 'ghost.x.1', [] ) === null, 'Highscores: takes a ghost for a record' );
+	// Realistic physics: lists of its own, which the others know nothing of, but the same initials
+	s = make( { ...old } );
+	const before = JSON.stringify( s.data ), [ time ] = s.kinds( lap ), three = s.add( lap, { time: 99, points: 10 }, run( 40 ), true );
+	check( three.length === 2 && three.every( ( p ) => p.all === 1 ) && s.list( time, lap, true ).map( ( e ) => e.v ).join() === '99' && v( s, lap ) === '61.5,88', 'Highscores: realistic physics gets into the wrong list' );
+	check( Object.entries( JSON.parse( before ) ).every( ( [ k, w ] ) => s.data[ k ] === w ), 'Highscores: realistic physics changes the other lists' );
+	s.add( lap, { time: 50 }, run( 41 ) ); s.sign( 'OLA', lap, 40 );
+	check( s.list( time, lap, true )[ 0 ].who === 'OLA' && s.list( time, lap ).every( ( e ) => e.who === 'OLA' ), 'Highscores: the first initials do not sign the lists for realistic physics' );
+	s.add( lap, { time: 98 }, run( 42 ), true ); s.sign( 'BOB', lap, 42 );
+	check( s.list( time, lap, true ).map( ( e ) => e.who ).join() === 'BOB,OLA', 'Highscores: initials on the wrong run with realistic physics' );
+	for ( const [ id, values ] of [ [ 'butterkeks', { escape: 70, points: 5 } ], [ 'gymkhana', { points: 900 } ] ] ) check( s.add( id, values, run( 43 ), true ).every( ( p ) => p.all === 1 ), `Highscores: no list for realistic physics in ${ id }` );
+	const d = readKey( `best.${ lap }.${ rev }.ram.night.real`, Object.keys( VEHICLES ) );
+	check( d.real && d.night && d.vehicle === 'ram' && d.setup === 'original', 'Highscores: reads a record with realistic physics wrongly' );
+	const fresh = make( { [ `best.${ lap }.${ rev }.ram.real` ]: '45' } );
+	check( ! fresh.list( time, lap ).length && fresh.list( time, lap, true )[ 0 ]?.v === 45, 'Highscores: takes over a record with realistic physics into the wrong list' );
 	const broken = make( { [ `top.time.${ lap }.${ rev }` ]: '{broken' } );
 	check( broken.add( lap, { time: 5 }, run( 1 ) )[ 0 ].all === 1, 'Highscores: a broken list cannot be used again' );
 	console.log( '  Highscores checked' );
