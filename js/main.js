@@ -15,7 +15,7 @@ import { crowd, room, OUTPUTS } from './surround.js';
 import { Chase, pose, trails } from './view.js';
 import { Album } from './album.js';
 import { Photo } from './photo.js';
-import { Arms } from './arms.js';
+import { Arms, ARMS } from './arms.js';
 import { ArmsView, WreckView } from './armsview.js';
 import { Wrecks } from './wreck.js';
 import { stash, STASH } from './stash.js';
@@ -131,6 +131,7 @@ function resetTimer() { assist.reset(); ranked = []; boardIn = 0; Object.assign(
 
 function restart() {
 
+	hunt?.settle();
 	car.begin();
 	car.nitro = 1;
 	car.empty(); loot.reset(); arms.reset(); delete rider.dizzy;
@@ -235,7 +236,7 @@ function hunted( kind, d ) {
 	}
 	else if ( kind === 'sweep' ) {
 
-		toast( 'All gone!', 1.8 ); sound?.chime( 7 );
+		toast( `${ $( 'toast' ).textContent === 'Un-busted!' && toastTimer > 1 ? 'Un-busted!\n' : '' }All gone!`, 1.8 ); sound?.chime( 7 );
 		style.points += d.points;   // without combo as well
 		style.on( 'award', { name: 'Clean Sweep', gain: d.points, combo: 1, nitro: 0, detail: `${ d.n } patrol cars blown to bits. Fresh ones are on their way` } );
 
@@ -254,6 +255,8 @@ function hunted( kind, d ) {
 	else if ( kind === 'ram' ) { style.award( d.side ? d.hit > 8 ? 'Body Slam' : 'Side Swipe' : 'Rear-Ender', d.points, 0, car, 'Right into the police!' ); style.timer = LIGHTS.combo; }
 	else if ( kind === 'bump' ) sound?.crash( Math.min( 0.7, d / 14 ), false );
 	else if ( kind === 'sunk' ) { toast( `Splash! ${ d ? `${ d } patrol car${ d > 1 ? 's' : '' } left` : 'No patrol car left, for now' }`, 1.8 ); sound?.chime( 5 ); }
+	else if ( kind === 'nabbed' ) { toast( `Busted!\nQuick, Iskandy: ${ input.pad ? padButton( 3 ) : 'Q' }!`, 1e9 ); sound?.alarm(); }
+	else if ( kind === 'freed' ) { toast( 'Un-busted!', 2.4 ); sound?.chime( 7 ); }
 	else if ( kind === 'busted' ) {
 
 		lap.done = true; lap.mixed = hunt.mixed;
@@ -583,7 +586,7 @@ const style = new Style( ( kind, d ) => {
 	else if ( kind === 'park' ) { if ( d.city && d.kind === 'back' && VEHICLES[ vehicleId ].sound.type !== 'electric' ) { d.bay.soot ++; for ( let i = 0; i < 6; i ++ ) fx.puff( car.x - Math.sin( car.yaw ) * 1.2, car.y + 0.3, car.z - Math.cos( car.yaw ) * 1.2, 1 ); } }
 	else if ( kind === 'shades' ) { sound?.coin( 6 ); feed( 'Sunglasses!', 'Now you see it' ); }
 	else if ( kind === 'dash' ) { sound?.fizz( d.hot ); if ( ! d.wide && feedTimer < 0.9 ) feed( d.hot ? 'MEGA SHERBET!' : 'Sherbet!', `+${ d.gain }`, 0.7 ); }
-	else if ( kind === 'used' ) { feed( `${ POWERS[ d.kind ] }!`, { nitro: 'Go, go, go!', rocket: `${ LOOT.rocketTime } s of thrust`, magnet: 'Coins come flying', oil: 'Do not go back there', smoke: 'Now they see nothing but sugar', iskandy: hunt && arms.target( rider, [ rider, ...hunt.out ] ) ? 'Straight for the closest patrol car' : 'Nobody to aim at? Fireworks!', stinger: arms.locks( car ) ? 'Locked on to the helicopter' : 'Nobody up there? Fireworks!' }[ d.kind ] ); sound?.fanfare( 4 ); }
+	else if ( kind === 'used' ) { feed( `${ POWERS[ d.kind ] }!`, { nitro: 'Go, go, go!', rocket: `${ LOOT.rocketTime } s of thrust`, magnet: 'Coins come flying', oil: 'Do not go back there', smoke: 'Now they see nothing but sugar', iskandy: hunt && arms.target( rider, [ rider, ...hunt.out ] ) ? `Goodbye to every patrol car within ${ ARMS.crush[ 0 ] } m` : 'Nobody to aim at? Fireworks!', stinger: arms.locks( car ) ? 'Locked on to the helicopter' : 'Nobody up there? Fireworks!' }[ d.kind ] ); sound?.fanfare( 4 ); }
 	else if ( kind === 'gate' ) {
 
 		if ( d.hit ) { feed( `Gate${ d.row > 1 ? ' ×' + d.row : '!' } +${ thousands( d.gain ) }`, d.combo > 1 ? `Combo ×${ d.combo }` : '', 1, 1 + Math.min( 10, d.row ) * 0.05 ); sound?.tick( d.row ); }
@@ -731,6 +734,7 @@ function* prepare( id ) {
 	scene.add( model.root, ghostCar.root );
 	hunt = chased( id ) ? new Hunt( track, { car, springs, vehicle: vehicleId }, hunted ) : null;
 	if ( hunt ) hunt.calm = ! fighting();
+	if ( hunt ) hunt.hope = () => car.fired === 'iskandy' || arms.missiles.some( ( m ) => m.target ) ? 'flying' : car.stack.includes( 'iskandy' ) ? 'ready' : '';
 	patrol = []; night = null; copId = copFor( vehicleId );
 	wailers?.forEach( ( w ) => { if ( w.voice.spec !== PATROL[ copId ].sound ) w.voice.voice( PATROL[ copId ].sound ); } );
 	if ( hunt ) muster();
@@ -819,7 +823,7 @@ const loader = {
 function armed( kind, r, d ) {
 
 	if ( kind === 'launch' ) sound?.launch();
-	else if ( kind === 'boom' ) { armsView.boom( d.aim, ! d.target ); if ( burst || ! d.target ) sound?.blast( burst ? 'cop' : 'fireworks' ); else sound?.boom( 0.6 ); burst = false; }
+	else if ( kind === 'boom' ) { if ( d.hits ) armsView.blast( d.aim, d.hits ); else armsView.boom( d.aim, ! d.target ); if ( burst || ! d.target ) sound?.blast( burst ? 'cop' : 'fireworks' ); else sound?.boom( 0.6 ); burst = false; }
 	else if ( kind === 'smoke' ) sound?.hiss( SMOKE.burn );
 	else if ( kind !== 'lock' ) sound?.splat();
 	if ( kind === 'slip' && r === rider ) feed( 'Slipped on your own oil!', 'Serves you right', 1, 1, false, true );
@@ -945,6 +949,7 @@ function toggleRain() {
 
 function openMenu( page = 'main' ) {
 
+	if ( hunt?.nabbed ) { hunt.settle(); boardIn = 0; }
 	board.hide();
 	pause( false );
 	$( 'license' ).hidden = true;
@@ -1624,7 +1629,7 @@ function tick( controls ) {
 
 	track.city?.trams?.step( STEP, [ car, ...hunt ? hunt.out.map( ( c ) => c.car ) : [] ] );
 	if ( track.city?.trams?.trams.some( ( t ) => t.rung && Math.hypot( t.parts[ 0 ].x - car.x, t.parts[ 0 ].z - car.z ) < 60 ) ) sound?.gong();
-	car.step( lap.done ? { x: controls.x, z: car.speed > 2 ? - 1 : 0 } : controls );   // coast to a stop after the finish
+	car.step( lap.done || hunt?.nabbed ? { x: controls.x, z: car.speed > 2 ? - 1 : 0 } : controls );   // coast to a stop after the finish
 	springs.step( car, STEP );
 	style.look = input.peek === Math.PI;
 	hunt?.step();

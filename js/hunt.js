@@ -50,6 +50,7 @@ export const HUNT = {
 	slow: 5,              // m/s, slow enough for an arrest
 	force: [ 0.6, 4 ],  // realistic physics: times the torque of a patrol car, so that it has about as many hp per kg as the hunted car, within these limits
 	hold: 3,              // s both have to last
+	grace: 2,             // s after an arrest in which an Iskandy still gets the car out of it (the user's idea), the last chance
 	ease: 0.3,            // how quickly the danger fades afterwards, as a share of that
 	brisk: 50 / 9,        // m/s, time only counts from this speed on. The police do not wait
 	patrol: { cars: 4, pace: 60 / 9, beat: 900, room: 9, wait: 4 },   // peaceful (calm): so many patrol cars, m/s, m around the start they drive about in, m they keep from the player ahead of them, s until they look for another way
@@ -64,12 +65,12 @@ const gap = ( a, b ) => Math.hypot( a.x - b.x, a.z - b.z );
 export class Hunt {
 
 	// player: { car, springs, vehicle }
-	// on( kind, data ): 'go' | 'come' (how many) | 'shaken' ({ points, out, saw }) | 'sweep' ({ points, n }: nobody left on the road, n blown up) | 'spotted' | 'marks' | 'neighbours' (the first call from a backyard) | 'loiter' (reported for hanging around) | 'warned' (rammed too hard for the first time) | 'mending' (s to go, every second) | 'mended' | 'gate' (shut or not) | 'busted' (time) | 'ram' ({ points, side, hit }) | 'sunk' (how many are left) | 'bump' | 'chopper' (here it comes, is it another one?) | 'crashed' (it was shot down and hits the ground: { x, y, z }) | 'radio' ({ street, news }: the helicopter reports, news unless a patrol car sees the car anyway)
+	// on( kind, data ): 'go' | 'come' (how many) | 'shaken' ({ points, out, saw }) | 'sweep' ({ points, n }: nobody left on the road, n blown up) | 'spotted' | 'marks' | 'neighbours' (the first call from a backyard) | 'loiter' (reported for hanging around) | 'warned' (rammed too hard for the first time) | 'mending' (s to go, every second) | 'mended' | 'gate' (shut or not) | 'nabbed' (arrested, but there is hope) | 'freed' | 'busted' (time) | 'ram' ({ points, side, hit }) | 'sunk' (how many are left) | 'bump' | 'chopper' (here it comes, is it another one?) | 'crashed' (it was shot down and hits the ground: { x, y, z }) | 'radio' ({ street, news }: the helicopter reports, news unless a patrol car sees the car anyway)
 	constructor( track, player, on = () => {}, random = Math.random ) {
 
 		const { city } = track;
 		if ( ! nets.has( city ) ) nets.set( city, new StreetNet( city.open() ) );
-		Object.assign( this, { track, city, player, on, random, net: nets.get( city ), calm: false } );   // calm: the police only patrol, they chase nobody
+		Object.assign( this, { track, city, player, on, random, net: nets.get( city ), calm: false, hope: () => '' } );   // calm: the police only patrol, they chase nobody. hope: is there an Iskandy that may undo an arrest, '' | 'ready' | 'flying'? Set from outside
 		this.smoke = new Smoke();   // of the candles, in it nobody sees anything
 		this.chopper = new Chopper( city, this.smoke );
 		this.cops = [];
@@ -93,7 +94,7 @@ export class Hunt {
 	// easy: just for looking around (debug mode). The police can do nothing to the car, the helicopter comes early, nothing counts
 	reset( easy = false ) {
 
-		Object.assign( this, { time: 0, clock: 0, ticks: 0, held: 0, still: 0, sent: 0, drowned: false, crashed: false, warned: null, mending: 0, retry: 0, wider: 0, running: false, done: false, paused: false, easy, mixed: this.calm ? 'police on patrol only' : easy } );
+		Object.assign( this, { time: 0, clock: 0, ticks: 0, held: 0, still: 0, sent: 0, drowned: false, crashed: false, warned: null, mending: 0, retry: 0, wider: 0, running: false, done: false, nabbed: 0, paused: false, easy, mixed: this.calm ? 'police on patrol only' : easy } );
 		// known: the latest clue, { x, z, dx, dz, at }. unseen: s since anybody saw the car
 		// lurk: lying low since, { x, z, t }. fogged: s on nitro through the fog of a candle in one go
 		// spot: where the car was when it last got anywhere while being watched, { x, z, at }
@@ -388,6 +389,7 @@ export class Hunt {
 		if ( this.calm ) { this.stroll(); return; }
 		this.smoke.step( STEP, car, tail( player.vehicle ) );
 		this.hover();
+		if ( this.nabbed ) this.plead();
 		if ( ! this.done ) {
 
 			if ( car.sunk ) { car.drowned = this.drowned = true; this.bust(); return; }   // out of the game
@@ -521,7 +523,9 @@ export class Hunt {
 		this.rest( cop );
 		this.blown ++;
 		// Nobody left who knows where the car is
-		if ( ! this.out.length ) { this.unseen = 99; this.spot = null; this.held = 0; this.swept(); }
+		if ( ! this.out.length ) { this.unseen = 99; this.spot = null; this.held = 0; }
+		if ( this.nabbed ) this.free();
+		if ( ! this.out.length ) this.swept();
 
 	}
 
@@ -534,7 +538,22 @@ export class Hunt {
 
 	}
 
-	bust() { this.done = true; for ( const c of this.out ) c.car.siren = 'quiet'; this.on( 'busted', this.time ); }
+	bust() { this.done = true; for ( const c of this.out ) c.car.siren = 'quiet'; if ( ! this.drowned && this.hope() ) { this.nabbed = HUNT.grace; this.on( 'nabbed' ); } else this.settle( true ); }
+
+	// The arrest is final. Without force only if one is still pending: whoever starts again meanwhile gave up
+	settle( force = false ) { if ( ! force && ! this.nabbed ) return; this.nabbed = 0; this.on( 'busted', this.time ); }
+
+	// While arrested: as long as there is hope, a missile on its way counts to the end
+	plead() { this.nabbed = Math.max( 1e-6, this.nabbed - STEP ); const hope = this.hope(); if ( ! hope || hope === 'ready' && this.nabbed < STEP ) this.settle(); }
+
+	// As if nothing had happened. After being rammed the car is still damaged
+	free() {
+
+		Object.assign( this, { nabbed: 0, done: false, held: 0, crashed: false } );
+		if ( this.warned !== null ) this.warned = this.clock;
+		this.on( 'freed' );
+
+	}
 
 	// A patrol car in the river is lost. It goes down, and after a while it is ready to be sent out again
 	sink( cop ) {

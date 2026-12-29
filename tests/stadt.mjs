@@ -1221,10 +1221,47 @@ function police( id, check, track, stock, seeded, open ) {
 		const plaza = city.yards.find( ( y ) => y.open ), [ near, other ] = hunt.cops, a = { x: plaza.x + 9, z: plaza.z };
 		const line = [ 0, 1, 2, 3, 4, 5, 6, 7 ].map( ( i ) => i * Math.PI / 4 ).find( ( yaw ) => net.clear( a.x, a.z, a.x - Math.sin( yaw ) * 22, a.z - Math.cos( yaw ) * 22, 1.2 ) ), back = ( d ) => ( { x: a.x - Math.sin( line ) * d, z: a.z - Math.cos( line ) * d } );
 		check( line !== undefined, `${ id }: no room to try out the weapons` );
-		put( car, a, line ); put( near.car, back( 20 ), line ); put( other.car, back( 60 ), line ); near.here = other.here = true;
+		put( car, a, line ); put( near.car, back( 20 ), line ); put( other.car, back( 60 ), line ); near.here = other.here = true; near.car.gone = other.car.gone = false;
 		check( usePower( car, rider.style ) === 'iskandy' && arms.target( rider, [ rider, near, other ] ) === near, `${ id }: the last one found is not the first one used, or goes for the wrong car` );
 		for ( let i = 0; i < 6 / STEP && ! paid.length; i ++ ) arms.step( STEP, [ rider, near, other ] );
 		check( paid.join() === 'missile,true,1000' && ! near.here && near.car.gone && hunt.out.join() === [ other ].join() && other.here && ! ( other.daze > 0 ), `${ id }: the missile hit ${ paid.join() || 'nothing' }, or the wreck is still in the game` );
+		// Boxed in: bumper to bumper on all sides and about to be arrested. One missile gets all of them within its reach, also one that spins on
+		// oil, and spares the one beyond. Afterwards the way is clear
+		{
+
+			const { car, hunt } = chase( 'buggy' ), out = hunt.cops.slice( 0, 7 ), me = { i: 0, car, vehicle: 'buggy', style: new Style( () => {} ) }, [ reach ] = ARMS.crush, spots = [ [ 0, 2.6 ], [ 0, - 2.6 ], [ 1.7, 0 ], [ - 1.7, 0 ], [ 0, - 5.4 ], [ 0, - reach + 1 ], [ 0, - reach - 5 ] ];
+			const how = [], arms = new Arms( track, () => {}, ( kind, by, cop ) => { hunt.stun( cop, kind ); how.push( kind ); } );
+			car.empty(); put( car, a, line );
+			out.forEach( ( cop, i ) => { const [ x, z ] = spots[ i ], s = Math.sin( line ), c = Math.cos( line ); put( cop.car, { x: a.x + x * c + z * s, z: a.z - x * s + z * c }, line ); cop.here = true; cop.car.gone = false; } );
+			out[ 2 ].car.twirl = 1; hunt.held = 0.65;
+			const far = out.at( - 1 );
+			car.stack.push( 'iskandy' ); usePower( car, me.style );
+			let t = 0;
+			for ( ; t < 3 && ! how.length && ! hunt.done; t += STEP ) { arms.step( STEP, [ me, ...hunt.out ] ); hunt.held = Math.min( 1, hunt.held + STEP / HUNT.hold ); if ( hunt.held >= 1 ) hunt.bust(); }
+			check( how.length === 6 && ! hunt.done && hunt.out.length === 1 && hunt.out[ 0 ] === far, `${ id }: boxed in by 6, a missile gets ${ how.length } after ${ t.toFixed( 2 ) } s${ hunt.done ? ', too late' : '' }` );
+			const from = { x: car.x, z: car.z };
+			for ( let i = 0; i < 1.5 / STEP; i ++ ) car.step( { x: 0, z: 1 } );
+			check( Math.hypot( car.x - from.x, car.z - from.z ) > 4 && ! car.twirl, `${ id }: still stuck after the missile` );
+			console.log( `  Boxed in by 6: one missile frees the car after ${ t.toFixed( 2 ) } s` );
+			hunt.reset();
+
+			// Just arrested: an Iskandy set off within HUNT.grace s undoes it, also one still on its way. Too late, none at all or in the river: that was it
+			const story = ( { wait, stack = [ 'iskandy' ], wet = false } ) => {
+
+				const said = [], cop = hunt.cops[ 0 ], blast = new Arms( track, () => {}, ( kind, by, c ) => hunt.stun( c, kind ) );
+				hunt.reset(); car.empty(); car.fired = null; put( car, a, line ); put( cop.car, back( 3 ), line ); cop.here = true; cop.car.gone = false;
+				Object.assign( hunt, { on: ( kind ) => said.push( kind ), hope: () => car.fired === 'iskandy' || blast.missiles.some( ( m ) => m.target ) ? 'flying' : car.stack.includes( 'iskandy' ) ? 'ready' : '', running: true, time: 50, drowned: wet } );
+				car.stack.push( ...stack ); hunt.bust();
+				for ( let s = 0; s < 4; s += STEP ) { if ( wait !== undefined && s >= wait && car.stack.length && ! said.includes( 'busted' ) ) usePower( car, me.style ); hunt.step(); blast.step( STEP, [ me, ...hunt.out ] ); if ( said.includes( 'freed' ) ) break; }
+				const end = { said: said.filter( ( k ) => [ 'nabbed', 'freed', 'busted' ].includes( k ) ).join(), done: hunt.done, held: hunt.held, time: hunt.time };
+				hunt.reset(); hunt.on = () => {}; hunt.hope = () => '';
+				return end;
+
+			};
+			for ( const wait of [ 0, 1, HUNT.grace - 0.1 ] ) { const e = story( { wait } ); check( e.said === 'nabbed,freed' && ! e.done && ! e.held && Math.abs( e.time - 50 ) < 0.1, `${ id }: an Iskandy ${ wait } s after the arrest: ${ e.said }, ${ e.time.toFixed( 1 ) } s` ); }
+			for ( const [ what, how, want ] of [ [ 'too late', { wait: HUNT.grace + 0.1 }, 'nabbed,busted' ], [ 'never', {}, 'nabbed,busted' ], [ 'none left', { stack: [ 'oil' ], wait: 0 }, 'busted' ], [ 'in the river', { wait: 0, wet: true }, 'busted' ] ] ) { const e = story( how ); check( e.said === want && e.done, `${ id }: arrested, Iskandy ${ what }: ${ e.said }` ); }
+
+		}
 		// Its parts fly all over the place, stay out of houses and are cleared away in the end
 		for ( const kind of Object.keys( PATROL ) ) {
 

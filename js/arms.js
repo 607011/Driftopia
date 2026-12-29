@@ -24,6 +24,7 @@ export const ARMS = {
 	nearPoints: 400,   // for others who were too close
 	show: 500,         // points for fireworks, when there is nobody to aim at
 	city: 120,         // m, the closest patrol car within is what a missile goes for
+	crush: [ 15, 0.9 ],   // in a city a missile blows up every patrol car within so many m. If the closest one is that near, all those around the shooter as well, and it takes only so many s: the way out for whoever is boxed in, before the arrest
 	late: 0.25,        // the same as lock in a city: patrol cars do not dodge, but they take every corner
 	rise: [ 0.9, 55 ], // seconds a Stingerbread takes, plus one for every so many m
 	chopper: 5000,     // points for the helicopter
@@ -132,10 +133,10 @@ export class Arms {
 	// The next one ahead, or the nearest pursuer for whoever is in the lead
 	target( r, racers ) {
 
-		if ( this.track.city ) {   // whoever is closest, but not the same one twice
+		if ( this.track.city ) {   // whoever is closest, but not the same one twice, and rather one that is not spinning on oil already
 
-			const far = ( q ) => Math.hypot( q.car.x - r.car.x, q.car.z - r.car.z ) + ( this.missiles.some( ( m ) => m.target === q ) ? ARMS.city : 0 );
-			return racers.filter( ( q ) => q !== r && ! q.car.falling && ! q.car.twirl && far( q ) < ARMS.city * 1.5 ).sort( ( a, b ) => far( a ) - far( b ) )[ 0 ] || null;
+			const far = ( q ) => Math.hypot( q.car.x - r.car.x, q.car.z - r.car.z ) + ( q.car.twirl || this.missiles.some( ( m ) => m.target === q ) ? ARMS.city : 0 );
+			return racers.filter( ( q ) => q !== r && ! q.car.falling && far( q ) < ARMS.city * 1.5 ).sort( ( a, b ) => far( a ) - far( b ) )[ 0 ] || null;
 
 		}
 
@@ -148,7 +149,7 @@ export class Arms {
 
 		const { car } = r, target = this.target( r, racers ), q = target?.car;
 		const far = q ? Math.hypot( q.x - car.x, q.z - car.z ) : 0;
-		const m = { by: r, target, t: 0, flight: ARMS.flight + far / ARMS.reach, from: { x: car.x, y: car.y + 1, z: car.z }, locked: false };
+		const m = { by: r, target, t: 0, flight: this.track.city && q && far < ARMS.crush[ 0 ] ? ARMS.crush[ 1 ] : ARMS.flight + far / ARMS.reach, from: { x: car.x, y: car.y + 1, z: car.z }, locked: false };
 		m.aim = q ? { x: q.x, y: q.where.y, z: q.z } : this.ahead( car, car.speed * m.flight + 25, 0 );
 		if ( ! q ) m.aim.y += 14;
 		this.place( m );
@@ -195,7 +196,8 @@ export class Arms {
 
 		this.place( m );
 		if ( m.t < m.flight ) return;
-		if ( m.target ) for ( const r of racers ) {
+		if ( m.target && this.track.city ) this.crush( m, racers );
+		else if ( m.target ) for ( const r of racers ) {
 
 			const { car } = r, dx = car.x - m.aim.x, dz = car.z - m.aim.z, d = Math.hypot( dx, dz );
 			if ( r === m.by || d > ARMS.blast || Math.abs( car.y - m.aim.y ) > 4 || ! this.touchy( r ) ) continue;
@@ -206,6 +208,17 @@ export class Arms {
 
 		} else m.by.style.award( 'Fireworks', ARMS.show, 0, m.by.car );
 		this.on( 'boom', m.target || m.by, m );
+
+	}
+
+	// In a city: everything around the impact, and around the shooter if that is just as close. m.hits: where they were
+	crush( m, racers ) {
+
+		const [ most ] = ARMS.crush, { car } = m.by, away = ( c, p ) => Math.hypot( c.x - p.x, c.z - p.z ), spots = [ m.aim ];
+		if ( away( car, m.aim ) < most ) spots.push( car );
+		const hit = racers.filter( ( r ) => r !== m.by && ! r.car.gone && ! r.car.falling && spots.some( ( p ) => away( r.car, p ) < most && Math.abs( r.car.y - p.y ) < 4 ) );
+		m.hits = hit.map( ( { car: { x, y, z } } ) => ( { x, y, z } ) );
+		for ( const r of hit ) this.blame( 'missile', m.by, r, r === m.target ? 'Direct Hit' : 'Collateral Damage', r === m.target ? ARMS.hitPoints : ARMS.nearPoints );
 
 	}
 

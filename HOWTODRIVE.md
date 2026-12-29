@@ -87,7 +87,8 @@ In Soda Springs, straight on at the first bend: over the ramp, turn round, and b
 - Below 50 km/h the clock stops. Below 45 km/h with a patrol car next to you, you have three seconds.
 - Ramming their tails and flanks pays. Let one of them hit you hard and you get a warning, the second time it is over. Five seconds in the workshop and the first one is forgotten.
 - On nitro nothing can hold you, and patrol cars go aside.
-- **Oil** behind you puts them out of action for a while. **Iskandy missiles** find the closest patrol car by themselves.
+- **Oil** behind you puts them out of action for a while. **Iskandy missiles** find the closest patrol car by themselves and blow up every other one within 15 m of it.
+- *Proven, boxed in:* keep an Iskandy on top of the stack. With patrol cars bumper to bumper around you it clears everything within 15 m of you in under a second. Even "Busted!" is not the end yet: you have two seconds left to set it off, and the chase goes on as if nothing had happened.
 - After eight minutes comes the helicopter. It cannot see you under bridges, in passages and in the workshop. While it is up, there is one **Stingerbread** hidden behind the houses. It needs a clear view, but then it never misses.
 - *Proven, lying low:* two minutes in one place without being seen only work in a backyard, rolling round the stack of donuts at about 40 km/h. Whoever parks gets reported.
 

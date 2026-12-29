@@ -22,12 +22,13 @@ export class ArmsView {
 		const skin = ( color ) => new THREE.MeshLambertMaterial( { color, emissive: color, emissiveIntensity: 0.25 } );
 		this.puddle = [ [ blob( ARMS.oilRadius, 22, 0.06, 2.4 ), skin( '#17101f' ) ], [ blob( ARMS.oilRadius * 0.66, 18, 0.075, 3.7 ), skin( '#5b2f9c' ) ], [ blob( ARMS.oilRadius * 0.45, 16, 0.09, 1.9 ), skin( '#1f8fa8' ) ], [ blob( ARMS.oilRadius * 0.22, 12, 0.105, 2.9 ), skin( '#d8d04a' ) ] ];
 		this.ring = new THREE.RingGeometry( ARMS.blast * 0.8, ARMS.blast, 24 ).rotateX( - Math.PI / 2 );
+		this.wide = new THREE.RingGeometry( 0.94, 1, 40 ).rotateX( - Math.PI / 2 );   // of the large blast in a city
 		this.ball = new THREE.IcosahedronGeometry( 1, 1 );
 
 	}
 
 	// at: { x, y, z }, sky: fireworks instead of an impact
-	boom( at, sky = false ) {
+	boom( at, sky = false, smoke = 40 ) {
 
 		const colors = sky ? [ '#ff3fa4', '#ffe135', '#3ad8ff', '#a8f03a' ] : [ '#fff6fb', '#ffe135', '#ff8a1f', '#ff2f4e' ];
 		colors.forEach( ( color, i ) => {
@@ -38,7 +39,23 @@ export class ArmsView {
 			this.booms.push( { m, t: - i * 0.05, size: ( sky ? 3 : ARMS.blast ) * ( 1 - i * 0.12 ) } );
 
 		} );
-		for ( let i = 0; i < 40; i ++ ) this.fx.puff( at.x + ( Math.random() - 0.5 ) * 4, at.y + Math.random() * 2, at.z + ( Math.random() - 0.5 ) * 4, 2.4 );
+		for ( let i = 0; i < smoke; i ++ ) this.fx.puff( at.x + ( Math.random() - 0.5 ) * 4, at.y + Math.random() * 2, at.z + ( Math.random() - 0.5 ) * 4, 2.4 );
+
+	}
+
+	// In a city: a wave over the ground as far as it reaches, and a burst for every patrol car. hits: where they were
+	blast( at, hits ) {
+
+		this.boom( at );
+		for ( const h of hits ) if ( Math.hypot( h.x - at.x, h.z - at.z ) > 1 ) this.boom( h, false, 10 );
+		[ '#fff6fb', '#ff8a1f' ].forEach( ( color, i ) => {
+
+			const m = new THREE.Mesh( this.wide, new THREE.MeshBasicMaterial( { color, transparent: true, depthWrite: false } ) );
+			m.position.set( at.x, at.y + 0.2 + i * 0.05, at.z );
+			this.scene.add( m );
+			this.booms.push( { m, t: - i * 0.07, size: ARMS.crush[ 0 ] } );
+
+		} );
 
 	}
 
@@ -67,7 +84,7 @@ export class ArmsView {
 
 		this.sync( this.missiles, arms.missiles, () => {
 
-			const g = model( 'iskandy' ), ring = new THREE.Mesh( this.ring, new THREE.MeshBasicMaterial( { color: '#ffe135', transparent: true, opacity: 0.8, depthWrite: false } ) );
+			const g = model( 'iskandy' ), ring = new THREE.Mesh( arms.track.city ? this.wide : this.ring, new THREE.MeshBasicMaterial( { color: '#ffe135', transparent: true, opacity: 0.8, depthWrite: false } ) );
 			return { parts: [ g, ring ], g, ring };
 
 		} );
@@ -81,7 +98,7 @@ export class ArmsView {
 			ring.visible = !! m.target;
 			ring.position.set( m.aim.x, m.aim.y + 0.14, m.aim.z );
 			ring.material.color.set( m.locked ? '#ff2f4e' : '#ffe135' );
-			ring.scale.setScalar( m.locked ? 1 : 1.25 + 0.2 * Math.sin( this.t * 14 ) );
+			ring.scale.setScalar( arms.track.city ? ARMS.crush[ 0 ] : m.locked ? 1 : 1.25 + 0.2 * Math.sin( this.t * 14 ) );
 
 		}
 
