@@ -212,10 +212,12 @@ function muster() {
 }
 
 // The police: what counts is how long one gets away
+const fighting = () => store.get( 'fight' ) !== 'off';   // without fight mode they only patrol (the user's explicit wish)
 const chased = ( id ) => !! TRACKS[ id ].city && store.get( 'police' ) !== '0';
 function hunted( kind, d ) {
 
-	if ( kind === 'go' ) toast( `${ HUNT.start } seconds head start!${ hunt.easy ? '\nEasy chase: nothing counts' : '' }`, 2.4 );
+	if ( kind === 'go' && hunt.calm ) toast( 'The police are only on patrol\nEnjoy the ride!', 2.4 );
+	else if ( kind === 'go' ) toast( `${ HUNT.start } seconds head start!${ hunt.easy ? '\nEasy chase: nothing counts' : '' }`, 2.4 );
 	else if ( kind === 'come' ) { muster(); toast( d === 1 ? 'Here come the police!' : `Reinforcements!\n${ d } patrol cars`, 2 ); sound?.alarm(); }
 	else if ( kind === 'shaken' ) {
 
@@ -701,6 +703,7 @@ function* prepare( id ) {
 	world = yield* raiseWorld( scene, track );
 	scene.add( model.root, ghostCar.root );
 	hunt = chased( id ) ? new Hunt( track, { car, springs, vehicle: vehicleId }, hunted ) : null;
+	if ( hunt ) hunt.calm = ! fighting();
 	patrol = []; night = null; copId = copFor( vehicleId );
 	wailers?.forEach( ( w ) => { if ( w.voice.spec !== PATROL[ copId ].sound ) w.voice.voice( PATROL[ copId ].sound ); } );
 	if ( hunt ) muster();
@@ -718,7 +721,7 @@ function* prepare( id ) {
 	if ( aided() && Assist.leads( car ) ) racingLine( track );   // work it out now, not while driving
 	loadRecords();
 	if ( ! school ) store.set( 'track', id );
-	loot = new Loot( track, true, [ ...hunt ? stash( track.city, hunt.net ) : [], ...hiddenShades( track.city ), ...treats( track.city ) ] ); shadesView = new ShadesView( scene ); lootView = new LootView( scene, loot, track.city ? STASH.seen : Infinity ); arms = new Arms( track, armed, struck ); rider = { i: 0, car, style, vehicle: vehicleId, progress: 0 }; arms.sky = hunt?.chopper; armsView = new ArmsView( scene, arms, fx ); wrecks = hunt ? new Wrecks( track.city.lamps, bits[ copId ] ??= carBits( copId ) ) : null; wreckView = hunt && new WreckView( scene, wrecks, fx );
+	loot = new Loot( track, true, [ ...hunt && ! hunt.calm ? stash( track.city, hunt.net ) : [], ...hiddenShades( track.city ), ...treats( track.city ) ] ); shadesView = new ShadesView( scene ); lootView = new LootView( scene, loot, track.city ? STASH.seen : Infinity ); arms = new Arms( track, armed, struck ); rider = { i: 0, car, style, vehicle: vehicleId, progress: 0 }; arms.sky = hunt?.chopper; armsView = new ArmsView( scene, arms, fx ); wrecks = hunt ? new Wrecks( track.city.lamps, bits[ copId ] ??= carBits( copId ) ) : null; wreckView = hunt && new WreckView( scene, wrecks, fx );
 	if ( hunt ) night?.streets?.touch( { traverse: ( f ) => f( { material: wreckView.skin } ) } );
 	 gateView = new GateView( scene, track ); wasAt = '';
 	$( 'license' ).hidden = true;
@@ -894,7 +897,7 @@ function showNight() {
 	$( 'nightbtn' ).textContent = isNight( menu.pick ) ? 'Night: on' : 'Night: off';
 	$( 'nightbtn' ).setAttribute( 'aria-pressed', String( isNight( menu.pick ) ) );
 	$( 'copbtn' ).hidden = menu.page !== 'track' || ! TRACKS[ menu.pick ].city;
-	$( 'copbtn' ).textContent = chased( menu.pick ) || ! TRACKS[ menu.pick ].city ? 'Police: on' : 'Police: off';
+	$( 'copbtn' ).textContent = chased( menu.pick ) || ! TRACKS[ menu.pick ].city ? fighting() ? 'Police: on' : 'Police: patrol' : 'Police: off';
 	$( 'copbtn' ).setAttribute( 'aria-pressed', String( chased( menu.pick ) ) );
 	$( 'rainbtn' ).hidden = menu.page !== 'track' || ! TRACKS[ menu.pick ].rain;
 	$( 'rainbtn' ).textContent = isWet( menu.pick ) ? 'Rain: on' : 'Rain: off';
@@ -1271,7 +1274,7 @@ function draw( dt, t ) {
 	if ( shotDue ) { shotDue = false; gallery.take( renderer, { track: track.name, car: VEHICLES[ vehicleId ].name }, innerWidth * devicePixelRatio, innerHeight * devicePixelRatio, () => renderer.render( scene, camera ) ); sound?.shutter(); toast( 'Click!', 0.6 ); }
 	renderer.render( scene, camera );
 	model.root.visible = true;
-	mirror.draw( scene, mirrored && !! hunt?.out.length && ! hunt.done, at, chase.yaw, model.root, dt, hunt ? { seen: hunt.seen, threat: hunt.threat, cracked: hunt.warned !== null, cops: hunt.out.length } : {} );
+	mirror.draw( scene, mirrored && !! hunt?.out.length && ! hunt.calm && ! hunt.done, at, chase.yaw, model.root, dt, hunt ? { seen: hunt.seen, threat: hunt.threat, cracked: hunt.warned !== null, cops: hunt.out.length } : {} );
 
 }
 
@@ -1460,7 +1463,7 @@ function hud( dt, controls = { z: 0 } ) {
 
 	const place = track.placeName( car.where.s );
 	$( 'times' ).classList.toggle( 'hurry', !! shift?.running && shift.left <= STUNT.warn && ! lap.done );
-	$( 'time' ).hidden = !! track.city && ! hunt || !! school || practice(); 	$( 'bust' ).hidden = ! hunt?.held || hunt.done;
+	$( 'time' ).hidden = !! track.city && ( ! hunt || hunt.calm ) || !! school || practice(); 	$( 'bust' ).hidden = ! hunt?.held || hunt.done;
 	$( 'mend' ).hidden = ! hunt?.mending || hunt.done;
 	$( 'mended' ).style.width = `${ ( hunt?.mending || 0 ) / HUNT.repair * 100 }%`;
 	$( 'time' ).style.opacity = hunt?.running && hunt.paused && ! hunt.done ? 0.4 : '';
@@ -1468,12 +1471,13 @@ function hud( dt, controls = { z: 0 } ) {
 	$( 'lap' ).textContent = school ? school.now ? `Lesson ${ school.at + 1 } of ${ school.lessons.length }: ${ school.now.name }` : 'Off you go' : track.city ? track.city.street( car.x, car.z ) : shift ? ! lap.n ? 'Off you go' : shift.left <= STUNT.warn ? 'Back to the garage!' : practice() ? 'Practice' : 'Time left' : track.open ? `Altitude ${ altitude( track, Math.max( 0, car.y - 0.5 ) ) } m` : `Lap ${ Math.max( 1, lap.n ) }${ place ? ` · ${ place }` : '' }`;
 	$( 'coins' ).textContent = [ track.gates.length && `Gates ${ style.gateHits }/${ track.gates.length }`, car.coins && `${ car.coins } ${ car.coins === 1 ? 'coin' : 'coins' }` ].filter( Boolean ).join( ' · ' );
 	if ( school?.now ) $( 'coins' ).textContent = school.now.miss && school.done ? 'Done!' : `${ school.now.goal }${ school.progress && ` · ${ school.progress }` }`;
-	if ( hunt?.running && ! hunt.done ) $( 'coins' ).textContent = hunt.still > 1 ? 'Faster! The clock only runs from 50 km/h' : hunt.out.length ? `${ hunt.out.length > 1 ? hunt.out.length + ' patrol cars' : 'Police' } ${ Math.round( hunt.far ) } m · ${ hunt.seen ? 'They see you!' : hunt.chopper.sees ? 'Watched from above' : 'Out of sight' }${ hunt.warned !== null ? ' · Damaged!' : '' }` : `Police in ${ Math.ceil( hunt.wait ) }`;
+	if ( hunt?.calm ) $( 'coins' ).textContent = hunt.out.length ? `${ hunt.out.length } patrol car${ hunt.out.length > 1 ? 's' : '' } on their rounds` : '';
+	else if ( hunt?.running && ! hunt.done ) $( 'coins' ).textContent = hunt.still > 1 ? 'Faster! The clock only runs from 50 km/h' : hunt.out.length ? `${ hunt.out.length > 1 ? hunt.out.length + ' patrol cars' : 'Police' } ${ Math.round( hunt.far ) } m · ${ hunt.seen ? 'They see you!' : hunt.chopper.sees ? 'Watched from above' : 'Out of sight' }${ hunt.warned !== null ? ' · Damaged!' : '' }` : `Police in ${ Math.ceil( hunt.wait ) }`;
 	$( 'power' ).textContent = [ car.rocket && `Rocket ${ Math.ceil( car.rocket ) }`, car.magnet && `Magnet ${ Math.ceil( car.magnet ) }` ].filter( Boolean ).join( '   ' );
 	showStack( $( 'stack' ), car, input.pad ? padButton( 3 ) : 'Q' );
 	if ( place !== wasAt && ( ! track.stunt || Math.abs( car.where.side ) < car.where.half + 1 ) ) { wasAt = place; const B = ( track.decks || track.branches )[ Math.round( car.where.s / FAR ) - 1 ]; if ( B ) toast( B.name ); }
 	$( 'time' ).textContent = fmt( shift ? shift.left : hunt ? hunt.time : lap.t );
-	$( 'last' ).parentNode.hidden = !! shift || !! track.city || !! school; $( 'best' ).parentNode.hidden = !! track.city && ! hunt || !! school || practice();
+	$( 'last' ).parentNode.hidden = !! shift || !! track.city || !! school; $( 'best' ).parentNode.hidden = !! track.city && ( ! hunt || hunt.calm ) || !! school || practice();
 	$( 'last' ).textContent = fmt( lap.last );
 	$( 'best' ).textContent = shift ? thousands( bestPoints ) : fmt( hunt ? longest || null : best );
 	$( 'speed' ).textContent = Math.round( car.speed * 9 );
@@ -1537,7 +1541,7 @@ const settings = new Settings( [
 		return `Takes back the engine and brakes single wheels before the car spins, never steers. The less of it, the wider you can slide, in between it catches only what goes too far. Only modern vehicles have it. ${ name }: ${ esp ? 'has both, 40 % or less for donuts' : tc ? 'traction control only' : 'has neither' }`;
 
 	}, get: () => guarded, set( v ) { guarded = v; store.set( 'esp', v ); if ( car?.chassis ) car.chassis.guard = v / 100; } },
-	{ id: 'opt-fight', name: 'Fight mode', hint: 'Multiplayer: points for ramming, plus oil and missiles', hide: pausing, get: () => versus.fight, set( on ) { versus.fight = on; store.set( 'fight', on ? 'on' : 'off' ); } },
+	{ id: 'opt-fight', name: 'Fight mode', hint: 'Points for ramming, plus oil and missiles in multiplayer. Without it the police only patrol in a chase and leave you alone', hide: pausing, get: () => versus.fight, set( on ) { versus.fight = on; store.set( 'fight', on ? 'on' : 'off' ); if ( menu.page === 'track' ) showNight(); } },
 	aidRow( 'share', 'aid', { id: 'opt-aid', head: 'Driving aids', name: 'Steering assist', hint: 'Pulls the car to the racing line, the gamepad gives a short rumble when it steps in' } ),
 	aidRow( 'gas', 'aid.gas', { id: 'opt-gas', name: 'Throttle assist', hint: 'Lifts off where you are too fast for the bend. From 75 % it switches off the nitro there as well. It never steps on it for you. The gamepad buzzes faintly meanwhile and rumbles hard when the nitro goes out' } ),
 	aidRow( 'brake', 'aid.brake', { id: 'opt-brake', name: 'Brake assist', hint: 'Hits the brakes when things look really grim, with a stronger buzz. Best times and highscores only count with all three off. All three work in races only, never in the chase, the Gymkhana or the tutorial. In multiplayer everybody chooses in the lobby' } ),
