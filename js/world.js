@@ -90,6 +90,26 @@ export function pixels( w, h, paint ) {
 
 }
 
+// The same for the ground, FINE times as fine in each direction because it lies right in front of the camera. px keeps
+// the coarse grid, so lines and stripes stay where they are; speck leaves a frayed spot instead of a rectangle
+const FINE = 2;
+export function grain( w, h, paint ) {
+
+	return pixels( w * FINE, h * FINE, ( dot, g ) => {
+
+		const px = ( col, x, y, a = 1, b = 1 ) => dot( col, x * FINE, y * FINE, a * FINE, b * FINE );
+		paint( px, ( col, x, y, a = 1, b = 1 ) => {
+
+			const X = x * FINE, Y = y * FINE, A = a * FINE, B = b * FINE;
+			for ( let i = 0; i < A; i ++ ) for ( let k = 0; k < B; k ++ ) if ( i && k && i < A - 1 && k < B - 1 || Math.random() < 0.65 ) dot( col, X + i, Y + k );
+			for ( let i = 0; i < 2; i ++ ) dot( col, X + ( Math.random() * 3 - 1 ) * A | 0, Y + ( Math.random() * 3 - 1 ) * B | 0 );   // crumbs around it
+
+		}, g );
+
+	} );
+
+}
+
 const mat = ( o ) => new THREE.MeshLambertMaterial( { flatShading: true, ...o } );
 // Glows by itself at night (night.js), k = brightness; no effect during the day
 const glow = ( k, o ) => { const m = mat( o ); m.userData.glow = k; return m; };
@@ -402,7 +422,7 @@ function buildDecks( track, add, rnd, C ) {
 
 	const S = track.samples, { quad, cake, finish } = cakeMaker( [ C.pink, C.white, '#1fe0ff', C.yellow ] ), pink = new THREE.Color( '#ff8fd0' ), white = new THREE.Color( C.white );
 	// Big squares get a plain surface, the centre line would zigzag there
-	const plain = pixels( 64, 32, ( px ) => { px( C.road, 0, 0, 64, 32 ); for ( let i = 0; i < 46; i ++ ) px( i % 2 ? C.roadDark : C.roadLight, rnd() * 62 | 0, rnd() * 30 | 0, 1, 2 ); } );
+	const plain = grain( 64, 32, ( px, speck ) => { px( C.road, 0, 0, 64, 32 ); for ( let i = 0; i < 46; i ++ ) speck( i % 2 ? C.roadDark : C.roadLight, rnd() * 62 | 0, rnd() * 30 | 0, 1, 2 ); } );
 	let from = null;
 	for ( let i = 0; i < track.decks[ 0 ].i0; i ++ ) {
 
@@ -416,7 +436,7 @@ function buildDecks( track, add, rnd, C ) {
 	for ( const D of track.decks ) {
 
 		const cloudy = D.def.rails === 0, [ a, b ] = cloudy ? [ '#fff6fb', '#ffd9ee' ] : [ '#c9a0ff', '#b98af5' ];
-		const top = pixels( 32, 32, ( px ) => { px( a, 0, 0, 32, 32 ); for ( let i = 0; i < 34; i ++ ) px( b, rnd() * 30 | 0, rnd() * 30 | 0, 3, 2 ); for ( let y = 0; y < 32; y += 8 ) for ( const x of [ 0, 30 ] ) { px( C.white, x, y, 2, 4 ); px( C.red, x, y + 4, 2, 4 ); } } );
+		const top = grain( 32, 32, ( px, speck ) => { px( a, 0, 0, 32, 32 ); for ( let i = 0; i < 34; i ++ ) speck( b, rnd() * 30 | 0, rnd() * 30 | 0, 3, 2 ); for ( let y = 0; y < 32; y += 8 ) for ( const x of [ 0, 30 ] ) { px( C.white, x, y, 2, 4 ); px( C.red, x, y + 4, 2, 4 ); } } );
 		add( ribbon( track, D.base, D.base + D.len, 0, 0.045, D.len / Math.round( D.len / 6 ) ), mat( { map: top, flatShading: false } ), false );
 		for ( let i = D.i0; i < D.i1; i ++ ) {
 
@@ -943,14 +963,14 @@ export function* raiseWorld( scene, track ) {
 	}
 
 	const cx = ( box3.minX + box3.maxX ) / 2, cz = ( box3.minZ + box3.maxZ ) / 2;
-	const sprinkles = pixels( 64, 64, ( px ) => {
+	const sprinkles = grain( 64, 64, ( px, speck ) => {
 
 		px( C.ground, 0, 0, 64, 64 );
-		for ( let i = 0; i < 10; i ++ ) px( C.groundDark, rnd() * 56 | 0, rnd() * 56 | 0, 8, 8 );
+		for ( let i = 0; i < 10; i ++ ) speck( C.groundDark, rnd() * 56 | 0, rnd() * 56 | 0, 8, 8 );
 		for ( let i = 0; i < 26; i ++ ) {
 
 			const flat = rnd() < 0.5;
-			px( nature ? [ '#6c9150', '#4d6f38' ][ i % 2 ] : snow ? [ '#ffffff', '#ffe3f2', '#dfe8ff' ][ i % 3 ] : desert ? [ '#fbd78f', '#e3a549', '#fff0c8' ][ i % 3 ] : spice ? [ '#e89a55', '#a9501f', '#e0261b', '#5b7f2a' ][ i % 4 ] : [ C.pink, C.yellow, C.white, C.blue, C.orange ][ i % 5 ], rnd() * 60 | 0, rnd() * 60 | 0, flat ? 3 : 1, flat ? 1 : 3 );
+			speck( nature ? [ '#6c9150', '#4d6f38' ][ i % 2 ] : snow ? [ '#ffffff', '#ffe3f2', '#dfe8ff' ][ i % 3 ] : desert ? [ '#fbd78f', '#e3a549', '#fff0c8' ][ i % 3 ] : spice ? [ '#e89a55', '#a9501f', '#e0261b', '#5b7f2a' ][ i % 4 ] : [ C.pink, C.yellow, C.white, C.blue, C.orange ][ i % 5 ], rnd() * 60 | 0, rnd() * 60 | 0, flat ? 3 : 1, flat ? 1 : 3 );
 
 		}
 
@@ -997,7 +1017,7 @@ export function* raiseWorld( scene, track ) {
 	let ridge = null;
 	if ( track.city ) {   // nothing of a course, see cityview.js
 
-		const view = yield* buildCity( track.city, scene, { add, mat, pixels, rnd, C, land } ), still = matchMedia( '(prefers-reduced-motion: reduce)' ).matches;
+		const view = yield* buildCity( track.city, scene, { add, mat, pixels, grain, rnd, C, land } ), still = matchMedia( '(prefers-reduced-motion: reduce)' ).matches;
 		let clock = 0;
 		const strips = [], flow = () => strips.forEach( ( [ t, axis, speed, n ] ) => { t.offset[ axis ] = Math.floor( clock * speed * n ) / n % 1; } );
 		new DashView( scene, track, { pixels, mat, glow, run: ( t, axis, speed ) => { strips.push( [ t, axis, speed, t.image.height ] ); return t; } } );
@@ -1025,15 +1045,15 @@ export function* raiseWorld( scene, track ) {
 
 	// Road
 	const L = track.length, h = track.half;
-	const roadTex = pixels( 80, 64, ( px ) => {
+	const roadTex = grain( 80, 64, ( px, speck ) => {
 
 		px( C.road, 0, 0, 80, 64 );
-		for ( let i = 0; i < 70; i ++ ) px( i % 2 ? C.roadDark : C.roadLight, 6 + rnd() * 66 | 0, rnd() * 62 | 0, 2, 2 );
+		for ( let i = 0; i < 70; i ++ ) speck( i % 2 ? C.roadDark : C.roadLight, 6 + rnd() * 66 | 0, rnd() * 62 | 0, 2, 2 );
 		if ( snow ) {   // grooves of the piste basher
 
 			px( C.road, 0, 0, 80, 64 );
 			for ( let x = 0; x < 80; x += 2 ) px( C.roadLight, x, 0, 1, 64 );
-			for ( let i = 0; i < 40; i ++ ) px( [ C.roadDark, '#ffffff', '#ffdff0' ][ i % 3 ], rnd() * 77 | 0, rnd() * 60 | 0, 2, 3 );
+			for ( let i = 0; i < 40; i ++ ) speck( [ C.roadDark, '#ffffff', '#ffdff0' ][ i % 3 ], rnd() * 77 | 0, rnd() * 60 | 0, 2, 3 );
 			return;
 
 		}
@@ -1055,7 +1075,7 @@ export function* raiseWorld( scene, track ) {
 	const lay = ( from, to, map ) => { const m = mat( { map, flatShading: false } ); roads.push( m ); add( ribbon( track, from, to, 0, 0, ( to - from ) / Math.round( ( to - from ) / 8 ) ), m, false ); };
 	if ( track.branches.length ) {   // plain tarmac and gravel, the edges come separately
 
-		const plain = ( a, b, c ) => pixels( 64, 64, ( px ) => { px( a, 0, 0, 64, 64 ); for ( let i = 0; i < 90; i ++ ) px( i % 2 ? b : c, rnd() * 62 | 0, rnd() * 62 | 0, 2, 2 ); } );
+		const plain = ( a, b, c ) => grain( 64, 64, ( px, speck ) => { px( a, 0, 0, 64, 64 ); for ( let i = 0; i < 90; i ++ ) speck( i % 2 ? b : c, rnd() * 62 | 0, rnd() * 62 | 0, 2, 2 ); } );
 		lay( 0, L, plain( C.road, C.roadDark, C.roadLight ) );
 		for ( const B of track.branches ) add( ribbon( track, B.base, B.base + B.len, 0, - 0.03, B.len / Math.round( B.len / 8 ) ), mat( { map: B.sand ? plain( '#8a6b45', '#7a5c3a', '#9b7c54' ) : plain( C.road, C.roadDark, C.roadLight ), flatShading: false } ), false );
 		scene.add( edges( track ) );
@@ -1067,10 +1087,10 @@ export function* raiseWorld( scene, track ) {
 
 		const { paved, s1 } = track.garage;
 		lay( 0, paved, roadTex );
-		lay( paved, s1, pixels( 80, 64, ( px ) => {
+		lay( paved, s1, grain( 80, 64, ( px, speck ) => {
 
 			px( '#8f86a8', 0, 0, 80, 64 );
-			for ( let i = 0; i < 60; i ++ ) px( i % 2 ? '#857c9e' : '#9a91b3', rnd() * 76 | 0, rnd() * 62 | 0, 3, 2 );
+			for ( let i = 0; i < 60; i ++ ) speck( i % 2 ? '#857c9e' : '#9a91b3', rnd() * 76 | 0, rnd() * 62 | 0, 3, 2 );
 			for ( const x of [ 2, 76 ] ) px( C.white, x, 0, 2, 64 );
 			px( C.yellow, 39, 8, 2, 28 );
 
@@ -1087,7 +1107,7 @@ export function* raiseWorld( scene, track ) {
 	const running = [], still = matchMedia( '(prefers-reduced-motion: reduce)' ).matches;
 	const run = ( tex, axis, speed ) => { running.push( { tex, axis, speed, size: axis === 'x' ? tex.image.width : tex.image.height } ); return tex; };
 	let clock = 0;
-	const float = track.def.water ? buildWater( track, scene, { add, mat, pixels, run, rnd, C }, box3, land ) : null;
+	const float = track.def.water ? buildWater( track, scene, { add, mat, pixels, grain, run, rnd, C }, box3, land ) : null;
 	if ( track.water.length ) for ( const side of [ - 1, 1 ] ) scene.add( skirt( track, side ) );
 
 	if ( track.pads.length ) new DashView( scene, track, { pixels, mat, glow, run } );
@@ -1234,7 +1254,7 @@ export function* raiseWorld( scene, track ) {
 
 		const dough = '#e39a4e', icing = C[ A.icing ], bits = [ C.yellow, C.white, C.blue, C.lime, C.orange ];
 		// Plain surface without a centre line, which would zigzag on the wide section
-		const plain = pixels( 64, 32, ( px ) => { px( C.road, 0, 0, 64, 32 ); for ( let i = 0; i < 46; i ++ ) px( i % 2 ? C.roadDark : C.roadLight, rnd() * 62 | 0, rnd() * 30 | 0, 1, 2 ); } );
+		const plain = grain( 64, 32, ( px, speck ) => { px( C.road, 0, 0, 64, 32 ); for ( let i = 0; i < 46; i ++ ) speck( i % 2 ? C.roadDark : C.roadLight, rnd() * 62 | 0, rnd() * 30 | 0, 1, 2 ); } );
 		add( ribbon( track, A.s0 - 3, A.s1 + 3, 1.6, 0.03, 12 ), mat( { map: plain, flatShading: false } ), false );
 		const p = track.at( A.s ), inner = A.rock + 1.4, outer = A.outer, paint = new THREE.Group();
 		const disc = ( r0, r1, color, y ) => { const m = new THREE.Mesh( new THREE.RingGeometry( r0, r1, 40 ).rotateX( - Math.PI / 2 ), mat( { color } ) ); m.position.y = y; m.receiveShadow = true; paint.add( m ); };
@@ -1389,7 +1409,7 @@ export function* raiseWorld( scene, track ) {
 	};
 
 	let move = null, busy = null;
-	if ( spice ) busy = yield* buildSpice( track, scene, add, scatter, rnd, pixels, lettering );
+	if ( spice ) busy = yield* buildSpice( track, scene, add, scatter, rnd, pixels, grain, lettering );
 	else if ( track.def.forest ) ridge = yield* buildForest( track, scene, add, scatter, rnd, bark );
 	else if ( nature ) ridge = yield* buildWilderness( track, scene, add, scatter, rnd, bark );
 	else if ( desert ) yield* buildDesert( scatter );

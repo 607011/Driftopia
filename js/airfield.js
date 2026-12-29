@@ -10,21 +10,21 @@ const BONE = '#f6ecd2', CHILLI = '#e0261b', STEEL = '#8d9099', DARK = '#241a1c',
 export const APRON = - 0.06;   // m, the roads lie just above it
 
 // Returns the updater for gate and ball: ( cars ). flag( g ) hangs the club's flag on a mast g
-export function buildAirfield( track, scene, rnd, pixels, lettering, flag ) {
+export function buildAirfield( track, scene, rnd, pixels, grain, lettering, flag ) {
 
 	const { fence: [ x0, x1, z0, z1 ], props } = track.def.airfield, W = x1 - x0, D = z1 - z0, mx = ( x0 + x1 ) / 2, mz = ( z0 + z1 ) / 2;
 	const box = ( w, h, d, x, y, z, color, parent ) => { const m = new THREE.Mesh( new THREE.BoxGeometry( w, h, d ), typeof color === 'string' ? mat( { color } ) : color ); m.position.set( x, y, z ); m.castShadow = m.receiveShadow = true; parent.add( m ); return m; };
 	const put = ( geo, color, x, y, z, parent ) => { const m = new THREE.Mesh( geo, typeof color === 'string' ? mat( { color, side: THREE.DoubleSide } ) : color ); m.position.set( x, y, z ); m.castShadow = m.receiveShadow = true; parent.add( m ); return m; };
 
 	// ---------- Tarmac in slabs, with weeds in the joints ----------
-	const slabs = pixels( 64, 64, ( px ) => {
+	const slabs = grain( 64, 64, ( px, speck ) => {
 
 		px( '#6a6068', 0, 0, 64, 64 );
-		for ( let i = 0; i < 110; i ++ ) px( [ '#62585f', '#726871', '#5c535a' ][ i % 3 ], rnd() * 61 | 0, rnd() * 62 | 0, 3, 2 );
+		for ( let i = 0; i < 110; i ++ ) speck( [ '#62585f', '#726871', '#5c535a' ][ i % 3 ], rnd() * 61 | 0, rnd() * 62 | 0, 3, 2 );
 		for ( const e of [ 0, 32 ] ) { px( '#4f464e', e, 0, 1, 64 ); px( '#4f464e', 0, e, 64, 1 ); }
-		for ( let i = 0; i < 9; i ++ ) px( [ BASIL, '#6d8a3a' ][ i % 2 ], i % 2 ? 32 : rnd() * 62 | 0, i % 2 ? rnd() * 62 | 0 : 32, 1 + i % 2, 1 );
+		for ( let i = 0; i < 9; i ++ ) speck( [ BASIL, '#6d8a3a' ][ i % 2 ], i % 2 ? 32 : rnd() * 62 | 0, i % 2 ? rnd() * 62 | 0 : 32, 1 + i % 2, 1 );
 		let x = 8; for ( let y = 38; y < 60; y ++ ) { px( '#4a4249', x, y ); if ( rnd() < 0.5 ) x += rnd() < 0.5 ? - 1 : 1; }   // a crack
-		px( '#554b53', 42, 12, 11, 7 ); px( '#4d444c', 44, 14, 6, 4 );   // oil
+		speck( '#554b53', 42, 12, 11, 7 ); speck( '#4d444c', 44, 14, 6, 4 );   // oil
 	} );
 	slabs.repeat.set( W / 22, D / 22 );
 	const flat = ( w, d, x, y, z, material, turn = 0 ) => { const m = new THREE.Mesh( new THREE.PlaneGeometry( w, d ).rotateX( - Math.PI / 2 ).rotateY( turn ), material ); m.position.set( x, y, z ); m.receiveShadow = true; scene.add( m ); return m; };
@@ -197,7 +197,7 @@ export function buildAirfield( track, scene, rnd, pixels, lettering, flag ) {
 
 	// ---------- Football pitch behind the gate ----------
 	const [ a, b, c, d ] = pitch.yard, { gate } = pitch, [ wide, tall, deep ] = SOCCER.goal, L = pitch.length, B = pitch.width;
-	const lawn = pixels( 32, 32, ( px ) => { px( '#5a9a3c', 0, 0, 32, 32 ); px( '#4f8b34', 0, 0, 16, 32 ); for ( let i = 0; i < 70; i ++ ) px( [ '#65a846', '#457d2d', '#7a8a3a' ][ i % 3 ], rnd() * 31 | 0, rnd() * 31 | 0, 1, 2 ); } );
+	const lawn = grain( 32, 32, ( px, speck ) => { px( '#5a9a3c', 0, 0, 32, 32 ); px( '#4f8b34', 0, 0, 16, 32 ); for ( let i = 0; i < 70; i ++ ) speck( [ '#65a846', '#457d2d', '#7a8a3a' ][ i % 3 ], rnd() * 31 | 0, rnd() * 31 | 0, 1, 2 ); } );
 	lawn.repeat.set( ( b - a ) / 9, ( d - c ) / 9 );
 	flat( b - a, d - c, ( a + b ) / 2, APRON + 0.03, ( c + d ) / 2, mat( { map: lawn, flatShading: false } ) );
 	const white = mat( { color: '#f6f3ea', flatShading: false } ), stripe = ( w, l, x, z ) => flat( w, l, pitch.x + x, 0.0, pitch.z + z, white );

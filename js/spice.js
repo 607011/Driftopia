@@ -66,7 +66,7 @@ export function ducking( track, car, back ) {
 
 }
 
-export function* buildSpice( track, scene, add, scatter, rnd, pixels, lettering ) {
+export function* buildSpice( track, scene, add, scatter, rnd, pixels, grain, lettering ) {
 
 	const box = ( w, h, d, x, y, z, color, parent ) => { const m = new THREE.Mesh( new THREE.BoxGeometry( w, h, d ), typeof color === 'string' ? mat( { color } ) : color ); m.position.set( x, y, z ); m.castShadow = m.receiveShadow = true; parent.add( m ); return m; };
 	const put = ( geo, color, x, y, z, parent ) => { const m = new THREE.Mesh( geo, typeof color === 'string' ? mat( { color, side: THREE.DoubleSide } ) : color ); m.position.set( x, y, z ); m.castShadow = m.receiveShadow = true; parent.add( m ); return m; };
@@ -249,7 +249,7 @@ export function* buildSpice( track, scene, add, scatter, rnd, pixels, lettering 
 
 	} );
 	const flagMat = new THREE.MeshLambertMaterial( { map: steak, side: THREE.DoubleSide, alphaTest: 0.5 } );
-	const kick = buildAirfield( track, scene, rnd, pixels, lettering, ( g ) => {
+	const kick = buildAirfield( track, scene, rnd, pixels, grain, lettering, ( g ) => {
 
 		put( new THREE.CylinderGeometry( 0.17, 0.2, 7, 7 ), BONE, 0, 3.3, 0, g );
 		for ( const x of [ - 0.2, 0.2 ] ) put( new THREE.IcosahedronGeometry( 0.32, 1 ), BONE, x, 6.9, 0, g );

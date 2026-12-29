@@ -9,10 +9,10 @@ import { STUNT } from './stunt.js';
 import { WRONG } from './oneway.js';
 import { CITY, BRIDGE, PATH, PASSAGE, ONEWAY } from './city.js';
 
-const PX = 4;        // pixels per metre of the painted ground
+const PX = 8;        // pixels per metre of the painted ground. More would not fit into one picture (8192 at most)
 
-// tools: add, mat, pixels, rnd and the palette C of world.js. Yields the progress, returns { roads, update( clock ) }
-export function* buildCity( city, scene, { add, mat, pixels, rnd, C, land } ) {
+// tools: add, mat, pixels, grain, rnd and the palette C of world.js. Yields the progress, returns { roads, update( clock ) }
+export function* buildCity( city, scene, { add, mat, pixels, grain, rnd, C, land } ) {
 
 	const [ x0, x1, z0, z1 ] = city.area.map( ( v, i ) => v + ( i % 2 ? 1 : - 1 ) * city.rest ), W = x1 - x0, D = z1 - z0, mx = ( x0 + x1 ) / 2, mz = ( z0 + z1 ) / 2;
 
@@ -25,7 +25,7 @@ export function* buildCity( city, scene, { add, mat, pixels, rnd, C, land } ) {
 	g.lineJoin = 'round';
 	const stuff = ( base, spots, n, w = 2, h = 1 ) => {
 
-		const t = pixels( 64, 64, ( px ) => { px( base, 0, 0, 64, 64 ); for ( let i = 0; i < n; i ++ ) px( spots[ i % spots.length ], rnd() * ( 64 - w ) | 0, rnd() * ( 64 - h ) | 0, w, h ); } ), p = g.createPattern( t.image, 'repeat' );
+		const t = grain( 64, 64, ( px, speck ) => { px( base, 0, 0, 64, 64 ); for ( let i = 0; i < n; i ++ ) speck( spots[ i % spots.length ], rnd() * ( 64 - w ) | 0, rnd() * ( 64 - h ) | 0, w, h ); } ), p = g.createPattern( t.image, 'repeat' );
 		p.setTransform( new DOMMatrix().scale( 1 / PX ) );
 		return p;
 

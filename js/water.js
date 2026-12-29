@@ -4,8 +4,8 @@ import { offset, WATER } from './track.js';
 
 const GROUND = - 0.3, DEPTH = 1.5, CELL = 4, MARGIN = 130;
 
-// tools: add, mat, pixels, run, rnd and the palette C of world.js, box: outline of the track, land: material of the ground
-export function buildWater( track, scene, { add, mat, pixels, run, rnd, C }, box, land ) {
+// tools: add, mat, pixels, grain, run, rnd and the palette C of world.js, box: outline of the track, land: material of the ground
+export function buildWater( track, scene, { add, mat, pixels, grain, run, rnd, C }, box, land ) {
 
 	const x0 = box.minX - MARGIN, z0 = box.minZ - MARGIN, nx = Math.ceil( ( box.maxX - box.minX + MARGIN * 2 ) / CELL ), nz = Math.ceil( ( box.maxZ - box.minZ + MARGIN * 2 ) / CELL );
 	const x1 = x0 + nx * CELL, z1 = z0 + nz * CELL;
@@ -26,7 +26,7 @@ export function buildWater( track, scene, { add, mat, pixels, run, rnd, C }, box
 
 	}
 
-	const crumbs = pixels( 32, 32, ( px ) => { px( '#ffd98a', 0, 0, 32, 32 ); for ( let i = 0; i < 40; i ++ ) px( [ '#f3c063', '#fff0c0', '#e8a94f' ][ i % 3 ], rnd() * 31 | 0, rnd() * 31 | 0, 2, 1 ); } );
+	const crumbs = grain( 32, 32, ( px, speck ) => { px( '#ffd98a', 0, 0, 32, 32 ); for ( let i = 0; i < 40; i ++ ) speck( [ '#f3c063', '#fff0c0', '#e8a94f' ][ i % 3 ], rnd() * 31 | 0, rnd() * 31 | 0, 2, 1 ); } );
 	crumbs.repeat.set( 82, 82 );
 	for ( const [ k, m ] of [ land, mat( { map: crumbs } ) ].entries() ) {
 
