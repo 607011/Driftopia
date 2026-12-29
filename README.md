@@ -1,6 +1,10 @@
 # Driftopia
 
-A riotously colourful 3D arcade racer with a pixel look, right in your browser. Drift, jump and fire up the nitro on a circuit through Candyland or on the hill climb up Ice Peak.
+A riotously colourful 3D arcade racer with a pixel look, right in your browser. Drift, jump and fire up the nitro on the Nürburgring, across the Soda Springs, up the real Pikes Peak and on many more tracks. Three modes await you:
+
+- **Race** against the clock, or fight up to three opponents, human or computer.
+- **Chase:** escape from more and more police cars, blow them up with Iskandy missiles, and get rid of their helicopter with a Stingerbread.
+- **Gymkhana** against the clock: score points with donuts, jumps and slalom gates. Plus a secret game within the game ;-)
 
 **[Play now](https://607011.github.io/Driftopia/)**
 
