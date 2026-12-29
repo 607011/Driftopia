@@ -190,7 +190,7 @@ For the fight track (`knallbonbon`): `widths` with `width: SQUEEZE` let one car 
 Settled by the user:
 
 - Lists per vehicle and per track.
-- Separate ones with and without realistic physics.
+- Separate ones with and without realistic physics, in races as well as in the chase and the Gymkhana.
 - With the usual physics and driving aids there is no list.
 - With realistic physics no separate lists with or without traction and stability control (ESP/TC).
 
@@ -199,7 +199,6 @@ Still open, with what was suggested to the user:
 - Night, rain, garage setup and realistic coasting: today they have best times of their own (`recordKey`), but are only a note on the entry in the lists. Suggestion: leave it like that.
 - With realistic physics setup and coasting would drop out, it ignores them. Except top speed, nitro, thrust and gravity of the setup, which it does use: these have to be ruled out or marked as well.
 - Changing between gamepad and keyboard during a run changes the physics. Suggestion: such a run does not count.
-- Whether the chase and the Gymkhana get lists of their own for realistic physics, too.
 
 Whatever comes of it: old storage keys stay as they are, realistic physics gets a new suffix.
 
