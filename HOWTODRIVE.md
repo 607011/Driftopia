@@ -53,6 +53,20 @@ Why it may fail:
 - *Proven:* in the Dune Praline nitro along the whole run-up of the ski jump in Caramel Dunes gives three seconds in the air. The Candy Buggy gets two.
 - The ramps over the rivers of Butter Biscuit City have a sherbet strip in front. *Proven:* it gives every vehicle enough speed to get across, even without nitro.
 
+### Half way round in mid-air
+
+*Badge: About Face. Proven with the Candy Buggy, to the left and to the right.*
+
+With realistic physics steering does nothing in the air, but the car keeps the spin it had when it took off. So all of the turning happens on the ramp:
+
+1. *Realistic physics* on. With the Candy Buggy *Traction and stability control* may stay on.
+2. Take one of the two big ramps over the Ihme in Butter Biscuit City, with nitro all the way.
+3. On the ramp, a good car length or two before the lip: **nitro off, brake, full lock.** The tail gets light and starts to swing.
+4. Hands off as soon as you fly. You have two seconds to look at where you came from.
+5. Land dry, without touching anything on the way, and stay dry for a second.
+
+The Group Bonbon does it the same way. The Dune Praline and the Pepper Pony want to turn in earlier, about 17 m before the lip.
+
 ## Parking
 
 - *Proven, in reverse:* line up straight in front of the bay, roll back gently, and let go of everything one car length early.

@@ -79,6 +79,7 @@ export const BADGES = [
 	{ id: 'scrape200', tone: 'scrape', mark: '200m', name: 'Wall Hugger', hint: 'Scrape along the rail for 200 m in one go' },
 	{ id: 'scrape500', tone: 'scrape', mark: '500m', name: 'Cheese Grater', hint: 'Scrape along the rail for 500 m in one go. Who needs doors?' },
 	{ id: 'revflash', tone: 'silly', mark: 'R*', name: 'Wrong Profile', hint: 'Get flashed by a speed camera in reverse gear', any: true },
+	{ id: 'air180', tone: 'air', mark: '180°', name: 'About Face', hint: 'Turn half way round in mid-air and land dry. Steering does nothing up there, so take the spin with you from the ramp. Realistic physics only', any: true },
 	{ id: 'airflash', tone: 'silly', mark: '↑*', name: 'In-Flight Photo', hint: 'Get flashed by a speed camera in mid-air', any: true },
 	{ id: 'fines', tone: 'silly', mark: '100', name: 'Lollipop Debt', hint: '100 lollipops in fines', any: true, secret: true },
 	{ id: 'needle', tone: 'speed', mark: '200', name: 'Eye of the Needle', hint: 'Over 200 mph (322 km/h) all the way through a squeeze of Jawbreaker Alley' },
@@ -93,6 +94,7 @@ export const BADGES = [
 
 // turn: rad. course: rad the direction of travel may change meanwhile. hot: share of the time on nitro. time: s at most
 const SPIN = { turn: Math.PI * 2, course: Math.PI / 2, hot: 1 / 3, slow: 50 / 9, time: 5 };
+const FLIP = { turn: Math.PI, dry: 1 };   // rad in the air, s after the landing without falling into anything
 const wrap = ( a ) => Math.atan2( Math.sin( a ), Math.cos( a ) );
 const WHEELS = { tx: 0.55, tz: 0.65 };   // the same for all vehicles, so that the badge is equally hard
 const CURVE = [ 2010, 2034 ];   // the Karussell itself, m along the Green Hell
@@ -130,7 +132,7 @@ export class Badges {
 
 	}
 
-	reset() { this.whirl = []; this.posts = { t: 0, burnt: 0, off: 0, lamps: [], signs: [], hot: [] }; this.drift = this.gap = this.curb = this.offCurb = this.scrape = this.picked = 0; this.newLap(); }
+	reset() { this.whirl = []; this.flight = null; this.posts = { t: 0, burnt: 0, off: 0, lamps: [], signs: [], hot: [] }; this.drift = this.gap = this.curb = this.offCurb = this.scrape = this.picked = 0; this.newLap(); }
 	newLap() { Object.assign( this, { touched: false, braked: false, forward: false, fell: false, round: null, flown: new Set(), over: null, tight: null } ); }
 
 	// Once round its own axis while sliding on, in every mode. whirl: { yaw, course, hot } summed up, one per step.
@@ -243,6 +245,19 @@ export class Badges {
 
 	// So many seconds in one place while the police search elsewhere (hunt.lurk)
 	lurk( time ) { if ( time >= STEALTH ) this.win( 'stealth' ); }
+
+	// Half way round in mid-air, with the swing from the ramp. Only on four wheels (chassis.js), the usual physics steers
+	// up there as well. flight: { turn, yaw, down: s since the landing }, null after a touch
+	flip( car ) {
+
+		const F = this.flight, t = car.touching;
+		if ( ! car.chassis || car.falling || car.sunk || car.drowned || car.twirl ) { this.flight = null; return; }
+		if ( F?.down >= 0 ) { if ( ( F.down += STEP ) >= FLIP.dry ) { this.win( 'air180' ); this.flight = null; } return; }
+		if ( F ) { F.turn += wrap( car.yaw - F.yaw ); F.yaw = car.yaw; F.clean &&= ! ( t.rail || t.block || t.rock ); }
+		if ( ! car.grounded ) this.flight ??= { turn: 0, yaw: car.yaw, clean: true };
+		else if ( F ) { if ( F.clean && Math.abs( F.turn ) >= FLIP.turn ) F.down = 0; else this.flight = null; }
+
+	}
 
 	// Every physics step in a city: how many lamps and signs the car has just run down. burnt: tanks of nitro so far
 	topple( car, lamps, signs ) {

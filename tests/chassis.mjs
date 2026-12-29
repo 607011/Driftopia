@@ -114,6 +114,50 @@ export function wheelsSpin( check ) {
 
 }
 
+// The badge for turning half way round in mid-air: over the river with the brakes on and full lock on the ramp, hands off
+// from the lip on. Whoever only steers up there does not turn at all, and with the usual physics it does not count
+export function wheelsFlip( check ) {
+
+	const track = buildTrack( TRACKS.butterkeks ), q = track.city.open().jumps.reduce( ( a, b ) => ( b.pace || 0 ) > ( a.pace || 0 ) ? b : a ), sx = Math.sin( q.yaw ), cz = Math.cos( q.yaw );
+	// lead: m before the lip where the turn begins. Returns whether it won and how far the car turned before it came down, rad
+	const jump = ( back, side, { lead = 13, real = true, guard = 0, late = 0 } = {} ) => {
+
+		const c = new Car( track, setupValues( VEHICLES.buggy.set, 'original' ), VEHICLES.buggy.hull ), b = new Badges( { get: () => null, set() {} } );
+		b.ctx = { vehicle: 'buggy', custom: real };
+		c.begin(); c.put( { x: q.x - sx * back, y: 0, z: q.z - cz * back, yaw: q.yaw, s: 0 } );
+		if ( real ) { c.mount( REAL.buggy ); c.chassis.guard = guard; }
+		c.nitro = 1; let up = false, turn = 0;
+		for ( let t = 0; t < 9 && ! c.falling; t += STEP ) {
+
+			const to = ( c.x - q.x ) * sx + ( c.z - q.z ) * cz, was = c.yaw;
+			if ( to > - 3 && ! c.grounded ) up = true;
+			c.step( up ? { x: late, z: 0 } : to > - lead ? { x: side, z: - 1 } : { x: 0, z: 1, nitro: true } ); b.flip( c );
+			if ( up && c.airTime > 0.1 ) turn += Math.abs( Math.atan2( Math.sin( c.yaw - was ), Math.cos( c.yaw - was ) ) );
+			if ( up && c.grounded && c.landed ) up = false, t = Math.max( t, 7.5 );
+
+		}
+		return { won: !! b.got.air180, turn };
+
+	};
+	const runs = [ 60, 80, 100 ].flatMap( ( back ) => [ - 1, 1 ].map( ( side ) => jump( back, side ).won ) ), tame = [ - 1, 1 ].map( ( side ) => jump( 80, side, { guard: 1 } ).won );
+	console.log( `  Half way round in mid-air, left and right after 60, 80 and 100 m: ${ runs.map( Number ).join( ' ' ) }, with stability control ${ tame.map( Number ).join( ' ' ) }` );
+	check( runs.filter( Boolean ).length > 4, `Half way round in mid-air: ${ runs.join( ', ' ) }` );
+	const idle = jump( 80, 0, { late: 1 } ), usual = jump( 80, 1, { real: false, late: 1 } );
+	check( ! idle.won && idle.turn < 0.1, `Steering in mid-air turns the car by ${ idle.turn.toFixed( 2 ) } rad with realistic physics` );
+	check( ! usual.won, 'Half way round in mid-air: also with the usual physics' );
+
+	// Landing in the river, or touching something on the way, does not count
+	const fly = ( { wet = false, bump = false } = {} ) => {
+
+		const b = new Badges( { get: () => null, set() {} } ); b.ctx = { custom: true };
+		for ( let i = 0; i < 240; i ++ ) b.flip( { chassis: {}, yaw: Math.min( i, 100 ) * 0.04, grounded: i < 5 || i > 100, falling: wet && i > 130, touching: { rail: bump && i === 50 } } );
+		return !! b.got.air180;
+
+	};
+	check( fly() && ! fly( { wet: true } ) && ! fly( { bump: true } ), `Half way round in mid-air: dry ${ fly() }, wet ${ fly( { wet: true } ) }, after a touch ${ fly( { bump: true } ) }` );
+
+}
+
 // Donut School: laps without touching anything, and donuts around the two smaller rocks
 export function wheelsSchool( check ) {
 

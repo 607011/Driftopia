@@ -1633,7 +1633,7 @@ function tick( controls ) {
 	arms.step( STEP, hunt ? [ rider, ...hunt.out ] : [ rider ] );
 	badges.ctx = { vehicle: vehicleId, custom: setup === 'eigen' || !! car.chassis, track: trackId, night: !! night, easy: !! hunt?.easy };
 	if ( car.shades && ! lap.done && track.city?.order && stare.step( STEP, track.city, car, camera ) ) badges.win( 'truth' );
-	if ( ! lap.done ) badges.spin( car );
+	if ( ! lap.done ) { badges.spin( car ); badges.flip( car ); }
 	if ( track.city?.trams && ! lap.done ) badges.hold( track.city.trams.delay );
 	if ( hunt && ! hunt.mixed ) { badges.escape( hunt.time ); badges.lurk( hunt.lurk?.t || 0 ); badges.fog( hunt.fogged ); }
 	if ( hunt && ! hunt.mixed && ! hunt.done && ! car.falling ) {
