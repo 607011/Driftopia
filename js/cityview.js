@@ -6,6 +6,7 @@ import { buildHouses } from './houseview.js';
 import { buildAds, buildOrder } from './adsview.js';
 import { buildTrams } from './tramview.js';
 import { STUNT } from './stunt.js';
+import { WRONG } from './oneway.js';
 import { CITY, BRIDGE, PATH, PASSAGE, ONEWAY } from './city.js';
 
 const PX = 4;        // pixels per metre of the painted ground
@@ -228,6 +229,31 @@ export function* buildCity( city, scene, { add, mat, pixels, rnd, C, land } ) {
 	for ( const m of [ canes, sweets ] ) { m.frustumCulled = false; scene.add( m ); }
 	const posts = { sweet, height: LAMPS.high - 0.85, move( L ) { L.forEach( plant ); for ( const m of [ canes.instanceMatrix, sweets.instanceMatrix, sweets.instanceColor ] ) m.needsUpdate = true; } };
 
+	// ---------- No entry: signs where a one-way street ends ----------
+	const { signs } = city.oneway, dyed = ( g, color ) => { const q = g.index ? g.toNonIndexed() : g; tone.set( color ); q.setAttribute( 'color', new THREE.Float32BufferAttribute( Array.from( { length: q.attributes.position.count }, () => [ tone.r, tone.g, tone.b ] ).flat(), 3 ) ); return q; };
+	const round = ( r, z, d ) => new THREE.CylinderGeometry( r, r, d, 14 ).rotateX( Math.PI / 2 ).translate( 0, WRONG.high, z );
+	const join = ( L ) => { const g = new THREE.BufferGeometry(); for ( const k of [ 'position', 'normal', 'color' ] ) g.setAttribute( k, new THREE.Float32BufferAttribute( L.flatMap( ( q ) => [ ...q.attributes[ k ].array ] ), 3 ) ); return g; };
+	const plate = join( [
+		dyed( new THREE.CylinderGeometry( 0.06, 0.06, WRONG.high, 5 ).translate( 0, WRONG.high / 2, - 0.05 ), '#a89cc4' ),
+		dyed( round( 0.62, 0, 0.05 ), C.white ), dyed( round( 0.55, 0.04, 0.05 ), '#e8142c' ), dyed( new THREE.BoxGeometry( 0.84, 0.2, 0.05 ).translate( 0, WRONG.high, 0.07 ), C.white )
+	] );
+	const boards = new THREE.InstancedMesh( plate, mat( { vertexColors: true, emissive: '#331118' } ), Math.max( 1, signs.length ) ), tip = new THREE.Vector3();
+	boards.count = signs.length; boards.frustumCulled = false; boards.castShadow = true; scene.add( boards );
+	const stands = () => {
+
+		if ( ! city.oneway.moved ) return;
+		city.oneway.moved = false;
+		signs.forEach( ( q, i ) => {
+
+			o.position.set( q.x, q.down * 0.08, q.z ); o.scale.setScalar( 1 ); o.rotation.set( 0, q.yaw, 0 );
+			if ( q.down ) o.rotateOnWorldAxis( tip.set( Math.cos( q.fall ), 0, - Math.sin( q.fall ) ), q.down ** 2 * 1.52 );
+			o.updateMatrix(); boards.setMatrixAt( i, o.matrix );
+
+		} );
+		boards.instanceMatrix.needsUpdate = true;
+
+	};
+
 	// ---------- Backyards: a stack of donuts to drive around ----------
 	const pile = city.yards.flatMap( ( y ) => [ 0, 1, 2 ].map( ( i ) => [ y, i ] ) ), lay = ( [ y, i ], up ) => { o.position.set( y.x + ( i % 2 ) * 0.12, 0.36 + i * 0.68 + up, y.z ); o.scale.setScalar( 1 - i * 0.08 ); };
 	many( new THREE.TorusGeometry( CITY.stack - 0.36, 0.36, 7, 16 ).rotateX( Math.PI / 2 ), mat( { color: '#d98f4e' } ), pile, ( p ) => { lay( p, 0 ); } );
@@ -324,6 +350,6 @@ export function* buildCity( city, scene, { add, mat, pixels, rnd, C, land } ) {
 	yield 0.97;
 	const blinkers = buildAds( city.ads, { add, mat } ), order = city.order && buildOrder( city.order, { scene, mat } ), trams = city.trams && buildTrams( city.trams, scene, { add, mat, pixels, C } );
 
-	return { roads: [ ground ], lamps: posts, blink, roll( dt ) { for ( const { bay, m } of stains ) { m.visible = bay.soot > 0; m.material.opacity = Math.min( 1, 0.45 + bay.soot * 0.2 ); } for ( const s of shutters ) { s.down = Math.max( 0, Math.min( 1, s.down + ( s.g.shut ? dt / 0.28 : - dt / 0.6 ) ) ); s.m.visible = s.down > 0; s.m.scale.y = Math.max( 0.01, s.down ); s.m.position.y = CITY.arch * ( 1 - s.down / 2 ); } }, fall() { trams?.(); const now = city.lamps.flying; if ( now.length || moving.length ) posts.move( [ ...now, ...moving ] ); moving = now; }, read: ( t, truth ) => order?.( t, truth ), update: ( t ) => { blinkers( t ); soda.offset.y = Math.floor( t * 0.06 * 48 ) / 48 % 1; } };
+	return { roads: [ ground ], lamps: posts, blink, roll( dt ) { for ( const { bay, m } of stains ) { m.visible = bay.soot > 0; m.material.opacity = Math.min( 1, 0.45 + bay.soot * 0.2 ); } for ( const s of shutters ) { s.down = Math.max( 0, Math.min( 1, s.down + ( s.g.shut ? dt / 0.28 : - dt / 0.6 ) ) ); s.m.visible = s.down > 0; s.m.scale.y = Math.max( 0.01, s.down ); s.m.position.y = CITY.arch * ( 1 - s.down / 2 ); } }, fall() { trams?.(); stands(); const now = city.lamps.flying; if ( now.length || moving.length ) posts.move( [ ...now, ...moving ] ); moving = now; }, read: ( t, truth ) => order?.( t, truth ), update: ( t ) => { blinkers( t ); soda.offset.y = Math.floor( t * 0.06 * 48 ) / 48 % 1; } };
 
 }

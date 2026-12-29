@@ -40,6 +40,7 @@ import { Mirror } from './mirror.js';
 import { Debug } from './debug.js';
 import { LIGHTS } from './lights.js';
 import { FOOT } from './footbridges.js';
+import { WRONG } from './oneway.js';
 import { LEAPS } from './leaps.js';
 import { Jingle, treats } from './maze.js';
 import { fieldAt, fieldBox, openFields } from './explore.js';
@@ -120,7 +121,7 @@ function struck( kind, by, cop, name, points ) {
 
 }
 
-function resetTimer() { assist.reset(); ranked = []; boardIn = 0; Object.assign( lap, { run: Date.now(), progress: - 6, n: 0, t: 0, last: null, splits: [], done: false, mixed: false } ); tape = []; shift = track.stunt ? new Shift( track ) : null; hunt?.reset( debug.on && gentle ); if ( car.chassis ) { lap.mixed = PROTOTYPE; if ( hunt ) hunt.mixed = PROTOTYPE; } track.city?.lights?.reset(); relight( track.city?.lamps?.reset() ); wrecks?.reset(); track.city?.trams?.reset(); track.city?.footbridges?.reset(); track.city?.leaps?.reset(); for ( const b of track.city?.bays || [] ) b.soot = 0; style.reset(); badges.reset(); school?.reset(); hidePhoto(); feedTimer = 0.01; }
+function resetTimer() { assist.reset(); ranked = []; boardIn = 0; Object.assign( lap, { run: Date.now(), progress: - 6, n: 0, t: 0, last: null, splits: [], done: false, mixed: false } ); tape = []; shift = track.stunt ? new Shift( track ) : null; hunt?.reset( debug.on && gentle ); if ( car.chassis ) { lap.mixed = PROTOTYPE; if ( hunt ) hunt.mixed = PROTOTYPE; } track.city?.lights?.reset(); relight( track.city?.lamps?.reset() ); wrecks?.reset(); track.city?.trams?.reset(); track.city?.footbridges?.reset(); track.city?.oneway?.reset(); track.city?.leaps?.reset(); for ( const b of track.city?.bays || [] ) b.soot = 0; style.reset(); badges.reset(); school?.reset(); hidePhoto(); feedTimer = 0.01; }
 
 function restart() {
 
@@ -1603,6 +1604,10 @@ function tick( controls ) {
 
 		const red = track.city.lights.step( STEP, car, !! hunt?.out.length && hunt.seen );
 		if ( ! lap.done && ! car.falling ) style.points += car.speed * STEP;   // one for every metre
+		track.city.oneway.knock( STEP, [ car, ...hunt ? hunt.out.map( ( c ) => c.car ) : [] ] );
+		if ( track.city.oneway.fresh ) { if ( track.city.oneway.signs.some( ( q ) => q.down && q.down < 0.1 && Math.hypot( q.x - car.x, q.z - car.z ) < 25 ) ) sound?.ding( 8 ); track.city.oneway.fresh = 0; }
+		const wrong = lap.done ? 0 : track.city.oneway.step( STEP, car );
+		if ( wrong ) { style.points += wrong * ( WRONG.pay - 1 ); if ( track.city.oneway.far > 10 && feedTimer < 0.9 ) feed( `Wrong Way +${ thousands( track.city.oneway.far * WRONG.pay ) }`, `${ WRONG.pay } points per metre against the traffic`, 0.4 ); }
 		style.crowd = hunt?.crowd || 0;
 		if ( ! lap.done ) style.yard( car, STEP );
 		if ( ! lap.done && style.park( car, STEP ) ) style.timer = LIGHTS.combo;

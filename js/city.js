@@ -6,6 +6,7 @@ import { Lamps } from './lamps.js';
 import { Ads, ORDER } from './ads.js';
 import { Trams } from './trams.js';
 import { Footbridges } from './footbridges.js';
+import { OneWay } from './oneway.js';
 import { Leaps } from './leaps.js';
 
 export const CITY = {
@@ -116,6 +117,7 @@ export class City {
 		this.lamps = new Lamps( this );
 		this.trams?.signs();
 		this.footbridges = new Footbridges( this );
+		this.oneway = new OneWay( this );
 		this.leaps = new Leaps( this );
 		this.build();
 		this.ads = new Ads( this );
