@@ -1,6 +1,7 @@
 // Realistic physics: does the car do what the real one does, and does it get through the city?
 import { Car, STEP } from '../js/car.js';
-import { CHASSIS, REAL } from '../js/chassis.js';
+import { CHASSIS } from '../js/chassis.js';
+import { REAL } from '../js/specs.js';
 import { setupValues, Suspension } from '../js/setup.js';
 import { VEHICLES } from '../js/cars.js';
 import { drive } from '../js/driver.js';
@@ -193,5 +194,93 @@ export function wheels( check ) {
 	for ( let i = 0; i < 60 * 60; i ++ ) { c.step( { x: Math.sin( i / 37 ), z: i % 400 < 300 ? 1 : - 1, nitro: i % 900 < 120 } ); springs.step( c, STEP ); }
 	sane( c, 'a minute of wild driving' );
 	console.log( `  On four wheels, ${ VEHICLES[ id ].name }: 0 to 100 in ${ t.toFixed( 2 ) } s, stops within ${ way.toFixed( 1 ) } m, ${ side.toFixed( 2 ) } g, drifts at ${ ( slip * 57 ).toFixed() } degrees` );
+
+}
+
+// Every vehicle: as quick as the real one, steers where it is told to, gets over the rivers and around Donut School.
+// 0 to 100 in s, braking from 100 in m, top speed, from raw-data/cars.csv; the made-up ones have none
+const KNOWN = { pappe: [ 21, 64, 108 ], marmelade: [ 17.5, 55, 150 ], van: [ 14, 52, 155 ], cabrio: [ 11.7, 52, 195 ], familie: [ 10.2, 39, 196 ], kirsche: [ 9.6, 34.6, 208 ], nachtschicht: [ 3, 28, 290 ], elfer: [ 3.1, 28, 290 ], zehner: [ 3.4, 33, 320 ], stromer: [ 2.1, 35, 322 ] };
+export function wheelsAll( check, ids = Object.keys( VEHICLES ) ) {
+
+	const field = buildTrack( TRACKS.gymkhana ), city = buildTrack( TRACKS.butterkeks ), school = buildTrack( TRACKS.kringelschule ), g = 14.7, rows = [];
+	for ( const id of ids ) {
+
+		const V = VEHICLES[ id ], make = ( track ) => { const c = new Car( track, setupValues( V.set, 'original' ), V.hull ); c.mount( REAL[ id ] ); c.begin(); return c; };
+		const lane = () => { const c = make( field ); c.put( { x: - 240, y: 0, z: - 60, yaw: Math.PI / 2, s: 0 } ); return c; };
+		const sane = ( c, what ) => check( [ c.x, c.y, c.z, c.yaw, c.yawRate, c.chassis.h, c.chassis.p, c.chassis.l, c.chassis.rpm ].every( Number.isFinite ), `${ id }: ${ what } ends in nonsense` );
+		check( REAL[ id ], `${ id } has no specs` );
+		if ( ! REAL[ id ] ) continue;
+
+		// Pace, in the figures of the real car
+		let c = lane(), t = 0;
+		while ( c.speed * 9 < 100 && t < 14 && c.x < 150 ) { c.step( { x: 0, z: 1 } ); t += STEP; }
+		const quick = c.speed * 9 >= 100 ? t * 3.745 : NaN, from = c.x, v = c.speed * 9;
+		for ( let i = 0; i < 600 && c.speed > 0.3; i ++ ) c.step( { x: 0, z: - 1 } );
+		const stop = ( c.x - from ) * 9.36 * ( 100 / v ) ** 2, known = KNOWN[ id ];
+		check( v > 60 && stop > 10 && stop < 75, `${ id } on four wheels: reaches ${ v.toFixed() } km/h, stops within ${ stop.toFixed() } m` );
+		if ( known ) check( Math.abs( quick / known[ 0 ] - 1 ) < 0.3 && Math.abs( stop / known[ 1 ] - 1 ) < 0.2, `${ id } on four wheels: 0 to 100 in ${ quick.toFixed( 1 ) } s instead of ${ known[ 0 ] }, stops within ${ stop.toFixed() } m instead of ${ known[ 1 ] }` );
+
+		// Full lock is full lock, never the other way, and off the throttle the car catches itself
+		let least = 9, against = 0, slip = 0;
+		for ( const z of [ 0.3, 1 ] ) {
+
+			c = lane(); for ( let i = 0; i < 100; i ++ ) c.step( { x: 0, z: 1 } );
+			for ( let i = 0; i < 100; i ++ ) { c.step( { x: 1, z } ); slip = Math.max( slip, Math.abs( c.skid ) ); if ( i > 15 ) least = Math.min( least, c.chassis.steer / CHASSIS.lock ); if ( i > 15 && c.yawRate > 0.05 ) against ++; }
+			for ( let i = 0; i < 180; i ++ ) c.step( { x: 0, z: 0 } );
+			check( Math.abs( c.skid ) < 0.1 || c.speed < 1, `${ id } on four wheels does not catch itself, ${ ( c.skid * 57 ).toFixed() } degrees` );
+
+		}
+		check( least > 0.99 && ! against, `${ id } on four wheels: ${ ( least * 100 ).toFixed() } % of full lock, against the stick in ${ against } steps` );
+
+		// Stands still, reverses, survives oil and an explosion
+		c = lane(); const x = c.x;
+		for ( let i = 0; i < 200; i ++ ) c.step( { x: 1, z: 0 } );
+		check( Math.abs( c.x - x ) < 0.03 && Math.abs( c.yaw - Math.PI / 2 ) < 0.03, `${ id } on four wheels moves while it stands` );
+		for ( let i = 0; i < 180; i ++ ) c.step( { x: 0, z: - 1 } );
+		check( c.x < x - 3, `${ id } on four wheels does not reverse` );
+		c.spinOut( 1.5, 2, 1 ); for ( let i = 0; i < 150; i ++ ) c.step( { x: 1, z: 1 } );
+		c.hurl( 5, 6, 5, 0.3 ); for ( let i = 0; i < 200; i ++ ) c.step( { x: - 1, z: 1, nitro: true } );
+		sane( c, 'oil and an explosion' );
+
+		// From the gamepad to the keyboard and back at speed, without a jolt
+		c = lane(); for ( let i = 0; i < 100; i ++ ) c.step( { x: 0, z: 1 } );
+		for ( const spec of [ null, REAL[ id ] ] ) { const v = c.speed; c.mount( spec ); for ( let i = 0; i < 12; i ++ ) c.step( { x: 0, z: 0.7 } ); check( Math.abs( c.speed - v ) < 2 + v * 0.1, `${ id }: ${ v.toFixed( 1 ) } m/s turn into ${ c.speed.toFixed( 1 ) } with ${ spec ? 'four wheels' : 'the usual physics' }` ); }
+
+		// Over the rivers
+		const short = [];
+		for ( const [ i, j ] of city.city.jumps.entries() ) for ( const nitro of [ false, true ] ) {
+
+			c = make( city );
+			const sin = Math.sin( j.yaw ), cos = Math.cos( j.yaw ), run = j.length + 22;
+			c.put( { x: j.x - sin * run, y: 0, z: j.z - cos * run, yaw: j.yaw, s: 0 } );
+			let there = false, wet = false, flown = false;
+			for ( let t = 0; t < 10 && ! there && ! wet; t += STEP ) {
+
+				const s = ( c.x - j.x ) * sin + ( c.z - j.z ) * cos;
+				c.step( { x: Math.max( - 1, Math.min( 1, Math.sin( c.yaw - j.yaw ) * 2 ) ), z: 1, nitro } );
+				flown ||= s > 1 && ! c.grounded; there = flown && c.grounded && s > 1; wet = c.event === 'fall';
+
+			}
+			if ( ! there ) short.push( i + ( nitro ? 'n' : '' ) );
+
+		}
+		check( ! short.length, `${ id } on four wheels does not get over the river at ramp ${ short.join( ', ' ) }` );
+
+		// Wild driving in the city, with everything that hangs on the springs
+		c = make( city );
+		const springs = new Suspension( V.trailer ); let odd = 0;
+		for ( let i = 0; i < 60 * 25; i ++ ) { c.step( { x: Math.sin( i / 37 ), z: i % 400 < 300 ? 1 : - 1, nitro: i % 900 < 120 } ); springs.step( c, STEP ); if ( Math.abs( c.chassis.l ) > 0.35 || Math.abs( c.chassis.p ) > 0.35 ) odd ++; }
+		sane( c, 'wild driving' );
+		check( odd < 90, `${ id } on four wheels leans over too far in ${ odd } steps` );
+
+		// Once around Donut School, by somebody who knows what a trigger is for: less throttle the more it steers and slides
+		c = make( school ); c.placeAt( school.startS - 6 );
+		let way = 0, last = school.progress( c.where.s ), lap = 0;
+		for ( ; lap < 70 && way < school.length; lap += STEP ) { const i = drive( c, { courage: 10 } ); c.step( { ...i, z: i.z > 0 ? i.z * Math.max( 0.1, 1 - Math.abs( i.x ) * 0.6 - Math.abs( c.skid ) * 3 ) : i.z } ); const p = school.progress( c.where.s ), d = p - last; way += d - school.length * Math.round( d / school.length ); last = p; }
+		check( way >= school.length, `${ id } on four wheels gets no further than ${ way.toFixed() } m in Donut School` );
+		rows.push( `${ id } ${ quick ? quick.toFixed( 1 ) : '-' } s ${ stop.toFixed() } m ${ ( slip * 57 ).toFixed() }° lap ${ lap.toFixed( 1 ) }` );
+
+	}
+	console.log( `  On four wheels, as the real ones: ${ rows.join( ', ' ) }` );
 
 }

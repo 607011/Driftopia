@@ -228,7 +228,15 @@ export class Car {
 	}
 
 	// Realistic physics, see chassis.js. spec: a row of REAL, or null for the ball
-	mount( spec ) { this.chassis = spec ? new Chassis( spec ) : null; }
+	// Works at full speed as well: the wheels, or the ball, take over rolling
+	mount( spec ) {
+
+		const was = this.chassis;
+		this.chassis = spec ? new Chassis( spec ) : null;
+		if ( spec ) this.chassis.wheels.forEach( ( w ) => { w.spin = this.vx * Math.sin( this.yaw ) + this.vz * Math.cos( this.yaw ); } );
+		else if ( was ) { this.ball.motionProperties.linearDamping = 0.1; rigidBody.setAngularVelocity( this.world, this.ball, [ this.vz / R, 0, - this.vx / R ] ); }
+
+	}
 
 	get roving() { return this.free && this.track.wild ? this.astray ? 2 : 1 : 0; }
 
@@ -434,6 +442,16 @@ export class Car {
 
 	}
 
+	// Jet engine: takes its time to spool up, and pushes on for a moment after lifting off. In m/s², top: m/s without any thrust left
+	jet( input, T, top, dt ) {
+
+		if ( ! T.thrust ) return 0;
+		const want = Math.max( 0, input.z );
+		this.spool = lerp( this.spool, want, dt * ( input.z < 0 ? 6 : want > this.spool ? 1.5 : 2 ) );
+		return T.thrust * this.spool * Math.max( 0, 1 - ( this.speed / top ) ** 2 );
+
+	}
+
 	// On four wheels: the ball only slides along below
 	roll4( input, T, slick, dt ) {
 
@@ -447,7 +465,7 @@ export class Car {
 			if ( u >= 1 ) this.twirl = null;
 
 		}
-		const push = this.boost || this.rocket ? T.nitroPush * Math.max( 0, 1 - ( this.speed / top ) ** 4 ) * ( this.grounded ? 1 : 0.4 ) : 0;
+		const push = ( this.boost || this.rocket ? T.nitroPush * Math.max( 0, 1 - ( this.speed / top ) ** 4 ) * ( this.grounded ? 1 : 0.4 ) : 0 ) + this.jet( input, T, top, dt );
 		if ( this.touching.rail ) this.yawRate *= 0.85;   // a wall holds the car
 		this.chassis.step( this, input, dt, { g: 9.81 * T.gravity, wet: slick ? slick.grip : 1, push, top } );
 		const u = this.throttle;
@@ -549,12 +567,9 @@ export class Car {
 
 		}
 
-		// Jet engine: takes its time to spool up, and pushes on for a moment after lifting off
 		if ( T.thrust ) {
 
-			const want = Math.max( 0, input.z );
-			this.spool = lerp( this.spool, want, dt * ( input.z < 0 ? 6 : want > this.spool ? 1.5 : 2 ) );
-			const k = T.thrust * this.spool * Math.max( 0, 1 - ( this.speed * 9 / ( top * KMH ) ) ** 2 ) * dt;
+			const k = this.jet( input, T, top * KMH / 9, dt ) * dt;
 			rigidBody.addLinearVelocity( this.world, this.ball, [ fx * k, 0, fz * k ] );
 
 		}

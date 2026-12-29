@@ -1,31 +1,12 @@
 // Realistic physics, a prototype: a car on four wheels with springs, tyres, gears and weight that moves about.
-// So far only for the Hellcandy Ram in the chase. The ball of car.js stays as the body that lies on the ground and
+// Not everywhere, see lifelike in main.js. The ball of car.js stays as the body that lies on the ground and
 // bumps into walls, but without friction: how the car moves along the ground is worked out here.
 //
 // Scale: metres and seconds are those of the game, the car is as big as its model. Displayed speed is the real one
 // (1 m/s = 9 km/h), so all speeds are a 2.5th of the real ones. Gravity is that of the game, 1.5 times the real one,
 // and all other accelerations grow with it, so the car grips, leans and squats as it should, only quicker.
 // All forces are per kilogram of the car. Right is positive, also for turning. Without graphics.
-export const REAL = {
-	ram: {
-		// The real one: Ram 1500 TRX. mass, front, axle and gears as published, the rest estimated (torque curve from 702 hp and 881 Nm)
-		mass: 2880,          // kg
-		front: 0.57,         // share of the weight on the front wheels
-		torque: [ [ 600, 420 ], [ 1500, 640 ], [ 2500, 760 ], [ 3500, 830 ], [ 4800, 881 ], [ 5600, 850 ], [ 6200, 790 ], [ 6500, 740 ], [ 6700, 0 ] ],   // rpm, Nm
-		gears: [ 4.71, 3.14, 2.1, 1.67, 1.29, 1, 0.84, 0.67 ], reverse: 3.3, axle: 3.55,
-		tyre: 0.43,          // rolling radius in m
-		loss: 0.9,           // what is left of the torque at the wheels
-		inertia: 0.2,        // kg m², engine
-		drag: 1.9,           // m², drag coefficient times frontal area
-		split: 0.35,         // share of the drive that goes to the front wheels
-		// The model: wheels, centre of gravity in m
-		base: 2, track: 1.12, height: 0.4,
-		grip: 0.9,           // tyre on dry tarmac at its best
-		rate: 1.7, damping: 0.35,   // springs: Hz and share of critical damping
-		stiff: 0.56,         // share of the front axle in what resists rolling: more means understeer
-	},
-};
-
+// What the vehicles are made of is in specs.js.
 export const CHASSIS = {
 	steps: 8,        // per step of the physics
 	real: 2.5,       // real m/s per m/s of the game
@@ -41,8 +22,10 @@ export const CHASSIS = {
 	bias: 0.12,      // slip at which the anti-lock brakes let go
 	coast: 0.9,      // m/s², engine braking at high revs
 	roll: 0.25,      // m/s², rolling resistance
-	diff: [ 0.6, 4, 1.5 ],   // how firmly the left and right wheels in front, at the back, and both axles are tied together
-	change: 3100,    // rpm above 3000 at which it changes up on full throttle
+	diff: [ 0.6, 1.5 ],   // how firmly the left and right wheels in front are tied together, and both axles if both are driven; at the back it is lock in specs.js
+	up: [ 0.46, 0.477 ], down: [ 0.292, 0.523 ],   // share of the redline at which it changes up and down, and how much more on full throttle
+	stall: 0.346,    // share of the redline the engine pulls away with on full throttle
+	boost: 0.9,      // what a torque converter adds to the torque from a standstill
 	gap: [ 0.06, 0.4 ], rest: 0.25,   // s a change of gear takes and share of the drive meanwhile, s until the next one
 };
 
@@ -57,6 +40,8 @@ export class Chassis {
 		const a = spec.base * ( 1 - spec.front ), b = spec.base * spec.front, t = spec.track / 2;
 		// a: ahead of the centre of gravity, b: to the right of it, share: of the weight
 		this.wheels = [ [ a, - t, spec.front / 2 ], [ a, t, spec.front / 2 ], [ - b, - t, ( 1 - spec.front ) / 2 ], [ - b, t, ( 1 - spec.front ) / 2 ] ].map( ( [ a, b, share ] ) => ( { a, b, share, front: a > 0 } ) );
+		if ( spec.solo ) this.wheels.splice( 0, 2, { a, b: 0, share: spec.front, front: true } );
+		for ( const w of this.wheels ) { const mates = this.wheels.filter( ( q ) => q.front === w.front ); w.mate = mates.find( ( q ) => q !== w ) || w; w.drive = ( w.front ? spec.split : 1 - spec.split ) / mates.length; w.grip = w.front ? 1 : spec.rear; }
 		this.inertia = { yaw: a * b, pitch: a * b * 0.9, roll: ( spec.track * 0.38 ) ** 2 };
 		this.reset();
 
@@ -65,7 +50,7 @@ export class Chassis {
 	// h: body above its place of rest in m, p: nose down, l: right side down, both in rad. spin: speed of the tread in m/s
 	reset() {
 
-		Object.assign( this, { turning: 0, steer: 0, gear: 0, rpm: 650, shift: 0, wait: 0, h: 0, vh: 0, p: 0, vp: 0, l: 0, vl: 0, ax: 0, ay: 0, slide: 0, back: false, air: false } );
+		Object.assign( this, { turning: 0, steer: 0, gear: 0, rpm: this.spec.idle, shift: 0, wait: 0, h: 0, vh: 0, p: 0, vp: 0, l: 0, vl: 0, ax: 0, ay: 0, slide: 0, back: false, air: false } );
 		for ( const w of this.wheels ) Object.assign( w, { spin: 0, load: 0, slip: 0, up: 0 } );
 
 	}
@@ -94,24 +79,24 @@ export class Chassis {
 		car.braking = foot > 0.03 && Math.abs( f ) > 0.8;
 
 		// Gearbox
-		const tread = this.wheels.reduce( ( s, o ) => s + o.spin * ( o.front ? S.split : 1 - S.split ) / 2, 0 ), rev = ( i, v = tread ) => Math.abs( v ) * C.real / S.tyre * 30 / Math.PI * ( this.back ? S.reverse : S.gears[ i ] ) * S.axle;
+		const tread = this.wheels.reduce( ( s, o ) => s + o.spin * o.drive, 0 ), rev = ( i, v = tread ) => Math.abs( v ) * C.real / S.tyre * 30 / Math.PI * ( this.back ? S.reverse : S.gears[ i ] ) * S.axle;
 		this.shift = Math.max( 0, this.shift - dt ); this.wait = Math.max( 0, this.wait - dt );
 		if ( this.back ) this.gear = 0;
 		else if ( ! this.wait ) {
 
 			// It goes by the speed of the car: with spinning wheels it holds the gear, and the limiter keeps them from running away
-			const pace = Math.hypot( f, r ), next = rev( this.gear, pace ) > 3000 + C.change * gas && this.gear < S.gears.length - 1 && ! this.air ? 1 : this.gear && rev( this.gear - 1, pace ) < 1900 + 3400 * gas ? - 1 : 0;
+			const pace = Math.hypot( f, r ), next = rev( this.gear, pace ) > S.redline * ( C.up[ 0 ] + C.up[ 1 ] * gas ) && this.gear < S.gears.length - 1 && ! this.air ? 1 : this.gear && rev( this.gear - 1, pace ) < S.redline * ( C.down[ 0 ] + C.down[ 1 ] * gas ) ? - 1 : 0;
 			if ( next ) { this.gear += next; this.shift = C.gap[ 0 ]; this.wait = next > 0 ? C.rest : C.gap[ 0 ]; }
 
 		}
-		const ratio = ( this.back ? S.reverse : S.gears[ this.gear ] ) * S.axle, turns = rev( this.gear ), stall = 650 + gas * 2250, rpm = Math.max( 650, turns, stall );
-		const boost = 1 + 0.9 * gas * Math.max( 0, 1 - turns / stall );   // the converter slips at low speed and multiplies the torque meanwhile
-		this.rpm = Math.min( 6700, rpm );
+		const ratio = ( this.back ? S.reverse : S.gears[ this.gear ] ) * S.axle, turns = rev( this.gear ), stall = S.electric ? 0 : S.idle + gas * S.redline * C.stall, rpm = Math.max( S.idle, turns, stall );
+		const boost = 1 + ( S.auto ? C.boost : 0 ) * gas * ( stall && Math.max( 0, 1 - turns / stall ) );   // the converter slips at low speed and multiplies the torque meanwhile
+		this.rpm = Math.min( S.redline * 1.03, rpm );
 		const limit = this.back ? 5 : top;
 		let drive = ( this.shift ? C.gap[ 1 ] : 1 ) * gas * this.pull( rpm ) * boost * clamp( ( limit - Math.abs( f ) ) * 1.5, 0, 1 ) * ratio * S.loss / S.tyre / S.mass * scale;
 		if ( this.back ) drive = - drive;
-		const drag = gas < 0.05 ? C.coast * Math.min( 1, rpm / 3500 ) : 0;
-		const heavy = 0.02 + S.inertia * ( ratio / S.tyre ) ** 2 / S.mass / 4;   // what has to be spun up with every wheel
+		const drag = gas < 0.05 ? C.coast * Math.min( 1, rpm / S.redline * 1.86 ) : 0;
+		const engine = S.inertia * ( ratio / S.tyre ) ** 2 / S.mass;   // what has to be spun up along with the driven wheels
 
 		// Steering: at speed most of the way of the stick covers what the tyres can use, against a slide that much further,
 		// and only the last bit goes on to full lock. The wheels always
@@ -128,25 +113,26 @@ export class Chassis {
 		this.air = ! ground; car.fell = car.vy;
 		const k = ( Math.PI * 2 * S.rate ) ** 2, c = 2 * S.damping * Math.sqrt( k ), I = this.inertia, half = S.track / 2;
 		this.bumps( car, ground );
+		const down = S.down && ground ? g * S.down[ 0 ] / S.mass * ( speed * 9 / S.down[ 1 ] ) ** 2 : 0;   // in m/s², carried by the springs and the tyres
 		let slide = 0;
 
 		for ( let n = 0; n < C.steps; n ++ ) {
 
 			let sumF = 0, sumR = 0, turn = 0, lift = 0, nose = 0, lean = 0;
-			const [ fl, fr, rl, rr ] = this.wheels, mean = ( fl.spin + fr.spin + rl.spin + rr.spin ) / 4;
+			const mean = this.wheels.reduce( ( s, o ) => s + o.spin, 0 ) / this.wheels.length;
 			for ( const o of this.wheels ) {
 
 				// Load: weight plus what the spring is pressed together. A bar ties left and right, more so in front
 				const press = o.up - ( this.h - o.a * this.p - o.b * this.l ), rate = - ( this.vh - o.a * this.vp - o.b * this.vl );
-				const bar = ( o.front ? S.stiff : 1 - S.stiff ) - 0.5, F = ground ? Math.max( 0, o.share * ( g + k * press + c * rate ) + o.b * bar * this.l * k * 0.5 ) : 0;
+				const bar = ( o.front ? S.stiff : 1 - S.stiff ) - 0.5, F = ground ? Math.max( 0, o.share * ( g + down + k * press + c * rate ) + o.b * bar * this.l * k * 0.5 ) : 0;
 				o.load = F;
 				const vf = f - w * o.b, vr = r + w * o.a, uf = o.front ? vf * cos + vr * sin : vf, ur = o.front ? - vf * sin + vr * cos : vr;
 				const base = Math.max( C.slow, Math.abs( uf ) ), sf = ( o.spin - uf ) / base / C.along, sr = - ur / base / C.across, s = Math.hypot( sf, sr );
-				const hold = F * grip * ( 1 - C.tired * ( F / ( o.share * g ) - 1 ) ), curve = s > 1e-4 ? Math.sin( C.shape * Math.atan( B * s ) ) / s : C.shape * B;
+				const hold = F * grip * o.grip * ( 1 - C.tired * Math.min( 4, F / ( o.share * g ) - 1 ) ), curve = s > 1e-4 ? Math.sin( C.shape * Math.atan( B * s ) ) / s : C.shape * B;
 				// The wheel: drive, differentials and brakes against the tyre. Solved ahead, otherwise it would shake
-				const K = hold * curve / base / C.along, mate = o.front ? ( o === fl ? fr : fl ) : o === rl ? rr : rl;
-				const own = drive * ( o.front ? S.split : 1 - S.split ) / 2 - Math.sign( o.spin ) * drag / 4 * Math.min( 1, Math.abs( o.spin ) ) + ( mate.spin - o.spin ) * C.diff[ o.front ? 0 : 1 ] * 0.5 + ( mean - o.spin ) * C.diff[ 2 ] * 0.5;
-				const all = heavy + sub * K;
+				const K = hold * curve / base / C.along, { mate } = o;
+				const own = drive * o.drive - Math.sign( o.spin ) * drag * ( S.split % 1 ? 0.25 : o.drive ) * Math.min( 1, Math.abs( o.spin ) ) + ( mate.spin - o.spin ) * ( o.front ? C.diff[ 0 ] : S.lock ) * 0.5 + ( S.split % 1 ? ( mean - o.spin ) * C.diff[ 1 ] * 0.5 : 0 );
+				const heavy = 0.02 + engine * ( S.split % 1 ? 0.25 : o.drive ), all = heavy + sub * K;
 				let spin = ( o.spin * heavy + sub * ( own + K * uf ) ) / all;
 				if ( foot ) { const stop = foot * C.brake * hold * ( o.spin * Math.sign( uf ) < Math.abs( uf ) * ( 1 - C.bias ) - 0.3 ? 0.4 : 1 ) * sub / all; spin = Math.abs( spin ) < stop ? 0 : spin - Math.sign( spin ) * stop; }
 				o.spin = spin; o.slip = s;
@@ -165,7 +151,7 @@ export class Chassis {
 			// Body: heave, pitch, roll. Forces at the ground tip it over
 			if ( ground ) {
 
-				this.vh += ( lift - g ) * sub;
+				this.vh += ( lift - g - down ) * sub;
 				this.vp += ( - nose - S.height * ( sumF - push ) ) / I.pitch * sub;
 				this.vl += ( - lean - S.height * sumR ) / I.roll * sub;
 
@@ -181,7 +167,7 @@ export class Chassis {
 		car.vx = f * sx - r * cz; car.vz = f * cz + r * sx;
 		this.ax = ( f - f0 ) / dt; this.ay = ( r - r0 ) / dt + w * f;
 		this.slide = slide;
-		car.throttle = this.wheels.reduce( ( s, o ) => s + o.spin, 0 ) / 4;   // in m/s, car.js turns it into its own unit
+		car.throttle = this.wheels.reduce( ( s, o ) => s + o.spin, 0 ) / this.wheels.length;   // in m/s, car.js turns it into its own unit
 		car.steer = this.steer / 0.5;   // as view.js shows it
 
 	}

@@ -25,7 +25,7 @@ import { Rumble } from './rumble.js';
 import { Badges, BadgeCase } from './badges.js';
 import { Settings } from './settings.js';
 import { Assist } from './assist.js';
-import { REAL } from './chassis.js';
+import { REAL } from './specs.js';
 import { Gallery } from './gallery.js';
 import { racingLine } from './driver.js';
 import { Versus } from './versus.js';
@@ -40,7 +40,7 @@ import { Debug } from './debug.js';
 import { LIGHTS } from './lights.js';
 import { FOOT } from './footbridges.js';
 import { LAMPS, lampPoints } from './lamps.js';
-import { List, MODES, modeOf, rulesOf } from './lists.js';
+import { List, MODES, modeOf } from './lists.js';
 import { Scores, nth } from './scores.js';
 import { ScoreBoard } from './scoreview.js';
 import { School, SCHOOL, LINES } from './school.js';
@@ -160,7 +160,7 @@ function finish() {
 }
 
 // ---------- Highscores ----------
-const scores = new Scores( store, Object.keys( VEHICLES ), ( id ) => TRACKS[ id ] && rulesOf( TRACKS[ id ] ), ( id ) => TRACKS[ id ].rev || 1 );
+const scores = new Scores( store, Object.keys( VEHICLES ), ( id ) => TRACKS[ id ] && modeOf( TRACKS[ id ] ), ( id ) => TRACKS[ id ].rev || 1 );
 const board = new ScoreBoard( scores, {
 	show: ( kind, v ) => kind.id === 'points' ? `${ thousands( v ) }${ kind === scores.kinds( board.track.id )[ 0 ] ? '' : ' points' }` : fmt( v ),
 	names: Object.fromEntries( Object.entries( VEHICLES ).map( ( [ id, v ] ) => [ id, v.name ] ) ),
@@ -295,20 +295,21 @@ function graduate() {
 
 }
 
-// Gymkhana: what counts is points, and being back in the garage in time
+// Gymkhana: what counts is points, and being back in the garage (in Donut School between the two start lines) in time
+const base = () => track.def.airfield ? 'garage' : 'start';
 function stunts() {
 
 	const now = shift.step( car, STEP );
 	lap.t = track.stunt.time - shift.left;
 	if ( now === 'go' ) { lap.n = 1; lap.mixed = car.chassis ? PROTOTYPE : false; style.newLap(); badges.newLap(); car.empty(); toast( 'Show them!' ); }
-	else if ( now === 'warn' ) { toast( `${ STUNT.warn } seconds left\nBack to the garage!`, 2.6 ); sound?.fanfare( 2 ); }
+	else if ( now === 'warn' ) { toast( `${ STUNT.warn } seconds left\nBack to the ${ base() }!`, 2.6 ); sound?.fanfare( 2 ); }
 	else if ( now ) {
 
 		lap.done = true;
 		doors.drove( 'gymkhana' );
 		style.endDonuts();
 		const home = now === 'home', again = `Again: Enter or ${ padButton( 9 ) }`;
-		if ( ! home ) { sound?.crash( 0.5, false ); toast( `Too late, the garage is shut!\n${ thousands( style.points ) } points gone\n${ again }`, 1e9 ); return; }
+		if ( ! home ) { sound?.crash( 0.5, false ); toast( `Too late, ${ track.def.airfield ? 'the garage is shut' : 'time is up' }!\n${ thousands( style.points ) } points gone\n${ again }`, 1e9 ); return; }
 		if ( lap.mixed ) { toast( `${ thousands( style.points ) } points\nNot counted: ${ lap.mixed }\n${ again }`, 1e9 ); return; }
 		const points = savePoints(), places = rank( {} ), medal = setup === 'original' && medalFor( style.points );
 		if ( points ) sound?.fanfare( 6 );
@@ -570,7 +571,7 @@ const style = new Style( ( kind, d ) => {
 
 	} else if ( kind === 'donutEnd' ) {
 
-		if ( d.n > 1 || d.over ) toast( `${ d.over ? 'Donut clock ran out!\n' : '' }${ d.n } ${ d.n === 1 ? 'Donut' : 'Donuts in a row' }: ${ thousands( d.total ) } points${ d.best ? d.total > d.best ? '\nYour best series here!' : `\nBest series here: ${ thousands( d.best ) }` : '' }`, 2.4 );
+		if ( d.n > 1 || d.over ) toast( `${ d.over ? 'Donut clock ran out!\n' : '' }${ d.n } ${ d.n === 1 ? 'Donut' : 'Donuts in a row' }: ${ thousands( d.total ) } points`, 2.4 );
 
 	} else if ( kind === 'lost' ) feed( 'Combo lost!', '', 0.9, 1, false, true );
 	else if ( kind === 'cost' ) feed( `${ d.name }${ d.cost ? ` –${ thousands( d.cost ) }` : '' }`, d.detail, 1.7, 1, false, true );
@@ -655,9 +656,25 @@ function disposeScene( s ) {
 // In one go, for the console
 function load( id ) { for ( const work = prepare( id ); ! work.next().done; ); }
 
-// Realistic physics, a prototype (chassis.js): only some vehicles, only in a chase, in the Gymkhana and in Donut School. Its runs do not count
-const lifelike = () => realistic && ( chased( trackId ) || modeOf( TRACKS[ trackId ] ) === 'gymkhana' ) && REAL[ vehicleId ];
-function mount() { car.mount( lifelike() || null ); }
+// Realistic physics, a prototype (chassis.js): only in a chase, in the Gymkhana and in Donut School, and only with the gamepad, because keys know no half throttle. Its runs do not count
+let byPad = false;
+const lifelike = () => realistic && byPad && ( chased( trackId ) || modeOf( TRACKS[ trackId ] ) === 'gymkhana' ) && REAL[ vehicleId ];
+function mount() {
+
+	byPad = input.padOn ?? !! input.padName;
+	car.mount( lifelike() || null );
+	if ( car.chassis ) { lap.mixed ||= PROTOTYPE; if ( hunt ) hunt.mixed ||= PROTOTYPE; }
+
+}
+// Whoever takes over on the keyboard gets the usual physics, and the other way round
+function handover() {
+
+	if ( ! realistic || byPad === ( input.padOn ?? !! input.padName ) ) return;
+	const was = !! car.chassis;
+	mount();
+	if ( was !== !! car.chassis ) toast( car.chassis ? 'Gamepad: realistic physics' : 'Keyboard: usual physics', 2 );
+
+}
 
 // In small steps, see loader
 function* prepare( id ) {
@@ -807,7 +824,7 @@ function swapCar( turn ) { showCar( turn ); showTracks(); }
 // The record of this vehicle, '' without one
 function bestOf( id ) {
 
-	const kind = { race: 'best', chase: 'escape', gymkhana: 'points' }[ rulesOf( TRACKS[ id ] ) ], v = parseFloat( store.get( recordKey( kind, id ) ) );
+	const kind = { race: 'best', chase: 'escape', gymkhana: 'points' }[ modeOf( TRACKS[ id ] ) ], v = parseFloat( store.get( recordKey( kind, id ) ) );
 	return ! v ? '' : kind === 'points' ? `${ thousands( v ) } points` : fmt( v );
 
 }
@@ -836,7 +853,7 @@ function showTracks() {
 
 			const top = pts ? medalPoints( id ).findLastIndex( ( m ) => pts < m ) : 2;
 			drawStunt( g, tr, f );
-			q( '.facts' ).textContent = `Free roaming, ${ fmt( tr.stunt.time ).slice( 0, 4 ) } min on the clock`;
+			q( '.facts' ).textContent = `${ tr.def.airfield ? 'Free roaming' : 'Donuts' }, ${ fmt( tr.stunt.time ).slice( 0, 4 ) } min on the clock`;
 			q( '.rec' ).textContent = pts ? `Points record ${ thousands( pts ) }${ setup === 'original' && medalFor( pts, id ) ? ', ' + medalFor( pts, id ) : '' }` : 'No points record yet';
 			q( '.rec' ).dataset.medal = pts && setup === 'original' ? medalFor( pts, id ) || '' : '';
 			q( '.pts' ).textContent = '';
@@ -1268,7 +1285,7 @@ const map = $( 'map' ), mg = map.getContext( '2d' );
 function fitted( tr, w, h, pad ) {
 
 	const xs = tr.samples.map( ( p ) => p.x ), zs = tr.samples.map( ( p ) => p.z );
-	if ( tr.stunt ) { xs.push( tr.stunt.home.x + 8 ); zs.push( tr.stunt.pitch.yard[ 3 ] ); xs.push( tr.stunt.pitch.yard[ 0 ] ); }
+	if ( tr.stunt?.pitch ) { xs.push( tr.stunt.home.x + 8 ); zs.push( tr.stunt.pitch.yard[ 3 ] ); xs.push( tr.stunt.pitch.yard[ 0 ] ); }
 	const minX = Math.min( ...xs ), maxX = Math.max( ...xs ), minZ = Math.min( ...zs ), maxZ = Math.max( ...zs );
 	const k = Math.min( ( w - pad ) / ( maxX - minX ), ( h - pad ) / ( maxZ - minZ ) );
 	return { k, x: ( x ) => w / 2 - ( x - ( minX + maxX ) / 2 ) * k, y: ( z ) => h / 2 - ( z - ( minZ + maxZ ) / 2 ) * k };
@@ -1331,8 +1348,7 @@ function drawTrack( g, tr, f, width ) {
 function drawStunt( g, { stunt }, f, blink = false ) {
 
 	g.fillStyle = C.yellow; for ( const b of stunt.bays ) g.fillRect( f.x( b.x ) - 1, f.y( b.z ) - 1, 3, 3 );
-	const { yard: [ a, b, c, d ] } = stunt.pitch;
-	g.fillStyle = '#4f9a34'; g.fillRect( f.x( b ), f.y( d ), f.x( a ) - f.x( b ), f.y( c ) - f.y( d ) );
+	if ( stunt.pitch ) { const { yard: [ a, b, c, d ] } = stunt.pitch; g.fillStyle = '#4f9a34'; g.fillRect( f.x( b ), f.y( d ), f.x( a ) - f.x( b ), f.y( c ) - f.y( d ) ); }
 	const { x, z } = stunt.home, r = blink ? 6 : 4;
 	g.fillStyle = C.night; g.fillRect( f.x( x ) - r - 1, f.y( z ) - r - 1, r * 2 + 2, r * 2 + 2 );
 	g.fillStyle = blink ? C.yellow : C.red; g.fillRect( f.x( x ) - r, f.y( z ) - r, r * 2, r * 2 );
@@ -1419,7 +1435,7 @@ function hud( dt, controls = { z: 0 } ) {
 	$( 'mended' ).style.width = `${ ( hunt?.mending || 0 ) / HUNT.repair * 100 }%`;
 	$( 'time' ).style.opacity = hunt?.running && hunt.paused && ! hunt.done ? 0.4 : '';
 	$( 'busted' ).style.width = `${ ( hunt?.held || 0 ) * 100 }%`;
-	$( 'lap' ).textContent = school ? school.now ? `Lesson ${ school.at + 1 } of ${ school.lessons.length }: ${ school.now.name }` : 'Off you go' : track.city ? track.city.street( car.x, car.z ) : shift ? ! lap.n ? 'Off you go' : shift.left <= STUNT.warn ? 'Back to the garage!' : 'Time left' : track.open ? `Altitude ${ altitude( track, Math.max( 0, car.y - 0.5 ) ) } m` : `Lap ${ Math.max( 1, lap.n ) }${ place ? ` · ${ place }` : '' }`;
+	$( 'lap' ).textContent = school ? school.now ? `Lesson ${ school.at + 1 } of ${ school.lessons.length }: ${ school.now.name }` : 'Off you go' : track.city ? track.city.street( car.x, car.z ) : shift ? ! lap.n ? 'Off you go' : shift.left <= STUNT.warn ? `Back to the ${ base() }!` : 'Time left' : track.open ? `Altitude ${ altitude( track, Math.max( 0, car.y - 0.5 ) ) } m` : `Lap ${ Math.max( 1, lap.n ) }${ place ? ` · ${ place }` : '' }`;
 	$( 'coins' ).textContent = [ track.gates.length && `Gates ${ style.gateHits }/${ track.gates.length }`, car.coins && `${ car.coins } ${ car.coins === 1 ? 'coin' : 'coins' }` ].filter( Boolean ).join( ' · ' );
 	if ( school?.now ) $( 'coins' ).textContent = school.now.miss && school.done ? 'Done!' : `${ school.now.goal }${ school.progress && ` · ${ school.progress }` }`;
 	if ( hunt?.running && ! hunt.done ) $( 'coins' ).textContent = hunt.still > 1 ? 'Faster! The clock only runs from 50 km/h' : hunt.out.length ? `${ hunt.out.length > 1 ? hunt.out.length + ' patrol cars' : 'Police' } ${ Math.round( hunt.far ) } m · ${ hunt.seen ? 'They see you!' : hunt.chopper.sees ? 'Watched from above' : 'Out of sight' }${ hunt.warned !== null ? ' · Damaged!' : '' }` : `Police in ${ Math.ceil( hunt.wait ) }`;
@@ -1476,11 +1492,11 @@ const versus = new Versus( {
 const settings = new Settings( [
 	{ id: 'opt-night', head: 'Game', name: 'Night mode', get: () => dark, set: setNight, hide: pausing,   // would change the record this run counts for
 		hint: () => `All tracks in the dark, with best times of their own. ${ ids.filter( ( id ) => TRACKS[ id ].night === 'on' ).map( ( id ) => TRACKS[ id ].name ).join( ', ' ) } has its own switch` },
-	{ id: 'opt-real', name: 'Realistic physics', hint: 'Prototype: four wheels with springs, tyres and gears. Only for the Hellcandy Ram, only in the chase, the Gymkhana and Donut School. Those runs do not count', hide: pausing, get: () => realistic, set( on ) { realistic = on; store.set( 'real', on ? 'on' : 'off' ); if ( car ) mount(); } },
+	{ id: 'opt-real', name: 'Realistic physics', hint: 'Prototype: wheels with springs, tyres and gears of their own, for every vehicle. Only with a gamepad, keys know no half throttle, and only in the chase, the Gymkhana and Donut School. Those runs do not count', hide: pausing, get: () => realistic, set( on ) { realistic = on; store.set( 'real', on ? 'on' : 'off' ); if ( car ) mount(); } },
 	{ id: 'opt-fight', name: 'Fight mode', hint: 'Multiplayer: points for ramming, plus oil and missiles', hide: pausing, get: () => versus.fight, set( on ) { versus.fight = on; store.set( 'fight', on ? 'on' : 'off' ); } },
 	aidRow( 'share', 'aid', { id: 'opt-aid', head: 'Driving aids', name: 'Steering assist', hint: 'Pulls the car to the racing line, the gamepad gives a short rumble when it steps in' } ),
 	aidRow( 'gas', 'aid.gas', { id: 'opt-gas', name: 'Throttle assist', hint: 'Lifts off where you are too fast for the bend. From 75 % it switches off the nitro there as well. It never steps on it for you. The gamepad buzzes faintly meanwhile and rumbles hard when the nitro goes out' } ),
-	aidRow( 'brake', 'aid.brake', { id: 'opt-brake', name: 'Brake assist', hint: 'Hits the brakes when things look really grim, with a stronger buzz. Best times and highscores only count with all three off. In the city and at the Gymkhana they do nothing. In multiplayer everybody chooses in the lobby' } ),
+	aidRow( 'brake', 'aid.brake', { id: 'opt-brake', name: 'Brake assist', hint: 'Hits the brakes when things look really grim, with a stronger buzz. Best times and highscores only count with all three off. All three work in races only, never in the chase, the Gymkhana or the tutorial. In multiplayer everybody chooses in the lobby' } ),
 	{ id: 'opt-rows', head: 'Picture and sound', name: 'Resolution', ...PIXEL_ROWS, show: ( v ) => `${ v } rows`, get: () => pixels, set( v ) { pixels = v; store.set( 'rows', v ); resize(); },
 		hint: () => `Few are chunky, many are smooth but hard work. ${ finest() < PIXEL_ROWS.max ? `This window can show ${ finest() }` : '' }` },
 	{ id: 'opt-mirror', name: 'Rear-view mirror', hint: 'In a chase, as soon as the police are after you', get: () => mirrored, set( on ) { mirrored = on; store.set( 'mirror', on ? 'on' : 'off' ); } },
@@ -1665,6 +1681,7 @@ function frame( now ) {
 	const over = licenseOpen() || board.open;
 	if ( over ) input.pollMenu();
 	const controls = over ? { x: 0, z: 0, nitro: false } : input.poll();
+	if ( ! over ) handover();
 	if ( menu.open || pausing() ) return;   // the gamepad has just opened it
 	debug.begin( now, before );
 	while ( acc >= STEP ) { tick( controls ); acc -= STEP; }

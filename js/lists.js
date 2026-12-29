@@ -4,13 +4,11 @@ const $ = ( id ) => document.getElementById( id );
 
 // has: which tracks belong to a mode. Each has levels of its own. The tutorial belongs to none
 export const MODES = {
-	race: { name: 'Race', note: 'Against the clock and your ghost', ask: 'Choose your track', has: ( t ) => ! t.city && ! t.stunt && ! t.school && ! t.practice },
+	race: { name: 'Race', note: 'Against the clock and your ghost', ask: 'Choose your track', has: ( t ) => ! t.city && ! t.stunt && ! t.school },
 	chase: { name: 'Chase', note: 'Outrun more and more police', ask: 'Choose where to run', has: ( t ) => !! t.city },
-	gymkhana: { name: 'Gymkhana', note: 'Stunts and donuts for points', ask: 'Choose your playground', has: ( t ) => !! t.stunt || !! t.practice },
+	gymkhana: { name: 'Gymkhana', note: 'Stunts and donuts for points', ask: 'Choose your playground', has: ( t ) => !! t.stunt },
 };
 export const modeOf = ( track ) => Object.keys( MODES ).find( ( m ) => MODES[ m ].has( track ) );
-// The mode whose records it keeps: Donut School is listed with the Gymkhana, but driven in laps against the clock
-export const rulesOf = ( track ) => track.practice ? 'race' : modeOf( track );
 
 export class List {
 

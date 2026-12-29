@@ -20,9 +20,11 @@ import { SPICE, salami } from '../js/spice.js';
 import { hear } from '../js/sound.js';
 import { spread } from '../js/surround.js';
 import { Shift, seenFrom } from '../js/stunt.js';
+import { modeOf } from '../js/lists.js';
 import { SOCCER } from '../js/soccer.js';
 import { cityDrive } from './stadt.mjs';
-import { wheels, wheelsOut, wheelsSchool } from './chassis.mjs';
+import { wheels, wheelsAll, wheelsOut, wheelsSchool } from './chassis.mjs';
+const third = ( n ) => Object.keys( VEHICLES ).filter( ( id, i ) => i % 3 === n );   // these three tracks share the work
 import { schoolDrive } from './schule.mjs';
 import { scoreTest } from './scores.mjs';
 import { Assist } from '../js/assist.js';
@@ -36,7 +38,7 @@ if ( only.some( ( id ) => ! TRACKS[ id ] ) ) throw new Error( `Unknown track, av
 const check = ( ok, text ) => { if ( ! ok ) { failed ++; console.log( '  ERROR:', text ); } };
 
 // Cities have no course, so nothing else in here applies to them
-for ( const id of only.length ? only : Object.keys( TRACKS ) ) if ( TRACKS[ id ].city ) { cityDrive( id, check ); wheels( check ); } else if ( TRACKS[ id ].school ) { schoolDrive( id, check ); scoreTest( check ); showroomTest( check ); } else if ( TRACKS[ id ].practice ) wheelsSchool( check );
+for ( const id of only.length ? only : Object.keys( TRACKS ) ) if ( TRACKS[ id ].city ) { cityDrive( id, check ); wheels( check ); wheelsAll( check, third( 0 ) ); } else if ( TRACKS[ id ].school ) { schoolDrive( id, check ); scoreTest( check ); showroomTest( check ); } else if ( id === 'kringelschule' ) { wheelsSchool( check ); wheelsAll( check, third( 1 ) ); }
 if ( ! tracks.length ) { console.log( failed ? `\n${ failed } errors` : '\nAll good' ); process.exit( failed ? 1 : 0 ); }
 
 // How far a car may be beyond the edge: a bit more at a crash cushion, its flank lies next to the road
@@ -808,13 +810,13 @@ const runs = {
 		const calm = ( c ) => drive( c, { nitro: false } );
 		has( badgeRun( 'kringelschule', 'muscle', calm ), [ 'curbdrift' ] );
 		has( badgeRun( 'kringelschule', 'muscle', calm, { custom: true } ), [], [ 'curbdrift' ] );
-		for ( const v of [ 'elfer', 'buggy' ] ) has( badgeRun( 'kringelschule', v, calm ), [], [ 'curbdrift' ] );
+		for ( const v of [ 'elfer', 'gruppeb' ] ) has( badgeRun( 'kringelschule', v, calm ), [], [ 'curbdrift' ] );
 		// In reverse gear, with and without a trailer; the first half forwards is not enough for a single one
 		const o = { at: A.s - ( A.rock + A.outer ) / 2 };
 		for ( const v of [ 'buggy', 'grandprix', 'zitrusbus', 'sattelzug', 'gliederzug' ] ) has( badgeRun( 'kringelschule', v, () => ( { x: 1, z: - 1, nitro: false } ), { ...o, time: 20 } ), [ 'donutback' ], [ 'donuthot', 'revlap' ] );
 		let turned = 0, yaw = null;
 		has( badgeRun( 'kringelschule', 'gruppeb', ( c ) => { turned += yaw === null ? 0 : Math.abs( c.yaw - yaw ); yaw = c.yaw; return { x: turned > 9 ? 0 : 1, z: turned > 3 ? - 1 : 1, nitro: false }; }, { ...o, time: 8 } ), [], [ 'donutback' ] );
-		has( badgeRun( 'kringelschule', 'gruppeb', ( c ) => drive( c ) ), [], [ 'clean', 'nobrake', 'revlap' ] );   // practice laps do not count
+		has( badgeRun( 'kringelschule', 'gruppeb', ( c ) => drive( c ) ), [], [ 'clean', 'nobrake', 'revlap' ] );   // no laps here
 
 	},
 	gruenehoelle: () => { const b = badgeRun( 'gruenehoelle', 'grandprix', ( c ) => drive( c ), { route: [ true, true, false ] } ); has( b, [ 'speed400', 'speed450' ], [ 'forks', 'coins', 'revlap' ] ); check( b.count.forks.join() === '1,0' || b.count.forks.join() === '0,1', `Side roads counted wrongly: ${ b.count.forks }` );
@@ -1168,9 +1170,48 @@ for ( const [ id, def ] of tracks ) for ( const w of def.widths || [] ) if ( w.w
 }
 
 // The abandoned airport of the Gymkhana: free roaming, garage, clock, bays, rings, pizza boxes, gate and football
-for ( const [ id, def ] of tracks ) if ( def.stunt ) {
+for ( const [ id, def ] of tracks ) if ( def.stunt && ! def.airfield ) {
+
+	// Donut School: the same rules, but between two lines on the road instead of a garage
+	const track = buildTrack( def ), { home, rings } = track.stunt, start = track.at( track.startS );
+	check( rings.length === 3 && Math.hypot( home.x - start.x, home.z - start.z ) < 0.1 && modeOf( def ) === 'gymkhana', `${ id }: not a Gymkhana` );
+	const shift = ( back ) => {
+
+		const c = new Car( track, setupValues( VEHICLES.buggy.set, 'original' ), VEHICLES.buggy.hull ), S = new Shift( track ), said = []; let way = 0, last;
+		c.begin(); last = track.progress( c.where.s );
+		for ( let i = 0; i < 60; i ++ ) { c.step( { x: 0, z: 0 } ); if ( S.step( c, STEP ) ) said.push( 'early' ); }
+		for ( let t = 0; t < 120 && ! S.done; t += STEP ) {
+
+			const left = track.length - way, input = drive( c, { nitro: false } );
+			c.step( back && left < 60 ? { ...input, z: left < 4 ? - ( c.speed > 0.4 ) : c.speed > left / 3 ? - 1 : 0.3 } : back || way < 60 ? input : { x: 0, z: - ( c.speed > 0.4 ) } );
+			const p = track.progress( c.where.s ), d = p - last; way += d - track.length * Math.round( d / track.length ); last = p;
+			const w = S.step( c, STEP ); if ( w ) said.push( w );
+
+		}
+		return said.join();
+
+	};
+	check( shift( true ) === 'go,home', `${ id }: once around and back to the start: ${ shift( true ) }` );
+	check( shift( false ) === 'go,warn,late', `${ id }: staying away: ${ shift( false ) }` );
+	const s = new Style( () => {} ), c = new Car( track );
+	check( [ 1, 2, 3 ].every( ( n ) => Math.abs( s.fade( c, 'x' ) - 1 / n ) < 1e-9 ), `${ id }: repeating a donut does not wear off` );
+
+}
+
+// Driving aids are for races only: everywhere else they hand on what the player does, untouched
+for ( const [ id, def ] of tracks ) {
+
+	const race = modeOf( def ) === 'race', track = buildTrack( def ), car = new Car( track, setupValues( VEHICLES.buggy.set, 'original' ), VEHICLES.buggy.hull ), aid = new Assist( 1, 1, 1 ); let same = 0;
+	car.begin();
+	for ( let i = 0; i < 300; i ++ ) { const input = { x: Math.sin( i / 20 ), z: 1, nitro: i > 200 }, got = aid.help( car, input, STEP ); if ( got === input && ! aid.nudged && ! aid.snuffed && ! aid.eased && ! aid.braked ) same ++; car.step( got ); }
+	check( race ? same < 300 : same === 300, `${ id }: driving aids ${ race ? 'do nothing' : 'step in' }` );
+
+}
+
+for ( const [ id, def ] of tracks ) if ( def.airfield ) {
 
 	wheelsOut( check );
+	wheelsAll( check, third( 2 ) );
 	const track = buildTrack( def ), [ x0, x1, z0, z1 ] = def.airfield.fence, { home, bays, rings, kickers, pitch } = track.stunt;
 	const room = ( x, z ) => Math.min( ...track.solids.map( ( o ) => { const [ u, v ] = seenFrom( o, x, z ); return Math.hypot( Math.max( 0, Math.abs( u ) - o.w / 2 ), Math.max( 0, Math.abs( v ) - o.l / 2 ) ); } ) );
 	for ( const p of track.samples ) if ( ! p.sec ) check( room( p.x, p.z ) > p.h - 0.01, `${ id }: something solid on the road at ${ p.s.toFixed( 0 ) }` );

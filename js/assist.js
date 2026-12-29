@@ -1,11 +1,12 @@
 // Steering assist: pulls the car to the racing line of the computer drivers. The player's own steering only
 // shifts it to the side, so even full lock the wrong way does not end in the rail. Gas, brake and nitro stay
-// with the player. share says how much of all that is used. Where there is no course to follow (city, Gymkhana,
-// open desert, tutorial) it does nothing. The throttle assist goes with it, but works on its own as well: it takes
+// with the player. share says how much of all that is used. It works in races only (allowed), not in a
+// chase, the Gymkhana or the tutorial, and in the open desert there is no course to follow. The throttle assist goes with it, but works on its own as well: it takes
 // back throttle where the car is too fast for the line, and nitro from ASSIST.nitro on, and never adds any. The
 // brake assist only brakes when the car is far too fast for what is coming. Without graphics.
 import { FAR } from './track.js';
 import { drive } from './driver.js';
+import { modeOf } from './lists.js';
 
 export const ASSIST = {
 	own: 0.25,     // how much of the player's steering gets through beside the line, 0 to 1
@@ -39,12 +40,16 @@ export class Assist {
 
 	reset() { this.wish = this.x = this.extra = this.wait = this.hush = this.shut = this.eased = this.braked = this.calm = 0; this.route = []; this.busy = this.nudged = this.brakes = this.snuffed = this.out = false; }
 
+	// All aids are for races only, never for a chase, the Gymkhana or the tutorial
+	static allowed( track ) { return modeOf( track.def ) === 'race'; }
+
 	// Is there a course to follow right here?
-	static leads( car ) { const { track } = car; return ! track.city && ! track.stunt && ! track.def?.stunt && ! track.def?.school && ! car.astray && ! car.falling; }
+	static leads( car ) { return Assist.allowed( car.track ) && ! car.astray && ! car.falling; }
 
 	// Takes what the player does and returns what the car gets
 	help( car, input, dt ) {
 
+		if ( ! Assist.allowed( car.track ) ) { this.eased = this.braked = 0; this.nudged = this.snuffed = this.brakes = false; return input; }
 		if ( this.share ) input = this.steer( car, input, dt ); else { this.lean( input, dt ); this.nudged = false; }
 		const got = this.gas || this.brake ? this.ease( car, input, dt ) : input, z = got.z || 0, fires = got.nitro && car.boost;
 		this.braked = Math.max( 0, - z - Math.max( 0, - ( input.z || 0 ) ) );

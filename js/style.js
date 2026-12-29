@@ -57,7 +57,7 @@ export class Style {
 	// on( kind, data ): 'award' | 'drift' | 'driftSecond' | 'rush' | 'rushEnd' | 'trap' | 'lost' | 'cost' | 'scrape' | 'donut' | 'donutEnd' | 'gate' | 'limbo' | 'park' | 'goal' | 'gatecrash' | 'dash'
 	constructor( on ) { this.on = on; this.reset(); }
 
-	reset() { Object.assign( this, { points: 0, combo: 1, timer: 0, rush: 0, rushPoints: 0, rushTop: 0, best: - Infinity, traps: new Set(), takeoff: null, drift: 0, driftBoost: 0, driftWide: 0, driftTop: 0, gap: 0, scrape: 0, scraped: 0, clean: 0, shock: 0, impact: null, spin: 0, donuts: 0, donutSum: 0, orbit: 0, orbitSlide: 0, orbitWide: 0, orbitHot: 0, orbitBack: 0, spinPath: 0, spinHot: 0, spinBack: 0, whirl: 0, angle: 0, spinGap: 0, place: null, placeBest: new Map(), fades: new Fade(), parking: new Parking(), donutClock: STYLE.donutTime, crowd: 0, lastYaw: null, sliding: false } ); this.clearGates(); }
+	reset() { Object.assign( this, { points: 0, combo: 1, timer: 0, rush: 0, rushPoints: 0, rushTop: 0, best: - Infinity, traps: new Set(), takeoff: null, drift: 0, driftBoost: 0, driftWide: 0, driftTop: 0, gap: 0, scrape: 0, scraped: 0, clean: 0, shock: 0, impact: null, spin: 0, donuts: 0, donutSum: 0, orbit: 0, orbitSlide: 0, orbitWide: 0, orbitHot: 0, orbitBack: 0, spinPath: 0, spinHot: 0, spinBack: 0, whirl: 0, angle: 0, spinGap: 0, place: null, fades: new Fade(), parking: new Parking(), donutClock: STYLE.donutTime, crowd: 0, lastYaw: null, sliding: false } ); this.clearGates(); }
 
 	award( name, base, nitro, car, detail, chain = true ) {
 
@@ -161,7 +161,6 @@ export class Style {
 		if ( ! a ) { if ( was ) this.endDonuts(); this.lastYaw = null; return; }
 		this.free = free;
 		if ( free && a !== was ) this.orbit = this.orbitSlide = this.orbitWide = this.orbitHot = this.orbitBack = 0;
-		this.practice = !! car.track.def.practice;
 		const wrap = ( v ) => Math.atan2( Math.sin( v ), Math.cos( v ) ), full = Math.PI * 2;
 		const dx = car.x - a.x, dz = car.z - a.z, angle = Math.atan2( dx, dz );
 		const turn = this.lastYaw === null ? 0 : car.yaw - this.lastYaw, along = this.lastYaw === null || ( free && a !== was ) ? 0 : wrap( angle - this.angle );
@@ -234,22 +233,14 @@ export class Style {
 
 	clearDonuts() {
 
-		// Practice: clock refilled, and only the best series of the lap stands per area
-		if ( this.practice ) {
-
-			const top = this.placeBest.get( this.place ) || 0;
-			this.points = Math.max( 0, this.points - Math.min( top, this.donutSum ) );
-			this.placeBest.set( this.place, Math.max( top, this.donutSum ) );
-			this.donutClock = STYLE.donutTime;
-
-		} else if ( this.free ) this.donutClock = STYLE.donutTime;
+		if ( this.free ) this.donutClock = STYLE.donutTime;
 
 		this.spin = this.spinPath = this.spinHot = this.spinBack = this.orbit = this.orbitSlide = this.orbitWide = this.orbitHot = this.orbitBack = this.donuts = this.donutSum = this.spinGap = this.whirl = 0;
 
 	}
 
 	// Circuit: every lap counts for itself
-	newLap() { this.points = 0; this.fades = new Fade(); this.traps.clear(); this.placeBest.clear(); this.clearGates(); }
+	newLap() { this.points = 0; this.fades = new Fade(); this.traps.clear(); this.clearGates(); }
 
 	// gateLog[ i ]: whether gate i was hit, one entry for each one behind the car
 	clearGates() { this.limboDone = new Set(); this.limboLast = - 1; this.limboFrom = null; this.gateLog = []; this.gateRow = this.gateHits = 0; this.gateFrom = null; }
@@ -365,10 +356,10 @@ export class Style {
 
 	endDonuts() {
 
-		const n = this.donuts, total = this.donutSum, over = this.donutClock <= 0, best = this.practice ? this.placeBest.get( this.place ) || 0 : 0;
+		const n = this.donuts, total = this.donutSum, over = this.donutClock <= 0;
 		this.clearDonuts();
 		if ( ! n ) return;
-		this.on( 'donutEnd', { n, total, over, best } );
+		this.on( 'donutEnd', { n, total, over } );
 		this.combo = Math.min( STYLE.comboMax, this.combo + 1 );
 		this.timer = STYLE.comboTime;
 

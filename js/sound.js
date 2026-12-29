@@ -690,7 +690,7 @@ export class Sound {
 		target = Math.max( target, S.idle + gas * ( S.redline - S.idle ) * 0.33 );
 		if ( ! car.grounded && gas ) target = S.redline * 1.1;      // wheels spin freely in the air
 		target += Math.min( 1, Math.abs( car.skid ) ) * gas * 500;   // and a little while sliding
-		if ( real ) target = S.idle + ( real.rpm - 650 ) / 6050 * ( S.redline - S.idle );
+		if ( real ) target = S.idle + ( real.rpm - real.spec.idle ) / ( real.spec.redline * 1.03 - real.spec.idle ) * ( S.redline - S.idle );
 		this.rpm += ( target - this.rpm ) * ( 1 - Math.exp( - ( S.revs || 9 ) * dt ) );
 
 		const before = this.load;

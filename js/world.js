@@ -5,6 +5,7 @@ import { offset, FAR, EDGE, ARCH, SQUEEZE, MEADOW } from './track.js';
 import { DECK, rise } from './decks.js';
 import { DashView } from './dash.js';
 import { WILD } from './wild.js';
+import { STUNT } from './stunt.js';
 import { buildSpice } from './spice.js';
 import { buildWater } from './water.js';
 import { buildCity } from './cityview.js';
@@ -1094,6 +1095,7 @@ export function* raiseWorld( scene, track ) {
 	const check = pixels( 20, 4, ( px ) => { for ( let y = 0; y < 4; y ++ ) for ( let x = 0; x < 20; x ++ ) px( ( x + y ) % 2 ? C.white : C.night, x, y ); } );
 	const line = ( s ) => add( ribbon( track, s - 1.2, s + 2.2, 0.6, 0.03, 2 ), mat( { map: check, flatShading: false } ), false );
 	if ( ! track.stunt ) line( Math.floor( track.startS ) );
+	else if ( ! track.def.airfield ) for ( const e of [ - 1, 1 ] ) line( Math.floor( track.startS ) + e * STUNT.room[ 1 ] );   // to stop between when the time is up
 	if ( track.open ) line( Math.floor( track.finishS ) );
 	const arrows = pixels( 32, 16, ( px ) => {
 
@@ -1143,7 +1145,7 @@ export function* raiseWorld( scene, track ) {
 
 	};
 
-	if ( ! track.stunt ) arch( track.startS, C.pink, C.yellow );
+	if ( ! track.def.airfield ) arch( track.startS, C.pink, C.yellow );
 	for ( const s of track.splits ) arch( s, C.blue, C.lime );
 	if ( track.open ) arch( track.finishS, C.red, C.yellow );
 
@@ -1344,7 +1346,7 @@ export function* raiseWorld( scene, track ) {
 
 			const s = scale[ 0 ] + rnd() * ( scale[ 1 ] - scale[ 0 ] );
 			if ( ! free( x, z, r * s + 1 ) ) continue;
-			const lawn = track.stunt?.pitch.yard;
+			const lawn = track.stunt?.pitch?.yard;
 			if ( lawn && x > lawn[ 0 ] - r * s - 2 && x < lawn[ 1 ] + r * s + 2 && z > lawn[ 2 ] - r * s - 2 && z < lawn[ 3 ] + r * s + 2 ) continue;
 			if ( yard && x > yard[ 0 ] - r * s - 2 && x < yard[ 1 ] + r * s + 2 && z > yard[ 2 ] - r * s - 2 && z < yard[ 3 ] + r * s + 2 ) continue;
 			let y = - 0.3;

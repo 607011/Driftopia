@@ -45,12 +45,10 @@
 //          two places ({ leg, at } or { s }), alternately swing metres right and left of the middle.
 // lift:    [ x, z, x, z ] chairlift from the valley to the top, together with snow.
 // rain:    the same for rain (see rain.js).
-// practice: practice track. The donut clock restarts with every series, but only the
-//          best series per area and lap counts.
 // spice:   true = hot and savoury world instead of candy (spice.js).
 // airfield: an abandoned airport all around, flat tarmac without guard rails: only painted strips, and a
 //          fence far out. { fence: [ x0, x1, z0, z1 ], props: [ { kind, x, z, yaw } ] }, kinds in PROPS.
-// stunt:   points against the clock instead of laps, see stunt.js: { time (s), home (the garage), bays (to park in),
+// stunt:   points against the clock instead of laps, see stunt.js: { time (s), home (the garage; without one the start of the course), bays (to park in),
 //          kickers (ramps anywhere on the tarmac: x, z, yaw, width, length, height), rings (to drive donuts around), pitch (football, soccer.js) }
 // limbo:   lorries parked across the road ({ leg, at, cargo }); drifting underneath earns points (style.js).
 // decks:   roads that float above the course, most without rails (decks.js): { name, corners, width, features, rails: leg from
@@ -884,9 +882,10 @@ export const TRACKS = {
 	},
 	kringelschule: {
 		name: 'Donut School',
-		text: 'Short practice lap with three donut areas: small, medium, huge',
-		medals: [ 22.5, 24.5, 28 ],
-		practice: true,
+		text: 'Three rocks, small, medium, huge, and a minute and a half to drive donuts around them. Be back between the start lines when the time is up',
+		medals: [ 60000, 30000, 10000 ],   // points
+		rev: 2,   // 1 was driven in laps
+		stunt: { time: 90 },
 		width: 10,
 		start: { leg: 0, at: 0.14 },
 		corners: [
@@ -1110,7 +1109,7 @@ export function buildTrack( def ) {
 	const track = def.branches?.length ? withBranches( main, def ) : def.decks ? withDecks( main, buildCourse ) : main;
 	track.pads = placePads( track );
 	if ( def.school ) track.school = placeSchool( track );
-	if ( def.stunt ) track.stunt = { ...def.stunt, rings: [ ...def.stunt.rings, ...track.limbo.map( axles ), ...track.arenas.map( ( a ) => ( { x: a.x, z: a.z, inner: a.rock, outer: a.outer, arena: true } ) ) ] };
+	if ( def.stunt ) track.stunt = { bays: [], home: ( ( { x, z, yaw } ) => ( { x, z, yaw } ) )( track.at( track.startS ) ), ...def.stunt, rings: [ ...def.stunt.rings || [], ...track.limbo.map( axles ), ...track.arenas.map( ( a ) => ( { x: a.x, z: a.z, inner: a.rock, outer: a.outer, arena: true } ) ) ] };
 	track.solids = def.airfield ? obstacles( track ) : track.wedges || [];
 	track.cartons = track.branches.filter( ( B ) => B.def.secret ).flatMap( ( B ) => cartons( track, B ) );
 	return track;

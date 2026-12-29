@@ -218,12 +218,11 @@ export class Badges {
 	// The clock starts running: only the first line of a run, not every new lap
 	start( car ) { if ( car.boost ) this.win( 'nitrostart' ); }
 
-	// A lap or climb is complete. The tiny practice track only counts for the nitro finish
+	// A lap or climb is complete
 	lap( car ) {
 
 		const { track } = car;
 		if ( car.boost ) this.win( 'nitrofinish' );
-		if ( track.def.practice ) return;
 		if ( ! this.touched ) this.win( 'clean' );
 		if ( ! this.braked ) this.win( 'nobrake' );
 		if ( ! this.forward ) this.win( track.open ? 'revhill' : 'revlap' );

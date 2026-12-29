@@ -2,11 +2,11 @@
 import { Scores, SCORES, nth, readKey } from '../js/scores.js';
 import { TRACKS } from '../js/track.js';
 import { VEHICLES } from '../js/cars.js';
-import { modeOf, rulesOf } from '../js/lists.js';
+import { modeOf } from '../js/lists.js';
 
 export function scoreTest( check ) {
 
-	const make = ( data = {} ) => { const store = { get: ( k ) => data[ k ] ?? null, set: ( k, v ) => { data[ k ] = String( v ); }, keys: () => Object.keys( data ) }; return Object.assign( new Scores( store, Object.keys( VEHICLES ), ( id ) => TRACKS[ id ] && rulesOf( TRACKS[ id ] ), ( id ) => TRACKS[ id ].rev || 1 ), { data } ); };
+	const make = ( data = {} ) => { const store = { get: ( k ) => data[ k ] ?? null, set: ( k, v ) => { data[ k ] = String( v ); }, keys: () => Object.keys( data ) }; return Object.assign( new Scores( store, Object.keys( VEHICLES ), ( id ) => TRACKS[ id ] && modeOf( TRACKS[ id ] ), ( id ) => TRACKS[ id ].rev || 1 ), { data } ); };
 	const run = ( n, car = 'buggy' ) => ( { car, setup: 'original', at: n, run: n } ), v = ( s, id, k = 0 ) => s.list( s.kinds( id )[ k ], id ).map( ( e ) => e.v ).join();
 	let s = make();
 	const lap = 'zuckerschleife';
@@ -25,7 +25,8 @@ export function scoreTest( check ) {
 	for ( const [ i, escape ] of [ 100, 300, 200 ].entries() ) s.add( 'butterkeks', { escape, points: 10 }, run( i ) );
 	check( v( s, 'butterkeks' ) === '300,200,100', 'Highscores: wrong order of escapes' );
 	check( s.kinds( 'gymkhana' ).length === 1 && s.add( 'gymkhana', { points: 5000 }, run( 1 ) )[ 0 ].all === 1, 'Highscores: Gymkhana' );
-	check( modeOf( TRACKS.kringelschule ) === 'gymkhana' && s.kinds( 'kringelschule' ).length === 2, 'Highscores: Donut School is not in the Gymkhana, or has lost its times' );
+	check( modeOf( TRACKS.kringelschule ) === 'gymkhana' && s.kinds( 'kringelschule' ).length === 1, 'Highscores: Donut School does not go by the rules of the Gymkhana' );
+	check( ! make( { 'points.kringelschule.1': '99999', 'best.kringelschule.1': '20' } ).list( s.kinds( 'kringelschule' )[ 0 ], 'kringelschule' ).length, 'Highscores: points from laps in Donut School still count' );
 	check( ! s.add( 'fahrschule', { time: 1, points: 1 }, run( 1 ) ).length, 'Highscores: the tutorial has a list' );
 
 	// Full: the last one drops out, but every vehicle keeps its own best

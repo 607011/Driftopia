@@ -129,7 +129,7 @@ export class Race {
 			r.lap ++;
 			car.empty( true );
 			this.choose( r );
-			r.style.traps.clear(); r.style.placeBest.clear(); r.style.clearGates();
+			r.style.traps.clear(); r.style.clearGates();
 			this.on( 'lap', r );
 
 		}
