@@ -9,11 +9,11 @@ export const SMOKE = {
 	burn: 5,           // s a candle burns
 	every: 0.12,       // s between two clouds
 	gap: 4,            // m between them at most
-	size: [ 1.6, 4.6 ], // radius of a cloud, at first and once it has spread
-	grow: 2,           // s that takes
-	stay: 15,          // s until it is gone
-	fade: 5,           // s of these during which it clears
-	dense: 0.45,       // how much of the view one takes through its middle, 1 is all of it
+	size: [ 1.8, 7.5 ], // radius of a cloud, at first and once it has spread
+	grow: 3,           // s that takes
+	stay: 30,          // s until it is gone
+	fade: 9,           // s of these during which it clears
+	dense: 0.27,       // how much of the view one takes through its middle, 1 is all of it
 	near: 5,           // m, so close anybody sees anything
 	grope: 9,          // m/s a patrol car dares inside
 	field: 125,        // m, one candle in every square of this size: nobody should have to look for them

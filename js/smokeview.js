@@ -39,9 +39,10 @@ export class SmokeView {
 		puffs.forEach( ( p, i ) => {
 
 			// Each one a little different, drifting and rolling slowly
-			const a = p.n * 2.4, b = ( p.n * 0.618 ) % 1, r = smoke.radius( p ), off = r * 0.25;
-			o.position.set( p.x + Math.sin( a ) * off, p.y + r * 0.35 + b * r * 0.35 + p.t * 0.06, p.z + Math.cos( a ) * off );
-			o.rotation.set( a, a * 1.7 + t * 0.1 * ( b - 0.5 ), 0 ); o.scale.set( r * ( 0.85 + b * 0.3 ), r * 0.75, r );
+			const a = p.n * 2.4, b = ( p.n * 0.618 ) % 1, r = smoke.radius( p ), off = r * 0.4;
+			o.position.set( p.x + Math.sin( a ) * off, p.y + r * 0.1 + b * r * 0.3 + p.t * 0.02, p.z + Math.cos( a ) * off );
+			o.rotation.set( 0, a * 1.7 + t * 0.1 * ( b - 0.5 ), 0 );   // flat, a bank rather than a ball
+			o.scale.set( r * ( 0.85 + b * 0.35 ), r * ( 0.5 + b * 0.15 ), r );
 			o.updateMatrix(); mesh.setMatrixAt( i, o.matrix );
 			mesh.setColorAt( i, this.tone.set( [ '#fff6fb', '#ffe3f1', '#e6ecff', '#fff6fb' ][ p.n % 4 ] ) );
 			this.thick.setX( i, smoke.strength( p ) * Math.min( 1, 0.4 + p.t * 2 ) );
