@@ -11,6 +11,7 @@ export const CABIN = {
 	sweep: [ 3.93, 4.71 ],   // rad, where a gauge begins (lower left) and how far round it goes
 	wipe: [ 1.1, 1.75 ],  // s there and back, rad
 	dice: [ 90, 5, 0.6 ], // pull back to the middle, damping, most they swing in rad
+	live: 0.07,           // s between two pictures of a display
 	glow: 0.1,            // how much the parts shine by themselves, as if lit by the gauges at night
 	front: 0.1,           // the share of the depth in front of everything else, so that no rain falls inside
 };
@@ -49,10 +50,34 @@ function dial( { most, step, named, red, unit, small, pale, plain } ) {
 
 }
 
+// Figures made of seven bars, from the left, h high. ghost: the bars that are off
+const BARS = [ 0b1110111, 0b0100100, 0b1011101, 0b1101101, 0b0101110, 0b1101011, 0b1111011, 0b0100101, 0b1111111, 0b1101111 ];
+function digits( c, text, x, y, h, color, ghost ) {
+
+	const w = Math.round( h * 0.55 ), t = Math.max( 1, Math.round( h * 0.14 ) ), m = Math.round( ( h - t ) / 2 );
+	const bars = [ [ t, 0, w - 2 * t, t ], [ 0, t, t, m - t ], [ w - t, t, t, m - t ], [ t, m, w - 2 * t, t ], [ 0, m + t, t, m - t ], [ w - t, m + t, t, m - t ], [ t, h - t, w - 2 * t, t ] ];
+	[ ...String( text ) ].forEach( ( l, i ) => bars.forEach( ( [ a, b, p, q ], k ) => {
+
+		const on = l !== ' ' && BARS[ l ] >> k & 1;
+		if ( on || ghost ) { c.fillStyle = on ? color : ghost; c.fillRect( x + i * ( w + t ) + a, y + b, p, q ); }
+
+	} ) );
+
+}
+
+// A row of n little fields, lit up to `share`. color( i / n )
+function row( c, x, y, w, h, n, share, color ) {
+
+	const step = w / n;
+	for ( let i = 0; i < n; i ++ ) { c.globalAlpha = i < share * n - 0.01 ? 1 : 0.2; c.fillStyle = color( i / n ); c.fillRect( Math.round( x + i * step ), y, Math.max( 1, Math.floor( step ) - 1 ), h ); }
+	c.globalAlpha = 1;
+
+}
+
 // What moves in a cabin, with its parts: wheel (turns about z), needles ({ hand, most, of }), figures, screen, leds, wipers, charm (what hangs from the mirror)
 function fittings( k ) {
 
-	const { box, add, body } = k, moving = { wheel: null, needles: [], leds: [], wipers: [], charm: null, figures: null, screen: null };
+	const { box, add, body } = k, moving = { wheel: null, needles: [], leds: [], wipers: [], lives: [], scan: [], charm: null, figures: null, screen: null };
 	const group = ( x, y, z, parent = body ) => { const g = new THREE.Group(); g.position.set( x, y, z ); parent.add( g ); return g; };
 
 	return {
@@ -66,6 +91,24 @@ function fittings( k ) {
 			add( new THREE.TorusGeometry( r, thick, 6, 22 ), color, 0, 0, 0, g );
 			box( 0.012, thick * 2.1, thick * 2.1, 0, r, 0, mark, g );   // tells how far it is turned
 			return g;
+
+		},
+
+		// A yoke instead: only the part that turns, up to lock in rad
+		yoke( x, y, z, lean, lock ) {
+
+			const seat = group( x, y, z ), g = moving.wheel = group( 0, 0, 0, seat );
+			seat.rotation.x = lean; moving.lock = lock;
+			return g;
+
+		},
+
+		// A display that is painted again all the time: draw( context, width, height, state )
+		live( w, h, x, y, z, lean, draw, pixels = 900 ) {
+
+			const cv = Object.assign( document.createElement( 'canvas' ), { width: Math.round( w * pixels ), height: Math.round( h * pixels ) } ), map = picture( cv ), m = add( new THREE.PlaneGeometry( w, h ), '#ffffff', x, y, z, body, true );
+			m.rotation.set( - lean, PI, 0, 'YXZ' ); m.material.map = map;
+			moving.lives.push( { c: cv.getContext( '2d' ), map, draw } );
 
 		},
 
@@ -159,6 +202,132 @@ function fittings( k ) {
 }
 
 const CABINS = {
+
+	// After photos from the user, a surprise: the talking car of the year 2000 from the television, all edges. Black, two clusters full of red, yellow and green, between them
+	// the voice, a yoke with two handles, two monitors (one shows the small map), switches overhead, and a red light that runs to and fro on the bonnet
+	buggy( { box, slab, gloss, bundle, plate }, { yoke, live, screen, moving, wiper } ) {
+
+		const X = 0.2, red = '#ff2f4e', white = '#fff6fb', d = '#08080c', black = '#15161c', soft = '#20222b', edge = '#3a3d4a', lit = '#ff2030', amber = '#ffc21f', green = '#35d060', lean = 0.3;
+		const shiny = ( m ) => gloss( m, '#aab4d0', 30 ), font = ( h ) => `700 ${ h }px "Pixelify Sans", monospace`;
+		const heat = ( u ) => u < 0.55 ? green : u < 0.78 ? amber : lit;
+		// The bonnet, as on the outside, with the running light at its end
+		box( 0.9, 0.16, 0.25, 0, 0.68, 0.825, red ); box( 0.28, 0.02, 0.26, 0, 0.77, 0.83, white ); box( 1.05, 0.34, 0.1, 0, 0.45, 0.95, red );
+		box( 0.5, 0.022, 0.03, 0, 0.784, 0.93, d );
+		for ( let i = 0; i < 10; i ++ ) moving.scan.push( box( 0.042, 0.018, 0.012, 0.207 - i * 0.046, 0.788, 0.912, '#3a0810', undefined, true ) );
+		box( 1.1, 0.02, 1.2, 0, 0.3, 0, d );
+		wiper( 0.46, 0.83, 0.68, 0.4, 0.8 ); wiper( 0.02, 0.83, 0.68, 0.4, 0.8 );
+
+		// Dashboard: one long wedge with a sharp lip, below it the panel, kinked
+		shiny( slab( 1.14, [ [ 0.7, 0.79 ], [ 0.42, 0.934 ], [ 0.4, 0.93 ], [ 0.402, 0.922 ], [ 0.438, 0.912 ], [ 0.392, 0.76 ], [ 0.392, 0.3 ], [ 0.7, 0.3 ] ], black ) );
+		box( 1.14, 0.003, 0.003, 0, 0.9335, 0.415, edge );
+		const at = ( y ) => 0.434 - ( 0.9 - y ) * 0.31;   // the front of the panel at this height
+		const panel = ( w, h, x, y, out, color, top = w, slip = 0 ) => { const m = plate( [ [ - w / 2, - h / 2 ], [ slip - top / 2, h / 2 ], [ slip + top / 2, h / 2 ], [ w / 2, - h / 2 ] ], 0, color, 0.004 ); m.position.set( x, y, at( y ) - out ); m.rotation.x = lean; return m; };
+		// Walls between the parts of the panel, leaning outwards
+		for ( const x of [ 0.47, 0.243, 0.157, - 0.095, - 0.43 ] ) shiny( slab( 0.012, [ [ 0.48, 0.92 ], [ 0.402, 0.924 ], [ 0.38, 0.772 ], [ 0.48, 0.76 ] ], soft, x ) );
+		shiny( slab( 1.14, [ [ 0.48, 0.786 ], [ 0.396, 0.786 ], [ 0.38, 0.774 ], [ 0.388, 0.73 ], [ 0.48, 0.73 ] ], soft ) );
+
+		const word = ( c, text, x, y, color, h = 9 ) => { c.fillStyle = color; c.font = font( h ); c.textAlign = 'left'; c.textBaseline = 'top'; c.fillText( text, x, y ); };
+		const dark = ( c, w, h ) => { c.fillStyle = '#07070b'; c.fillRect( 0, 0, w, h ); c.fillStyle = '#16171f'; for ( let x = 0; x < w; x += 9 ) c.fillRect( x, 0, 1, h ); };
+		// Left: engine speed as a row of lights, speed, gear up or down, and the way driven so far
+		live( 0.21, 0.108, 0.357, 0.848, at( 0.848 ) - 0.005, lean, ( c, w, h, o ) => {
+
+			dark( c, w, h );
+			row( c, 6, 5, w - 12, 9, 26, o.rpm / 6500, heat );
+			digits( c, String( Math.round( o.rpm / 10 ) * 10 ).padStart( 4 ), 7, 23, 16, amber, '#2a2208' ); word( c, 'RPM', 7, 41, '#c9a040' );
+			digits( c, String( Math.min( 999, Math.round( o.kmh ) ) ).padStart( 3 ), 72, 21, 38, lit, '#2c090d' ); word( c, 'km/h', 154, 50, lit );
+			row( c, 154, 22, 28, 7, 4, o.kmh / 300, heat ); row( c, 154, 32, 28, 7, 4, o.kmh / 200, heat );
+			[ [ 'GAS', o.gas > 0, green ], [ 'BRK', o.brake, lit ], [ 'REV', o.gas < 0 && ! o.brake, amber ], [ 'SLIP', o.slip > 0.25, amber ], [ 'YUM', o.boost, '#ff5fd0' ] ].forEach( ( [ name, on, color ], i ) => {
+
+				c.fillStyle = on ? color : '#23242e'; c.fillRect( 6 + i * 36, 64, 33, 11 );
+				word( c, name, 11 + i * 36, 65, on ? '#08080c' : '#6d7080' );
+
+			} );
+			digits( c, String( Math.floor( o.way ) % 1e8 ).padStart( 8, '0' ), 7, 80, 13, lit ); word( c, 'metres', 90, 82, lit );
+			row( c, 130, 82, w - 137, 9, 8, o.heat, heat );
+
+		} );
+		// Right: the nitro as an arc of lights, and four bars
+		live( 0.234, 0.108, 0.031, 0.848, at( 0.848 ) - 0.005, lean, ( c, w, h, o ) => {
+
+			dark( c, w, h );
+			for ( let i = 0; i < 22; i ++ ) {
+
+				const u = i / 21, a = PI - u * PI / 2;
+				c.save(); c.translate( 104 + Math.cos( a ) * 96, 58 - Math.sin( a ) * 48 ); c.rotate( u * 0.9 - 0.9 );
+				c.globalAlpha = u <= o.nitro && o.nitro > 0.01 ? 1 : 0.2; c.fillStyle = u < 0.2 ? lit : u < 0.45 ? amber : green; c.fillRect( - 2, - 5, 5, 11 ); c.restore();
+
+			}
+			digits( c, String( Math.round( o.nitro * 100 ) ).padStart( 3 ), 44, 28, 28, o.boost ? '#ff5fd0' : lit, '#2c090d' );
+			word( c, 'TURBO SUGAR', 12, 62, o.boost ? '#ff5fd0' : amber );
+			[ [ 'HEAT', o.heat ], [ 'GAS', Math.abs( o.gas ) ], [ 'SLIP', Math.min( 1, o.slip ) ], [ 'PACE', o.kmh / 300 ] ].forEach( ( [ name, share ], i ) => { word( c, name, 116, 7 + i * 16, '#d8dae6' ); row( c, 146, 8 + i * 16, w - 152, 8, 10, share, heat ); } );
+			// A trace of the road, as if it was measuring something important
+			for ( let i = 0; i < 40; i ++ ) { const y = 86 - Math.sin( i * 0.7 + o.time * 9 ) * Math.sin( i * 0.23 - o.time * 3 ) * ( 1 + 7 * Math.min( 1, o.kmh / 150 ) ); c.fillStyle = i % 8 ? green : amber; c.fillRect( 8 + i * 5, Math.round( y ), 4, 3 ); }
+
+		} );
+		// The voice between them: it chats now and then, and shouts on nitro. Below it says how the car is being driven
+		shiny( slab( 0.076, [ [ 0.46, 0.94 ], [ 0.41, 0.952 ], [ 0.387, 0.945 ], [ 0.332, 0.768 ], [ 0.46, 0.75 ] ], d, X ) );
+		live( 0.066, 0.138, X, 0.86, 0.358, 0.301, ( c, w, h, o ) => {
+
+			dark( c, w, h );
+			const talk = o.boost ? 1 : Math.max( 0, Math.sin( o.time * 0.9 ) + 0.1 ) * 0.8, loud = talk * ( 0.35 + 0.65 * Math.abs( Math.sin( o.time * 13 ) * Math.sin( o.time * 7.3 ) ) );
+			for ( const [ i, k ] of [ [ - 1, 0.65 ], [ 0, 1 ], [ 1, 0.65 ] ] ) for ( let j = - 8; j <= 8; j ++ ) { c.fillStyle = Math.abs( j ) <= loud * k * 8.5 - 0.2 ? lit : '#30090e'; c.fillRect( Math.round( w / 2 ) - 5 + i * 13, 46 + j * 5, 10, 4 ); }
+			for ( let i = 0; i < 4; i ++ ) for ( const s of [ 0, 1 ] ) { c.fillStyle = i < 2 ? amber : lit; c.globalAlpha = ( Math.floor( o.time * 1.5 ) + i * 3 + s * 5 ) % 7 ? 1 : 0.35; c.fillRect( s ? w - 14 : 3, 8 + i * 20, 11, 15 ); c.globalAlpha = 1; }
+			const mode = o.boost ? 2 : o.kmh > 110 ? 1 : 0;
+			[ [ 'CRUISE', green ], [ 'HURRY', amber ], [ 'PURSUIT', lit ] ].forEach( ( [ name, color ], i ) => { const on = i === mode; c.fillStyle = on ? color : '#23242e'; c.fillRect( 4, 94 + i * 15, w - 8, 13 ); c.fillStyle = on ? d : '#6d7080'; c.font = font( 12 ); c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText( name, w / 2, 101 + i * 15 ); } );
+
+		}, 1100 );
+		bundle( [ - 1, 0, 1 ].map( ( i ) => brick( 0.018, 0.007, 0.02, X + i * 0.022, 0.954, 0.402, - 0.2 ) ), amber, undefined, true );   // lights on top
+
+		// Two monitors: the small map, and what the car has to say
+		for ( const x of [ - 0.182, - 0.345 ] ) { shiny( panel( 0.152, 0.116, x, 0.846, 0.012, soft, 0.142 ) ); panel( 0.132, 0.1, x, 0.846, 0.015, d ); }
+		screen( 0.122, 0.0885, - 0.182, 0.846, at( 0.846 ) - 0.018, lean );
+		live( 0.122, 0.0885, - 0.345, 0.846, at( 0.846 ) - 0.018, lean, ( c, w, h, o ) => {
+
+			c.fillStyle = '#16306e'; c.fillRect( 0, 0, w, h ); c.fillStyle = '#1b3a80'; for ( let y = 0; y < h; y += 4 ) c.fillRect( 0, y, w, 2 );
+			const say = o.boost ? [ 'HOLD ON', 'TO YOUR', 'TEETH!' ] : o.slip > 0.4 ? [ 'I SAW', 'THAT.', 'NICE.' ] : o.kmh < 5 ? [ 'HELLO,', 'SUGAR.', 'DRIVE?' ] : o.nitro < 0.05 ? [ 'OUT OF', 'FIZZ.' ] : o.kmh > 160 ? [ 'FASTER', 'THAN MY', 'LAWYER' ] : [ 'ALL', 'SWEETS', 'OK' ];
+			c.font = font( 19 ); c.textAlign = 'left'; c.textBaseline = 'top'; c.fillStyle = '#d8f0ff'; say.forEach( ( line, i ) => c.fillText( line, 9, 6 + i * 20 ) );
+			if ( o.time * 2 % 2 < 1 ) c.fillRect( 9, h - 11, 9, 4 );
+
+		} );
+		// Switches below, some of them lit
+		const keys = ( from, n, gap, w, color ) => bundle( Array.from( { length: n }, ( _, i ) => brick( w, 0.018, 0.008, from - i * gap, 0.78, 0.386, 0.9 ) ), color, undefined, true );
+		keys( - 0.29, 4, 0.036, 0.026, lit ); keys( 0.05, 5, 0.022, 0.016, amber ); keys( - 0.07, 5, 0.022, 0.016, green ); keys( 0.455, 4, 0.026, 0.018, lit ); keys( 0.35, 3, 0.026, 0.018, amber );
+
+		// The yoke: a kinked beam with two handles, and buttons on their heads. In the middle a wrapped sweet
+		const w = yoke( X, 0.815, 0.215, 0.42, 0.85 );
+		const part = ( points, z, color, depth ) => { const m = plate( points, z, color, depth ); w.add( m ); return shiny( m ); };
+		part( [ [ - 0.135, - 0.05 ], [ - 0.15, - 0.012 ], [ - 0.06, 0.03 ], [ - 0.034, 0.05 ], [ 0.034, 0.05 ], [ 0.06, 0.03 ], [ 0.15, - 0.012 ], [ 0.135, - 0.05 ] ], - 0.01, black, 0.03 );
+		part( [ [ - 0.022, - 0.045 ], [ - 0.028, 0.044 ], [ 0.028, 0.044 ], [ 0.022, - 0.045 ] ], - 0.018, soft, 0.01 );
+		for ( const s of [ - 1, 1 ] ) {
+
+			const flip = ( p ) => s > 0 ? p : p.map( ( [ x, y ] ) => [ - x, y ] );
+			part( flip( [ [ 0.128, - 0.075 ], [ 0.142, 0.085 ], [ 0.152, 0.1 ], [ 0.186, 0.1 ], [ 0.176, - 0.06 ], [ 0.16, - 0.08 ] ] ), - 0.026, '#1d1f28', 0.036 );
+			part( flip( [ [ 0.14, 0.03 ], [ 0.144, 0.092 ], [ 0.184, 0.092 ], [ 0.18, 0.03 ] ] ), - 0.031, soft, 0.006 );
+			const cap = ( rows, side, color ) => bundle( rows.map( ( i ) => brick( 0.0135, 0.0095, 0.004, s * 0.1625 + side * 0.0085, 0.082 - i * 0.0125, - 0.033 ) ), color, w, true );
+			cap( [ 0, 3 ], 1, lit ); cap( [ 1, 2 ], 1, green ); cap( [ 0, 2 ], - 1, lit ); cap( [ 1 ], - 1, green ); cap( [ 3 ], - 1, amber );
+
+		}
+		box( 0.24, 0.003, 0.003, 0, - 0.043, - 0.012, edge, w );
+		const sweet = ( points, color, z ) => { const m = plate( points.map( ( [ x, y ] ) => [ x * 0.0011, y * 0.0011 + 0.012 ] ), z, color, 0.004 ); m.material.emissive?.set( color ); w.add( m ); };
+		sweet( [ [ - 11, 0 ], [ - 6, 10 ], [ 6, 10 ], [ 11, 0 ], [ 6, - 10 ], [ - 6, - 10 ] ], lit, - 0.023 );
+		for ( const s of [ - 1, 1 ] ) sweet( [ [ s * 10, 0 ], [ s * 21, 9 ], [ s * 21, - 9 ] ], '#ff7a86', - 0.022 );
+		box( 0.06, 0.05, 0.16, X, 0.8, 0.32, black ).rotation.x = 0.35;   // column
+
+		// Around it: black pillars with a red outside, doors, mirrors, and the switches overhead
+		for ( const s of [ - 1, 1 ] ) {
+
+			slab( 0.03, [ [ 0.72, 0.79 ], [ 0.65, 0.8 ], [ 0.146, 1.357 ], [ 0.226, 1.357 ] ], black, s * 0.55 ); slab( 0.02, [ [ 0.73, 0.79 ], [ 0.67, 0.8 ], [ 0.176, 1.357 ], [ 0.246, 1.357 ] ], red, s * 0.575 );
+			box( 0.07, 0.04, 1.2, s * 0.6, 0.8, - 0.18, black ); box( 0.05, 0.5, 1.2, s * 0.61, 0.54, - 0.18, soft ); box( 0.006, 0.006, 0.9, s * 0.563, 0.79, - 0.1, lit, undefined, true );
+			box( 0.09, 0.025, 0.04, s * 0.65, 0.84, 0.4, d ); box( 0.15, 0.09, 0.07, s * 0.74, 0.88, 0.4, red ); box( 0.13, 0.072, 0.006, s * 0.74, 0.88, 0.362, '#9fc4e8' );
+
+		}
+		box( 1.14, 0.03, 0.14, 0, 1.36, 0.2, black );
+		shiny( slab( 0.34, [ [ 0.27, 1.355 ], [ 0.25, 1.32 ], [ 0.14, 1.3 ], [ 0.1, 1.355 ] ], soft, 0.0 ) );
+		const lamps = ( color, list ) => bundle( list.map( ( i ) => brick( 0.026, 0.004, 0.034, 0.133 - i * 0.038, 1.3075, 0.2, - 0.18 ) ), color, undefined, true );
+		lamps( lit, [ 0, 3, 6, 7 ] ); lamps( amber, [ 1, 4 ] ); lamps( '#4aa0ff', [ 2 ] ); lamps( white, [ 5 ] );
+		box( 0.15, 0.042, 0.018, 0, 1.25, 0.27, d ); box( 0.138, 0.031, 0.004, 0, 1.25, 0.259, '#9fc4e8' ); box( 0.012, 0.07, 0.012, 0, 1.295, 0.275, d );
+
+	},
 
 	// After photos from the user: black leather, silver trim, a strip of wood, pale pillars with handles, four spokes, a wide cluster with the speed in figures, and a
 	// sat nav standing on end that shows the small map
@@ -585,7 +754,7 @@ export class Cabin {
 
 		const k = kit(), f = fittings( k );
 		CABINS[ id ]( k, f );
-		Object.assign( this, f.moving, { id, root: k.root, legs: k.legs, spot: new THREE.Vector3(), clock: 0, heat: 0.1 } );
+		Object.assign( this, f.moving, { id, root: k.root, legs: k.legs, spot: new THREE.Vector3(), clock: 0, heat: 0.1, time: 0, way: 0, fresh: 0 } );
 		this.root.visible = false;
 		// Always in front of the world, whatever comes close to the windscreen: rain, smoke, a wall
 		const near = ( renderer ) => { const gl = renderer.getContext(); gl.depthRange( 0, CABIN.front ); }, back = ( renderer ) => { const gl = renderer.getContext(); gl.depthRange( 0, 1 ); };
@@ -610,8 +779,8 @@ export class Cabin {
 	// rpm: engine speed, rain: do the wipers run? nav: a canvas for the screen
 	update( dt, car, rpm, rain, nav ) {
 
-		const { wheel, needles, leds, wipers, charm } = this, state = { rpm, kmh: car.speed * 9, nitro: car.nitro, heat: this.heat += ( 0.35 + ( car.boost ? 0.5 : 0.25 ) * Math.min( 1, rpm / 6000 ) - this.heat ) * ease( 0.15, dt ) };
-		if ( wheel ) wheel.rotation.z += ( car.steer * CABIN.turn - wheel.rotation.z ) * ease( CABIN.hand, dt );
+		const { wheel, needles, leds, wipers, charm, lives, scan } = this, state = { rpm, kmh: car.speed * 9, nitro: car.nitro, heat: this.heat += ( 0.35 + ( car.boost ? 0.5 : 0.25 ) * Math.min( 1, rpm / 6000 ) - this.heat ) * ease( 0.15, dt ) };
+		if ( wheel ) wheel.rotation.z += ( car.steer * ( this.lock ?? CABIN.turn ) - wheel.rotation.z ) * ease( CABIN.hand, dt );
 		for ( const n of needles ) {
 
 			n.at += ( Math.max( 0, Math.min( n.most, n.of( state ) ) ) - n.at ) * ease( CABIN.needle, dt );
@@ -642,6 +811,17 @@ export class Cabin {
 			[ '#ff5fb0', '#ffd23a', '#6ff0ff', '#8fe36a', '#8a5cff' ].forEach( ( color, i ) => { c.fillStyle = color; c.fillRect( 8 + i * ( W - 5 ) / 5, H - 11, 12, 8 ); } );
 
 		}
+
+		this.time += dt; this.way += car.speed * dt;
+		if ( lives.length && ( this.fresh -= dt ) <= 0 ) {
+
+			this.fresh = CABIN.live;
+			Object.assign( state, { time: this.time, way: this.way, boost: car.boost, gas: Math.max( - 1, Math.min( 1, ( car.throttle || 0 ) / 2.2 ) ), brake: car.braking, slip: Math.abs( car.skid || 0 ) } );
+			for ( const l of lives ) { l.c.setTransform( 1, 0, 0, 1, 0, 0 ); l.draw( l.c, l.c.canvas.width, l.c.canvas.height, state ); l.map.needsUpdate = true; }
+
+		}
+		// To and fro, with a tail
+		scan.forEach( ( m, i ) => { const n = scan.length - 1, at = ( 1 - Math.cos( this.time * 3.4 ) ) / 2 * n, back = Math.sin( this.time * 3.4 ) > 0 ? at - i : i - at; m.material.color.setRGB( 0.05 + 0.95 * Math.max( 0, back < 0 ? 1 + back * 1.4 : 1 - back / 3.5 ), 0.01, 0.02 ); } );
 
 		// Wipers finish their way before they rest
 		const [ time, round ] = CABIN.wipe;
