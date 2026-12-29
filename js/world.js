@@ -120,25 +120,29 @@ export const RUN = { ramp: 1.4, board: 1.1 };
 // Ribbon across the full road width, inset = distance from the edge
 export function ribbon( track, from, to, inset, lift, vLen ) {
 
+	const n = track.askew?.length ? 8 : 1;   // strips side by side: askew waves are no plane from edge to edge
 	const S = track.samples.filter( ( p ) => p.s >= from && p.s <= to );
 	if ( to >= track.length && to < FAR / 2 && ! track.open ) S.push( { ...track.samples[ 0 ], s: track.length } );
-	const pos = [], uv = [], idx = [];
+	const pos = [], uv = [], idx = [], col = [];
 	S.forEach( ( p, i ) => {
 
-		for ( const [ d, u ] of [ [ inset - p.h, 0 ], [ p.h - inset, 1 ] ] ) {
+		for ( let k = 0; k <= n; k ++ ) {
 
+			const u = k / n, d = ( u * 2 - 1 ) * ( p.h - inset );
 			const [ x, z ] = offset( p, d );
 			pos.push( x, rise( p, d ) + lift, z );
 			uv.push( u, ( p.s - from ) / vLen );
+			if ( n > 1 ) { const v = 0.74 + 0.34 * Math.min( 1, Math.max( 0, ( rise( p, d ) - p.b ) / 1.5 ) ); col.push( v, v, v ); }   // crests bright, hollows dark, so that waves can be seen coming
 
 		}
 
-		if ( i && ! track.lakes.some( ( w ) => S[ i - 1 ].s > w.s0 - 0.01 && p.s < w.s1 + 0.01 ) ) { const a = i * 2 - 2; idx.push( a, a + 1, a + 2, a + 1, a + 3, a + 2 ); }
+		if ( i && ! track.lakes.some( ( w ) => S[ i - 1 ].s > w.s0 - 0.01 && p.s < w.s1 + 0.01 ) ) for ( let k = 0; k < n; k ++ ) { const a = ( i - 1 ) * ( n + 1 ) + k, b = a + n + 1; idx.push( a, a + 1, b, a + 1, b + 1, b ); }
 
 	} );
 	const g = new THREE.BufferGeometry();
 	g.setAttribute( 'position', new THREE.Float32BufferAttribute( pos, 3 ) );
 	g.setAttribute( 'uv', new THREE.Float32BufferAttribute( uv, 2 ) );
+	if ( n > 1 ) g.setAttribute( 'color', new THREE.Float32BufferAttribute( col, 3 ) );
 	g.setIndex( idx );
 	g.computeVertexNormals();
 	return g;
@@ -189,10 +193,10 @@ function wall( track, side ) {
 
 	const pos = [], col = [], [ a, b ] = palette( track ).rail.map( ( c ) => new THREE.Color( c ) );
 	const S = track.samples;
-	const ring = ( p ) => [ [ p.h, - 0.02 ], [ p.h + BACK, - 0.02 ], [ p.h + BACK, 0.55 ], [ p.h + 0.6, 0.55 ], [ p.h + 0.6, p.b - p.y - 0.4 ] ].map( ( [ d, y ] ) => {
+	const ring = ( p, top = rise( p, side * p.h ) ) => [ [ p.h, - 0.02 ], [ p.h + BACK, - 0.02 ], [ p.h + BACK, 0.55 ], [ p.h + 0.6, 0.55 ], [ p.h + 0.6, track.def.banks ? - 0.1 : p.b - top - 0.4 ] ].map( ( [ d, y ] ) => {
 
 		const [ x, z ] = offset( p, d * side );
-		return [ x, p.y + y, z ];
+		return [ x, top + y, z ];
 
 	} );
 	S.forEach( ( p, i ) => {
@@ -254,7 +258,7 @@ function skirt( track, side, color = palette( track ).roadDark ) {
 	S.forEach( ( p, i ) => {
 
 		const [ x, z ] = offset( p, side * p.h );
-		pos.push( x, p.y, z, x, p.b - 0.8, z );
+		pos.push( x, rise( p, side * p.h ), z, x, p.b - 0.8, z );
 		if ( i && S[ i - 1 ].sec === p.sec && ! track.lakeAt( ( S[ i - 1 ].s + p.s ) / 2, 0 ) ) { const a = i * 2 - 2; idx.push( a, a + 1, a + 2, a + 1, a + 3, a + 2 ); }
 
 	} );
@@ -262,6 +266,29 @@ function skirt( track, side, color = palette( track ).roadDark ) {
 	g.setAttribute( 'position', new THREE.Float32BufferAttribute( pos, 3 ) );
 	g.setIndex( idx );
 	return new THREE.Mesh( g, mat( { color, side: THREE.DoubleSide } ) );
+
+}
+
+// Slopes of sand beside a road that lies higher than the desert (tracks with banks)
+const BANK = 1.7;   // m to the side per m of height
+function banks( track, side ) {
+
+	const pos = [], col = [], idx = [], S = track.samples, light = new THREE.Color( DESERT.ground ), dark = new THREE.Color( '#dc9a4c' );
+	S.forEach( ( p, i ) => {
+
+		const top = rise( p, side * p.h ) - 0.05, foot = - 0.4, out = ( top - foot ) * BANK * ( 1 + 0.18 * Math.sin( p.s * 0.23 + side ) );
+		// On the inside of a bend no further than its centre
+		const most = p.k && Math.sign( p.k ) === side ? Math.max( 0.3, 1 / Math.abs( p.k ) - p.h - 1.2 ) : 99, steps = [ [ 0, top ], [ 0.4, foot + ( top - foot ) * 0.7 ], [ 1, foot ] ];
+		steps.forEach( ( [ u, y ], k ) => { const [ x, z ] = offset( p, side * ( p.h + 0.55 + Math.min( most, out ) * u ) ), c = k ? k > 1 ? light : light.clone().lerp( dark, 0.25 ) : dark; pos.push( x, y, z ); col.push( c.r, c.g, c.b ); } );
+		const a = i * 3, b = ( i + 1 ) % S.length * 3;
+		for ( const k of [ 0, 1 ] ) idx.push( a + k, a + k + 1, b + k, a + k + 1, b + k + 1, b + k );
+
+	} );
+	const g = new THREE.BufferGeometry();
+	g.setAttribute( 'position', new THREE.Float32BufferAttribute( pos, 3 ) );
+	g.setAttribute( 'color', new THREE.Float32BufferAttribute( col, 3 ) );
+	g.setIndex( idx );
+	return new THREE.Mesh( g, mat( { vertexColors: true, side: THREE.DoubleSide } ) );
 
 }
 
@@ -577,6 +604,44 @@ function* buildDesert( scatter ) {
 	yield* scatter( 75, 1.8, 30, [ tinted( bar( 0.6, 5.4, 0, 2.5 ) ), tinted( elbow( - 0.9, 2.2 ) ), tinted( bar( 0.36, 1.9, - 1.6, 3 ) ), tinted( elbow( 0.9, 3 ) ), tinted( bar( 0.36, 1.5, 1.6, 3.6 ) ), plain( ball( 0.62, 0, 5.3 ), C.pink ), plain( ball( 0.42, - 1.6, 4.1 ), C.yellow ), plain( ball( 0.42, 1.6, 4.5 ), C.white ) ], green, [ 0.7, 1.4 ], 0.06 );
 	yield* scatter( 80, 1, 25, [ tinted( new THREE.IcosahedronGeometry( 0.9, 1 ).translate( 0, 0.6, 0 ) ), plain( ball( 0.35, 0, 1.55 ), C.pink ) ], green, [ 0.5, 1.2 ] );
 	yield* scatter( 90, 1.2, 25, [ tinted( new THREE.IcosahedronGeometry( 1.1, 0 ).translate( 0, 0.4, 0 ) ) ], [ '#c26a3a', '#a8562f', '#e08a52', ...bloom ], [ 0.4, 1.4 ], 0.5 );
+
+}
+
+// Palms around the water, with cherries for coconuts
+function oasis( track, scene, rnd ) {
+
+	const trunks = [], leaves = [], nuts = [], o = new THREE.Object3D(), up = new THREE.Vector3( 0, 1, 0 );
+	for ( const { path, palms = 0 } of track.def.water || [] ) for ( let n = 0, tries = 0; n < palms && tries < 2000; tries ++ ) {
+
+		const [ x0, z0, w ] = path[ rnd() * path.length | 0 ], a = rnd() * 6.3, d = w / 2 + 2 + rnd() * 9, x = x0 + Math.cos( a ) * d, z = z0 + Math.sin( a ) * d, wet = track.inWater( x, z );
+		if ( wet > - 1.5 || wet < - 12 || track.samples.some( ( p ) => Math.hypot( p.x - x, p.z - z ) < p.h + 3.2 ) || trunks.some( ( t ) => t.n === 0 && Math.hypot( t.x - x, t.z - z ) < 3.4 ) ) continue;
+		n ++;
+		// Trunk of five pieces that leans further and further, a crown of drooping leaves
+		const lean = 0.1 + rnd() * 0.22, dir = rnd() * 6.3, tall = 1 + rnd() * 0.55;
+		let px = x, py = - 0.5, pz = z;
+		for ( let i = 0; i < 5; i ++ ) {
+
+			const t = lean * i * 0.5, l = 1.35 * tall, way = new THREE.Vector3( Math.cos( dir ) * Math.sin( t ), Math.cos( t ), Math.sin( dir ) * Math.sin( t ) );
+			trunks.push( { n: i, x: px + way.x * l / 2, y: py + way.y * l / 2, z: pz + way.z * l / 2, q: new THREE.Quaternion().setFromUnitVectors( up, way ), r: 1 - i * 0.11, l } );
+			px += way.x * l; py += way.y * l; pz += way.z * l;
+
+		}
+
+		for ( let i = 0; i < 8; i ++ ) leaves.push( { x: px, y: py, z: pz, a: i / 8 * 6.283 + rnd() * 0.3, r: tall * ( 0.85 + rnd() * 0.3 ), t: rnd() * 3 | 0 } );
+		for ( let i = 0; i < 3; i ++ ) nuts.push( { x: px + Math.cos( i * 2.1 + a ) * 0.35, y: py - 0.35, z: pz + Math.sin( i * 2.1 + a ) * 0.35 } );
+
+	}
+
+	if ( ! trunks.length ) return;
+	const many = ( geo, list, tone, place ) => { const m = new THREE.InstancedMesh( geo, mat( { side: THREE.DoubleSide } ), list.length ); list.forEach( ( e, i ) => { o.scale.setScalar( 1 ); o.rotation.set( 0, 0, 0 ); place( e ); o.updateMatrix(); m.setMatrixAt( i, o.matrix ); m.setColorAt( i, new THREE.Color( tone( e, i ) ) ); } ); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; scene.add( m ); };
+	many( new THREE.CylinderGeometry( 0.24, 0.32, 1, 7 ), trunks, ( e ) => e.n % 2 ? '#a8623a' : '#c07a48', ( e ) => { o.position.set( e.x, e.y, e.z ); o.quaternion.copy( e.q ); o.scale.set( e.r, e.l, e.r ); } );
+	// A leaf: three pieces, each hangs down more
+	const leaf = new THREE.BufferGeometry(), v = [];
+	const spine = [ [ 0, 0, 0.12 ], [ 1.1, 0.35, 0.5 ], [ 2.2, 0.1, 0.42 ], [ 3.1, - 0.75, 0.02 ] ];
+	for ( let i = 0; i < 3; i ++ ) for ( const s of [ - 1, 1 ] ) { const [ a, b ] = [ spine[ i ], spine[ i + 1 ] ], A = [ a[ 0 ], a[ 1 ], 0 ], B = [ b[ 0 ], b[ 1 ], 0 ], c = [ a[ 0 ], a[ 1 ] - a[ 2 ] * 0.4, a[ 2 ] * s ], d = [ b[ 0 ], b[ 1 ] - b[ 2 ] * 0.4, b[ 2 ] * s ]; for ( const q of s > 0 ? [ A, c, B, B, c, d ] : [ A, B, c, B, d, c ] ) v.push( ...q ); }
+	leaf.setAttribute( 'position', new THREE.Float32BufferAttribute( v, 3 ) ); leaf.computeVertexNormals();
+	many( leaf, leaves, ( e ) => [ '#2fbf71', '#38d17e', '#7fdc4a' ][ e.t ], ( e ) => { o.position.set( e.x, e.y, e.z ); o.rotation.y = e.a; o.scale.setScalar( e.r ); } );
+	many( new THREE.IcosahedronGeometry( 0.24, 1 ), nuts, () => '#ff3b4e', ( e ) => o.position.set( e.x, e.y, e.z ) );
 
 }
 
@@ -1117,7 +1182,7 @@ export function* raiseWorld( scene, track ) {
 
 	} );
 	const roads = [];   // their materials, for the rain
-	const lay = ( from, to, map, lift = 0 ) => { const m = mat( { map, flatShading: false } ); roads.push( m ); add( ribbon( track, from, to, 0, lift, ( to - from ) / Math.round( ( to - from ) / 8 ) ), m, false ); };
+	const lay = ( from, to, map, lift = 0 ) => { const m = mat( { map, flatShading: false, vertexColors: !! track.askew?.length } ); roads.push( m ); add( ribbon( track, from, to, 0, lift, ( to - from ) / Math.round( ( to - from ) / 8 ) ), m, false ); };
 	if ( track.branches.length && sugared( track.def ) ) {
 
 		lay( 0, L, roadTex );
@@ -1156,7 +1221,31 @@ export function* raiseWorld( scene, track ) {
 		lay( s1, L, roadTex );
 		buildGarage( track, add );
 
+	} else if ( track.drifts.length ) {   // hard ground, and deep sand with ripples
+
+		const deep = grain( 80, 64, ( px, speck ) => {
+
+			px( '#eebb62', 0, 0, 80, 64 );
+			for ( let y = 0; y < 64; y += 8 ) for ( let x = 0; x < 80; x += 2 ) px( '#d99c46', x, y + Math.round( Math.sin( x * 0.157 + y ) * 1.6 + 2 ), 2, 2 );
+			for ( let i = 0; i < 40; i ++ ) speck( i % 2 ? '#f9d488' : '#e2a951', rnd() * 77 | 0, rnd() * 62 | 0, 2, 1 );
+			for ( let y = 0; y < 64; y += 16 ) for ( const x of [ 0, 77 ] ) { px( C.white, x, y, 3, 8 ); px( C.pink, x, y + 8, 3, 8 ); }
+
+		} );
+		let s = 0;
+		for ( const d of track.drifts ) { lay( s, d.s0, roadTex ); lay( d.s0, d.s1, deep ); s = d.s1; }
+		lay( s, L, roadTex );
+
 	} else lay( 0, L, roadTex );
+	if ( track.knobs.list.length ) {   // sugar cones, in the colours of a warning
+
+		const cone = new THREE.LatheGeometry( [ [ 1.05, - 0.3 ], [ 1, 0 ], [ 0.55, 0.62 ], [ 0.16, 1 ], [ 0, 1.04 ] ].map( ( [ x, y ] ) => new THREE.Vector2( x, y ) ), 9 );
+		const m = new THREE.InstancedMesh( cone, mat( { side: THREE.DoubleSide } ), track.knobs.list.length ), o = new THREE.Object3D();
+		track.knobs.list.forEach( ( k, i ) => { o.position.set( k.x, k.y, k.z ); o.scale.set( k.wide, k.high, k.wide ); o.rotation.y = i; o.updateMatrix(); m.setMatrixAt( i, o.matrix ); m.setColorAt( i, new THREE.Color( [ '#38e0d2', '#ff4fae' ][ i % 2 ] ) ); } );
+		m.castShadow = m.receiveShadow = true; m.frustumCulled = false; scene.add( m );
+
+	}
+
+	if ( track.def.banks ) for ( const side of [ - 1, 1 ] ) { const m = banks( track, side ); m.receiveShadow = true; scene.add( m ); }
 	if ( track.decks ) scene.add( buildDecks( track, add, rnd, C ) );
 
 	if ( track.bridges.length ) buildBridges( track, add );
@@ -1166,7 +1255,7 @@ export function* raiseWorld( scene, track ) {
 	const run = ( tex, axis, speed ) => { running.push( { tex, axis, speed, size: axis === 'x' ? tex.image.width : tex.image.height } ); return tex; };
 	let clock = 0;
 	const float = track.def.water ? buildWater( track, scene, { add, mat, pixels, grain, run, rnd, C }, box3, land ) : null;
-	if ( track.water.length ) for ( const side of [ - 1, 1 ] ) scene.add( skirt( track, side ) );
+	if ( track.water.length && ! track.def.banks ) for ( const side of [ - 1, 1 ] ) scene.add( skirt( track, side ) );
 
 	if ( track.pads.length ) new DashView( scene, track, { pixels, mat, glow, run } );
 
@@ -1400,7 +1489,7 @@ export function* raiseWorld( scene, track ) {
 	const roomy = track.def.forest ? 0.6 : hill ? 3 : track.def.school ? 6 : 0;   // the grass beside the road is to be driven on
 	if ( track.def.pretzel ) { const [ x, z ] = track.def.pretzel; scene.add( buildPretzel( add, rnd, x, z ) ); spots.push( [ x, z, 14 ] ); }
 	if ( track.def.castle ) spots.push( [ ...track.def.castle, 34 ] );
-	const free = ( x, z, r ) => track.inWater( x, z ) < - r - 2 && ! track.branches.some( ( { square: q } ) => { if ( ! q ) return false; const u = ( x - q.x ) * q.sin + ( z - q.z ) * q.cos, v = - ( x - q.x ) * q.cos + ( z - q.z ) * q.sin; return u > - r - 3 && u < q.length + r + 3 && v > - q.left - r - 3 && v < q.right + r + 3; } ) && track.samples.every( ( p, i ) => i % 3 || ( p.x - x ) ** 2 + ( p.z - z ) ** 2 > ( p.h + r + roomy ) ** 2 ) && spots.every( ( q ) => ( q[ 0 ] - x ) ** 2 + ( q[ 1 ] - z ) ** 2 > ( q[ 2 ] + r ) ** 2 );
+	const free = ( x, z, r ) => track.inWater( x, z ) < - r - 2 && ! track.branches.some( ( { square: q } ) => { if ( ! q ) return false; const u = ( x - q.x ) * q.sin + ( z - q.z ) * q.cos, v = - ( x - q.x ) * q.cos + ( z - q.z ) * q.sin; return u > - r - 3 && u < q.length + r + 3 && v > - q.left - r - 3 && v < q.right + r + 3; } ) && track.samples.every( ( p, i ) => i % 3 || ( p.x - x ) ** 2 + ( p.z - z ) ** 2 > ( p.h + r + roomy + ( track.def.banks ? 2 + p.b * BANK : 0 ) ) ** 2 ) && spots.every( ( q ) => ( q[ 0 ] - x ) ** 2 + ( q[ 1 ] - z ) ** 2 > ( q[ 2 ] + r ) ** 2 );
 	const yard = track.def.airfield?.fence;   // nothing grows within
 	let grown = 0;
 	const scatter = function* ( n, r, margin, parts, colors, scale, tilt = 0, zone = [ - 9, 999 ] ) {
@@ -1470,7 +1559,7 @@ export function* raiseWorld( scene, track ) {
 	if ( spice ) busy = yield* buildSpice( track, scene, add, scatter, rnd, pixels, grain, lettering );
 	else if ( track.def.forest ) ridge = yield* buildForest( track, scene, add, scatter, rnd, bark );
 	else if ( nature ) ridge = yield* buildWilderness( track, scene, add, scatter, rnd, bark );
-	else if ( desert ) yield* buildDesert( scatter );
+	else if ( desert ) { oasis( track, scene, rnd ); yield* buildDesert( scatter ); }
 	else if ( snow ) { move = yield* buildWinter( track, add, scatter, stripes ); move?.( 0 ); }
 	else {
 

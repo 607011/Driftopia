@@ -37,6 +37,9 @@ export const TRAVEL = {
 };
 const hub = new THREE.Vector3(), back = new THREE.Quaternion();
 
+// A pointed bump under this wheel, see knobs.js
+const knob = ( car, p ) => car.grounded && car.track.knobs?.list.length ? car.track.knobs.at( p.x, p.z, car.where.s ) : 0;
+
 // Where the wheels are. Returns how far the car has to be lifted because the ground is higher than they can go
 function reach( { legs, feet, root }, car, dt, snap ) {
 
@@ -44,7 +47,8 @@ function reach( { legs, feet, root }, car, dt, snap ) {
 	legs.forEach( ( l, i ) => {
 
 		spot.set( l.home.x, 0, l.home.z ).applyQuaternion( root.quaternion ).add( root.position );
-		const gap = car.falling ? - 9 : car.track.ground( spot.x, spot.z, car.where.index, car.roving ).y - spot.y, to = Math.max( - TRAVEL.down, Math.min( TRAVEL.up, gap ) );
+		const gap = car.falling ? - 9 : car.track.ground( spot.x, spot.z, car.where.index, car.roving ).y - spot.y;
+		const to = Math.max( - TRAVEL.down, Math.min( TRAVEL.up, gap ) ) + knob( car, spot );
 		l.travel = to > l.travel || snap ? to : l.travel + ( to - l.travel ) * ease( TRAVEL.sink, dt );
 		lift = Math.max( lift, gap - TRAVEL.up );
 		feet[ i ].y = l.travel;
@@ -85,7 +89,7 @@ function depth( points, { root, body, climb }, car, onBody ) {
 
 	}
 
-	return Math.min( climb, d );
+	return Math.min( climb * ( car.track.askew?.length ? 1.5 : 1 ), d );   // no ramps among the steep waves
 
 }
 
@@ -142,6 +146,14 @@ export function pose( car, model, springs, dt, t, snap ) {
 	for ( const wh of model.wheels ) {
 
 		wh.w.rotation.x += ( car.throttle * 12 ) * dt * 2;
+		if ( ! wh.towed && ! legs.length && car.track.knobs?.list.length ) {   // others have stiff axles, only the wheel goes up
+
+			const h = wh.hub.position; wh.rest ??= h.y;
+			const to = knob( car, spot.set( h.x, 0, h.z ).applyQuaternion( model.root.quaternion ).add( model.root.position ) );
+			h.y = wh.rest + Math.max( to, ( h.y - wh.rest ) * sink );
+
+		}
+
 		if ( wh.front ) wh.hub.rotation.y += ( - car.steer * 0.5 - wh.hub.rotation.y ) * ease( 10, dt );
 
 	}

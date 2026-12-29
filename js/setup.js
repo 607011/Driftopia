@@ -1,4 +1,5 @@
 // Car tuning: sliders, presets and suspension.
+import { KNOBS } from './knobs.js';
 import { Trailer } from './trailer.js';
 
 // Vehicles (cars.js) override the base values.
@@ -109,6 +110,8 @@ export class Suspension {
 		this.up += ( ( car.grounded ? clamp( ay, 25 ) : - 12 ) - this.up ) * k;
 		if ( car.landed ) this.vy -= Math.min( 2.4, 1 + car.landed * 1.6 );
 
+		// One wheel hits a knob: that corner goes up
+		for ( const k of car.struck || [] ) { this.vr -= k.side * KNOBS.roll * k.force; this.vp -= k.front * KNOBS.pitch * k.force; }
 		const T = car.tuning, w = Math.PI * 2 * T.springRate, d = 2 * T.springDamping * w;
 		const spring = ( x, v, force, limit ) => {
 

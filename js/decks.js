@@ -15,7 +15,15 @@ export const DECK = {
 const ROOF = 1, LOST = 0.7, MISSED = 30;
 
 // Height at d metres beside the middle, on a banked deck
-export const rise = ( p, d ) => p.y - ( p.bank || 0 ) * d;
+export const rise = ( p, d ) => p.up ? p.up( d ) : p.y - ( p.bank || 0 ) * d;
+
+// A road that leans: yaw and slope are those of the steepest ascent, as in the terrain
+export function leaning( roadYaw, y, climb, bank ) {
+
+	const sin = Math.sin( roadYaw ), cos = Math.cos( roadYaw ), gx = sin * climb + cos * bank, gz = cos * climb - sin * bank;
+	return { y, yaw: Math.atan2( gx, gz ), slope: Math.hypot( gx, gz ), roadYaw, climb, bank };
+
+}
 
 const soft = ( v ) => { v = Math.min( 1, Math.max( 0, v ) ); return v * v * ( 3 - 2 * v ); };
 
@@ -97,9 +105,7 @@ export function withDecks( main, build ) {
 		const side = - dx * Math.cos( p.yaw ) + dz * Math.sin( p.yaw ), climb = D.sub.slopeAt( u ), bank = D.bankAt( u );
 		const g = { index, s: D.base + u, side, half: D.sub.halfAt( u ), y: D.sub.heightAt( u ), yaw: p.yaw, slope: climb, road: true, deck: D.n };
 		if ( ! bank ) return g;
-		// Leaning: yaw and slope are those of the steepest ascent, as in the terrain
-		const sin = Math.sin( p.yaw ), cos = Math.cos( p.yaw ), gx = sin * climb + cos * bank, gz = cos * climb - sin * bank;
-		return Object.assign( g, { y: g.y - bank * Math.max( - g.half - 1, Math.min( g.half + 1, side ) ), yaw: Math.atan2( gx, gz ), slope: Math.hypot( gx, gz ), roadYaw: p.yaw, climb, bank } );
+		return Object.assign( g, leaning( p.yaw, g.y - bank * Math.max( - g.half - 1, Math.min( g.half + 1, side ) ), climb, bank ) );
 
 	}
 

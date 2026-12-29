@@ -483,7 +483,7 @@ export class Car {
 			if ( ! input.z && ! this.boost && ! this.rocket && ! twirl && where.slope && this.speed < CHASSIS.hold ) { this.vx = this.vz = 0; for ( const o of this.chassis.wheels ) o.spin = 0; }
 
 		}
-		if ( this.wade ) { const k = 1 - Math.min( 1, this.wade / 0.3 ) * WADE * dt; this.vx *= k; this.vz *= k; } else if ( this.sunk ) { this.vx *= 1 - 3 * dt; this.vz *= 1 - 3 * dt; this.vy = Math.max( - 1.6, this.vy ); }
+		if ( this.wade ) { const k = 1 - Math.min( 1, this.wade / 0.3 ) * WADE * ( this.ford?.drag ?? 1 ) * dt; this.vx *= k; this.vz *= k; } else if ( this.sunk ) { this.vx *= 1 - 3 * dt; this.vz *= 1 - 3 * dt; this.vy = Math.max( - 1.6, this.vy ); }
 		rigidBody.setLinearVelocity( this.world, this.ball, [ this.vx, this.vy, this.vz ] );
 		rigidBody.setAngularVelocity( this.world, this.ball, [ 0, 0, 0 ] );
 		if ( this.track.pads.length && ! this.falling ) dash( this, dt );
@@ -560,7 +560,7 @@ export class Car {
 		if ( ! rolls ) this.throttle *= 1 - ( ( this.where.road || this.astray ? 0.1 : 0 ) + T.offroad * soft ) * dt;   // sluggish off the road
 		this.rolling = rolls;
 		// Water: a river holds the car back, the deeper and faster the more. In a lake it sinks slowly
-		if ( this.wade ) { const k = 1 - Math.min( 1, this.wade / 0.3 ) * WADE * dt; this.throttle *= 1 - ( 1 - k ) * 0.5; rigidBody.setLinearVelocity( this.world, this.ball, [ this.vx * k, this.vy, this.vz * k ] ); }
+		if ( this.wade ) { const k = 1 - Math.min( 1, this.wade / 0.3 ) * WADE * ( this.ford?.drag ?? 1 ) * dt; this.throttle *= 1 - ( 1 - k ) * 0.5; rigidBody.setLinearVelocity( this.world, this.ball, [ this.vx * k, this.vy, this.vz * k ] ); }
 		else if ( this.sunk ) rigidBody.setLinearVelocity( this.world, this.ball, [ this.vx * ( 1 - 3 * dt ), Math.max( - 1.6, this.vy ), this.vz * ( 1 - 3 * dt ) ] );
 		this.lag = lerp( this.lag, this.throttle * ( 1 + 0.25 * Math.abs( this.throttle ) ), dt );
 
@@ -650,6 +650,7 @@ export class Car {
 		this.airTime = this.grounded ? 0 : this.airTime + dt;
 		this.landed = this.grounded && wasAir > 0.25 ? wasAir : 0;
 
+		if ( this.track.knobs?.list.length ) this.track.knobs.feel( this );
 		this.soccer?.step( dt, this.hull );
 
 		// Angle between heading and direction of travel
@@ -665,7 +666,8 @@ export class Car {
 		const g = this.where;
 		if ( g.road && this.grounded && g.deck === undefined && Math.abs( g.side ) < g.half - 0.4 ) { this.safeS = this.track.shore ? this.track.shore( g.s ) : g.s; this.offroad = 0; }
 		if ( ! g.road && ! this.astray ) this.offroad += dt;
-		this.wade = g.road && ! this.sunk && this.track.water?.some( ( w ) => ! w.deep && g.s > w.s0 && g.s < w.s1 ) ? Math.max( 0, WATER.level - ( this.y - R ) ) : 0;
+		this.ford = g.road && ! this.sunk && this.track.water?.find( ( w ) => ! w.deep && g.s > w.s0 && g.s < w.s1 );
+		this.wade = this.ford ? Math.max( 0, WATER.level - ( this.y - R ) ) : 0;
 		if ( this.safe && g.road && this.grounded && ! g.jump ) this.remember();
 		if ( g.lake && this.y - R < ( this.track.city ? CITY.river : WATER.level ) ) this.sunk = true;
 		const wet = this.wade > 0 || this.sunk;

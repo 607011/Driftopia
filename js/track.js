@@ -14,6 +14,11 @@
 //          very many corners, { s } in metres instead of leg and at.
 //          A hill with count and spacing becomes a row of humps, centred on at.
 //          dip = hollow; it digs into the mountain together with the terrain.
+//          angle on a hill: degrees its crest is turned to the course, so left and right wheels meet it one after the other (positive = the right side first).
+// waves:   the same in short, for tracks with dozens of them: [ leg, [ m along the leg, height, length, angle ], ... ].
+// drifts:  stretches of deep sand: { leg, at, length, sand }, sand as above.
+// knobs:   pointed bumps for a single wheel, see knobs.js: [ leg, [ m along the leg, side, size ], ... ].
+// banks:   true = slopes of sand beside the road wherever it lies higher than the desert. Only without mountain.
 // arenas:  donut areas, very wide sections with guard rails (see style.js),
 //          rock = radius of the rock in the middle, outer = outer radius of the donut,
 //          ease = length of the transitions, icing = colour of the icing.
@@ -33,7 +38,7 @@
 // loot:    coins and power-ups (loot.js): { branch or leg, at, kind, count, spacing, side, swing }.
 // water:   rivers and lakes, only without mountain and where the road is at height 0: { path: [ [ x, z, width ], ... ] }.
 //          Wherever the path crosses the road there is water: a river is shallow and slows cars down, with deep: true
-//          it is a lake. A ramp or hill that ends within 3 m of it makes a jump. pier: side of the pier across the
+//          it is a lake. drag: how much a river slows cars down, 1 = as usual. palms: how many stand around it, an oasis. A ramp or hill that ends within 3 m of it makes a jump. pier: side of the pier across the
 //          lake ( 1 = right ), back: m before it where whoever fell in starts again.
 // laps:    laps in multiplayer, if not the usual number.
 // places:  names for the display: [ leg, name ], valid from there to the next one.
@@ -65,7 +70,8 @@
 import { seenFrom } from './stunt.js';
 import { Wild, WILD } from './wild.js';
 import { SOCCER } from './soccer.js';
-import { withDecks } from './decks.js';
+import { withDecks, leaning } from './decks.js';
+import { Knobs } from './knobs.js';
 import { placePads, cityPads } from './dash.js';
 import { placeSchool } from './school.js';
 import { City } from './city.js';
@@ -374,6 +380,86 @@ export const TRACKS = {
 			{ leg: 12, at: 0.72, side: 1 }, { leg: 12, at: 0.72, side: - 1 }, { leg: 13, at: 0.72, side: 1 }, { leg: 13, at: 0.72, side: - 1 },
 			{ leg: 15, at: 0.68, side: 1 }, { leg: 15, at: 0.68, side: - 1 }, { leg: 16, at: 0.5, side: 1 },
 		],
+	},
+	wackelwueste: {
+		name: 'Thousand Wobbles',
+		text: 'More than three minutes of waves, askew, crossed and right before the bends. Made for the Banana Baja, with a cool dip in the oasis',
+		medals: [ 282, 308, 352 ],
+		desert: true,
+		laps: 1,
+		sand: 0.05,
+		banks: true,
+		width: 11,
+		start: { leg: 0, at: 0.2 },
+		traps: [ { leg: 26, at: 0.86 }, { leg: 35, at: 0.97 } ],
+		corners: [
+			[ - 80, - 291, 22, 0 ], [ - 62, - 212, 16, 3 ], [ - 11, - 128, 18, 3 ], [ 66, - 193, 18, 1 ], [ 98, - 280, 18, 4 ], [ 171, - 227, 14, 2 ],
+			[ 212, - 305, 16, 5 ], [ 291, - 291, 20, 1 ], [ 280, - 75, 20, 0 ], [ 182, - 102, 13, 5 ], [ 96, - 102, 14, 3 ], [ 43, - 64, 14, 1 ],
+			[ 139, - 37, 15, 4 ], [ 280, - 11, 22, 2 ], [ 280, 118, 24, 0 ], [ 203, 64, 13, 5 ], [ 128, 43, 14, 2 ], [ 150, 128, 15, 1 ],
+			[ 233, 198, 18, 3 ], [ 262, 294, 20, 1 ], [ 171, 248, 14, 4 ], [ 120, 310, 16, 1 ], [ 45, 280, 16, 4 ], [ 64, 187, 18, 0 ],
+			[ 59, 75, 16, 3 ], [ - 32, 21, 22, 0 ], [ - 182, 64, 22, 0 ], [ - 139, 139, 15, 4 ], [ - 21, 118, 15, 2 ], [ - 11, 198, 18, 0 ],
+			[ - 5, 300, 20, 3 ], [ - 83, 248, 14, 1 ], [ - 139, 310, 16, 5 ], [ - 212, 248, 15, 2 ], [ - 287, 305, 20, 0 ], [ - 273, 32, 16, 5 ],
+			[ - 203, - 21, 15, 1 ], [ - 86, - 53, 16, 4 ], [ - 128, - 139, 14, 0 ], [ - 284, - 112, 22, 3 ], [ - 284, - 291, 24, 0 ],
+		],
+		features: [],
+		waves: [
+			[ 0, [ 68, 1.46, 12, 14 ], [ 81.75, 1.61, 14 ], [ 101.53, 1.44, 13 ], [ 118.51, 2.27, 20 ], [ 142.45, 1.7, 14, 11 ] ],
+			[ 1, [ 11.07, 1.73, 14, 26 ], [ 29.84, 2.61, 21, - 18 ] ],
+			[ 2, [ 10.71, 0.92, 13, 21 ], [ 11.71, 0.92, 13, - 18 ], [ 26.84, 1, 15, 21 ], [ 27.84, 1, 15, - 18 ], [ 49.83, 1.11, 16, 24 ], [ 50.83, 1.11, 16, - 21 ] ],
+			[ 3, [ 14.2, 2.28, 20, 22 ], [ 31.78, 0.86, 9 ], [ 44.12, 0.98, 15, 29 ], [ 45.12, 0.98, 15, - 26 ], [ 61.69, 2.03, 18, - 10 ] ],
+			[ 4, [ 13.4, 2.24, 19, 31 ], [ 29.88, 1.56, 14, - 15 ], [ 47.34, 2.05, 16, 28 ] ],
+			[ 5, [ 13.5, 1.42, 19, 28 ], [ 14.5, 1.42, 19, - 25 ], [ 30.56, 1.05, 14, 15 ], [ 31.56, 1.05, 14, - 12 ] ],
+			[ 6, [ 10.32, 1.5, 13, 13 ], [ 30.45, 1.98, 16, - 21 ] ],
+			[ 7, [ 14.28, 2.58, 21, 28 ], [ 38.22, 1.53, 12, - 29 ] ],
+			[ 8, [ 14.49, 1.34, 21, 25 ], [ 15.49, 1.34, 21, - 22 ], [ 31.36, 1.38, 12, - 15 ], [ 44.82, 0.98, 13, 15 ], [ 45.82, 0.98, 13, - 12 ], [ 58.86, 0.96, 9 ], [ 68, 0.93, 9 ], [ 78.97, 0.82, 12, 15 ], [ 79.97, 0.82, 12, - 12 ], [ 94.69, 1.61, 14, 24 ], [ 111.32, 2.37, 19, - 17 ], [ 129.1, 1.25, 16, 28 ], [ 130.1, 1.25, 16, - 25 ], [ 147.45, 1.28, 18, 15 ], [ 148.45, 1.28, 18, - 12 ] ],
+			[ 9, [ 10.02, 1.42, 12, 14 ], [ 26.41, 1.66, 15 ], [ 45.86, 2.51, 21 ] ],
+			[ 10, [ 11.04, 1.68, 14, 24 ], [ 26.48, 1.55, 15, - 29 ], [ 44.09, 2.02, 19, 15 ], [ 63.44, 2.4, 20, - 25 ] ],
+			[ 11, [ 12.45, 1.96, 17 ] ],
+			[ 12, [ 13.32, 1.46, 19, 20 ], [ 14.32, 1.46, 19, - 17 ], [ 34.75, 1.55, 20, 16 ], [ 35.75, 1.55, 20, - 13 ], [ 55.37, 0.98, 13, 30 ], [ 56.37, 0.98, 13, - 27 ] ],
+			[ 13, [ 13.98, 2.12, 20, 28 ], [ 33.67, 1.58, 14, - 16 ], [ 51.73, 2.42, 21, 28 ], [ 70.02, 1.92, 15, - 16 ], [ 89.19, 2.18, 17, 25 ] ],
+			[ 14, [ 8.43, 0.77, 9 ], [ 18.05, 0.87, 9 ], [ 27.8, 1, 9 ], [ 37.14, 0.97, 9 ], [ 46.32, 1, 9 ], [ 56.05, 0.76, 10 ] ],
+			[ 15, [ 13.26, 2.28, 19, 25 ], [ 31.84, 1.52, 15 ] ],
+			[ 16, [ 11.67, 1.66, 15, 27 ], [ 31.33, 2.14, 20, - 18 ] ],
+			[ 17, [ 12.41, 1.99, 17 ], [ 36.96, 1.86, 16 ] ],
+			[ 18, [ 14.12, 1.51, 20, 17 ], [ 15.12, 1.51, 20, - 14 ], [ 33.22, 1.16, 17, 27 ], [ 34.22, 1.16, 17, - 24 ], [ 52.89, 1.3, 20, 19 ], [ 53.89, 1.3, 20, - 16 ], [ 75.05, 0.98, 16, 29 ], [ 76.05, 0.98, 16, - 26 ] ],
+			[ 19, [ 13.96, 2.09, 20, 19 ], [ 35.81, 2.05, 18, - 19 ] ],
+			[ 20, [ 11.93, 1.85, 16 ] ],
+			[ 21, [ 10.66, 1.03, 13, 22 ], [ 11.66, 1.03, 13, - 19 ], [ 31.84, 1.14, 16, 17 ], [ 32.84, 1.14, 16, - 14 ] ],
+			[ 22, [ 10.17, 1.49, 12, 28 ], [ 29.85, 1.76, 14, - 19 ], [ 43.34, 1.47, 13, 18 ] ],
+			[ 23, [ 12.62, 2.05, 17, 14 ], [ 37.61, 1.55, 13, - 30 ], [ 55.46, 2.26, 20 ], [ 71.71, 0.93, 9 ] ],
+			[ 24, [ 13.66, 2.12, 19, 15 ], [ 31.24, 1.49, 14, - 29 ], [ 51.41, 1.57, 14, 25 ], [ 68.4, 1.54, 13, - 16 ], [ 89.54, 1.8, 16, 18 ] ],
+			[ 25, [ 11.52, 0.98, 15, 27 ], [ 12.52, 0.98, 15, - 24 ], [ 29.18, 1.5, 20, 19 ], [ 30.18, 1.5, 20, - 16 ], [ 46.05, 0.85, 9 ], [ 60.93, 2.37, 20 ] ],
+			[ 26, [ 39.5, 1.5, 16 ], [ 94, 1.6, 17, 18 ] ],
+			[ 27, [ 10.13, 0.93, 12, 27 ], [ 11.13, 0.93, 12, - 24 ], [ 23.19, 0.95, 14, 16 ], [ 24.19, 0.95, 14, - 13 ] ],
+			[ 28, [ 12.87, 1.99, 18, 20 ], [ 30.51, 1.92, 15, - 21 ], [ 48.88, 2.41, 21, 14 ], [ 67.02, 1.71, 13, - 29 ] ],
+			[ 29, [ 11.44, 1.85, 15 ], [ 27.96, 2.15, 18, - 7 ], [ 46.77, 2.4, 19 ] ],
+			[ 30, [ 12.4, 1.95, 17, 20 ], [ 32.28, 1.29, 12, - 17 ] ],
+			[ 31, [ 12.78, 2.2, 18, 16 ] ],
+			[ 32, [ 13.76, 1.28, 20, 20 ], [ 14.76, 1.28, 20, - 17 ], [ 38.51, 1.35, 21, 20 ], [ 39.51, 1.35, 21, - 17 ] ],
+			[ 33, [ 13.58, 2.37, 19, 16 ], [ 34.15, 2.19, 18, - 23 ], [ 53.75, 2.13, 19, 25 ] ],
+			[ 34, [ 11.6, 1.88, 15 ] ],
+			[ 35, [ 10.59, 1.67, 13, 24 ], [ 30.05, 1.13, 18, 24 ], [ 31.05, 1.13, 18, - 21 ], [ 45.93, 0.87, 12, 22 ], [ 46.93, 0.87, 12, - 19 ], [ 69.71, 2.42, 20, - 23 ], [ 90.77, 2.1, 19 ], [ 111.67, 1.37, 19, 17 ], [ 112.67, 1.37, 19, - 14 ], [ 131.52, 1.9, 17 ], [ 154.72, 0.96, 12, 24 ], [ 155.72, 0.96, 12, - 21 ], [ 170.34, 1.88, 16 ], [ 187.48, 1.44, 12, - 26 ], [ 199.86, 0.88, 10 ], [ 211.76, 0.83, 13, 27 ], [ 212.76, 0.83, 13, - 24 ] ],
+			[ 36, [ 11.32, 1, 15, 28 ], [ 12.32, 1, 15, - 25 ], [ 28.63, 0.9, 13, 17 ], [ 29.63, 0.9, 13, - 14 ], [ 48.17, 1.07, 16, 27 ], [ 49.17, 1.07, 16, - 24 ] ],
+			[ 37, [ 8.43, 0.66, 9 ], [ 17.68, 0.83, 9 ], [ 27.31, 0.95, 10 ], [ 36.96, 0.99, 9 ], [ 45.86, 0.75, 8 ], [ 54.5, 0.84, 8 ], [ 63.92, 0.97, 10 ], [ 73.29, 0.88, 8 ], [ 82.15, 1, 9 ] ],
+			[ 38, [ 14.05, 2.5, 20, 21 ], [ 40.51, 2.21, 18, - 21 ] ],
+			[ 39, [ 13.62, 2.24, 19 ], [ 33.34, 2.29, 20 ], [ 58.78, 2.43, 20, 21 ], [ 80.39, 2.21, 17, - 15 ], [ 100.91, 2.53, 19, 17 ] ],
+			[ 40, [ 12.99, 2.1, 18, 27 ], [ 34.29, 2.04, 20, - 17 ], [ 56.13, 2.54, 21, 32 ], [ 80.21, 1.79, 14, - 17 ], [ 101.55, 1.28, 12, 27 ] ],
+		],
+		knobs: [
+			[ 0, [ 88.1, - 0.8 ], [ 105.3, - 3.6 ], [ 123.2, - 0.6 ], [ 149.9, - 1.3 ] ], [ 1, [ 55.8, 2 ] ], [ 2, [ 35.2, 0.5 ], [ 41.1, - 3.5 ] ], [ 3, [ 33, - 3.1 ], [ 38.7, - 0.5, 0.8 ], [ 37.7, - 3.6 ] ],
+			[ 4, [ 22.7, - 2.1 ], [ 58.3, 1.6 ] ], [ 5, [ 24, 1.1 ] ], [ 6, [ 38.2, 3.6 ] ], [ 7, [ 28, 1.8 ] ],
+			[ 8, [ 15.3, 3.7 ], [ 61.7, 3.3 ], [ 101.3, - 2.7 ], [ 159.1, - 0.7 ] ], [ 9, [ 32.2, 2.1 ], [ 52.2, 2.9 ], [ 56.1, 0.1, 0.8 ] ], [ 10, [ 34.4, - 3 ], [ 38.8, - 0.2, 0.8 ], [ 43.9, - 2.3 ], [ 49.6, 0.3, 0.8 ] ], [ 11, [ 17, - 2.2 ] ],
+			[ 12, [ 14.2, 1.6 ], [ 19.8, - 1.4, 0.8 ], [ 64.8, - 2.8 ] ], [ 13, [ 34, 2.8 ], [ 38.2, - 0.2, 0.8 ], [ 80.9, - 3.1 ], [ 100.4, - 2.5 ], [ 103.9, 0.3, 0.8 ] ], [ 14, [ 29.2, - 2 ], [ 35, 0.3, 0.8 ], [ 49.5, 1 ] ], [ 15, [ 36.6, 0.8 ] ],
+			[ 16, [ 44.4, - 2.5 ] ], [ 17, [ 38.7, 1 ], [ 43.8, - 1.5, 0.8 ] ], [ 18, [ 25.5, 3.1 ], [ 29.9, 0.3, 0.8 ], [ 63.5, 0.8 ] ], [ 19, [ 26.9, 3.4 ], [ 31.7, 1.1, 0.8 ] ],
+			[ 20, [ 15.6, - 0.8 ], [ 20.7, 2.1, 0.8 ] ], [ 21, [ 21.7, - 2.1 ], [ 25.7, 0.8, 0.8 ] ], [ 22, [ 16.9, - 1.2 ], [ 20.3, 1.9, 0.8 ] ], [ 23, [ 30.6, 3.4 ], [ 59.9, 2.1 ], [ 63.6, - 0.1, 0.8 ] ],
+			[ 24, [ 14, - 3.1 ], [ 76.1, 1.3 ] ], [ 25, [ 19.9, - 2.6 ], [ 24.6, 0.5, 0.8 ], [ 66.7, 2.5 ] ], [ 26, [ 9.9, - 2.3 ] ], [ 27, [ 42.6, - 2.6 ] ],
+			[ 28, [ 22.4, - 0.6 ], [ 77, - 0.8 ], [ 80.3, 2, 0.8 ] ], [ 29, [ 16.6, - 2.1 ], [ 49.1, 2.1 ] ], [ 30, [ 51.3, - 1 ], [ 55.3, 2, 0.8 ] ], [ 31, [ 21.9, 3.7 ] ],
+			[ 32, [ 50.8, - 3.2 ] ], [ 33, [ 25.4, - 3.1 ], [ 44.4, 3.2 ] ], [ 34, [ 14.4, 2.3 ], [ 18.9, - 0.5, 0.8 ] ], [ 35, [ 20.9, - 2.4 ], [ 25.1, 0.8, 0.8 ], [ 56.4, - 0.5 ], [ 95.2, - 1.1 ], [ 173.9, - 1.3 ], [ 201.3, 2.9 ], [ 205.7, 0.2, 0.8 ] ],
+			[ 36, [ 38.4, - 0.9 ], [ 39.2, 2.2 ], [ 42.8, - 1, 0.8 ] ], [ 37, [ 30, 3.3 ], [ 84.4, 1.1 ] ], [ 38, [ 31.1, 2.2 ], [ 49.8, - 1 ] ], [ 39, [ 18, - 3.3 ], [ 43.1, 2.8 ], [ 46.9, 0.1, 0.8 ], [ 111.8, - 0.5 ], [ 115.8, 2.6, 0.8 ] ],
+			[ 40, [ 23, 1.6 ], [ 26.3, - 1.4, 0.8 ], [ 67.1, 1.9 ], [ 87.6, - 3.1 ], [ 92, - 0.3, 0.8 ] ],
+		],
+		drifts: [ { leg: 3, at: 0.5, length: 56, sand: 0.3 }, { leg: 8, at: 0.5, length: 110, sand: 0.3 }, { leg: 13, at: 0.5, length: 93, sand: 0.3 }, { leg: 23, at: 0.5, length: 59, sand: 0.3 }, { leg: 28, at: 0.5, length: 70, sand: 0.3 }, { leg: 35, at: 0.5, length: 110, sand: 0.3 }, { leg: 37, at: 0.5, length: 74, sand: 0.3 }, { leg: 39, at: 0.5, length: 91, sand: 0.3 } ],
+		water: [ { path: [ [ - 117, 8, 18 ], [ - 107, 43, 42 ], [ - 97, 78, 18 ] ], drag: 0.25, palms: 26 } ],
 	},
 	gruenehoelle: {
 		name: 'Green Hell',
@@ -1136,6 +1222,7 @@ export function buildTrack( def ) {
 	const track = def.branches?.length ? withBranches( main, def ) : def.decks ? withDecks( main, buildCourse ) : main;
 	track.pads = placePads( track );
 	if ( def.school ) track.school = placeSchool( track );
+	track.knobs = new Knobs( track, def.knobs );
 	if ( def.stunt ) track.stunt = { bays: [], home: ( ( { x, z, yaw } ) => ( { x, z, yaw } ) )( track.at( track.startS ) ), ...def.stunt, rings: [ ...def.stunt.rings || [], ...track.limbo.map( axles ), ...track.arenas.map( ( a ) => ( { x: a.x, z: a.z, inner: a.rock, outer: a.outer, arena: true } ) ) ] };
 	track.solids = def.airfield ? obstacles( track ) : track.wedges || [];
 	track.cartons = track.branches.filter( ( B ) => B.def.secret ).flatMap( ( B ) => cartons( track, B ) );
@@ -1546,11 +1633,12 @@ function buildCourse( def ) {
 	const length = s;
 	const onLeg = ( { leg, at, s } ) => s ?? legs[ leg ].s + legs[ leg ].len * at;
 
-	const rows = def.features.flatMap( ( f ) => Array.from( { length: f.count || 1 }, ( _, i ) => ( { ...f, at: f.at + ( i - ( ( f.count || 1 ) - 1 ) / 2 ) * ( f.spacing || 0 ) / legs[ f.leg ].len } ) ) );
+	const waves = ( def.waves || [] ).flatMap( ( [ leg, ...list ] ) => list.map( ( [ m, height, long, angle = 0 ] ) => ( { type: 'hill', leg, at: m / legs[ leg ].len, height, length: long, angle } ) ) );
+	const rows = [ ...def.features, ...waves ].flatMap( ( f ) => Array.from( { length: f.count || 1 }, ( _, i ) => ( { ...f, at: f.at + ( i - ( ( f.count || 1 ) - 1 ) / 2 ) * ( f.spacing || 0 ) / legs[ f.leg ].len } ) ) );
 	const features = rows.map( ( f ) => {
 
 		const c = onLeg( f );
-		return f.type === 'ramp' ? { ...f, s0: c - f.length, s1: c } : { ...f, s0: c - f.length / 2, s1: c + f.length / 2 };
+		return f.type === 'ramp' ? { ...f, s0: c - f.length, s1: c } : { ...f, s0: c - f.length / 2, s1: c + f.length / 2, skew: Math.tan( ( f.angle || 0 ) * Math.PI / 180 ) };
 
 	} );
 
@@ -1643,6 +1731,27 @@ function buildCourse( def ) {
 
 	}
 
+	// Askew waves: beside the middle the road is higher or lower. [ height, climb along the road, bank as in decks.js ] at this
+	// place, null where there are none. A wave reaches further along the road than its s0 and s1 say
+	const askew = bumps.filter( ( f ) => f.skew );
+	function surface( s, side ) {
+
+		const d = Math.max( - halfAt( s ) - 1, Math.min( halfAt( s ) + 1, side ) );
+		let y = 0, climb = 0, bank = 0, any = false;
+		for ( const f of askew ) {
+
+			if ( s < f.s0 - 9 || s > f.s1 + 9 ) continue;
+			any = true;
+			const l = f.s1 - f.s0, u = ( s + d * f.skew - f.s0 ) / l, v = ( s - f.s0 ) / l, w = Math.PI * 2;
+			if ( v > 0 && v < 1 ) { y -= f.height * ( 1 - Math.cos( v * w ) ) / 2; climb -= f.height / l * Math.PI * Math.sin( v * w ); }   // take out what heightAt has got in the middle
+			if ( u > 0 && u < 1 ) { const k = f.height / l * Math.PI * Math.sin( u * w ); y += f.height * ( 1 - Math.cos( u * w ) ) / 2; climb += k; bank -= k * f.skew; }
+
+		}
+
+		return any ? [ heightAt( s ) + y, slopeAt( s ) + climb, bank ] : null;
+
+	}
+
 	// Straight or arc at position s, with s brought onto the course
 	const onto = ( s ) => open ? Math.min( length, Math.max( 0, s ) ) : ( ( s % length ) + length ) % length;
 	function piece( s ) {
@@ -1659,6 +1768,14 @@ function buildCourse( def ) {
 	function at( s ) {
 
 		s = onto( s );
+		const q = place( s );
+		if ( askew.some( ( f ) => s > f.s0 - 9 && s < f.s1 + 9 ) ) q.up = ( d ) => surface( s, d )[ 0 ];   // height at d metres beside the middle, see rise in decks.js
+		return q;
+
+	}
+
+	function place( s ) {
+
 		const p = piece( s ), d = s - p.s, b = base( s )[ 0 ], y = heightAt( s, b );
 		if ( p.k === 0 ) return { s, b, x: p.x + Math.sin( p.yaw ) * d, y, z: p.z + Math.cos( p.yaw ) * d, yaw: p.yaw, k: 0 };
 		const yaw = p.yaw + p.k * d;
@@ -1709,7 +1826,7 @@ function buildCourse( def ) {
 			if ( wet && from === null ) from = s;
 			if ( wet || from === null ) continue;
 			const edge = features.find( ( f ) => f.type !== 'dip' && Math.abs( f.s1 - from ) < 3 ), s0 = edge ? edge.s1 + 0.02 : from;
-			water.push( { s0, s1: s, deep: !! w.deep, pier: w.pier || 1, back: s0 - ( w.back || 60 ), jump: edge } );
+			water.push( { s0, s1: s, deep: !! w.deep, drag: w.drag ?? 1, pier: w.pier || 1, back: s0 - ( w.back || 60 ), jump: edge } );
 			from = null;
 
 		}
@@ -1730,6 +1847,8 @@ function buildCourse( def ) {
 	for ( let i = 0; i < count + open; i ++ ) stops.push( i * length / count );
 	for ( const f of features ) if ( f.type === 'ramp' ) stops.push( f.s1 - 0.001, f.s1 + 0.02 );
 	for ( const w of water ) stops.push( w.s0, w.s1, ...w.deep ? [] : [ w.s0 + 0.75, w.s0 + 1.5, w.s1 - 4, w.s1 - 2 ] );
+	const drifts = ( def.drifts || [] ).map( ( d ) => { const c = onLeg( d ); return { s0: c - d.length / 2, s1: c + d.length / 2, sand: d.sand }; } ).sort( ( a, b ) => a.s0 - b.s0 );
+	for ( const d of drifts ) stops.push( d.s0, d.s1 );   // so that the surfaces meet
 	stops.sort( ( a, b ) => a - b );
 	const samples = stops.map( ( s ) => Object.assign( at( s ), { h: halfAt( s ) } ) );
 
@@ -1757,7 +1876,9 @@ function buildCourse( def ) {
 		const wide = def.snow ? Math.max( 0.5, 1 + p.k * side ) : 1;
 		const along = ( dx * Math.sin( p.yaw ) + dz * Math.cos( p.yaw ) ) / wide;
 		const s = open ? Math.min( length, Math.max( 0, p.s + along ) ) : ( p.s + along + length ) % length;
-		return { index: best, s, side, half: halfAt( s ), y: heightAt( s ), yaw: p.yaw, slope: slopeAt( s ) / wide, road: true };
+		const own = askew.length ? surface( s, side ) : null;
+		if ( own?.[ 2 ] ) return { index: best, s, side, half: halfAt( s ), ...leaning( p.yaw, ...own ), road: true };
+		return { index: best, s, side, half: halfAt( s ), y: own ? own[ 0 ] : heightAt( s ), yaw: p.yaw, slope: own ? own[ 1 ] : slopeAt( s ) / wide, road: true };
 
 	}
 
@@ -1862,7 +1983,7 @@ function buildCourse( def ) {
 
 		if ( roving > 1 ) return wild.ground( x, z );
 		const g = locate( x, z, hint );
-		g.roadY = g.y; g.roadYaw = g.yaw;
+		g.roadY = g.y; g.roadYaw ??= g.yaw;
 		if ( roving && Math.abs( g.side ) > g.half && ! wild.closed( samples[ g.index ] ) ) return Object.assign( g, Math.abs( g.side ) <= g.half + WILD.wide ? { rim: true } : { road: false, y: WILD.floor, slope: 0 } );
 		if ( g.square ) return g.lake ? Object.assign( g, { y: WATER.bottom } ) : g;
 		if ( lakes.length && lakeAt( g.s, g.side ) ) return Object.assign( g, { road: false, lake: true, y: WATER.bottom, slope: 0 } );
@@ -1900,7 +2021,7 @@ function buildCourse( def ) {
 
 	const garage = def.garage ? { ...def.garage, s0: onLeg( def.garage.from ), s1: onLeg( def.garage.to ) } : null;
 	if ( garage ) garage.paved = samples.find( ( p ) => p.s >= garage.s0 - 60 ).s;   // on a sample, so that the surfaces meet
-	const looseAt = ( s ) => def.sand && ! ( garage && s >= garage.paved && s < garage.s1 ) ? def.sand : 0;
+	const looseAt = ( s ) => drifts.find( ( d ) => s >= d.s0 && s < d.s1 )?.sand ?? packed( s ), packed = ( s ) => def.sand && ! ( garage && s >= garage.paved && s < garage.s1 ) ? def.sand : 0;
 
 	// Chicane blocks
 	const blocks = [], zones = [];
@@ -1941,7 +2062,7 @@ function buildCourse( def ) {
 	const wild = def.returns ? new Wild( { def, samples, length, garage, half, onLeg, at, halfAt, heightAt } ) : null;
 	return {
 		wild, def, open, fences: [], name: def.name, half, length, samples, sections: [ [ 0, samples.length ] ], branches: [], noses: [], onLeg, slopeAt, baseAt, landscape,
-		placeName: () => '', progress: ( s ) => s, ahead: ( s, d ) => s + d, features, at, turnAt, heightAt, locate, indexAt, ground, terrain, hasWall, halfAt, blocks, gates, limbo, traps, arenas, bridges, garage, looseAt, water, lakes, lakeAt, inWater, shore,
+		placeName: () => '', progress: ( s ) => s, ahead: ( s, d ) => s + d, features, at, turnAt, heightAt, locate, indexAt, ground, terrain, hasWall, halfAt, blocks, gates, limbo, traps, arenas, bridges, garage, looseAt, water, lakes, lakeAt, inWater, shore, drifts, askew,
 		startS: onLeg( def.start ), finishS, splits: ( def.splits || [] ).map( onLeg ),
 	};
 

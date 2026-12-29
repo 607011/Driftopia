@@ -5,6 +5,7 @@ import { VEHICLES } from '../js/cars.js';
 
 // Computing time in s, roughly: decides what starts first. Then into how many parts laps and races go, 0 leaves them in the rest
 export const WORK = {
+	wackelwueste: [ 330, 5, 3 ],
 	gruenehoelle: [ 230, 4, 3 ], gymkhana: [ 130, 2, 0 ], karamellgewitter: [ 110, 1, 2 ], pikespeak: [ 110, 2, 2 ], brausewirbel: [ 110, 1, 3 ],
 	eisgipfel: [ 95, 1, 2 ], karamellduenen: [ 80, 1, 1 ], knallbonbon: [ 80, 1, 1 ], butterkeks: [ 65, 0, 0 ], brauseseen: [ 60, 0, 0 ], puderpiste: [ 60, 0, 0 ],
 	zuckerschleife: [ 45, 0, 0 ], zuckerbrezel: [ 45, 0, 0 ], kringelschule: [ 45, 0, 0 ], fahrschule: [ 3, 0, 0 ]

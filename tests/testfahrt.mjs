@@ -6,6 +6,7 @@ import { TRACKS, buildTrack, FAR, SQUEEZE, WATER, offset } from '../js/track.js'
 import { Car, STEP } from '../js/car.js';
 import { PerspectiveCamera, Vector3 } from 'three';
 import { TUNING, WOBBLE, setupValues, Suspension } from '../js/setup.js';
+import { TRAINED, nerves } from '../js/trained.js';
 import { VEHICLES, PATROL, buildCar } from '../js/cars.js';
 import { Chase, COCKPIT, pose, wobble } from '../js/view.js';
 import { Style, STYLE } from '../js/style.js';
@@ -35,6 +36,7 @@ import { schoolDrive } from './schule.mjs';
 import { scoreTest } from './scores.mjs';
 import { sunTest } from './sun.mjs';
 import { Assist } from '../js/assist.js';
+import { knobTest } from './knobs.mjs';
 import { showroomTest } from './showroom.mjs';
 import { Share } from './parts.mjs';
 
@@ -61,7 +63,7 @@ function lapTime( track, courage, nitro, vid, route = [] ) {
 	const model = buildCar( vid ), springs = new Suspension( VEHICLES[ vid ].trailer ), v = new Vector3(), tow = springs.trailer;
 	out.fold = out.tail = out.dip = 0;
 	let progress = - 6, last = track.progress( car.where.s );
-	while ( progress < goal && out.time < 400 ) {
+	while ( progress < goal && out.time < 500 ) {
 
 		car.step( drive( car, { courage, nitro } ) );
 		loot.tick( STEP ); loot.collect( car, style );
@@ -121,7 +123,7 @@ function clumsy( track, vid, help ) {
 	const car = new Car( track, setupValues( VEHICLES[ vid ].set, 'original' ), VEHICLES[ vid ].hull ), assist = new Assist(), late = [], out = { time: 0, falls: 0, hurt: 0, felt: 0 };
 	const goal = track.open ? track.finishS - track.startS : track.length;
 	let done = 0, last = track.progress( car.where.s ), seed = 3, wrong = 0;
-	while ( done < goal && out.time < 400 ) {
+	while ( done < goal && out.time < 500 ) {
 
 		const best = drive( car, { nitro: false } );
 		late.push( Math.abs( best.x ) > 0.15 ? Math.sign( best.x ) : 0 );
@@ -324,7 +326,7 @@ for ( const [ id, def ] of courses ) {
 
 			const car = new Car( track, setupValues( VEHICLES.cabrio.set, 'original' ), VEHICLES.cabrio.hull ), assist = new Assist( 1, gas, brake ), goal = track.open ? track.finishS - track.startS : track.length, out = { time: 0, hurt: 0, braked: 0, wrong: 0, off: 0, snuffed: 0 };
 			let done = 0, last = track.progress( car.where.s );
-			while ( done < goal && out.time < 400 ) {
+			while ( done < goal && out.time < 500 ) {
 
 				const z = out.time % 7 < 6 ? 1 : 0.5, got = assist.help( car, { x: 0, z, nitro: true }, STEP );
 				if ( got.z > z || assist.braked > 0 !== got.z < 0 || ( assist.eased && got.z >= z ) ) out.wrong ++;   // the rumble has to match
@@ -396,6 +398,55 @@ for ( const [ id, def ] of tracks.filter( ( [ , t ] ) => ! t.airfield ) ) {
 
 	check( deep < 0.15, `${ id }: nose or tail ${ deep.toFixed( 2 ) } m deep in the rail, ${ who }` );
 	check( hits || ! spots.length, `${ id }: nobody hits the rail` );
+
+}
+
+// Askew waves: the slope a car feels fits the shape of the road, left and right differ, and everybody gets through the oasis
+for ( const [ id, t ] of tracks ) if ( t.waves ) {
+
+	const track = buildTrack( t ), e = 0.01;
+	let off = 0, lean = 0;
+	for ( let s = 0; s < track.length; s += 1.7 ) {
+
+		if ( track.turnAt( s ) || track.water.some( ( w ) => s > w.s0 - 3 && s < w.s1 + 3 ) ) continue;
+		const p = track.at( s ), hint = track.indexAt( s ), y = ( x, z ) => track.ground( x, z, hint ).y;
+		for ( const d of [ - 4, 0, 3 ] ) {
+
+			const [ x, z ] = offset( p, d ), g = track.ground( x, z, hint );
+			off = Math.max( off, Math.hypot( ( y( x + e, z ) - y( x - e, z ) ) / e / 2 - Math.sin( g.yaw ) * g.slope, ( y( x, z + e ) - y( x, z - e ) ) / e / 2 - Math.cos( g.yaw ) * g.slope ) );
+
+		}
+
+		lean = Math.max( lean, Math.abs( track.ground( ...offset( p, 4 ), hint ).y - track.ground( ...offset( p, - 4 ), hint ).y ) );
+
+	}
+
+	check( off < 0.02, `${ id }: slope and shape of the waves differ by ${ off.toFixed( 3 ) }` );
+	check( lean > 0.8, `${ id }: the waves are hardly askew, ${ lean.toFixed( 2 ) } m` );
+	check( track.drifts.length && track.drifts.every( ( d ) => track.looseAt( ( d.s0 + d.s1 ) / 2 ) > track.looseAt( d.s0 - 1 ) ), `${ id }: deep sand is not deep` );
+	const [ w ] = track.water, car = new Car( track, setupValues( VEHICLES.kaefer.set, 'original' ), VEHICLES.kaefer.hull );
+	car.placeAt( w.s0 - 90, 0 );
+	let wet = 0, slow = 99;
+	for ( let i = 0; i < 900 && car.where.s < w.s1 + 5; i ++ ) { car.step( drive( car, { nitro: false } ) ); if ( car.wade ) { wet ++; slow = Math.min( slow, car.speed * 9 ); } }
+	console.log( `  Oasis: ${ ( wet * STEP ).toFixed( 1 ) } s in the water, never below ${ slow | 0 } km/h` );
+	knobTest( id, track, check );
+	// The user's wish: more than three minutes, however well the Baja is driven
+	const own = TRAINED[ id ].kaefer, best = new Car( track, setupValues( VEHICLES.kaefer.set, 'original' ), VEHICLES.kaefer.hull ), style = new Style( () => {} ), loot = new Loot( track );
+	let time = 0, done = - 6;
+	best.placeAt( track.startS - 6, 0 );
+	while ( done < track.length && time < 300 ) {
+
+		const from = best.where.s;
+		best.step( drive( best, nerves( own ) ) );
+		loot.tick( STEP ); loot.collect( best, style ); if ( craves( best ) ) usePower( best, style );
+		done += ( best.where.s - from + track.length * 1.5 ) % track.length - track.length / 2;
+		if ( done > 0 ) { time += STEP; style.step( best, done, STEP ); }
+
+	}
+
+	console.log( `  Banana Baja, driven as well as the computer can: ${ time.toFixed( 1 ) } s` );
+	check( time > 180 && time < 240, `${ id }: the Banana Baja takes ${ time.toFixed( 1 ) } s` );
+	check( wet > 40 && slow > 80 && car.where.s > w.s1, `${ id }: the oasis is no fun, ${ wet } steps in the water, ${ slow | 0 } km/h` );
 
 }
 
