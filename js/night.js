@@ -9,7 +9,7 @@ export const NIGHT = {
 	haze: [ 20, 170 ],   // m, from where to where everything sinks into the dark
 	lean: 0.45,          // share by which the headlights follow the direction of travel in a drift
 	glow: 0.7,           // factor for boards, arches and posts
-	flood: { sun: 1.25, sky: 0.7, haze: 330, color: '#f2f0ff', beam: 0.22 },   // floodlights of a stadium: from above, from all sides, how far one can see (m), what is left of the headlights, otherwise the cars in front fade to white
+	flood: { sun: 2.3, sky: 1.35, haze: 420, color: '#f6f4ff', soon: 4 },   // floodlights of a stadium: from above, from all sides, how far one can see (m), how much sooner than the dark they are at full power. No car has headlights then (the user's explicit wish)
 	flash: 5,            // how quickly the light of a speed camera fades
 };
 
@@ -49,7 +49,7 @@ export class Night {
 			this.lamps( model );
 
 			// The beams start higher up and further back than the lamps: at lamp height they would only graze the road
-			const [ power, angle, reach ] = LAMPS[ vehicle ], sides = count === 1 ? [ 0 ] : [ - 1, 1 ], full = power * 80 * ( count === 1 ? 1.7 : 1 ) * ( world.flood ? NIGHT.flood.beam : 1 );
+			const [ power, angle, reach ] = LAMPS[ vehicle ], sides = world.flood ? [] : count === 1 ? [ 0 ] : [ - 1, 1 ], full = power * 80 * ( count === 1 ? 1.7 : 1 );
 			const beams = sides.map( ( side ) => {
 
 				const l = new THREE.SpotLight( '#fff0c4', full, reach, angle, 0.8, 0.85 );
@@ -70,7 +70,7 @@ export class Night {
 	}
 
 	// Headlamps glow, also those of cars without beams
-	lamps( model ) { model.root.traverse( ( { material: m } ) => { if ( m?.emissive && m.color.getHexString() === 'fffbd0' ) m.emissive.copy( m.color ); } ); this.streets?.touch( model.root ); }
+	lamps( model ) { if ( ! this.world.flood ) model.root.traverse( ( { material: m } ) => { if ( m?.emissive && m.color.getHexString() === 'fffbd0' ) m.emissive.copy( m.color ); } ); this.streets?.touch( model.root ); }
 
 	// cars in the same order as for the constructor
 	update( cars, dt ) {

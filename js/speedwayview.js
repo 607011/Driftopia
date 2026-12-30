@@ -223,13 +223,20 @@ export function buildSpeedway( track, scene, { add, mat, glow, pixels, grain, le
 
 	}
 
-	// Floodlights around the outside
+	// Floodlights around the outside. What only shows once they are on: a glare around the lamps and the light in the air, see daylight.js
+	const beams = new THREE.Group(); beams.name = 'floodlight'; beams.visible = false; scene.add( beams );
+	const soft = { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, color: '#fff8dc' };
+	const glare = new THREE.SpriteMaterial( { ...soft, opacity: 0.85, map: pixels( 32, 32, ( px ) => { for ( let x = 0; x < 32; x ++ ) for ( let y = 0; y < 32; y ++ ) { const v = Math.round( Math.max( 0, 1 - Math.hypot( x - 15.5, y - 15.5 ) / 16 ) ** 2 * 200 ); px( `rgb(${ v },${ v },${ v })`, x, y, 1, 1 ); } } ) } );
+	const air0 = new THREE.MeshBasicMaterial( { ...soft, opacity: 0.16, side: THREE.DoubleSide, map: pixels( 1, 32, ( px ) => { for ( let y = 0; y < 32; y ++ ) { const v = Math.round( ( 1 - y / 32 ) ** 1.6 * 255 ); px( `rgb(${ v },${ v },${ v })`, 0, y, 1, 1 ); } } ) } );
 	for ( let i = 0; i < 10; i ++ ) {
 
 		const s = ( mid + stand.long + 30 + i * ( L - stand.long * 2 - 60 ) / 9 ) % L, p = track.at( s ), [ x, z ] = offset( p, out * ( half( p ) + 11 ) ), yaw = p.yaw + out * PI / 2;
 		box( 0.6, 22, 0.6, x, 10.6, z, C.white ); const rack = box( 6, 3, 0.5, x, 22.5, z, C.night, yaw ); rack.rotation.set( 0.4, yaw, 0, 'YXZ' );
 		const lampsAt = add( new THREE.PlaneGeometry( 5.6, 2.6 ), glow( 1.6, { map: pixels( 28, 13, ( px ) => { px( C.night, 0, 0, 28, 13 ); for ( let a = 0; a < 6; a ++ ) for ( let b = 0; b < 3; b ++ ) px( '#fffbe0', 1 + a * 4.6 | 0, 1 + b * 4, 3, 3 ); } ) } ), false );
 		lampsAt.position.set( x + Math.sin( yaw ) * 0.35, 22.4, z + Math.cos( yaw ) * 0.35 ); lampsAt.rotation.copy( rack.rotation );
+		const halo = new THREE.Sprite( glare ); halo.position.set( x + Math.sin( yaw ) * 1.2, 22.4, z + Math.cos( yaw ) * 1.2 ); halo.scale.set( 17, 13, 1 );
+		const shaft = new THREE.Mesh( new THREE.CylinderGeometry( 1.6, 9, 24, 12, 1, true ).translate( 0, - 12, 0 ).scale( 1.6, 1, 1 ), air0 ); shaft.position.copy( lampsAt.position ); shaft.rotation.set( - 0.62, yaw, 0, 'YXZ' );
+		beams.add( halo, shaft );
 
 	}
 

@@ -42,6 +42,7 @@ export function daylight( scene, world, L ) {
 	const { sun, hemi, dome, aim } = world, { warm, dark, high } = L, { fog } = scene, moon = high < - 1;
 	// Light from the sun, or from the moon once it is gone. A low one stands further off, or high houses would be behind it
 	const dir = moon ? new THREE.Vector3( ...SUN.moon ).normalize() : new THREE.Vector3( L.x, 0, L.z ).setLength( Math.cos( Math.max( SUN.least, high ) * Math.PI / 180 ) ).setY( Math.sin( Math.max( SUN.least, high ) * Math.PI / 180 ) );
+	if ( world.flood && moon ) dir.set( dir.x * 0.3, 1, dir.z * 0.3 ).normalize();   // floodlights shine from above, on both sides of a banked bend
 	const far = Math.min( 220, Math.max( 69, 25 * Math.hypot( dir.x, dir.z ) / dir.y ) ), { shadow } = sun;
 	aim.copy( dir ).multiplyScalar( far );
 	shadow.camera.far = far + 61; shadow.camera.updateProjectionMatrix();
@@ -56,10 +57,12 @@ export function daylight( scene, world, L ) {
 	fog.near += ( NIGHT.haze[ 0 ] - fog.near ) * dark; fog.far += ( NIGHT.haze[ 1 ] - fog.far ) * dark;
 	if ( world.flood && dark ) {
 
-		const F = NIGHT.flood, white = new THREE.Color( F.color );
-		sun.intensity += F.sun * dark; sun.color.lerp( white, dark ); hemi.color.lerp( white, dark * 0.8 );
-		world.ambient = hemi.intensity += F.sky * dark;
-		fog.far += ( F.haze - fog.far ) * dark;
+		// They are switched on, not turned up with the dark
+		const F = NIGHT.flood, white = new THREE.Color( F.color ), on = Math.min( 1, dark * F.soon ), more = ( v, by ) => v + ( Math.max( v, by ) - v ) * on;
+		sun.intensity = more( sun.intensity, F.sun ); sun.color.lerp( white, on * 0.9 ); hemi.color.lerp( white, on * 0.85 );
+		world.ambient = hemi.intensity = more( hemi.intensity, F.sky );
+		fog.far = more( fog.far, F.haze );
+		scene.getObjectByName( 'floodlight' ).visible = true;
 
 	}
 	if ( warm || dark ) {

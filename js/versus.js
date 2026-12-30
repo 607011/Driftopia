@@ -414,7 +414,7 @@ export class Versus {
 		const light = host.sunOver( this.trackId );
 		daylight( this.scene, this.world, light );
 		this.night = light.night ? new Night( this.scene, this.world, this.race.racers.slice( 0, SEATS ), null, light.dark ) : null;
-		if ( this.night ) for ( const r of this.race.racers.slice( SEATS ) ) this.night.lamps( r.model );   // a dozen beams would be too expensive
+		if ( this.night ) for ( const r of this.race.racers.slice( SEATS ) ) this.night.lamps( r.model );
 		this.fx.marks.material.color.multiplyScalar( 1 - 0.88 * light.dark );   // like in main.js
 		this.rain = host.isWet( this.trackId ) ? new Rain( this.scene, this.world, this.track, this.fx, light.dark, SEATS ) : null;
 		this.tape = new Tape( this.track, this.race.racers.map( ( r ) => ( { car: r.car, vehicle: r.vehicle, get human() { return r.human; } } ) ), this.race.loot, this.race.arms );
