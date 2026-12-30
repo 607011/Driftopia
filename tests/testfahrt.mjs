@@ -40,6 +40,7 @@ import { knobTest } from './knobs.mjs';
 import { showroomTest } from './showroom.mjs';
 import { rivalsTest } from './figures.mjs';
 import { notesTest, quipsTest } from './copilot.mjs';
+import { shockTest } from './shock.mjs';
 import { Share } from './parts.mjs';
 
 const wrap = ( a ) => Math.atan2( Math.sin( a ), Math.cos( a ) );
@@ -52,7 +53,7 @@ if ( share.part && only.length !== 1 ) throw new Error( 'A part needs exactly on
 const check = ( ok, text ) => { if ( ! ok ) { failed ++; console.log( '  ERROR:', text ); } };
 
 // Cities have no course, so nothing else in here applies to them
-if ( share.rest ) for ( const id of only.length ? only : Object.keys( TRACKS ) ) if ( TRACKS[ id ].city ) { cityDrive( id, check ); patrolTest( id, check ); oneWayTest( id, check ); postTest( id, check ); wheelsFlip( check ); fogTest( id, check ); wheels( check ); wheelsAll( check, third( 0 ) ); } else if ( TRACKS[ id ].school ) { schoolDrive( id, check ); scoreTest( check ); sunTest( check ); showroomTest( check ); rivalsTest( check ); quipsTest( check ); notesTest( id, buildTrack( TRACKS[ id ] ), check ); } else if ( id === 'kringelschule' ) { wheelsSchool( check ); guards( check ); brakes( check ); wheelsAll( check, third( 1 ) ); }
+if ( share.rest ) for ( const id of only.length ? only : Object.keys( TRACKS ) ) if ( TRACKS[ id ].city ) { cityDrive( id, check ); patrolTest( id, check ); oneWayTest( id, check ); postTest( id, check ); wheelsFlip( check ); fogTest( id, check ); wheels( check ); wheelsAll( check, third( 0 ) ); } else if ( TRACKS[ id ].school ) { schoolDrive( id, check ); scoreTest( check ); sunTest( check ); showroomTest( check ); rivalsTest( check ); quipsTest( check ); shockTest( check ); notesTest( id, buildTrack( TRACKS[ id ] ), check ); } else if ( id === 'kringelschule' ) { wheelsSchool( check ); guards( check ); brakes( check ); wheelsAll( check, third( 1 ) ); }
 if ( ! courses.length ) { console.log( failed ? `\n${ failed } errors` : '\nAll good' ); process.exit( failed ? 1 : 0 ); }
 
 // How far a car may be beyond the edge: a bit more at a crash cushion, its flank lies next to the road

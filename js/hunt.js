@@ -594,10 +594,10 @@ export class Hunt {
 		else {
 
 			// As fast as the car it is after allows, and a little faster as time goes by
-			const goal = this.aim( cop, rank ), [ near, extra, most ] = HUNT.chase, T = c.tuning;
+			const goal = this.aim( cop, rank ), [ near, extra, most ] = HUNT.chase, T = c.tuning, { topSpeed, accel, power } = car.meek || car.tuning;   // meek: see shock.js
 			const share = ( Math.min( HUNT.rise[ 1 ], HUNT.pace + this.clock * HUNT.rise[ 0 ] ) + ( seen ? extra * Math.max( 0, Math.min( 1, ( far - near ) / ( most - near ) ) ) : 0 ) ) * ( seen ? 1 : HUNT.stroll );
-			T.topSpeed = car.tuning.topSpeed * share; pilot.nerve = Math.min( HUNT.nerve, share ); pilot.legal = false; T.accel = Math.max( 0.9, Math.min( 2, car.tuning.accel * 1.05 ) );
-			if ( c.chassis ) c.chassis.force = Math.max( HUNT.force[ 0 ], Math.min( HUNT.force[ 1 ], car.chassis.power / c.chassis.power * share ** 2 ) );
+			T.topSpeed = topSpeed * share; pilot.nerve = Math.min( HUNT.nerve, share ); pilot.legal = false; T.accel = Math.max( 0.9, Math.min( 2, accel * 1.05 ) );
+			if ( c.chassis ) c.chassis.force = Math.max( HUNT.force[ 0 ], Math.min( HUNT.force[ 1 ], ( power || car.chassis.power ) / c.chassis.power * share ** 2 ) );
 			cop.pedals = pilot.steer( goal );
 			// In the fog it feels its way, unless it has the car right in front of it
 			if ( far > SMOKE.near && c.speed > SMOKE.grope && this.smoke.thick( c.x, c.z ) ) cop.pedals = { ...cop.pedals, z: - 0.7, nitro: false };

@@ -121,11 +121,11 @@ export class Badges {
 
 	save() { this.store.set( 'badges', JSON.stringify( { got: this.got, count: this.count } ) ); }
 
-	// ctx: { vehicle, custom, track, night }, set by main.js
+	// ctx: { vehicle, custom, shocked, track, night }, set by main.js. shocked: sugar shock (shock.js), no badges at all
 	win( id ) {
 
 		const b = BADGES.find( ( q ) => q.id === id );
-		if ( this.got[ id ] || ( this.ctx?.custom && ! b.any ) ) return;
+		if ( this.got[ id ] || this.ctx?.shocked || ( this.ctx?.custom && ! b.any ) ) return;
 		this.got[ id ] = { vehicle: this.ctx?.vehicle, time: Date.now() };
 		this.save();
 		this.on( b );

@@ -643,6 +643,7 @@ export class Car {
 		[ this.x, this.y, this.z ] = this.ball.position;
 		[ this.vx, this.vy, this.vz ] = this.ball.motionProperties.linearVelocity;
 		this.speed = Math.hypot( this.vx, this.vz );
+		if ( T.cap && this.speed > T.cap / 9 ) { const k = T.cap / 9 / this.speed; this.speed *= k; this.vx *= k; this.vz *= k; rigidBody.setLinearVelocity( this.world, this.ball, [ this.vx, this.vy, this.vz ] ); }
 		if ( this.touching.carton && this.speed > CARTON.burst ) this.burst();
 		if ( this.touching.carton && this.speed > 1 ) { const k = - Math.min( 0.06, this.touching.carton * CARTON.drag / this.speed ); this.nudge( 0, 0, this.vx * k, this.vz * k ); }
 		keepOut( this, R, this.walls(), this.track.city ? this.hull.radius : R );

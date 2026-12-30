@@ -1,6 +1,7 @@
 // Keyboard and gamepad. poll() returns { x, z, nitro }, on.* are one-off actions.
 import { usePad } from './pads.js';
 import { Wheel } from './wheel.js';
+import { Code } from './shock.js';
 
 const LEFT = [ 'ArrowLeft', 'KeyA' ], RIGHT = [ 'ArrowRight', 'KeyD' ];
 const GAS = [ 'ArrowUp', 'KeyW' ], BRAKE = [ 'ArrowDown', 'KeyS' ], NITRO = [ 'Space', 'KeyN' ];
@@ -24,6 +25,10 @@ export function padControls( pad ) {
 
 }
 
+// The keys of the secret code: arrows or WASD, d-pad and buttons by their place
+const SIGNS = { ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', ArrowLeft: 'left', ArrowRight: 'right', KeyD: 'right', KeyB: 'b', KeyA: 'a' };
+const PADS = { 12: 'up', 13: 'down', 14: 'left', 15: 'right', 1: 'b', 0: 'a' };
+
 export class Input {
 
 	constructor( on ) {
@@ -36,6 +41,7 @@ export class Input {
 		this.rev = 0;      // throttle trigger in the menu, 0 to 1
 		this.sky = false;   // is there a helicopter to look at?
 		this.padHeld = {};
+		this.code = new Code(); this.signed = {};
 		this.wheel = new Wheel( ( text ) => on.wheel?.( text ) );
 		addEventListener( 'keydown', ( e ) => {
 
@@ -57,6 +63,7 @@ export class Input {
 			if ( USED.has( e.code ) ) e.preventDefault();
 			if ( e.repeat ) return;
 			this.down.add( e.code );
+			if ( SIGNS[ e.code ] ) this.sign( SIGNS[ e.code ] );
 			if ( e.code === 'KeyR' ) on.reset();
 			else if ( e.code === 'Enter' ) on.restart();
 			else if ( e.code === 'Escape' ) on.pause();
@@ -103,6 +110,9 @@ export class Input {
 
 	}
 
+	// One press while driving that may belong to the secret code (shock.js)
+	sign( key ) { if ( this.code.press( key, performance.now() / 1000 ) ) this.on.shock?.(); }
+
 	keys() {
 
 		const held = ( keys ) => keys.some( ( k ) => this.down.has( k ) );
@@ -142,6 +152,7 @@ export class Input {
 
 		}
 
+		for ( const i in PADS ) { const now = !! pad && pad.wheel === undefined && ( pad.buttons[ i ]?.value || 0 ) > 0.5; if ( now && ! this.signed[ i ] ) this.sign( PADS[ i ] ); this.signed[ i ] = now; }
 		this.pad = pad && this.padOn ? pad : null;
 		return { x, z, nitro };
 

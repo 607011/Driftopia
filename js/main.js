@@ -27,6 +27,7 @@ import { Badges, BadgeCase } from './badges.js';
 import { Settings } from './settings.js';
 import { Assist } from './assist.js';
 import { REAL } from './specs.js';
+import { SHOCK } from './shock.js';
 import { facts } from './figures.js';
 import { Gallery } from './gallery.js';
 import { racingLine } from './driver.js';
@@ -660,7 +661,7 @@ function chooseVehicle( id, keep = true ) {
 	if ( ! VEHICLES[ id ] ) id = 'buggy';
 	if ( model ) { disposeCar( model ); disposeCar( ghostCar ); }
 	cabin?.dispose(); cabin = null;
-	vehicleId = id;
+	vehicleId = id; shocked = false;
 	model = buildCar( id );
 	ghostCar = buildGhost( id );
 	springs.tow( VEHICLES[ id ].trailer ); ghostTow.tow( VEHICLES[ id ].trailer );
@@ -699,14 +700,27 @@ function load( id ) { for ( const work = prepare( id ); ! work.next().done; ); }
 
 // Realistic physics, a prototype (chassis.js): everywhere but in multiplayer, the tutorial and a city without police, and only with the gamepad, because keys know no half throttle. Always with the Stock setup, so that everybody drives the same car, and with records of its own
 let byPad = false;
+// Sugar shock, the secret mode of the buggy (shock.js): until the code is entered again, another vehicle is chosen or the page reloads
+let shocked = false;
+function shock() {
+
+	if ( vehicleId !== SHOCK.vehicle || school || versus.mode || lap.done || hunt?.nabbed ) return;
+	shocked = ! shocked;
+	mount(); revoice();
+	sound?.fanfare( shocked ? 5 : 1 );
+	toast( shocked ? `Sugar shock!\n${ SHOCK.set.cap } km/h. Nothing counts, hold on tight` : 'Sugar shock is over.\nBreathe', 2.6 );
+
+}
+const revoice = () => { const { sound: S } = VEHICLES[ vehicleId ]; sound?.voice( shocked ? { ...S, gears: S.gears.map( ( g ) => g * SHOCK.gears ) } : S ); };
 const onPad = () => input.padOn ?? !! input.padName;
 const lifelike = ( id = trackId ) => realistic && onPad() && ( chased( id ) || [ 'race', 'gymkhana' ].includes( modeOf( TRACKS[ id ] ) ) ) && !! REAL[ vehicleId ];
 function mount() {
 
 	const was = !! car.chassis, real = lifelike();
 	byPad = onPad();
-	car.mount( real ? REAL[ vehicleId ] : null );
-	car.tuning = real ? setupValues( VEHICLES[ vehicleId ].set, 'original' ) : TUNING;
+	car.mount( real ? shocked ? SHOCK.real : REAL[ vehicleId ] : null );
+	car.tuning = shocked ? { ...setupValues( VEHICLES[ vehicleId ].set, 'original' ), ...SHOCK.set } : real ? setupValues( VEHICLES[ vehicleId ].set, 'original' ) : TUNING;
+	car.meek = shocked ? SHOCK.meek : null;
 	if ( real ) Object.assign( car.chassis, { guard: guarded / 100, abs: antilock } );
 	$( 'nitro' ).hidden = ! car.tuning.nitroTime;
 	if ( was === real ) return;
@@ -1189,6 +1203,7 @@ const input = new Input( {
 	} },
 	shot() { if ( versus.mode ) versus.act( 'keys', 'shot' ); else shotDue = true; },
 	restart: () => versus.mode ? versus.act( 'keys', 'start' ) : restart(),
+	shock,
 	toggleGhost: () => versus.mode || toggleGhost(),
 	toggleShop: () => versus.mode || toggleShop(),
 	pause: () => versus.mode ? versus.act( 'keys', 'select' ) : pause( true ),
@@ -1646,6 +1661,7 @@ const plain = () => !! hunt && ! hunt.mixed && ! car.chassis;
 function tick( controls ) {
 
 	const s = car.where.s;
+	if ( shocked ) spoil( SHOCK.why );
 	if ( aided() ) {
 
 		controls = assist.help( car, controls, STEP );
@@ -1697,7 +1713,7 @@ function tick( controls ) {
 	if ( hunt?.smoke.left > 0 && hunt.smoke.last?.t === 0 ) fx.puff( hunt.smoke.last.x, hunt.smoke.last.y, hunt.smoke.last.z, 1.6 );
 	if ( hunt ) loot.sky( hunt.chopper.here && ! hunt.chopper.down );
 	arms.step( STEP, hunt ? [ rider, ...hunt.out ] : [ rider ] );
-	badges.ctx = { vehicle: vehicleId, custom: setup === 'eigen' || !! car.chassis, track: trackId, night: !! night, easy: !! hunt?.easy };
+	badges.ctx = { vehicle: vehicleId, custom: setup === 'eigen' || !! car.chassis, shocked, track: trackId, night: !! night, easy: !! hunt?.easy };
 	if ( car.shades && ! lap.done && track.city?.order && stare.step( STEP, track.city, car, camera ) ) badges.win( 'truth' );
 	if ( ! lap.done ) { badges.spin( car ); badges.flip( car ); }
 	if ( track.city?.trams && ! lap.done ) badges.hold( track.city.trams.delay );

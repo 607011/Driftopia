@@ -23,6 +23,7 @@ export const TUNING = {
 	nitroTime: 2.4,     // seconds with a full tank; 0 = no nitro on board
 	nitroRefill: 16,    // seconds until full, just like that
 	nitroDrift: 5,      // seconds until full while sliding
+	cap: 0,             // km/h nothing gets the car beyond, whatever pushes; 0 = no limit (shock.js)
 	hillDrag: 1.3,      // extra braking effect of slopes
 	offroad: 1.8,       // how much the terrain beside the road slows the car down
 	fallTime: 1.6,      // seconds from falling off to being reset
