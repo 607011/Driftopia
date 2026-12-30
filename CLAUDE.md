@@ -2,6 +2,8 @@
 
 3D arcade racer for the browser: Three.js for graphics, crashcat for physics, plain JavaScript for everything else. Development needs no build step. Work happens on the branch `dev` (the user's idea), `main` is what is live and only gets merges the user has asked for. Every push to `dev` makes GitHub drive all tracks, spread over twelve machines, about three minutes (`.github/workflows/test.yml`); a single machine used to run into the time limit. A push to `main` does the same and then builds the game with `npm run build` and deploys `dist/` to GitHub Pages (`.github/workflows/pages.yml`); if a track fails, the old version stays online. Before a push to `main`, a hook (`tools/hooks/pre-push`, switched on by `npm install`) builds a clean copy of the commit and drives two short tracks, less than a minute; it skips pushes that only change `*.md`. So there is no need for a full `npm test` before a push, the tracks concerned will do.
 
+Until there is a release under a tag like `v1.0.0`, it does not matter if a change breaks badges or highscores (the user's explicit rule). So what is said below about keeping ids, storage keys and `rev` for the sake of old records is no reason to hold back a change until then; from the first release on it is binding.
+
 ## Commands
 
 - `npm start`: local server at http://localhost:8000 (modules do not load via `file://`); `tools/serve.py` tells the browser not to trust its cache, otherwise it mixes old and new modules and the car does not move. It also puts the name of the git branch on the title and the main menu, bottom left (the user's wish: only locally, so it is not in the game itself)
