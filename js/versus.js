@@ -23,8 +23,11 @@ import { crowd } from './surround.js';
 import { Assist } from './assist.js';
 import { racingLine } from './driver.js';
 import { RIVALS, rivals } from './figures.js';
+import { Tape } from './tape.js';
+import { Rerun } from './rerun.js';
 
 const $ = ( id ) => document.getElementById( id );
+const REPLAY = 3;   // s after the results
 const COLORS = [ C.pink, C.blue, C.lime, C.orange ], SEATS = 4;
 const tracks = Object.keys( TRACKS ).filter( ( id ) => ! TRACKS[ id ].stunt && ! TRACKS[ id ].city && ! TRACKS[ id ].school );
 const turn = ( list, now, by ) => list[ ( list.indexOf( now ) + by + list.length ) % list.length ];
@@ -281,7 +284,8 @@ export class Versus {
 	act( who, what ) {
 
 		const s = this.seat( who ), keys = who === 'keys';
-		if ( this.host.pausing() ) this.host.nav( { start: 'back', select: 'back' }[ what ] || what );
+		if ( this.rerun ) { if ( s || ! this.humans().length ) this.rerun.act( what ); }   // only what SHOWPAD and SHOW name gets here then
+		else if ( this.host.pausing() ) this.host.nav( { start: 'back', select: 'back' }[ what ] || what );
 		else if ( this.mode === 'lobby' ) {
 
 			if ( what === 'select' ) this.close();
@@ -311,7 +315,7 @@ export class Versus {
 
 			if ( what === 'select' ) this.host.pause();
 			else if ( ! s ) { if ( what === 'start' && ! this.over ) this.join( who ); }
-			else if ( this.over ) { if ( what === 'ok' || what === 'start' ) this.start(); else if ( what === 'back' ) this.pickTrack(); }
+			else if ( this.over ) { if ( what === 'start' ) this.start(); else if ( what === 'back' ) this.pickTrack(); }
 			else if ( what === 'start' && ! keys ) this.host.pause();
 			else if ( what === 'shot' ) this.race.racers[ this.seats.indexOf( s ) ].wants = true;
 			else if ( what === 'power' ) { const r = this.race.racers[ this.seats.indexOf( s ) ]; if ( ! this.race.wait && ! r.done ) usePower( r.car, r.style ); }
@@ -336,16 +340,19 @@ export class Versus {
 	pollPads() {
 
 		const pads = this.pads();
+		let fast = this.host.input.down.has( 'KeyF' );
 		if ( usePad( pads[ 0 ]?.id || '' ) ) this.show();
 		for ( const s of this.humans() ) if ( s.who !== 'keys' && ! pads.some( ( p ) => p.index === s.who ) ) this.drop( s.who );   // unplugged: the computer takes over
 		for ( const p of pads ) {
 
 			const now = this.buttons( p ), old = this.held[ p.index ] || {};
 			this.held[ p.index ] = now;
+			if ( this.rerun ) { fast = this.host.input.watch( p, this.shown[ p.index ] ??= {}, ( k ) => { if ( this.rerun ) this.act( p.index, k ); } ) || fast; continue; }
 			for ( const k in now ) if ( now[ k ] && ! old[ k ] ) this.act( p.index, k );
 
 		}
 
+		if ( this.rerun ) this.rerun.fast = fast;
 		return pads;
 
 	}
@@ -394,6 +401,7 @@ export class Versus {
 		this.night = light.night ? new Night( this.scene, this.world, this.race.racers, null, light.dark ) : null;
 		this.fx.marks.material.color.multiplyScalar( 1 - 0.88 * light.dark );   // like in main.js
 		this.rain = host.isWet( this.trackId ) ? new Rain( this.scene, this.world, this.track, this.fx, light.dark, SEATS ) : null;
+		this.tape = new Tape( this.track, this.race.racers.map( ( r ) => ( { car: r.car, vehicle: r.vehicle, get human() { return r.human; } } ) ), this.race.loot, this.race.arms );
 		const map = $( 'vsmap' );
 		this.fit = host.fitted( this.track, map.width, map.height, 12 );
 		this.arrange();
@@ -403,6 +411,7 @@ export class Versus {
 	stopRace() {
 
 		if ( ! this.race ) return;
+		this.endReplay();
 		this.race = null;
 		this.host.dispose( this.scene );
 		this.scene = this.night = this.rain = null;
@@ -499,6 +508,8 @@ export class Versus {
 
 	event( kind, r, d ) {
 
+		if ( this.rerun ) return;   // whoever is still on the way arrives behind the scenes
+		this.note( kind, r, d );
 		const all = ( text, time ) => { for ( const q of this.race.racers ) this.say( q, text, time ); };
 		if ( kind === 'count' ) { all( String( d ), 0.95 ); this.race.racers.forEach( ( q ) => q.sound?.tick( d ) ); }
 		else if ( kind === 'go' ) { all( 'Go!', 1 ); this.race.racers.forEach( ( q ) => q.sound?.chime( 3 ) ); }
@@ -518,6 +529,58 @@ export class Versus {
 			this.say( d.victim, `Shoved by ${ this.who( r ) }!` );
 
 		}
+
+	}
+
+	// For the replay
+	note( kind, r, d ) {
+
+		const { tape } = this;
+		if ( kind === 'finish' ) tape.note( 'finish', r.i, { place: r.place } );
+		else if ( kind === 'bump' ) tape.note( 'bump', r.i, { power: d } );
+		else if ( kind === 'fight' ) tape.note( 'fight', r.i, { how: d.kind, other: d.victim.i, gain: d.gain, name: d.name } );
+		else if ( kind === 'arms' ) { if ( d.kind !== 'lock' ) tape.note( d.kind, r.i, d.kind === 'boom' ? { aim: { ...d.data.aim }, sky: ! d.data.target } : {} ); }
+		else if ( kind === 'style' && d.kind === 'crash' ) tape.note( 'crash', r.i, { power: d.d.power, block: d.d.block } );
+		else if ( kind === 'style' && d.kind === 'trap' && r.human ) tape.note( 'trap', r.i, { i: d.d.i, kmh: d.d.kmh } );
+
+	}
+
+	// ---------- Replay ----------
+	// Starts by itself behind the results, with the highlights: that is where the rams are
+	replay() {
+
+		const { host, race } = this, { racers } = race;
+		if ( this.rerun || ! this.tape.n ) return;
+		if ( this.flash > 0 ) { this.flash = 0; this.world.flash( this.flashAt, false ); }
+		for ( const s of [ ...this.sounds, ...this.rivals ] ) { s.setMuted( true ); s.rain( 0 ); }
+		host.setRows();
+		this.shown = {}; host.input.show = true; host.input.down.clear();
+		document.activeElement?.blur(); host.toast( '', 0.01 );
+		const winner = race.order()[ 0 ];
+		this.rerun = new Rerun( host, {
+			scene: this.scene, world: this.world, track: this.track, tape: this.tape, cast: racers.map( ( r ) => ( { model: r.model, vehicle: r.vehicle, name: this.who( r ) } ) ),
+			fx: this.fx, soot: this.soot, night: this.night, rain: this.rain, lootView: this.lootView, armsView: this.armsView, gateView: this.gateView,
+			hide: racers.map( ( r ) => r.tag ), best: true, title: [ this.track.name, `${ this.who( winner ) } won${ winner.time ? `, ${ host.fmt( winner.time ) }` : '' }` ],
+			again: () => this.start(), leave: () => this.pickTrack(),
+		} );
+
+	}
+
+	endReplay() {
+
+		if ( ! this.rerun ) return;
+		this.rerun.close(); this.rerun = null;
+		Object.assign( this.host.input, { show: false, sticky: true } );
+		this.host.input.down.clear();
+
+	}
+
+	// The others drive on to the finish, unseen, a little faster than time
+	arrive() {
+
+		const { race } = this;
+		for ( let i = 0; i < 3 && race.finished < race.racers.length && race.time < this.until; i ++ ) race.step();
+		if ( this.listed !== race.finished ) this.result();
 
 	}
 
@@ -583,6 +646,7 @@ export class Versus {
 		const pads = this.pollPads();
 		if ( this.mode === 'lobby' || this.mode === 'track' ) { this.host.backdrop( dt ); return; }
 		if ( this.mode !== 'race' || this.host.pausing() ) return;
+		if ( this.rerun ) { this.arrive(); this.rerun.frame( dt ); this.host.filmed( dt ); return; }
 		const { race, fx } = this;
 
 		for ( const s of this.humans() ) {
@@ -597,7 +661,9 @@ export class Versus {
 		while ( this.acc >= STEP ) {
 
 			this.acc -= STEP;
+			const waits = race.wait > 0;
 			race.step();
+			if ( ! waits ) this.tape.step( race.racers.map( ( r ) => r.pedals ), race.racers.map( ( r ) => r.progress ) );
 			if ( race.wait ) continue;
 			for ( const r of race.racers ) {
 
@@ -621,11 +687,12 @@ export class Versus {
 		if ( ! this.over && ( people.length ? people : race.racers ).every( ( r ) => r.done ) ) {
 
 			this.ending += dt;
-			if ( this.ending > 2 ) { this.over = 1; this.result(); }
+			if ( this.ending > 2 ) { this.over = 1; this.wait = REPLAY; this.until = race.time + 240; this.result(); }
 
 		}
 
 		if ( this.over && this.listed !== race.finished ) this.result();
+		if ( this.over && ( this.wait -= dt ) <= 0 ) { this.replay(); return; }
 
 		if ( this.quiet !== this.host.muted() || ( ! race.racers.some( ( r ) => r.sound ) && this.host.sound() && people.length ) ) this.tune();
 		if ( this.flash > 0 && ( this.flash -= dt ) <= 0 ) this.world.flash( this.flashAt, false );

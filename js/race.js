@@ -47,7 +47,7 @@ export class Race {
 	constructor( track, entries, on = () => {}, level = LEVEL, fight = true ) {
 
 		this.track = track; this.on = on; this.level = LEVELS[ level ];
-		this.fight = fight ? new Fight( ( kind, r, victim, gain ) => this.on( 'fight', r, { kind, victim, gain } ) ) : null;
+		this.fight = fight ? new Fight( ( kind, r, victim, gain, name ) => this.on( 'fight', r, { kind, victim, gain, name } ) ) : null;
 		this.loot = new Loot( track, fight );
 		this.arms = new Arms( track, ( kind, r, data ) => this.on( 'arms', r, { kind, data } ), ( ...hit ) => this.fight?.pay( ...hit ) );
 		this.goal = track.open ? track.finishS - track.startS : track.length * ( this.laps = track.def.laps || LAPS );

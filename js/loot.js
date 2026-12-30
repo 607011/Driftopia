@@ -117,6 +117,8 @@ export class LootView {
 	constructor( scene, loot, far = Infinity ) {
 
 		this.loot = loot; this.far = far; this.t = 0; this.o = new THREE.Object3D();
+		this.gone = null;   // the replay has its own idea of what has been collected: s per item, in the order of loot.items
+		this.n = new Map( loot.items.map( ( q, i ) => [ q, i ] ) );
 		this.coins = loot.items.filter( ( q ) => q.kind === 'coin' );
 		this.powers = loot.items.filter( ( q ) => q.kind !== 'coin' ).map( ( q ) => { const m = model( q.kind ); m.position.set( q.x, q.y + 0.3, q.z ); scene.add( m ); return { q, m }; } );
 		if ( ! this.coins.length ) return;
@@ -130,17 +132,18 @@ export class LootView {
 	update( dt, car = null ) {
 
 		this.t += dt;
+		const left = ( q ) => this.gone ? this.gone[ this.n.get( q ) ] : q.gone;
 		this.coins.forEach( ( q, i ) => {
 
 			// Shrinks away when collected, grows back before it can be taken again
-			const k = q.gone > 0 ? Math.max( 0, 1 - q.gone ) * 0.6 : 1;
+			const gone = left( q ), k = gone > 0 ? Math.max( 0, 1 - gone ) * 0.6 : 1;
 			this.o.position.set( q.x, q.y + Math.sin( this.t * 3 + i ) * 0.1, q.z );
 			this.o.rotation.y = this.t * 3 + i * 0.5; this.o.scale.setScalar( k ); this.o.updateMatrix();
 			this.rim.setMatrixAt( i, this.o.matrix ); this.face.setMatrixAt( i, this.o.matrix );
 
 		} );
 		if ( this.rim ) this.rim.instanceMatrix.needsUpdate = this.face.instanceMatrix.needsUpdate = true;
-		for ( const { q, m } of this.powers ) { m.visible = q.gone <= 0 && ! q.off && ( ! car || Math.hypot( q.x - car.x, q.z - car.z ) < this.far ); m.rotation.y = this.t * 2; m.position.y = q.y + 0.35 + Math.sin( this.t * 2.5 ) * 0.15; }
+		for ( const { q, m } of this.powers ) { m.visible = left( q ) <= 0 && ! q.off && ( ! car || Math.hypot( q.x - car.x, q.z - car.z ) < this.far ); m.rotation.y = this.t * 2; m.position.y = q.y + 0.35 + Math.sin( this.t * 2.5 ) * 0.15; }
 
 	}
 

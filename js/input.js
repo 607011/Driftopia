@@ -28,6 +28,9 @@ export function padControls( pad ) {
 
 // The keys of the secret code: arrows or WASD, d-pad and buttons by their place
 const SIGNS = { ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', ArrowLeft: 'left', ArrowRight: 'right', KeyD: 'right', KeyB: 'b', KeyA: 'a' };
+// What the keys and the buttons of a gamepad do in a replay
+const SHOW = { ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', KeyC: 'right', ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', KeyH: 'reel', KeyV: 'video', KeyR: 'first', KeyP: 'shot', Space: 'hide', Enter: 'again', Escape: 'leave' };
+export const SHOWPAD = { 0: 'hide', 1: 'leave', 2: 'reel', 3: 'video', 4: 'first', 5: 'shot', 8: 'leave', 9: 'again', 12: 'up', 13: 'down', 14: 'left', 15: 'right' };
 const PADS = { 12: 'up', 13: 'down', 14: 'left', 15: 'right', 1: 'b', 0: 'a' };
 
 export class Input {
@@ -40,6 +43,7 @@ export class Input {
 		this.pad = null;   // the gamepad, while it and not the keyboard is steering
 		this.padName = '';
 		this.rev = 0;      // throttle trigger in the menu, 0 to 1
+		this.show = false; this.fast = false;   // a replay is running (rerun.js), and fast forward is held
 		this.sky = false;   // is there a helicopter to look at?
 		this.padHeld = {};
 		this.code = new Code(); this.whirl = new Whirl(); this.signed = {};
@@ -57,6 +61,17 @@ export class Input {
 				if ( ! go || ( go === 'ok' && e.target.tagName === 'BUTTON' ) ) return;   // button selected with Tab
 				e.preventDefault();
 				on.nav( go );
+				return;
+
+			}
+
+			if ( this.show ) {
+
+				const act = SHOW[ e.code ];
+				this.down.add( e.code );
+				if ( ! act || act === 'hide' && e.target.tagName === 'BUTTON' ) return;
+				e.preventDefault();
+				if ( ! e.repeat ) on.show( act );
 				return;
 
 			}
@@ -108,6 +123,28 @@ export class Input {
 		else if ( side && this.menu && t > this.again ) { this.again = t + ( side === 'up' || side === 'down' ? 140 : 50 ); this.on.hold?.( side ); }
 		this.navHeld = now;
 		this.padHeld = { 8: b( 8 ), 9: b( 9 ), 3: b( 3 ), 4: b( 4 ), 5: b( 5 ), 11: b( 11 ) };
+
+	}
+
+	// Buttons in a replay. held: those that were down before, one record per gamepad. Returns whether fast forward is held
+	watch( pad, held, act ) {
+
+		const b = ( i ) => ( pad?.buttons[ i ]?.value || 0 ) > 0.5;
+		if ( pad ) for ( const i in SHOWPAD ) { const now = b( i ); if ( now && held[ i ] === false ) act( SHOWPAD[ i ] ); held[ i ] = now; }
+		return b( 7 );
+
+	}
+
+	// The same for single player. enter: whatever is held now does not count
+	watchOne( enter = false ) {
+
+		if ( enter ) this.showHeld = {};
+		let pads = [];
+		try { pads = navigator.getGamepads(); } catch { /* blocked in frames */ }
+		const pad = this.wheel.pad || [ ...pads ].find( ( p ) => p && p.connected );
+		usePad( this.padName = pad ? pad.id : '' );
+		if ( pad ) { this.padHeld = {}; for ( const i of [ 3, 4, 5, 8, 9, 11 ] ) this.padHeld[ i ] = ( pad.buttons[ i ]?.value || 0 ) > 0; if ( ( pad.buttons[ 1 ]?.value || 0 ) > 0 ) this.sticky = true; }
+		this.fast = this.watch( pad, this.showHeld, ( k ) => this.on.show( k ) ) || this.down.has( 'KeyF' );
 
 	}
 

@@ -40,6 +40,7 @@ import { knobTest } from './knobs.mjs';
 import { showroomTest } from './showroom.mjs';
 import { rivalsTest } from './figures.mjs';
 import { notesTest, quipsTest } from './copilot.mjs';
+import { replayTest } from './replay.mjs';
 import { orgoneTest } from './orgone.mjs';
 import { shockTest } from './shock.mjs';
 import { Share } from './parts.mjs';
@@ -291,6 +292,7 @@ for ( const [ id, def ] of courses ) {
 	for ( const vid in slow ) check( slow[ vid ].every( ( t, i ) => t > bus[ i ] && t < bus[ i ] * 1.18 ), `${ vid } on ${ id }: ${ slow[ vid ].map( ( t ) => t.toFixed( 1 ) ) } s, bus ${ bus.map( ( t ) => t.toFixed( 1 ) ) } s` );
 	if ( ! share.rest ) continue;
 	notesTest( id, track, check );
+	if ( ! track.def.stunt ) replayTest( id, check );
 	Object.assign( TUNING, setupValues( Object.values( VEHICLES ).at( - 1 ).set, 'original' ) );   // as after the laps, also when another part drives them
 
 	// Somebody who sees every bend late, only knows full lock and now and then turns the wrong way: with the steering assist they arrive nearly unharmed

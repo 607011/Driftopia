@@ -32,7 +32,7 @@ export function lead( a, b, side, road ) {
 
 export class Fight {
 
-	// on( kind, attacker, victim, gain ): 'ram' | 'off' | 'rail' | 'fall'
+	// on( kind, attacker, victim, gain, name ): 'ram' | 'off' | 'rail' | 'fall'
 	constructor( on = () => {} ) { this.on = on; this.pairs = new Map(); }
 
 	pay( kind, r, victim, name, base ) {
@@ -40,7 +40,7 @@ export class Fight {
 		if ( r.done ) return;
 		const gain = r.style.award( name, base, 0, r.car );
 		r.fight = ( r.fight || 0 ) + gain;
-		this.on( kind, r, victim, gain );
+		this.on( kind, r, victim, gain, name );
 
 	}
 

@@ -11,6 +11,14 @@ export const GALLERY = {
 const $ = ( id ) => document.getElementById( id );
 const wait = ( q ) => new Promise( ( done, fail ) => { q.onsuccess = () => done( q.result ); q.onerror = () => fail( q.error ); } );
 
+// What a file saved from the game is called
+export function fileName( track, t, end ) {
+
+	const two = ( n ) => String( n ).padStart( 2, '0' );
+	return `driftopia-${ track.toLowerCase().replace( /[^a-z0-9]+/g, '-' ) }-${ t.getFullYear() }-${ two( t.getMonth() + 1 ) }-${ two( t.getDate() ) }-${ two( t.getHours() ) }-${ two( t.getMinutes() ) }-${ two( t.getSeconds() ) }.${ end }`;
+
+}
+
 export class Gallery {
 
 	// on.close(), on.full(): there was no room for a picture
@@ -113,8 +121,7 @@ export class Gallery {
 
 	save( s ) {
 
-		const t = new Date( s.time ), two = ( n ) => String( n ).padStart( 2, '0' );
-		const name = `driftopia-${ s.track.toLowerCase().replace( /[^a-z0-9]+/g, '-' ) }-${ t.getFullYear() }-${ two( t.getMonth() + 1 ) }-${ two( t.getDate() ) }-${ two( t.getHours() ) }-${ two( t.getMinutes() ) }-${ two( t.getSeconds() ) }.png`;
+		const name = fileName( s.track, new Date( s.time ), 'png' );
 		Object.assign( document.createElement( 'a' ), { href: this.urls[ this.shots.indexOf( s ) ], download: name } ).click();
 		return name;
 

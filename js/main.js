@@ -60,6 +60,8 @@ import { LAMPS, lampPoints } from './lamps.js';
 import { List, MODES, modeOf, rankedAs } from './lists.js';
 import { Scores, nth } from './scores.js';
 import { ScoreBoard } from './scoreview.js';
+import { Tape } from './tape.js';
+import { Rerun } from './rerun.js';
 import { School, SCHOOL, LINES } from './school.js';
 import { SchoolView, controls as keysNow, showLicense, licenseOpen } from './schoolview.js';
 
@@ -138,10 +140,57 @@ function struck( kind, by, cop, name, points ) {
 
 }
 
-function resetTimer() { assist.reset(); copilot?.reset?.(); ranked = []; boardIn = 0; Object.assign( lap, { run: Date.now(), progress: - 6, n: 0, t: 0, last: null, splits: [], done: false, mixed: false } ); tape = []; shift = track.stunt ? new Shift( track ) : null; hunt?.reset( debug.on && gentle ); track.city?.lights?.reset(); relight( track.city?.lamps?.reset() ); wrecks?.reset(); track.city?.trams?.reset( moment( when ) ); track.city?.footbridges?.reset(); track.city?.oneway?.reset(); track.city?.leaps?.reset(); for ( const b of track.city?.bays || [] ) b.soot = 0; style.reset(); badges.reset(); school?.reset(); hidePhoto(); feedTimer = 0.01; }
+function resetTimer() { assist.reset(); copilot?.reset?.(); ranked = []; boardIn = film.wait = film.tail = 0; film.now = reel(); Object.assign( lap, { run: Date.now(), progress: - 6, n: 0, t: 0, last: null, splits: [], done: false, mixed: false } ); tape = []; shift = track.stunt ? new Shift( track ) : null; hunt?.reset( debug.on && gentle ); track.city?.lights?.reset(); relight( track.city?.lamps?.reset() ); wrecks?.reset(); track.city?.trams?.reset( moment( when ) ); track.city?.footbridges?.reset(); track.city?.oneway?.reset(); track.city?.leaps?.reset(); for ( const b of track.city?.bays || [] ) b.soot = 0; style.reset(); badges.reset(); school?.reset(); hidePhoto(); feedTimer = 0.01; }
+
+// ---------- Replay ----------
+// What the replay needs is recorded in races: now is the lap or hill climb going on, last the one that is over,
+// tail: steps still to be added to it, wait: s until the replay begins by itself, on hill climbs only, because circuits go on
+const film = { now: null, last: null, tail: 0, wait: 0 };
+let rerun = null;
+const reel = () => modeOf( track.def ) === 'race' && ! school ? new Tape( track, [ { car, vehicle: vehicleId, human: true } ], loot, arms ) : null;
+const noted = ( kind, d ) => film.now?.note( kind, 0, d );
+
+function shoot( controls ) {
+
+	if ( ! film.now ) return;
+	if ( film.tail > 0 ) { film.tail --; film.last.step( [ controls ], [ lap.progress ] ); }
+	if ( film.now !== film.last ) film.now.step( [ controls ], [ lap.progress ] );
+
+}
+
+function startRerun() {
+
+	film.wait = 0;
+	if ( rerun || ! film.last ) return;
+	film.tail = 0;
+	document.activeElement?.blur();
+	hidePhoto(); if ( flashTimer > 0 ) { flashTimer = 0; world.flash( flashAt, false ); }
+	model.root.visible = true; if ( cabin ) cabin.root.visible = false;
+	toastTimer = lap.done ? 6 : 0.01;
+	rerun = new Rerun( { renderer, tube, sound: () => sound, muted: () => muted, toast, gallery }, {
+		scene, world, track, tape: film.last, cast: [ { model, vehicle: vehicleId, name: VEHICLES[ vehicleId ].name } ], fx, soot, night, rain, lootView, armsView, gateView,
+		log: film.last.log || [], hide: [ ghostCar.root ], title: [ track.name, `${ VEHICLES[ vehicleId ].name }${ lap.last ? `, ${ fmt( lap.last ) }` : '' }` ],
+		again() { restart(); }, leave() { stopRerun(); pause( true, 'replay' ); },
+	} );
+	input.show = true; input.watchOne( true ); then = performance.now();
+	sound?.scratch( 0 ); sound?.rain( 0 ); showMute();
+
+}
+
+function stopRerun() {
+
+	film.wait = 0;
+	if ( ! rerun ) return;
+	rerun.close(); rerun = null;
+	input.show = false; input.sticky = true; input.down.clear();
+	showMute();
+	chase.snap = true; acc = 0;
+
+}
 
 function restart() {
 
+	stopRerun();
 	hunt?.settle();
 	car.begin(); discharge( model );
 	car.nitro = 1;
@@ -367,14 +416,15 @@ function timing( from, to ) {
 
 		}
 
-		if ( to >= track.finishS ) { lap.done = true; finish(); }
+		if ( to >= track.finishS ) { lap.done = true; noted( 'finish', { place: 1 } ); finish(); if ( film.now ) { film.last = film.now; film.last.log = style.gateLog; film.tail = 240; film.wait = 3; } }
 		return;
 
 	}
 
 	if ( lap.progress < lap.n * track.length ) return;
-	if ( lap.n ) finish(); else { badges.start( car ); toast( 'Go!' ); }
+	if ( lap.n ) { noted( 'finish', { place: 1 } ); finish(); } else { badges.start( car ); toast( 'Go!' ); }
 	lap.n ++; lap.t = 0; lap.mixed = false; tape = [];
+	if ( film.now ) { if ( lap.n > 1 ) { film.last = film.now; film.tail = 90; } film.now = reel(); }
 	style.newLap(); badges.newLap();
 	car.empty();
 
@@ -570,6 +620,7 @@ function feed( text, sub = '', time = 1.5, size = 1, hot = false, bad = false ) 
 
 const style = new Style( ( kind, d ) => {
 
+	if ( kind === 'trap' ) noted( 'trap', { i: d.i, kmh: d.kmh } ); else if ( kind === 'crash' ) noted( 'crash', { power: d.power, block: d.block } );
 	badges.event( kind, d ); school?.event( kind ); copilot?.hear?.( kind, d );
 	if ( kind === 'award' ) {
 
@@ -752,6 +803,7 @@ function handover() {
 // In small steps, see loader
 function* prepare( id ) {
 
+	stopRerun(); film.now = film.last = null;
 	when.now = new Date();
 	if ( ! TRACKS[ id ] ) id = 'eisgipfel';
 	model.root.removeFromParent(); ghostCar.root.removeFromParent();
@@ -859,6 +911,7 @@ const loader = {
 // Oil and missiles, see arms.js
 function armed( kind, r, d ) {
 
+	if ( kind !== 'lock' && kind !== 'smoke' ) noted( kind, kind === 'boom' ? { aim: { ...d.aim }, sky: ! d.target } : {} );
 	if ( kind === 'launch' ) sound?.launch();
 	else if ( kind === 'boom' ) { if ( d.hits ) armsView.blast( d.aim, d.hits ); else armsView.boom( d.aim, ! d.target ); if ( burst || ! d.target ) sound?.blast( burst ? 'cop' : 'fireworks' ); else sound?.boom( 0.6 ); burst = false; }
 	else if ( kind === 'smoke' ) sound?.hiss( SMOKE.burn );
@@ -990,6 +1043,7 @@ function toggleRain() {
 
 function openMenu( page = 'main' ) {
 
+	stopRerun();
 	if ( hunt?.nabbed ) { hunt.settle(); boardIn = 0; }
 	board.hide();
 	pause( false );
@@ -1116,6 +1170,7 @@ const pauseList = new List( 'pauselist', [
 	{ id: 'level', name: 'Change track', hide: () => !! school, run() { if ( versus.mode ) { pause( false ); versus.pickTrack(); return; } menu.mode = modeOf( track.def ); menu.pick = trackId; openMenu( 'track' ); } },
 	{ id: 'car', name: 'Change vehicle', hide: () => !! versus.mode || !! school, run() { menu.mode = modeOf( track.def ); menu.pick = trackId; openMenu( 'car' ); } },
 	{ id: 'lobby', name: 'Back to the lobby', note: 'Other vehicles or players', hide: () => ! versus.mode, run() { pause( false ); versus.lobby(); } },
+	{ id: 'replay', name: 'Replay', note: () => track.open ? 'All of it or the highlights, also as a video' : 'Your last lap, also as a video', hide: () => !! versus.mode || ! film.last, run() { pause( false ); startRerun(); } },
 	{ id: 'scores', name: 'Highscores', hide: () => !! versus.mode || !! school || practice(), run: () => openBoard( trackId, true ) },
 	{ id: 'shots', name: 'Screenshots', run: () => showGallery() },
 	{ id: 'settings', name: 'Settings', run: () => settings.show( true ) },
@@ -1174,6 +1229,7 @@ function nav( dir ) {
 
 }
 
+for ( const b of document.querySelectorAll( '#rerun [data-act]' ) ) b.addEventListener( 'click', ( e ) => { ( rerun || versus.rerun )?.act( b.dataset.act ); if ( e.detail ) b.blur(); } );
 const press = ( id, fn ) => $( id ).addEventListener( 'click', ( e ) => { fn(); if ( e.detail ) $( id ).blur(); } );
 press( 'prev', () => showCar( - 1 ) );
 press( 'next', () => showCar( 1 ) );
@@ -1216,6 +1272,7 @@ const input = new Input( {
 	shot() { if ( versus.mode ) versus.act( 'keys', 'shot' ); else shotDue = true; },
 	restart: () => versus.mode ? versus.act( 'keys', 'start' ) : restart(),
 	shock, orgone,
+	show: ( act ) => { if ( versus.mode ) versus.act( 'keys', act ); else rerun?.act( act ); },
 	toggleGhost: () => versus.mode || toggleGhost(),
 	toggleShop: () => versus.mode || toggleShop(),
 	pause: () => versus.mode ? versus.act( 'keys', 'select' ) : pause( true ),
@@ -1256,7 +1313,7 @@ function showMute() {
 
 	$( 'mute' ).textContent = muted ? 'Sound off' : 'Sound on';
 	$( 'mute' ).setAttribute( 'aria-pressed', String( ! muted ) );
-	sound?.setMuted( muted );
+	sound?.setMuted( muted || !! rerun );   // the replay has sounds of its own
 
 }
 
@@ -1602,6 +1659,7 @@ const versus = new Versus( {
 	sound: () => sound, muted: () => muted,
 	setRows( n = 0 ) { least = n; resize(); },
 	leave() { openMenu(); },
+	tube, toast, filmed( dt ) { filmed = dt; },
 	pause: () => pause( true ), pausing, nav, stepped: () => debug.stepped(),
 	raise: ( name, work ) => loader.start( name, work ),
 	// Rain only where it belongs to the track: on the others the computer has not learnt to drive in the wet
@@ -1746,7 +1804,7 @@ function tick( controls ) {
 
 	timing( track.progress( s ), track.progress( car.where.s ) );
 	if ( ! lap.done ) school?.step( car );
-	record();
+	record(); shoot( controls );
 	afterStep();
 
 }
@@ -1812,13 +1870,16 @@ function listen( dt, off = false ) {
 
 }
 
-let then = performance.now(), acc = 0;
+let then = performance.now(), acc = 0, filmed = 0;   // filmed: s since the last frame of the replay, for its video
 function frame( now ) {
 
 	requestAnimationFrame( frame );
 	if ( game.paused ) return;
 	turn( now );
 	tube.show();
+	const show = rerun || versus.rerun;
+	if ( show?.film && filmed ) show.taken( filmed );
+	filmed = 0;
 
 }
 
@@ -1835,6 +1896,7 @@ function turn( now ) {
 		if ( racing ) debug.begin( now, before );
 		versus.frame( dt );
 		if ( racing ) debug.end();
+		if ( versus.rerun && toastTimer > 0 && ( toastTimer -= dt ) <= 0 ) $( 'toast' ).classList.remove( 'on' );
 		return;
 
 	}
@@ -1857,8 +1919,23 @@ function turn( now ) {
 	acc += dt;
 	// Behind the license and the highscores the car rolls to a stop, the engine calms down with it
 	if ( boardIn > 0 && ( boardIn -= dt ) <= 0 ) openBoard( trackId, true );
+	if ( film.wait > 0 && ( film.wait -= dt ) <= 0 ) startRerun();
 	const over = licenseOpen() || board.open;
 	if ( over ) input.pollMenu();
+	if ( rerun ) {
+
+		acc = 0;
+		if ( ! over ) input.watchOne();
+		if ( ! rerun || menu.open || pausing() ) return;   // a button has ended it
+		rerun.fast = input.fast && ! over;
+		rerun.frame( dt );
+		if ( toastTimer > 0 && ( toastTimer -= dt ) <= 0 ) $( 'toast' ).classList.remove( 'on' );
+		if ( badgeCase.update( dt ) ) sound?.fanfare( 6 );
+		filmed = dt;
+		return;
+
+	}
+
 	const controls = over ? { x: 0, z: 0, nitro: false } : input.poll();
 	if ( ! over ) handover();
 	if ( menu.open || pausing() ) return;   // the gamepad has just opened it
@@ -1879,7 +1956,7 @@ function turn( now ) {
 }
 
 // For the console: game.TUNING.steer = 3 takes effect immediately
-const game = window.game = { style, badges, badgeCase, scores, board, mirror, tube, redraw, TUNING, SOUND, NIGHT, RAIN, lap, doors, tick, draw, hud, get wrecks() { return wrecks; }, load, chooseVehicle, openMenu, menu, versus, HUNT, get hunt() { return hunt; }, paused: false };
+const game = window.game = { style, badges, badgeCase, scores, board, mirror, tube, redraw, TUNING, SOUND, NIGHT, RAIN, lap, doors, tick, draw, hud, get wrecks() { return wrecks; }, load, chooseVehicle, openMenu, menu, versus, HUNT, get hunt() { return hunt; }, get rerun() { return rerun || versus.rerun; }, film, startRerun, paused: false };
 menu.pick = TRACKS[ store.get( 'track' ) ] ? store.get( 'track' ) : 'eisgipfel';
 // The name of a locked vehicle behind the address (#Trabonbon%20601) opens just this one, as long as it stands there
 function trick() {

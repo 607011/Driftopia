@@ -1689,6 +1689,17 @@ export class Effects {
 
 	}
 
+	// For the replay: the road without marks, and as it was again afterwards
+	keep() { return { marks: this.marks.instanceMatrix.array.slice(), j: this.j }; }
+	restore( { marks, j } ) { this.clear(); this.marks.instanceMatrix.array.set( marks ); this.j = j; }
+	clear() {
+
+		this.p.forEach( ( p ) => { p.life = 0; } );
+		this.dust.instanceMatrix.array.fill( 0 ); this.marks.instanceMatrix.array.fill( 0 );
+		this.dust.instanceMatrix.needsUpdate = this.marks.instanceMatrix.needsUpdate = true;
+
+	}
+
 	mark( x, y, z, yaw, len, pitch ) {
 
 		const o = this.o;

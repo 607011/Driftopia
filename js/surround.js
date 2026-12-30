@@ -127,6 +127,15 @@ class Room {
 
 export function room( ctx ) { if ( ! rooms.has( ctx ) ) rooms.set( ctx, new Room( ctx ) ); return rooms.get( ctx ); }
 
+// Everything one hears in stereo, as a stream for a recording (film.js)
+export function tap( ctx ) {
+
+	const { own, stereo } = room( ctx ), out = ctx.createMediaStreamDestination();
+	own.connect( out ); stereo.connect( out );
+	return { stream: out.stream, close() { try { own.disconnect( out ); stereo.disconnect( out ); } catch { /* closed already */ } } };
+
+}
+
 // Common output for the other cars: however many crowd around, together they stay below one's own engine.
 // Limiters only know two channels, so the ring takes one for the front, one for the middle and one for the back
 export function crowd( ctx ) {

@@ -172,6 +172,14 @@ dt{color:#ffb8e4}dd{margin:0}
 #vsmap{position:fixed;right:12px;top:12px;width:150px;height:110px;image-rendering:pixelated;pointer-events:none}#vsmap.split2{right:auto;left:50%;transform:translateX(-50%)}#vsmap.split4{right:auto;left:50%;top:50%;transform:translate(-50%,-50%)}
 #result{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(560px,calc(100% - 32px));padding:16px 22px;background:var(--night);border:4px solid var(--pink);box-shadow:0 0 0 4px var(--white);z-index:2}#result[hidden]{display:none}#ranks{list-style:none;margin:10px 0;padding:0;display:grid;gap:6px}#ranks li{padding-left:10px;border-left:8px solid var(--c)}#ranks em{display:block;font-style:normal;color:var(--yellow)}#result p{margin:0;font-size:16px;color:#ffb8e4}
 @media(prefers-reduced-motion:reduce){.photo,.photo.on{transition:none}#toast{transition:none}#badge,#badge.on{transition:none}}
+/* Replay */
+.rerun :is(.hud:not(#toast,#badge),#photo,#map,#side,#pedals,#panes,#vsmap,#debug){display:none}.rerun #badge{bottom:170px}.rerun #toast{display:block;top:12%;font-size:clamp(24px,4.4vw,40px)}
+#rerun[hidden],#rerun [hidden]{display:none}#rerunmark{position:fixed;left:2.4vw;top:3vh;padding:2px 12px;background:var(--night);border-left:8px solid var(--pink);font-size:24px;font-weight:700;color:var(--yellow)}.filming #rerunmark{border-color:#ff2f4e;color:#ff8d9d}.filming #rerunmark::before{content:"● "}
+#rerunsay{position:fixed;left:0;right:0;bottom:148px;text-align:center;font-size:clamp(22px,3.4vw,34px);font-weight:700;pointer-events:none;text-shadow:2px 0 var(--night),-2px 0 var(--night),0 2px var(--night),0 -2px var(--night),2px 3px var(--night)}
+#rerunmeter{position:fixed;left:2.4vw;right:2.4vw;bottom:128px;height:8px;background:var(--night)}#rerunbar{display:block;height:100%;width:0;background:var(--pink)}.filming #rerunbar{background:#ff2f4e}
+#rerun footer{position:fixed;left:2.4vw;right:2.4vw;bottom:3vh;display:flex;flex-wrap:wrap;gap:8px}#rerun button{font-size:16px;padding:0 10px}#rerun button:disabled{opacity:.45;cursor:default}#rerun kbd{margin-right:7px;font:inherit;color:var(--yellow)}body[data-pad]:not([data-pad=""]) #rerun [data-key] kbd{display:none}
+#rerun.idle :is(footer,#rerunmeter),.bare :is(#rerunmark,#rerunsay,#rerunmeter,#rerun footer){display:none}#rerun.idle #rerunsay{bottom:7vh}.bare #toast,.bare #result{display:none!important}
+.rerun #result{left:auto;right:2.4vw;top:3vh;transform:none;width:min(400px,calc(100% - 32px));padding:10px 16px;font-size:15px}.rerun #result h2{margin:0;font-size:20px}.rerun #result p{font-size:14px}
 /* Old television: away from the round corners of the glass */
 #tube:not([hidden])~#times,#tube:not([hidden])~* .pane :is(.pos,.name,.info){translate:1vw 1vh}
 #tube:not([hidden])~:is(#map,#side){translate:-1vw 1vh}
@@ -259,7 +267,9 @@ dt{color:#ffb8e4}dd{margin:0}
 <section id="build" hidden><h2 id="buildname"></h2><div id="buildmeter" role="progressbar" aria-label="Building the track" aria-valuemin="0" aria-valuemax="100"><div id="buildbar"></div></div><p>Baking the track…</p></section>
 <div id="panes"></div>
 <canvas id="vsmap" width="150" height="110" aria-hidden="true"></canvas>
-<section id="result" hidden><h2>Results</h2><ol id="ranks"></ol><p>Again: <span data-name="0">A</span>, <span data-name="9">Start</span> or Enter<br>Other track or vehicles: <span data-name="1">B</span> or Esc</p></section>
+<section id="result" hidden><h2>Results</h2><ol id="ranks"></ol><p>Again: <span data-name="9">Start</span> or Enter<br>Other track or vehicles: <span data-name="1">B</span> or Esc</p></section>
+<section id="rerun" aria-label="Replay" hidden><div id="rerunmark" role="status"></div><div id="rerunsay"></div><div id="rerunmeter"><i id="rerunbar"></i></div>
+<footer><button id="reruncam" type="button" data-act="right"><kbd>← →</kbd><span></span></button><button id="rerunwho" type="button" data-act="down" hidden><kbd>↑ ↓</kbd><span></span></button><button id="rerunreel" type="button" data-act="reel" data-key="2"><kbd>H</kbd><span></span></button><button id="rerunfirst" type="button" data-act="first" data-key="4"><kbd>R</kbd>From the start</button><button id="rerunvideo" type="button" data-act="video" data-key="3"><kbd>V</kbd><span></span></button><button type="button" data-act="hide" data-key="0"><kbd>Space</kbd>Hide all this</button><button id="rerunagain" type="button" data-act="again" data-key="9"><kbd>Enter</kbd>Drive again</button><button id="rerunleave" type="button" data-act="leave" data-key="1"><kbd>Esc</kbd><span></span></button></footer></section>
 <section id="help" hidden>
 <h2>Controls</h2>
 <dl>
@@ -268,6 +278,7 @@ dt{color:#ffb8e4}dd{margin:0}
 <dt>Brake</dt><dd>↓ or S, <span class="usual"><span data-name="6">LT</span><span class="ana"> (analogue)</span> or <span data-name="2">X</span></span><span class="swapped" data-name="0">◄</span></dd>
 <dt>Nitro</dt><dd>Space or N, <span data-name="1">B</span> on the pad</dd>
 <dt>Screenshot</dt><dd>P<span class="ana">, <span data-name="5">RB</span> on the pad</span>. The gallery is in the main menu and in the pause</dd>
+<dt>Replay</dt><dd>Comes by itself after a hill climb and in multiplayer, that of the last lap is in the pause. Hold F, <span data-name="7">RT</span> on the pad, for fast forward</dd>
 <dt>Power-up</dt><dd>Q, <span data-name="3">Y</span> on the pad. What you collect goes onto a stack, this sets off the one on top. Red ring around you: brake or nitro!</dd>
 <dt>Look around</dt><dd>Hold the d-pad: out of the car to the left, right, ahead or back</dd>
 <dt>Look up</dt><dd>Hold V, <span data-name="4">LB</span> on the pad, while the police helicopter is around. Pressing the <span data-name="11">right stick</span> resets meanwhile</dd>
