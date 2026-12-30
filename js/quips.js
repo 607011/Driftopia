@@ -9,17 +9,21 @@ export const QUIPS = {
 	again: 25,        // s until the same sight is worth another word
 	letters: 10,      // per line, there are three lines
 	long: 2,          // s a sight has to last
-	race: { stay: 2, least: 0.9, fresh: 1.5, near: [ 1.1, 12 ] },   // s a remark stays in a race, s that a note leaves it, s it may wait for its turn, a note is pressing so close: s, m at least
+	race: { stay: 2, least: 0.9, fresh: 1.5, photo: 4, near: [ 1.1, 12 ], weave: 2.4, stuck: 0.8, again: 4 },   // s a remark stays in a race, s that a note leaves it, s it may wait for its turn, s the one about a photo may, a note is pressing so close: s, m at least, times as far before a chicane, s at a standstill against a block, s until the next word about blocks
 };
 
 // By what happened: how important (0 to 3), then the remarks, a slash is a new line
 const SAY = {
 	// Style, by the kind of event
 	crash: [ 1, 'THAT WAS/SOLID.', 'I HAVE/FEELINGS,/YOU KNOW', 'PAINT IS/EXPENSIVE', 'OUCH. MY/GOOD/SIDE', 'BRAKES:/MIDDLE/PEDAL' ],
+	// In a race only, at the blocks of a chicane: run into, brushed, stuck
+	chicane: [ 2, 'IT DID/NOT MOVE.', 'I DID SAY/CHICANE', 'AROUND!/NOT/THROUGH!', 'BLOCK: 1/US: 0', 'IT HAS/ARROWS,/YOU KNOW', 'WHO PUT A/WALL IN/THE ROAD?' ],
+	brushed: [ 1, 'BREATHE/IN!', 'WE ARE/WIDER THAN/THAT', 'ICING ON/MY DOORS', 'THAT WAS/MY MIRROR' ],
+	stuck: [ 2, 'STUCK?/TRY/REVERSE', 'PUSHING/WILL NOT/HELP', 'SHALL I/CALL/SOMEONE?', 'WE LIVE/HERE NOW' ],
 	scrape: [ 0, 'SCRATCHY', 'THAT WALL/LIKES YOU', 'FREE/PEELING' ],
 	lost: [ 0, 'THERE GOES/THE COMBO', 'WE HAD/A COMBO.', 'ALL THAT/WORK...' ],
 	donutEnd: [ 1, 'I AM/DIZZY', 'ROUND AND/ROUND AND/WHY?', 'GLAZED OR/FILLED?', 'NEXT TIME/A STRAIGHT/LINE?' ],
-	trap: [ 1, 'SMILE!', 'MY BAD/SIDE,/THANKS', 'ONE FOR/THE ALBUM' ],
+	trap: [ 2, 'HOPE U/SMILED', 'NICE CAR', 'SMILE!', 'SAY/CHEESE-/CAKE!', 'MY HAIR/WAS A/MESS', 'MY BAD/SIDE,/THANKS', 'ONE FOR/THE ALBUM' ],
 	limbo: [ 2, 'MIND/MY ROOF!', 'HOW LOW/CAN WE/GO?', 'TRUCKERS/HATE US' ],
 	goal: [ 3, 'GOAL! AND/NO HANDS', 'SIGN ME/UP, COACH' ],
 	gatecrash: [ 2, 'IT SAID/PULL', 'WE HAVE/A KEY,/YOU KNOW' ],
@@ -152,7 +156,7 @@ export class Quips {
 
 }
 
-// What it remarks on in a race: jumps, drifts, falling off and being put back (the user's wish), all else is up to the notes
+// What it remarks on in a race: jumps, drifts, falling off and being put back, speed cameras and chicanes (the user's wishes), all else is up to the notes
 const TALK = [ 'Hop', 'Big Jump', 'Giant Leap', 'Moon Flight', 'Drift', 'Juicy Drift', 'Powerslide', 'Sugar Slingshot', 'Endless Drift' ];
 
 // In a race: the pace notes, and remarks wherever no note is pressing. Those after a fall always get through, the car
@@ -161,7 +165,7 @@ export class CoDriver {
 
 	constructor( notes, random ) { this.notes = notes; this.quips = new Quips( random ); this.reset(); }
 
-	reset() { this.notes.reset(); this.quips.reset(); Object.assign( this, { queue: [], now: null } ); }
+	reset() { this.notes.reset(); this.quips.reset(); Object.assign( this, { queue: [], now: null, stood: 0, hush: 0 } ); }
 
 	// One remark, or null
 	pick( key ) { const { quips } = this; quips.say = null; quips.rank = 0; return quips.tell( key ) ? { say: quips.say, rank: quips.rank, age: 0, sure: quips.rank > 2 } : null; }
@@ -170,6 +174,9 @@ export class CoDriver {
 
 		// Nobody sees the screen during the fall, the view is from outside then. So both wait until the car is back
 		if ( kind === 'cost' && /fell off|edge|Splash|lake/.test( d.name ) ) { this.now = null; this.queue = [ this.pick( /Splash|lake/.test( d.name ) ? 'splash' : 'fall' ), this.pick( 'respawn' ) ]; return; }
+		if ( kind === 'trap' && ! this.queue.some( ( q ) => q.sure ) && ! this.now?.sure ) { this.now = null; this.queue = [ { ...this.pick( 'trap' ), wait: QUIPS.race.photo } ]; return; }
+		if ( kind === 'crash' && d?.chicane ) return this.block( 'chicane' );
+		if ( kind === 'scrape' && d?.chicane ) return this.block( 'brushed' );
 		const name = kind === 'award' && d.name.replace( /^Nitro /, '' );
 		if ( ! TALK.includes( name ) || this.queue.some( ( q ) => q.sure ) || this.now?.sure ) return;
 		const next = this.pick( name );
@@ -177,17 +184,28 @@ export class CoDriver {
 
 	}
 
+	// About a chicane, right away, but not all the time
+	block( key ) {
+
+		if ( this.hush > 0 || this.queue.some( ( q ) => q.sure ) || this.now?.sure ) return;
+		this.hush = QUIPS.race.again; this.now = null; this.queue = [ { ...this.pick( key ), sure: true } ];
+
+	}
+
 	// The same as Notes.read
 	read( car, dt ) {
 
 		const R = QUIPS.race, note = this.notes.read( car, dt );
-		const pressing = note && ( note.say || note.lost || note.brake || note.gap > 0 && note.gap < Math.max( R.near[ 1 ], car.speed * R.near[ 0 ] ) );
+		this.hush -= dt;
+		this.stood = car.speed < 1.5 && car.touching?.block ? this.stood + dt : car.speed < 1.5 ? this.stood : 0;
+		if ( this.stood > R.stuck ) { this.stood = 0; this.block( 'stuck' ); }
+		const pressing = note && ( note.say || note.lost || note.brake || note.gap > 0 && note.gap < Math.max( R.near[ 1 ], car.speed * R.near[ 0 ] ) * ( note.now.kind === 'chicane' ? R.weave : 1 ) );
 		if ( this.now && ( ( this.now.age += dt ) > R.stay || pressing && ! this.now.sure && ( note.brake || note.say || note.lost || this.now.age > R.least ) ) ) this.now = null;
 		if ( ! this.now && this.queue.length ) {
 
 			const q = this.queue[ 0 ];
 			if ( q.sure || ! pressing ) { this.now = this.queue.shift(); this.now.age = 0; }
-			else if ( ( q.age += dt ) > R.fresh ) this.queue.shift();
+			else if ( ( q.age += dt ) > ( q.wait || R.fresh ) ) this.queue.shift();
 
 		}
 		return this.now ? { say: this.now.say } : note;

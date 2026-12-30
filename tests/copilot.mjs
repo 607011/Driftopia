@@ -50,6 +50,15 @@ export function notesTest( id, track, check ) {
 	check( missed.length <= main.length * 0.04 + 1, `never read out: ${ missed.map( ( q ) => `${ q.kind } at ${ q.s | 0 }` ) }` );
 	check( late.length <= changes * 0.06, `read out too late: ${ late }` );
 	check( brief <= changes * 0.1, `${ brief } of ${ changes } notes are gone before anybody can read them` );
+	// Every chicane is announced, with the side where the gap is
+	const blocks = track.blocks.filter( ( b ) => b.s < track.length ), rows = notes.roads[ 0 ].filter( ( q ) => q.kind === 'chicane' );
+	for ( const b of blocks ) check( rows.some( ( q ) => b.s >= q.s - 0.1 && b.s <= q.end + 0.1 ), `no warning of the chicane at ${ b.s | 0 }` );
+	for ( const q of rows ) {
+
+		const b = blocks.find( ( b ) => Math.abs( b.s - q.s ) < 0.1 ), p = track.at( q.s );
+		check( ( ( b.x - p.x ) * - Math.cos( p.yaw ) + ( b.z - p.z ) * Math.sin( p.yaw ) ) * q.side < 0 && met.has( q ), `chicane at ${ q.s | 0 }: sent into the block, or not read out` );
+
+	}
 	// The arrow points where the road goes
 	for ( const q of notes.roads[ 0 ] ) if ( q.kind === 'bend' ) {
 
@@ -74,17 +83,28 @@ function mateTest( check ) {
 
 	}
 	m.hear( 'award', { name: 'Speed Rush' } ); m.hear( 'lost' ); check( ! run( 0.1 ), 'talks too much in a race' );
+	const has = ( k, r ) => SAY[ k ].includes( r?.say?.join( '/' ) );
+	m.reset(); m.hear( 'trap', {} ); check( has( 'trap', run( 0.1 ) ), 'no word about being flashed' );
+	m.reset(); m.hear( 'crash', { block: true } ); m.hear( 'scrape', {} ); check( ! run( 0.1 ), 'takes a wall for a chicane' );
+	m.reset(); m.hear( 'crash', { chicane: true } ); check( has( 'chicane', run( 0.1 ) ), 'no word about running into a chicane' );
+	m.hear( 'scrape', { chicane: true } ); check( ! run( QUIPS.race.stay + 0.1 ), 'goes on and on about a chicane' );
+	m.reset(); m.hear( 'scrape', { chicane: true } ); check( has( 'brushed', run( 0.1 ) ), 'no word about brushing a chicane' );
+	m.reset(); Object.assign( car, { speed: 0.2, touching: { block: true } } ); check( has( 'stuck', run( QUIPS.race.stuck + 0.2 ) ), 'no word about being stuck' );
+	Object.assign( car, { speed: 10, touching: {} } ); m.reset();
 	const far = { now: {}, gap: 60 }, close = { now: {}, gap: 9 };
 	note = far; m.hear( 'award', { name: 'Hop' } ); check( run( 0.1 ).say, 'a note far off keeps it quiet' );
 	note = close; check( run( QUIPS.race.least + 0.1 ) === close, 'a remark covers a note that is close' );
 	m.hear( 'award', { name: 'Hop' } ); check( run( QUIPS.race.fresh + 0.2 ) === close, 'talks over a note that is close' );
 	note = far; check( run( 0.1 ) === far, 'comes out with a remark much too late' );
 	m.hear( 'award', { name: 'Hop' } ); run( 0.1 ); note = { ...far, brake: true }; check( run( 0.05 ) === note, 'talks instead of warning' );
+	note = { now: { kind: 'chicane' }, gap: 24 }; m.reset(); m.hear( 'award', { name: 'Drift' } ); check( run( 0.1 ) === note, 'a remark covers the warning of a chicane' );
+	// The photo is worth waiting for a quiet moment, a block is not
+	m.reset(); note = close; m.hear( 'trap', {} ); check( run( 2 ) === close, 'talks about the photo over a note that is close' ); note = far; check( has( 'trap', run( 0.1 ) ), 'has forgotten about the photo' );
+	m.reset(); note = close; m.hear( 'crash', { chicane: true } ); check( has( 'chicane', run( 0.1 ) ), 'keeps quiet about the block it hit' );
 	note = close;
 	for ( const [ name, key ] of [ [ 'You fell off!', 'fall' ], [ 'Splash!', 'splash' ], [ 'Shoved over the edge!', 'fall' ], [ 'Pushed into the lake!', 'splash' ] ] ) {
 
 		m.reset(); m.hear( 'award', { name: 'Drift' } ); m.hear( 'cost', { name } );
-		const has = ( k, r ) => SAY[ k ].includes( r?.say?.join( '/' ) );
 		check( has( key, run( 0.1 ) ), `no word about: ${ name }` ); check( has( 'respawn', run( QUIPS.race.stay ) ), 'no word about being put back' ); check( run( QUIPS.race.stay + 0.1 ) === close, 'does not get back to the notes' );
 
 	}

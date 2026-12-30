@@ -197,6 +197,20 @@ function fittings( k ) {
 			g.userData = { side: 0, fore: 0, vs: 0, vf: 0, pace: 0 };
 
 		},
+
+		// An air freshener as well, but a moose, sawn out of wood by the user: outline, eye and cuts after a photo of it
+		moose( x, y, z, color, size = 0.00053 ) {
+
+			const g = moving.charm = group( x, y, z ), m = group( 0, - 0.024, 0, g ), at = ( [ a, b ] ) => new THREE.Vector2( a * size, - b * size );
+			box( 0.0018, 0.026, 0.0018, 0, - 0.012, 0, '#f2e9ff', g );   // the thread
+			const shape = new THREE.Shape( [ [ 60, 0 ], [ 66, 4 ], [ 67, 15 ], [ 65, 22 ], [ 60, 25 ], [ 52, 24 ], [ 44, 26 ], [ 41, 28 ], [ 42, 32 ], [ 51, 36 ], [ 62, 40 ], [ 71, 45 ], [ 76, 51 ], [ 78, 60 ], [ 78, 68 ], [ 77, 78 ], [ 74, 85 ], [ 70, 88 ], [ 64, 87 ], [ 62, 82 ], [ 57, 83 ], [ 52, 83 ], [ 48, 78 ], [ 46, 81 ], [ 40, 82 ], [ 36, 80 ], [ 36, 88 ], [ 34, 94 ], [ 29, 98 ], [ 23, 102 ], [ 18, 108 ], [ 16, 116 ], [ 18, 124 ], [ 22, 131 ], [ 24, 138 ], [ 24, 143 ], [ 1, 144 ], [ - 1, 137 ], [ - 2, 129 ], [ - 1, 120 ], [ - 2, 112 ], [ - 5, 106 ], [ - 13, 102 ], [ - 21, 96 ], [ - 28, 94 ], [ - 34, 98 ], [ - 39, 104 ], [ - 46, 108 ], [ - 50, 113 ], [ - 51, 119 ], [ - 48, 126 ], [ - 44, 132 ], [ - 41, 138 ], [ - 40, 145 ], [ - 67, 146 ], [ - 69, 135 ], [ - 69, 120 ], [ - 66, 107 ], [ - 67, 95 ], [ - 70, 85 ], [ - 72, 75 ], [ - 70, 67 ], [ - 66, 60 ], [ - 59, 57 ], [ - 47, 55 ], [ - 34, 54 ], [ - 23, 51 ], [ - 16, 48 ], [ - 12, 45 ], [ - 23, 37 ], [ - 34, 28 ], [ - 45, 22 ], [ - 53, 19 ], [ - 59, 14 ], [ - 62, 7 ], [ - 60, 2 ], [ - 54, - 1 ], [ - 47, 0 ], [ - 42, 5 ], [ - 37, 9 ], [ - 33, 8 ], [ - 30, 4 ], [ - 24, 3 ], [ - 19, 6 ], [ - 14, 11 ], [ - 10, 13 ], [ - 7, 10 ], [ - 7, 4 ], [ - 4, 0 ], [ 2, 0 ], [ 7, 4 ], [ 13, 10 ], [ 20, 14 ], [ 26, 16 ], [ 30, 12 ], [ 33, 4 ], [ 37, - 1 ], [ 42, 0 ], [ 47, 5 ], [ 52, 8 ], [ 56, 4 ] ].map( at ) );
+			const eye = at( [ 35, 44 ] ); shape.holes.push( new THREE.Path().absarc( eye.x, eye.y, size * 4.2, 0, PI * 2 ) );
+			add( new THREE.ExtrudeGeometry( shape, { depth: 0.008, bevelEnabled: false, curveSegments: 5 } ), color, 0, 0, - 0.004, m );
+			for ( const [ a, b ] of [ [ [ 14, 50 ], [ - 11, 45 ] ], [ [ 63, 64 ], [ 62, 81 ] ], [ [ 48, 66 ], [ 49, 78 ] ], [ [ 33, 70 ], [ 36, 79 ] ] ].map( ( c ) => c.map( at ) ) ) { const d = b.clone().sub( a ); box( d.length(), 0.0014, 0.0086, ( a.x + b.x ) / 2, ( a.y + b.y ) / 2, 0, '#08301c', m ).rotation.z = Math.atan2( d.y, d.x ); }
+			m.rotation.y = 0.3;
+			g.userData = { side: 0, fore: 0, vs: 0, vf: 0, pace: 0 };
+
+		},
 	};
 
 }
@@ -205,7 +219,7 @@ const CABINS = {
 
 	// After photos from the user, a surprise: the talking car of the year 2000 from the television, all edges. Black, two clusters full of red, yellow and green, between them
 	// the voice, a yoke with two handles, two monitors (one shows the small map), switches overhead, and a red light that runs to and fro on the bonnet
-	buggy( { box, slab, gloss, bundle, plate }, { yoke, live, screen, moving, wiper } ) {
+	buggy( { box, slab, gloss, bundle, plate }, { yoke, live, screen, moving, wiper, moose } ) {
 
 		const X = 0.2, red = '#ff2f4e', white = '#fff6fb', d = '#08080c', black = '#15161c', soft = '#20222b', edge = '#3a3d4a', lit = '#ff2030', amber = '#ffc21f', green = '#35d060', lean = 0.3;
 		const shiny = ( m ) => gloss( m, '#aab4d0', 30 ), font = ( h ) => `700 ${ h }px "Pixelify Sans", monospace`;
@@ -330,6 +344,7 @@ const CABINS = {
 		const lamps = ( color, list ) => bundle( list.map( ( i ) => brick( 0.026, 0.004, 0.034, 0.133 - i * 0.038, 1.3075, 0.2, - 0.18 ) ), color, undefined, true );
 		lamps( lit, [ 0, 3, 6, 7 ] ); lamps( amber, [ 1, 4 ] ); lamps( '#4aa0ff', [ 2 ] ); lamps( white, [ 5 ] );
 		box( 0.15, 0.042, 0.018, 0, 1.25, 0.27, d ); box( 0.138, 0.031, 0.004, 0, 1.25, 0.259, '#9fc4e8' ); box( 0.012, 0.07, 0.012, 0, 1.295, 0.275, d );
+		moose( 0, 1.23, 0.262, '#14653a' );   // smells of fir
 
 	},
 
@@ -896,7 +911,7 @@ export const hasCabin = ( id ) => id in CABINS;
 
 // The cabin of a vehicle, or null
 // Pace notes on a screen: an arrow as sharp as the bend and its number, below how far it is and what follows
-const CALLS = { jump: [ 'JUMP!', '#ffb52e' ], crest: [ 'CREST', '#8fe36a' ], bumps: [ 'BUMPS', '#8fe36a' ], dip: [ 'DIP', '#8fe36a' ], narrow: [ 'NARROW', '#ffb52e' ], split: [ 'SPLIT', '#6ff0ff' ], finish: [ 'FINISH', '#ffffff' ] };
+const CALLS = { jump: [ 'JUMP!', '#ffb52e' ], crest: [ 'CREST', '#8fe36a' ], bumps: [ 'BUMPS', '#8fe36a' ], dip: [ 'DIP', '#8fe36a' ], narrow: [ 'NARROW', '#ffb52e' ], chicane: [ 'CHICANE', '#ff8a3a' ], split: [ 'SPLIT', '#6ff0ff' ], finish: [ 'FINISH', '#ffffff' ] };
 const SHARP = [ 0, '#ff5a5a', '#ff8a3a', '#ffc22e', '#e8f04a', '#8fe36a', '#6ff0ff' ];   // by the number of the bend
 function readOut( c, w, h, { note, time }, font ) {
 
@@ -922,6 +937,15 @@ function readOut( c, w, h, { note, time }, font ) {
 
 		arrow( now, w * 0.3, h * 0.36, h * 0.27, SHARP[ now.grade ] );
 		text( now.grade, w * 0.76, h * 0.36, h * 0.66, SHARP[ now.grade ] );
+
+	} else if ( now.kind === 'chicane' ) {
+
+		// A winding arrow that sets out to the side where the first gap is
+		const [ name, color ] = CALLS.chicane, X = ( v ) => w / 2 + now.side * v * w, y = ( v ) => h * v;
+		text( name, w / 2, y( 0.15 ), h * 0.22, color );
+		c.strokeStyle = c.fillStyle = color; c.lineWidth = h * 0.075; c.lineJoin = 'round';
+		c.beginPath(); for ( const [ a, b ] of [ [ 0, 0.67 ], [ 0.13, 0.58 ], [ - 0.13, 0.47 ], [ 0, 0.4 ] ] ) c.lineTo( X( a ), y( b ) ); c.stroke();
+		c.beginPath(); for ( const [ a, b ] of [ [ 0.1, 0.33 ], [ - 0.045, 0.34 ], [ 0.045, 0.47 ] ] ) c.lineTo( X( a ), y( b ) ); c.fill();
 
 	} else text( CALLS[ now.kind ][ 0 ], w / 2, h * 0.36, h * 0.34, CALLS[ now.kind ][ 1 ] );
 

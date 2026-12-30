@@ -1,6 +1,6 @@
 // Pace notes: what a co-driver reads out in a rally, worked out from the course itself, so they are right on every track.
 // Bends with a side and a number from 1 (hardly faster than walking) to 6 (nearly flat out), jumps, crests, narrow
-// places, forks. Notes.read says what comes next, how that looks or sounds is up to whoever asks: so far the talking
+// places, chicanes, forks. Notes.read says what comes next, how that looks or sounds is up to whoever asks: so far the talking
 // screen of the Candy Buggy (cockpit.js). Without graphics.
 import { FAR } from './track.js';
 
@@ -15,7 +15,9 @@ export const NOTES = {
 	tight: 1.45,      // times narrower at the end than at the beginning
 	bumps: 26,        // m, humps closer together are one row
 	hump: 0.7,        // m, lower ones are not worth a word
+	row: 40,          // m, blocks closer together are one chicane
 	narrow: 0.72,     // share of the usual width
+	weave: 15,        // m/s, what a car takes between the blocks of a chicane
 	lead: 3.2,        // s ahead
 	near: 32,         // m ahead at least
 	hold: [ 0.5, 14 ],   // a note stays until so much of it is behind the car: share, m at most
@@ -81,7 +83,18 @@ function read( track, base, length, wrap ) {
 	const wide = []; for ( let u = 0; u < length; u += N.step ) wide.push( track.halfAt( base + u ) );
 	const usual = [ ...wide ].sort( ( p, q ) => p - q )[ wide.length >> 1 ];
 	for ( let i = 1, from = - 1; i < wide.length; i ++ ) { const slim = wide[ i ] < usual * N.narrow; if ( slim && from < 0 ) from = i; if ( from >= 0 && ( ! slim || i === wide.length - 1 ) ) { out.push( { kind: 'narrow', s: from * N.step, end: i * N.step } ); from = - 1; } }
-	return out;
+
+	// Chicanes: the side is the one to pass the first block on
+	const blocks = track.blocks.filter( ( b ) => b.s >= base && b.s < base + length ).sort( ( a, b ) => a.s - b.s );
+	let row = null;
+	for ( const b of blocks ) {
+
+		if ( row && b.s - base - row.end < N.row ) { row.end = b.s - base; continue; }
+		const p = track.at( b.s ), right = ( b.x - p.x ) * - Math.cos( p.yaw ) + ( b.z - p.z ) * Math.sin( p.yaw );
+		out.push( row = { kind: 'chicane', s: b.s - base, end: b.s - base, side: right > 0 ? - 1 : 1 } );
+
+	}
+	return out.filter( ( q ) => q.kind !== 'narrow' || ! out.some( ( c ) => c.kind === 'chicane' && c.s < q.end && c.end > q.s ) );
 
 }
 
@@ -137,7 +150,7 @@ export class Notes {
 		if ( ! first || first.gap > Math.max( N.near, car.speed * N.lead ) ) return null;
 		const after = next && next.gap - first.gap - ( first.q.end - first.q.s ) < Math.max( N.then[ 1 ], car.speed * N.then[ 0 ] ) ? next : null;
 		// Far too fast for one of the two, even with the brakes on from here
-		const wild = ( e ) => e?.q.kind === 'bend' && car.speed ** 2 > N.pace * e.q.line + N.brake * Math.max( 0, e.gap );
+		const wild = ( e ) => ( e?.q.kind === 'bend' || e?.q.kind === 'chicane' ) && car.speed ** 2 > ( e.q.line ? N.pace * e.q.line : N.weave ** 2 ) + N.brake * Math.max( 0, e.gap );
 		return { now: first.q, gap: first.gap, then: after?.q || null, brake: wild( first ) || wild( after ) };
 
 	}

@@ -112,21 +112,22 @@ export class Style {
 	contact( car, dt ) {
 
 		const { rail, rock } = car.touching, block = car.touching.block || rock;
+		const chicane = car.touching.block && car.track.blocks.some( ( b ) => Math.abs( b.s - car.where.s ) < 8 );   // not a crash cushion at a fork
 		this.shock = Math.max( 0, this.shock - dt );
 
 		// Impact: keep measuring briefly after first contact, then punish by the greatest force
-		if ( ( rail || block ) && ! this.shock && ! this.impact && car.hit > ( block ? 3 : STYLE.crash ) ) this.impact = { left: 4, hit: 0, block: false, rock: false };
+		if ( ( rail || block ) && ! this.shock && ! this.impact && car.hit > ( block ? 3 : STYLE.crash ) ) this.impact = { left: 4, hit: 0, block: false, rock: false, chicane: false };
 		if ( this.impact ) {
 
 			const m = this.impact;
-			m.hit = Math.max( m.hit, car.hit ); m.block ||= block; m.rock ||= rock;
+			m.hit = Math.max( m.hit, car.hit ); m.block ||= block; m.rock ||= rock; m.chicane ||= chicane;
 			if ( -- m.left > 0 ) return true;
 			this.impact = null;
 			this.shock = 0.8;
 			this.lose();
 			if ( m.block ) this.pay( m.rock ? 'Hit the rock!' : 'Hit the chicane!', 100 + 25 * m.hit, 'Combo lost' );
 			else this.pay( 'Crash!', 50 + 15 * m.hit, 'Combo lost' );
-			this.on( 'crash', { power: Math.min( 1, m.hit / 14 ), block: m.block } );
+			this.on( 'crash', { power: Math.min( 1, m.hit / 14 ), block: m.block, chicane: m.chicane } );
 			return true;
 
 		}
@@ -138,7 +139,7 @@ export class Style {
 			const cost = Math.min( this.points, STYLE.scrapeCost * car.speed / 20 * dt );
 			this.points -= cost; this.scraped += cost;
 			if ( Math.floor( this.scrape / STYLE.scrapeStep ) > steps ) this.combo = Math.max( 1, this.combo - 1 );
-			if ( this.scrape > 0.12 ) this.on( 'scrape', { cost: Math.round( this.scraped ), speed: car.speed } );
+			if ( this.scrape > 0.12 ) this.on( 'scrape', { cost: Math.round( this.scraped ), speed: car.speed, chicane } );
 			return this.scrape > 0.12;
 
 		}
