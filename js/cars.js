@@ -217,7 +217,7 @@ export const VEHICLES = {
 		hull: { reach: 0.74, radius: 0.65, mass: 1.28 },
 		stats: [ 1, 0.76, 0.56, 0.48 ],
 		set: { topSpeed: 325, accel: 1.54, grip: 4.9, friction: 2.9, downforce: 2.6, steer: 2.75, steerResponse: 7, brakeForce: 11.2, offroad: 2.3, nitroTime: 2.1, nitroPush: 10.5, springRate: 4.6, springDamping: 0.66 },
-		sound: { type: 'v8', idle: 800, redline: 6750, gears: [ 0.58, 0.89, 1.23, 1.61, 1.97, 2.4 ], tone: 1.2, pops: 2.3, level: 0.9, revs: 11, shift: 0.13, blower: 0.62 },
+		sound: { type: 'gt40', idle: 1000, redline: 6750, gears: [ 0.58, 0.89, 1.23, 1.61, 1.97, 2.4 ], tone: 1.2, pops: 2.3, level: 0.9, revs: 11, shift: 0.13, blower: 0.22 },
 	},
 };
 

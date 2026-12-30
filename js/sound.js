@@ -204,7 +204,8 @@ export class Sound {
 		this.spec = spec;
 		this.rpm = spec.idle || 0; this.gear = 0; this.load = 0; this.overrun = 0; this.step = 0; this.next = 0;
 		this.engine?.stop(); this.engine = null; this.port?.disconnect(); this.port = this.motor = null;
-		this.lump?.engine.stop(); this.lump?.port.disconnect(); this.lump = null;
+		for ( const m of [ this.lump, this.coast ] ) { m?.engine.stop(); m?.port.disconnect(); }
+		this.lump = this.coast = null;
 		this.whine?.forEach( ( w ) => w.osc.stop() ); this.whine = null;
 		this.screw?.tones.forEach( ( w ) => w.osc.stop() ); this.screw?.out.disconnect(); this.screw = null;
 		this.set( this.engineGain.gain, 0, 0.01 ); this.set( this.knock.gain, 0, 0.01 );
@@ -278,15 +279,17 @@ export class Sound {
 			// From a recording: brings its own exhaust along, so past distortion and resonances
 			this.engine = this.loop( motorLoop( this.ctx, this.motor ) );
 			this.engine.connect( this.port = this.ctx.createGain() ).connect( motorColour( this.ctx, this.motor ) ).connect( this.muffler );
-			// The one it idles with, in step with the other; combust fades from one to the other
-			const slow = this.motor.idle;
-			if ( slow ) {
+			// The ones it idles and coasts with, in step with the first; combust fades from one to the other.
+			// Past the muffler, it would swallow the valves
+			const more = ( M ) => {
 
-				const engine = this.loop( motorLoop( this.ctx, slow ) ), port = this.ctx.createGain();
-				port.gain.value = 0; engine.connect( port ).connect( motorColour( this.ctx, slow ) ).connect( this.engineGain );   // past the muffler, it would swallow the valves
-				this.lump = { engine, port };
+				if ( ! M ) return null;
+				const engine = this.loop( motorLoop( this.ctx, M ) ), port = this.ctx.createGain();
+				port.gain.value = 0; engine.connect( port ).connect( motorColour( this.ctx, M ) ).connect( this.engineGain );
+				return { engine, port };
 
-			}
+			};
+			this.lump = more( this.motor.idle ); this.coast = more( this.motor.coast );
 
 		} else this.engine = this.loop( firingLoop( this.ctx, FIRING[ spec.type ] ) );
 		if ( this.motor ) { /* connected already */ } else if ( FIRING[ spec.type ].knock ) {
@@ -757,8 +760,10 @@ export class Sound {
 
 			// The cycle is as loud at any revs, a real one is not
 			const M = this.motor, slow = this.lump ? clamp( ( M.idle.until[ 1 ] - this.rpm ) / ( M.idle.until[ 1 ] - M.idle.until[ 0 ] ) ) : 0;
-			this.set( this.port.gain, MOTOR * ( 0.05 + 0.95 * this.rpm / ( M.full || M.rpm ) ) * Math.sqrt( 1 - slow ) );
-			if ( this.lump ) { this.set( this.lump.engine.playbackRate, motorRate( this.ctx, this.rpm * this.pitch ) ); this.set( this.lump.port.gain, MOTOR * M.idle.level * Math.sqrt( slow ) ); }
+			const loud = MOTOR * ( 0.05 + 0.95 * this.rpm / ( M.full || M.rpm ) ) * Math.sqrt( 1 - slow ), off = this.coast ? 1 - clamp( l / M.coast.until ) : 0;
+			this.set( this.port.gain, loud * Math.sqrt( 1 - off ) );
+			if ( this.coast ) { this.set( this.coast.engine.playbackRate, motorRate( this.ctx, this.rpm * this.pitch, M.coast ) ); this.set( this.coast.port.gain, loud * M.coast.level * Math.sqrt( off ) ); }
+			if ( this.lump ) { this.set( this.lump.engine.playbackRate, motorRate( this.ctx, this.rpm * this.pitch, M.idle ) ); this.set( this.lump.port.gain, MOTOR * M.idle.level * Math.sqrt( slow ) ); }
 
 		}
 		this.set( this.drive.gain, 0.7 + l * 0.6 + r * 0.2 );
