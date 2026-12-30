@@ -834,7 +834,7 @@ function armed( kind, r, d ) {
 
 // ---------- Start screen ----------
 // page: 'main' | 'car' | 'track'. mode: one of MODES, '' just looks at the cars. pick: the level, one per mode is kept
-const menu = { open: false, page: 'main', mode: 'race', pick: 'eisgipfel', rev: 0 };
+const menu = { open: false, page: 'main', mode: 'race', pick: 'eisgipfel', rev: 0, spool: 0 };
 const levels = ( mode = menu.mode ) => ids.filter( ( id ) => MODES[ mode ].has( TRACKS[ id ] ) );
 const cars = Object.keys( VEHICLES );
 
@@ -1704,7 +1704,11 @@ function showroom( dt ) {
 	garage.render( renderer, model, dt, matchMedia( '(prefers-reduced-motion: reduce)' ).matches );
 	// A taste of the engine while browsing
 	menu.rev = Math.max( 0, menu.rev - dt );
-	sound?.update( dt, { speed: vehicleId === 'formel' ? Math.sin( Math.min( 1, menu.rev / 0.9 ) * Math.PI ) * 13 : 0, skid: 0, grounded: true, boost: false }, { z: menu.rev > 0.25 ? 1 : 0 } );
+	const gas = menu.page === 'car' ? input.rev : 0, whirl = vehicleId === 'formel' ? Math.sin( Math.min( 1, menu.rev / 0.9 ) * Math.PI ) * 13 : 0;
+	menu.spool += ( gas - menu.spool ) * ( 1 - Math.exp( - 2.5 * dt ) );   // a jet engine and electric motors take their time
+	// The throttle trigger revs it up, all the way to the red line. Out of gear, so like a chassis whose engine turns freely (combust in sound.js)
+	const free = gas ? { gear: 0, rpm: gas, slide: 0, spec: { idle: 0, redline: 1 / 1.03 } } : null;
+	sound?.update( dt, { speed: Math.max( whirl, VEHICLES[ vehicleId ].sound.type === 'electric' ? menu.spool * 15 : 0 ), skid: 0, grounded: true, boost: false, spool: menu.spool, chassis: free }, { z: Math.max( gas, menu.rev > 0.25 ? 1 : 0 ) } );
 
 }
 

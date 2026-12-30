@@ -6,6 +6,9 @@ const LEFT = [ 'ArrowLeft', 'KeyA' ], RIGHT = [ 'ArrowRight', 'KeyD' ];
 const GAS = [ 'ArrowUp', 'KeyW' ], BRAKE = [ 'ArrowDown', 'KeyS' ], NITRO = [ 'Space', 'KeyN' ];
 const USED = new Set( [ ...LEFT, ...RIGHT, ...GAS, ...BRAKE, ...NITRO ] );
 
+// Analogue triggers: small dead zone, then linear from 0 to 1
+const pedal = ( pad, i ) => Math.min( 1, Math.max( 0, ( ( pad.buttons[ i ]?.value || 0 ) - 0.05 ) / 0.92 ) );
+
 // Driving commands of a gamepad; x and z are null while nothing is pressed
 export function padControls( pad ) {
 
@@ -13,9 +16,7 @@ export function padControls( pad ) {
 	const a = pad.axes[ 0 ] || 0, m = Math.abs( a );
 	let x = m > 0.12 ? Math.sign( a ) * Math.min( 1, ( m - 0.12 ) / 0.8 ) ** 1.4 : null;
 	if ( pad.wheel !== undefined ) x = Math.abs( pad.wheel ) > 0.02 ? pad.wheel : null;   // Joy-Con wheel, see wheel.js
-	// Analogue triggers: small dead zone, then linear from 0 to 1
-	const pedal = ( i ) => Math.min( 1, Math.max( 0, ( b( i ) - 0.05 ) / 0.92 ) );
-	let gas = Math.max( pedal( 7 ), b( 0 ) ), brake = Math.max( pedal( 6 ), b( 2 ) );
+	let gas = Math.max( pedal( pad, 7 ), b( 0 ) ), brake = Math.max( pedal( pad, 6 ), b( 2 ) );
 	if ( pad.swap ) [ gas, brake ] = [ brake, gas ];   // left Joy-Con in the wheel
 	// D-pad: a look out of the car for as long as it is held, rad to the left of ahead
 	const peek = b( 12 ) ? 0 : b( 13 ) ? Math.PI : b( 14 ) ? Math.PI / 2 : b( 15 ) ? - Math.PI / 2 : null;
@@ -32,6 +33,7 @@ export class Input {
 		this.fresh = new Set();   // keys pressed since the menu opened
 		this.pad = null;   // the gamepad, while it and not the keyboard is steering
 		this.padName = '';
+		this.rev = 0;      // throttle trigger in the menu, 0 to 1
 		this.sky = false;   // is there a helicopter to look at?
 		this.padHeld = {};
 		this.wheel = new Wheel( ( text ) => on.wheel?.( text ) );
@@ -81,6 +83,7 @@ export class Input {
 		const pad = this.wheel.pad || [ ...pads ].find( ( p ) => p && p.connected );   // the browser may list the Joy-Con as well
 		this.padName = pad ? pad.id : '';
 		usePad( this.padName );
+		this.rev = pad ? pedal( pad, pad.swap ? 6 : 7 ) : 0;
 		if ( ! pad ) return;
 		const b = ( i ) => ( pad.buttons[ i ]?.value || 0 ) > 0.5, [ ax = 0, ay = 0 ] = pad.axes;
 		const now = { left: b( 14 ) || ax < - 0.6, right: b( 15 ) || ax > 0.6, up: b( 12 ) || ay < - 0.6, down: b( 13 ) || ay > 0.6, ok: b( 0 ) || b( 9 ), back: b( 1 ) || b( 8 ), help: b( 2 ), badges: b( 4 ), settings: b( 5 ), scores: b( 3 ) };
