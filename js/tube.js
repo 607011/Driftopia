@@ -8,7 +8,7 @@ export const TUBE = {
 	count: 210,          // lines from top to bottom, whatever the resolution of the picture. Fewer are higher
 	pitch: 3,            // px of the screen a line needs at least, finer ones flicker
 	soft: 0.3,           // how far a pixel runs into the one beside it, as a share of its width
-	shade: 0.14,         // how much darker the corners are
+	shade: 0.24,         // vignette: how much darker the corners are. The middle of each edge gets a third of it, the middle of the picture nothing
 	corner: 0.03,        // radius of the rounded corners, as a share of the height
 	most: 2160,          // rows it is drawn with at most
 };
@@ -29,7 +29,7 @@ void main() {
 	vec3 col = texture2D( map, snap( uv * size, max( px, vec2( ${ TUBE.soft.toFixed( 3 ) }, 0. ) ) ) / size ).rgb;
 	// Darkest between the lines, the rest a little brighter, so the picture as a whole stays as bright as it was
 	col *= 1. - ${ ( TUBE.lines / 2 ).toFixed( 4 ) } * cos( uv.y * rows * 6.2831853 );
-	vec2 e = c * c; col *= 1. - ${ TUBE.shade.toFixed( 3 ) } * e.x * e.y - ${ ( TUBE.shade / 4 ).toFixed( 4 ) } * dot( e, e ) * 0.5;
+	float far = dot( c, c ) * 0.5; col *= 1. - ${ TUBE.shade.toFixed( 3 ) } * far * sqrt( far );
 	const float r = ${ ( TUBE.corner * 2 ).toFixed( 4 ) };
 	vec2 k = abs( c ) * vec2( aspect, 1. ) - vec2( aspect, 1. ) + r;
 	float out_ = length( max( k, 0. ) ) + min( max( k.x, k.y ), 0. ) - r, blur = 2. * px.y / size.y;

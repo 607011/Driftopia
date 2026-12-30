@@ -99,7 +99,7 @@ function resize() {
 addEventListener( 'resize', () => { resize(); redraw(); } );
 resize();
 const tube = new Tube( renderer, $( 'tube' ) );
-tube.set( store.get( 'tube' ) === 'on' );
+tube.set( store.get( 'tube' ) !== 'off' );
 // While pausing nothing is drawn, so whatever changes the picture has to ask for a new one
 function redraw() { if ( ! pausing() ) return; if ( versus.mode === 'race' ) versus.draw( STEP, 1 ); else draw( STEP, 1 ); tube.show(); }
 
