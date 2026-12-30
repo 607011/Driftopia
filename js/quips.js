@@ -68,6 +68,17 @@ const SAY = {
 	radio: [ 0, 'THEY KNOW/THE STREET', 'NOSY FAN/UP THERE' ],
 	nabbed: [ 3, 'I NEVER/MET THIS/DRIVER' ],
 	freed: [ 3, 'THAT WAS/NOT IN/MY MANUAL' ],
+	// The boss calls, see jobs.js
+	pizza: [ 3, 'BOSS WANTS/PIZZA', 'EXTRA/CHEESE,/HE SAYS' ],
+	case: [ 3, 'A SUITCASE/I ASK/NOTHING', 'IS IT/TICKING?' ],
+	cake: [ 3, 'CAKE!/GENTLY!', 'NO DRIFTS./PLEASE.' ],
+	loaded: [ 2, 'GOT IT./GO!', 'SMELLS/GOOD' ],
+	slice: [ 2, 'MY SEATS!', 'ICING./EVERYWHERE', 'THAT WAS/A SLICE' ],
+	ruined: [ 3, 'THE BOSS/WILL BE/FURIOUS' ],
+	paid: [ 3, 'KA-CHING!', 'FAMILY/BUSINESS' ],
+	clear: [ 3, 'WHO?/WHERE?/GONE.', 'AMATEURS' ],
+	crime: [ 1, 'ACT/NATURAL', 'SOMEBODY/SAW THAT', 'SUBTLE.' ],
+	shutout: [ 3, 'NOT WITH/THEM/BEHIND US' ],
 	// What it sees for itself
 	held: [ 3, 'GO GO/GO GO GO!', 'THEY WANT/A HUG' ],
 	wrong: [ 1, 'ALL THE/OTHERS ARE/WRONG', 'ONE WAY./OURS.' ],

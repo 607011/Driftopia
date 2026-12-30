@@ -68,6 +68,7 @@ export class City {
 	// yards: places to drive donuts, { x, z, outer } with a stack of donuts in the middle, firm ground and no trees.
 	// Hidden from the streets, except with open
 	// shops: drive-thru workshops, { x, z, yaw } of the middle, open at both ends. gate: the end with a gate, 1 ahead or - 1 behind
+	// With hq it is the headquarters of the gangsters (jobs.js) with a gate at both ends
 	// lots: rows of parking bays with their back to a wall, { x, z, yaw } of the middle of it, yaw points away from the wall, count
 	// treats: golden biscuits, [ x, z ], see maze.js
 	// rails, trams: tracks and lines, see trams.js
@@ -335,9 +336,9 @@ export class City {
 
 		// Their gates: walls that are not there while they are open
 		this.gates = []; this.turns = 0;
-		for ( const shop of this.shops ) if ( shop.gate ) {
+		for ( const shop of this.shops ) for ( const e of shop.hq ? [ - 1, 1 ] : shop.gate ? [ shop.gate ] : [] ) {
 
-			const { x, z, yaw, gate: e } = shop, [ thick, deep ] = CITY.gate, s = Math.sin( yaw ), c = Math.cos( yaw ), u = e * ( long / 2 - deep - thick / 2 ), at = ( t ) => [ x + s * u + c * t, z + c * u - s * t ];
+			const { x, z, yaw } = shop, [ thick, deep ] = CITY.gate, s = Math.sin( yaw ), c = Math.cos( yaw ), u = e * ( long / 2 - deep - thick / 2 ), at = ( t ) => [ x + s * u + c * t, z + c * u - s * t ];
 			put( at( - half ), at( half ), thick, 0, high, 'gate', 0 );
 			this.gates.push( Object.assign( this.walls.at( - 1 ), { shop, e, u } ) );
 
@@ -352,8 +353,8 @@ export class City {
 
 	}
 
-	// Shuts or opens the gate of a workshop, or all. turns: tells the cars that their walls have changed
-	bar( shut, shop = null ) { for ( const g of this.gates || [] ) if ( ( ! shop || g.shop === shop ) && g.shut !== shut ) { g.shut = shut; g.to = shut ? CITY.hall.high : - 1; this.turns ++; } }
+	// Shuts or opens the gates of a workshop, or a single one, or all. turns: tells the cars that their walls have changed
+	bar( shut, shop = null ) { for ( const g of this.gates || [] ) if ( ( ! shop || g.shop === shop || g === shop ) && g.shut !== shut ) { g.shut = shut; g.to = shut ? CITY.hall.high : - 1; this.turns ++; } }
 
 	// m from a gate, negative inside the workshop
 	before( g, x, z ) { return ( ( x - g.shop.x ) * Math.sin( g.shop.yaw ) + ( z - g.shop.z ) * Math.cos( g.shop.yaw ) - g.u ) * g.e; }

@@ -74,7 +74,7 @@ export const BADGES = [
 	{ id: 'signs8', tone: 'chase', mark: '8×', name: 'Sign Language', hint: 'Run down 8 "no entry" signs of the city within a minute' },
 	{ id: 'signs16', tone: 'chase', mark: '16×', name: 'No Entry? No Problem!', hint: 'Run down 16 "no entry" signs of the city within a minute. You will need a plan' },
 	// One for every city, see explore.js
-	...Object.entries( TRACKS ).filter( ( [ , t ] ) => t.city ).map( ( [ id, t ] ) => ( { id: 'explore.' + id, area: id, tone: 'chase', mark: '▦', name: `Explored all of ${ t.name }`, hint: 'Drive through every square of it with the police on your heels. As many chases as you like, the map remembers' } ) ),
+	...Object.entries( TRACKS ).filter( ( [ , t ] ) => t.city && ! t.jobs ).map( ( [ id, t ] ) => ( { id: 'explore.' + id, area: id, tone: 'chase', mark: '▦', name: `Explored all of ${ t.name }`, hint: 'Drive through every square of it with the police on your heels. As many chases as you like, the map remembers' } ) ),
 	{ id: 'scrape100', tone: 'scrape', mark: '100m', name: 'Chipped Paint', hint: 'Scrape along the rail for 100 m in one go' },
 	{ id: 'scrape200', tone: 'scrape', mark: '200m', name: 'Wall Hugger', hint: 'Scrape along the rail for 200 m in one go' },
 	{ id: 'scrape500', tone: 'scrape', mark: '500m', name: 'Cheese Grater', hint: 'Scrape along the rail for 500 m in one go. Who needs doors?' },
@@ -121,11 +121,11 @@ export class Badges {
 
 	save() { this.store.set( 'badges', JSON.stringify( { got: this.got, count: this.count } ) ); }
 
-	// ctx: { vehicle, custom, track, night }, set by main.js
+	// ctx: { vehicle, custom, track, night, off (no badges in here) }, set by main.js
 	win( id ) {
 
 		const b = BADGES.find( ( q ) => q.id === id );
-		if ( this.got[ id ] || ( this.ctx?.custom && ! b.any ) ) return;
+		if ( this.got[ id ] || this.ctx?.off || ( this.ctx?.custom && ! b.any ) ) return;
 		this.got[ id ] = { vehicle: this.ctx?.vehicle, time: Date.now() };
 		this.save();
 		this.on( b );

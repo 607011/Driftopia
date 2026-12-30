@@ -38,12 +38,16 @@ import { SUN, dateIn, dayOf, moment, placeAt, rise, showHour, showLat, showWeek,
 import { Rain, RAIN } from './rain.js';
 import { Hunt, HUNT, COP } from './hunt.js';
 import { CHOPPER } from './chopper.js';
+import { Watch, WATCH } from './watch.js';
+import { Jobs, JOBS } from './jobs.js';
+import { JobsView, tone } from './jobsview.js';
 import { ChopperView } from './chopperview.js';
 import { Mirror } from './mirror.js';
 import { Tube } from './tube.js';
 import { Notes } from './notes.js';
 import { CoDriver, Quips } from './quips.js';
 import { Cabin, hasCabin } from './cockpit.js';
+import { SatNav, lengthOf, nextTurn } from './satnav.js';
 import { Debug } from './debug.js';
 import { LIGHTS } from './lights.js';
 import { FOOT } from './footbridges.js';
@@ -114,6 +118,7 @@ const doors = new Showroom( store, badges, Object.keys( VEHICLES ), () => badgeC
 let school = null, blackboard = null, parked = null;   // the tutorial: rules, signs, the vehicle that waits meanwhile
 let shift = null;   // the clock of the Gymkhana, see stunt.js
 let wrecks = null, wreckView = null, bits = {};   // what missiles leave of patrol cars, parts per kind
+let jobs = null, jobsView = null, way = null, hint = null;   // the odd jobs: rules, what one sees of them, the way to the address for the small map
 let hunt = null, copId = '', patrol = [], longest = 0, wailers = null, hush = null, chopperView = null;   // the police in the city: rules, kind of car, models, record, sounds, output of the sounds, helicopter on screen
 const LOUD = 3;   // so many patrol cars are heard and have headlights, the closest ones
 let best = Infinity, bestSplits = [];
@@ -136,7 +141,7 @@ function struck( kind, by, cop, name, points ) {
 
 }
 
-function resetTimer() { assist.reset(); copilot?.reset?.(); ranked = []; boardIn = 0; Object.assign( lap, { run: Date.now(), progress: - 6, n: 0, t: 0, last: null, splits: [], done: false, mixed: false } ); tape = []; shift = track.stunt ? new Shift( track ) : null; hunt?.reset( debug.on && gentle ); track.city?.lights?.reset(); relight( track.city?.lamps?.reset() ); wrecks?.reset(); track.city?.trams?.reset( moment( when ) ); track.city?.footbridges?.reset(); track.city?.oneway?.reset(); track.city?.leaps?.reset(); for ( const b of track.city?.bays || [] ) b.soot = 0; style.reset(); badges.reset(); school?.reset(); hidePhoto(); feedTimer = 0.01; }
+function resetTimer() { assist.reset(); copilot?.reset?.(); ranked = []; boardIn = 0; Object.assign( lap, { run: Date.now(), progress: - 6, n: 0, t: 0, last: null, splits: [], done: false, mixed: false } ); tape = []; shift = track.stunt ? new Shift( track ) : null; hunt?.reset( debug.on && gentle && ! jobs ); jobs?.reset(); track.city?.lights?.reset(); relight( track.city?.lamps?.reset() ); wrecks?.reset(); track.city?.trams?.reset( moment( when ) ); track.city?.footbridges?.reset(); track.city?.oneway?.reset(); track.city?.leaps?.reset(); for ( const b of track.city?.bays || [] ) b.soot = 0; style.reset(); badges.reset(); school?.reset(); hidePhoto(); feedTimer = 0.01; }
 
 function restart() {
 
@@ -148,6 +153,7 @@ function restart() {
 	resetTimer();
 	toastTimer = 0.01;
 	chase.snap = true;
+	if ( jobs ) showDeal();
 
 }
 
@@ -230,10 +236,11 @@ function muster() {
 
 // The police: what counts is how long one gets away
 const fighting = () => store.get( 'fight' ) !== 'off';   // without fight mode they only patrol (the user's explicit wish)
-const chased = ( id ) => !! TRACKS[ id ].city && store.get( 'police' ) !== '0';
+const chased = ( id ) => !! TRACKS[ id ].jobs || !! TRACKS[ id ].city && store.get( 'police' ) !== '0';
 function hunted( kind, d ) {
 
 	copilot?.hear?.( kind, d );
+	if ( jobs && noticed( kind, d ) ) return;
 	if ( kind === 'go' && hunt.calm ) toast( 'The police are only on patrol\nEnjoy the ride!', 2.4 );
 	else if ( kind === 'go' ) toast( `${ HUNT.start } seconds head start!${ hunt.easy ? '\nEasy chase: nothing counts' : '' }`, 2.4 );
 	else if ( kind === 'come' ) { muster(); toast( d === 1 ? 'Here come the police!' : `Reinforcements!\n${ d } patrol cars`, 2 ); sound?.alarm(); }
@@ -280,6 +287,68 @@ function hunted( kind, d ) {
 
 }
 
+// ---------- Odd jobs ----------
+// What the police do there. Returns whether that is all there is to say
+function noticed( kind, d ) {
+
+	if ( kind === 'crime' ) feed( d.name + '!', d.seen ? 'Seen by the police' : 'Nobody saw it, but somebody heard it', 2, 1, false, true );
+	else if ( kind === 'come' ) { muster(); toast( d === 1 ? 'You have been noticed!' : `${ d } patrol cars after you!`, 1.8 ); sound?.alarm(); }
+	else if ( kind === 'clear' ) { if ( ! dealing() ) toast( 'They have given up!', 1.8 ); sound?.chime( 5 ); }
+	else if ( kind === 'shaken' ) { toast( 'Out of sight!\nNow stay out of trouble', 1.6 ); sound?.chime( 3 ); }
+	else if ( kind === 'sweep' ) { toast( 'All gone!', 1.8 ); sound?.chime( 7 ); }
+	else if ( kind === 'busted' ) jobs.bust();
+	else return kind === 'go';
+	return true;
+
+}
+
+function worked( kind, d ) {
+
+	copilot?.hear?.( kind === 'take' ? d.kind : kind, d );
+	if ( kind === 'offer' ) showDeal();
+	else if ( kind === 'take' ) toast( `${ d.name }\n${ d.from.at || d.from.name }`, 2.4 );
+	else if ( kind === 'loaded' ) { toast( `Got ${ d.goods }!\n${ d.to.home ? 'Back to the headquarters' : `Off to ${ d.to.name }` }`, 2 ); sound?.chime( 4 ); }
+	else if ( kind === 'delivered' ) { toast( `Delivered ${ d.job.goods }!\nBack to the headquarters`, 2.2 ); sound?.fanfare( 3 ); }
+	else if ( kind === 'slice' ) { feed( 'There goes a slice!', `${ d } of ${ JOBS.slices } left`, 1.4, 1, false, true ); sound?.thump( 0.4 ); }
+	else if ( kind === 'ruined' ) { toast( `${ d }!\nNo pay for this one. Back to the headquarters`, 3 ); sound?.alarm(); }
+	else if ( kind === 'gate' ) sound?.rollgate( d );
+	else if ( kind === 'shutout' ) { toast( 'Not with the police behind you!\nShake them off first', 2.2 ); sound?.alarm( true ); }
+	else if ( kind === 'refuge' ) { toast( 'Safe! They have lost you\nThe job is not done yet', 2.2 ); sound?.chime( 5 ); }
+	else if ( kind === 'paid' ) sound?.fanfare( 5 );
+	else if ( kind === 'over' ) {
+
+		lap.done = hunt.done = true;
+		sound?.fanfare( d.busted ? 1 : 7 );
+		toast( [ d.busted ? hunt.drowned ? 'Splash! Fished out and busted!' : 'Busted!' : 'Shift over!', `${ d.n } job${ d.n === 1 ? '' : 's' } done`, d.busted ? `They only left you ${ thousands( d.pot ) } points` : `${ thousands( d.pot ) } points`, `Again: Enter or ${ padButton( 9 ) }` ].join( '\n' ), 1e9 );
+
+	}
+
+}
+
+// In the headquarters: which job next, or none
+const dealing = () => jobs?.state === 'home' && ! menu.open;
+const offered = ( i ) => {
+
+	const J = () => jobs.offers[ i ];
+	return { id: 'job' + i, name: () => `${ J().name }: ${ thousands( J().full ) }`, note: () => `${ J().from.at || J().from.name }, then ${ J().to.home ? 'back here' : J().to.name }. ${ J().brief }${ J().hot ? '. Hot goods: the police are on their toes' : '' }`, run() { closeDeal(); jobs.take( i ); } };
+
+};
+const dealList = new List( 'deallist', [ offered( 0 ), offered( 1 ), { id: 'quit', name: 'Call it a day', note: () => `Keep the ${ thousands( jobs.pot ) } points`, hide: () => ! jobs.done, run() { closeDeal(); jobs.quit(); } } ] );
+
+function showDeal() {
+
+	const last = jobs.paid;
+	$( 'dealhead' ).textContent = last ? `+${ thousands( last ) } points` : jobs.done ? 'Back so soon?' : 'The boss has a job';
+	$( 'dealsay' ).textContent = jobs.done || jobs.failed ? `${ jobs.failed ? 'No pay for that mess. ' : '' }In the pot: ${ thousands( jobs.pot ) } points, lost if you get busted.\nJob ${ jobs.n } pays ×${ jobs.times }, but the police get more nervous.` : 'Nobody is after you. Keep it that way.';
+	$( 'deal' ).hidden = false;
+	toastTimer = 0.01;
+	input.enter();
+	dealList.show();
+
+}
+
+function closeDeal() { $( 'deal' ).hidden = true; input.menu = false; document.activeElement?.blur(); }
+
 // ---------- Tutorial ----------
 const SCHOOLTRACK = Object.keys( TRACKS ).find( ( id ) => TRACKS[ id ].school );
 const license = () => { try { return JSON.parse( store.get( 'license' ) ); } catch { return null; } };
@@ -322,6 +391,7 @@ function graduate() {
 }
 
 // Gymkhana: what counts is points, and being back in the garage in time. Donut School is for practice: no clock, so it never ends
+const unranked = ( id = trackId ) => ! rankedAs( TRACKS[ id ] );
 const practice = ( id = trackId ) => !! TRACKS[ id ].stunt && ! TRACKS[ id ].stunt.time;
 function stunts() {
 
@@ -566,17 +636,20 @@ function feed( text, sub = '', time = 1.5, size = 1, hot = false, bad = false ) 
 
 }
 
+// Style pays nothing at work, only nitro
+const plus = ( n ) => jobs ? '' : ` +${ thousands( n ) }`;
 const style = new Style( ( kind, d ) => {
 
-	badges.event( kind, d ); school?.event( kind ); copilot?.hear?.( kind, d );
+	if ( ! jobs ) badges.event( kind, d );
+	school?.event( kind ); copilot?.hear?.( kind, d );
 	if ( kind === 'award' ) {
 
-		feed( `${ d.name } +${ thousands( d.gain ) }`, [ d.detail, d.combo > 1 && `Combo ×${ d.combo }`, car.tuning.nitroTime && d.nitro > 0 && `+${ Math.round( d.nitro * 100 ) }% ${ VEHICLES[ vehicleId ].boost || 'Nitro' }` ].filter( Boolean ).join( '   ' ), d.big ? 2.6 : 1.7, d.big ? 1.6 : 1, d.big || d.name.startsWith( 'Nitro ' ) );
+		feed( `${ d.name }${ plus( d.gain ) }`, [ d.detail, d.combo > 1 && `Combo ×${ d.combo }`, car.tuning.nitroTime && d.nitro > 0 && `+${ Math.round( d.nitro * 100 ) }% ${ VEHICLES[ vehicleId ].boost || 'Nitro' }` ].filter( Boolean ).join( '   ' ), d.big ? 2.6 : 1.7, d.big ? 1.6 : 1, d.big || d.name.startsWith( 'Nitro ' ) );
 		if ( d.big ) sound?.fanfare( 8 ); else sound?.chime( d.combo );
 
-	} else if ( kind === 'drift' ) { if ( feedTimer < 0.9 ) feed( `${ d.boost ? 'Nitro Drift' : 'Drift' } +${ thousands( d.gain ) }`, `${ decimal( d.time ) } s, ${ Math.round( d.deg ) }°${ d.factor >= 1.05 ? `, angle ×${ decimal( d.factor ) }` : '' }`, 0.45, Math.min( 1.6, 1 + d.time * 0.1 ), d.boost ); }
+	} else if ( kind === 'drift' ) { if ( feedTimer < 0.9 ) feed( `${ d.boost ? 'Nitro Drift' : 'Drift' }${ plus( d.gain ) }`, `${ decimal( d.time ) } s, ${ Math.round( d.deg ) }°${ d.factor >= 1.05 ? `, angle ×${ decimal( d.factor ) }` : '' }`, 0.45, Math.min( 1.6, 1 + d.time * 0.1 ), d.boost ); }
 	else if ( kind === 'driftSecond' ) sound?.tick( d.second );
-	else if ( kind === 'rush' ) { if ( feedTimer < 0.9 ) feed( `Speed Rush +${ thousands( d.gain ) }`, `${ d.kmh } km/h`, 0.25 ); }
+	else if ( kind === 'rush' ) { if ( feedTimer < 0.9 ) feed( `Speed Rush${ plus( d.gain ) }`, `${ d.kmh } km/h`, 0.25 ); }
 	else if ( kind === 'trap' ) {
 
 		world.flash( d.i, true ); flashAt = d.i; flashTimer = 0.14;
@@ -605,13 +678,13 @@ const style = new Style( ( kind, d ) => {
 	}
 	else if ( kind === 'donut' ) {
 
-		feed( `${ d.crowd ? 'Cheeky ' : '' }${ d.hot >= 0.5 ? 'Nitro ' : d.back >= 0.95 ? 'Reverse ' : '' }${ d.rock ? 'Rock Donut' : 'Donut' }${ d.n > 1 ? ' ×' + d.n : '!' } +${ thousands( d.gain ) }`, `${ d.crowd ? `${ d.crowd } patrol car${ d.crowd > 1 ? 's' : '' } watching: ×${ 2 ** d.crowd }!\n` : '' }${ d.tight >= 2.5 ? 'Razor-sharp! ' : d.tight >= 2 ? 'Nice and tight! ' : '' }Radius ${ decimal( d.radius ) } m, tight bonus ×${ decimal( d.tight ) }${ d.hot >= 0.1 ? `, Nitro ×${ decimal( d.boost ) }` : '' }\nDonut clock: ${ Math.ceil( d.clock ) } s left`, 2.2, Math.min( 1.7, 1 + d.n * 0.08 ), true );
+		feed( `${ d.crowd ? 'Cheeky ' : '' }${ d.hot >= 0.5 ? 'Nitro ' : d.back >= 0.95 ? 'Reverse ' : '' }${ d.rock ? 'Rock Donut' : 'Donut' }${ d.n > 1 ? ' ×' + d.n : '!' }${ plus( d.gain ) }`, `${ d.crowd ? `${ d.crowd } patrol car${ d.crowd > 1 ? 's' : '' } watching: ×${ 2 ** d.crowd }!\n` : '' }${ d.tight >= 2.5 ? 'Razor-sharp! ' : d.tight >= 2 ? 'Nice and tight! ' : '' }Radius ${ decimal( d.radius ) } m, tight bonus ×${ decimal( d.tight ) }${ d.hot >= 0.1 ? `, Nitro ×${ decimal( d.boost ) }` : '' }\nDonut clock: ${ Math.ceil( d.clock ) } s left`, 2.2, Math.min( 1.7, 1 + d.n * 0.08 ), true );
 		sound?.fanfare( d.n );
 		hunt?.donut( style.place );
 
 	} else if ( kind === 'donutEnd' ) {
 
-		if ( d.n > 1 || d.over ) toast( `${ d.over ? 'Donut clock ran out!\n' : '' }${ d.n } ${ d.n === 1 ? 'Donut' : 'Donuts in a row' }: ${ thousands( d.total ) } points`, 2.4 );
+		if ( d.n > 1 || d.over ) toast( `${ d.over ? 'Donut clock ran out!\n' : '' }${ d.n } ${ d.n === 1 ? 'Donut' : 'Donuts in a row' }${ jobs ? '' : `: ${ thousands( d.total ) } points` }`, 2.4 );
 
 	} else if ( kind === 'lost' ) feed( 'Combo lost!', '', 0.9, 1, false, true );
 	else if ( kind === 'cost' ) feed( `${ d.name }${ d.cost ? ` –${ thousands( d.cost ) }` : '' }`, d.detail, 1.7, 1, false, true );
@@ -742,9 +815,11 @@ function* prepare( id ) {
 	scene = new THREE.Scene();
 	world = yield* raiseWorld( scene, track );
 	scene.add( model.root, ghostCar.root );
-	hunt = chased( id ) ? new Hunt( track, { car, springs, vehicle: vehicleId }, hunted ) : null;
+	jobs = jobsView = way = hint = null; satnav = new SatNav(); closeDeal();
+	hunt = chased( id ) ? new ( track.def.jobs ? Watch : Hunt )( track, { car, springs, vehicle: vehicleId }, hunted ) : null;
 	if ( hunt ) hunt.calm = ! fighting();
 	if ( hunt ) hunt.hope = () => car.fired === 'iskandy' || arms.missiles.some( ( m ) => m.target ) ? 'flying' : car.stack.includes( 'iskandy' ) ? 'ready' : '';
+	if ( track.def.jobs ) jobs = new Jobs( track, hunt, worked );
 	patrol = []; night = null; copId = copFor( vehicleId );
 	wailers?.forEach( ( w ) => { if ( w.voice.spec !== PATROL[ copId ].sound ) w.voice.voice( PATROL[ copId ].sound ); } );
 	if ( hunt ) muster();
@@ -768,14 +843,16 @@ function* prepare( id ) {
 	if ( ! school ) store.set( 'track', id );
 	loot = new Loot( track, true, [ ...hunt && ! hunt.calm ? [ ...stash( track.city, hunt.net ), ...candles( track.city, hunt.net ) ] : [], ...hiddenShades( track.city ), ...treats( track.city ) ] ); shadesView = new ShadesView( scene ); lootView = new LootView( scene, loot, track.city ? STASH.seen : Infinity ); arms = new Arms( track, armed, struck ); rider = { i: 0, car, style, vehicle: vehicleId, progress: 0 }; arms.sky = hunt?.chopper; arms.smoke = hunt?.smoke; smokeView = hunt && new SmokeView( scene, hunt.smoke ); armsView = new ArmsView( scene, arms, fx ); wrecks = hunt ? new Wrecks( track.city.lamps, bits[ copId ] ??= carBits( copId ) ) : null; wreckView = hunt && new WreckView( scene, wrecks, fx );
 	if ( hunt ) night?.streets?.touch( { traverse: ( f ) => f( { material: wreckView.skin } ) } );
-	 gateView = new GateView( scene, track ); wasAt = '';
+	jobsView = jobs && new JobsView( scene, jobs );
+	gateView = new GateView( scene, track ); wasAt = '';
 	$( 'license' ).hidden = true;
 	resetTimer();
-	toast( track.name + ( night || rain ? '\n' + [ night && 'by night', rain && 'in the rain' ].filter( Boolean ).join( ', ' ) : '' ) );
+	if ( ! jobs ) toast( track.name + ( night || rain ? '\n' + [ night && 'by night', rain && 'in the rain' ].filter( Boolean ).join( ', ' ) : '' ) );
 	chase.snap = true;
 	fitMap();
-	Object.assign( game, { car, track, id } );
+	Object.assign( game, { car, track, id, jobs } );
 	closeMenu();
+	if ( jobs ) showDeal();
 
 }
 
@@ -885,7 +962,7 @@ function swapCar( turn ) { showCar( turn ); showTracks(); }
 // The record of this vehicle, '' without one
 function bestOf( id ) {
 
-	if ( practice( id ) ) return '';
+	if ( unranked( id ) ) return '';
 	const kind = { race: 'best', chase: 'escape', gymkhana: 'points' }[ modeOf( TRACKS[ id ] ) ], v = parseFloat( store.get( recordKey( kind, id, lifelike( id ) ) ) );
 	return ! v ? '' : kind === 'points' ? `${ thousands( v ) } points` : fmt( v );
 
@@ -894,7 +971,7 @@ function bestOf( id ) {
 function showTracks() {
 
 	showNight();
-	$( 'scoresbtn' ).hidden = practice( menu.pick );
+	$( 'scoresbtn' ).hidden = unranked( menu.pick );
 	for ( const b of document.querySelectorAll( '[data-track]' ) ) {
 
 		b.hidden = ! levels().includes( b.dataset.track );
@@ -931,6 +1008,7 @@ function showTracks() {
 			q( '.facts' ).textContent = `Free roaming, ${ x1 - x0 } × ${ z1 - z0 } m of a real city`;
 			const long = parseFloat( store.get( recordKey( 'escape', id, real ) ) );
 			q( '.rec' ).textContent = ! chased( id ) ? 'No police, just a drive' : long ? `Longest escape ${ fmt( long ) }` : 'Get away from the police!';
+			if ( tr.def.jobs ) q( '.rec' ).textContent = 'The boss is waiting';
 			q( '.aim' ).textContent = ''; q( '.rec' ).dataset.medal = ''; if ( ! chased( id ) ) q( '.pts' ).textContent = '';
 
 		}
@@ -943,8 +1021,8 @@ function showTracks() {
 
 function showNight() {
 
-	$( 'scoresbtn' ).hidden = menu.page !== 'track' || practice( menu.pick );
-	$( 'copbtn' ).hidden = menu.page !== 'track' || ! TRACKS[ menu.pick ].city;
+	$( 'scoresbtn' ).hidden = menu.page !== 'track' || unranked( menu.pick );
+	$( 'copbtn' ).hidden = menu.page !== 'track' || ! TRACKS[ menu.pick ].city || !! TRACKS[ menu.pick ].jobs;
 	$( 'copbtn' ).textContent = chased( menu.pick ) || ! TRACKS[ menu.pick ].city ? fighting() ? 'Police: on' : 'Police: patrol' : 'Police: off';
 	$( 'copbtn' ).setAttribute( 'aria-pressed', String( chased( menu.pick ) ) );
 	$( 'rainbtn' ).hidden = menu.page !== 'track' || ! TRACKS[ menu.pick ].rain;
@@ -955,6 +1033,7 @@ function showNight() {
 
 function toggleRain() {
 
+	if ( menu.page === 'track' && TRACKS[ menu.pick ].jobs ) return;
 	if ( menu.page === 'track' && TRACKS[ menu.pick ].city ) { store.set( 'police', chased( menu.pick ) ? '0' : '1' ); showTracks(); return; }
 	if ( menu.page !== 'track' || ! TRACKS[ menu.pick ].rain ) return;
 	if ( TRACKS[ menu.pick ].rain === 'on' ) store.set( `rain.${ menu.pick }`, isWet( menu.pick ) ? '0' : '1' );
@@ -1075,6 +1154,7 @@ function pause( on, first ) {
 		settings.show( false );
 		input.menu = false;
 		document.activeElement?.blur();
+		if ( dealing() ) { input.enter(); dealList.show(); }
 		if ( versus.race ) versus.hush( false );
 		then = performance.now();
 
@@ -1090,7 +1170,7 @@ const pauseList = new List( 'pauselist', [
 	{ id: 'level', name: 'Change track', hide: () => !! school, run() { if ( versus.mode ) { pause( false ); versus.pickTrack(); return; } menu.mode = modeOf( track.def ); menu.pick = trackId; openMenu( 'track' ); } },
 	{ id: 'car', name: 'Change vehicle', hide: () => !! versus.mode || !! school, run() { menu.mode = modeOf( track.def ); menu.pick = trackId; openMenu( 'car' ); } },
 	{ id: 'lobby', name: 'Back to the lobby', note: 'Other vehicles or players', hide: () => ! versus.mode, run() { pause( false ); versus.lobby(); } },
-	{ id: 'scores', name: 'Highscores', hide: () => !! versus.mode || !! school || practice(), run: () => openBoard( trackId, true ) },
+	{ id: 'scores', name: 'Highscores', hide: () => !! versus.mode || !! school || unranked(), run: () => openBoard( trackId, true ) },
 	{ id: 'shots', name: 'Screenshots', run: () => showGallery() },
 	{ id: 'settings', name: 'Settings', run: () => settings.show( true ) },
 	{ id: 'controls', name: 'Controls', run: () => toggleHelp() },
@@ -1106,7 +1186,7 @@ function nav( dir ) {
 	if ( settings.open ) { settings.nav( dir ); return; }
 	if ( board.open ) { board.nav( dir ); return; }
 	if ( gallery.open ) { gallery.nav( dir ); return; }
-	if ( dir === 'scores' ) { if ( ! versus.mode && ! pausing() && ! badgeCase.open && menu.page === 'track' && ! practice( menu.pick ) ) openBoard( menu.pick ); return; }
+	if ( dir === 'scores' ) { if ( ! versus.mode && ! pausing() && ! badgeCase.open && menu.page === 'track' && ! unranked( menu.pick ) ) openBoard( menu.pick ); return; }
 	if ( pausing() ) {
 
 		if ( ! $( 'help' ).hidden ) { if ( dir === 'back' || dir === 'ok' ) $( 'help' ).hidden = true; }
@@ -1119,6 +1199,7 @@ function nav( dir ) {
 	}
 
 	if ( versus.mode ) { versus.act( 'keys', dir ); return; }
+	if ( dealing() ) { if ( ! $( 'help' ).hidden ) { if ( dir === 'back' || dir === 'ok' ) $( 'help' ).hidden = true; } else if ( dir === 'back' ) pause( true ); else dealList.nav( dir ); return; }
 	if ( badgeCase.open ) {
 
 		if ( dir === 'up' || dir === 'left' ) badgeCase.scroll( - 1 );
@@ -1296,7 +1377,7 @@ function draw( dt, t ) {
 
 		if ( ! cabin && hasCabin( vehicleId ) ) { cabin = new Cabin( vehicleId ); scene.add( cabin.root ); night?.streets?.touch( cabin.root ); }
 		chase.ride( model, vehicleId, car, model.flare, dt, ! riding, cabin );
-		cabin?.update( dt, car, car.chassis?.rpm ?? sound?.rpm ?? 0, !! rain, map, copilot?.read( car, dt, { hunt, shift } ) );
+		cabin?.update( dt, car, car.chassis?.rpm ?? sound?.rpm ?? 0, !! rain, map, copilot?.read( car, dt, { hunt, shift } ), guide );
 
 	}
 	riding = inside;
@@ -1306,7 +1387,7 @@ function draw( dt, t ) {
 	world.follow( at.x, at.y, at.z );
 	world.update( dt, [ { car, vehicle: vehicleId } ] );
 	fx.update( dt ); soot.feed( model, dt, ! car.sunk ); soot.update( dt );
-	shadesView.update( dt, car ); lootView.update( dt, car ); armsView.update( dt ); smokeView?.update( dt ); wreckView?.update();
+	shadesView.update( dt, car ); lootView.update( dt, car ); armsView.update( dt ); jobsView?.update( dt ); smokeView?.update( dt ); wreckView?.update();
 	gateView.update( dt, [ car ], style.gateLog );
 	blackboard?.update( dt, car, keysNow( input.padOn ?? !! input.padName, !! input.wheel.pad ) );
 	if ( night && hunt ) {
@@ -1328,7 +1409,7 @@ function draw( dt, t ) {
 	model.root.visible = true;
 	if ( cabin ) cabin.root.visible = false;
 	soot.mesh.visible = false;   // the mirror is to stay of use
-	mirror.draw( scene, mirrored && !! hunt?.out.length && ! hunt.calm && ! hunt.done, at, chase.yaw, model.root, dt, hunt ? { seen: hunt.seen, threat: hunt.threat, cracked: hunt.warned !== null, cops: hunt.out.length } : {} );
+	mirror.draw( scene, mirrored && !! hunt?.after.length && ! hunt.calm && ! hunt.done, at, chase.yaw, model.root, dt, hunt ? { seen: hunt.seen, threat: hunt.threat, cracked: hunt.warned !== null, cops: hunt.after.length } : {} );
 	soot.mesh.visible = true;
 
 }
@@ -1454,12 +1535,26 @@ function drawAround() {
 	// Parking bays
 	for ( const p of track.city.lots ) { const x = Math.round( w + ( p.x + Math.sin( p.yaw ) * 3 - car.x ) * k ), y = Math.round( h + ( p.z + Math.cos( p.yaw ) * 3 - car.z ) * k ); mg.fillStyle = C.white; mg.fillRect( x - 7, y - 7, 14, 14 ); mg.fillStyle = '#2468e8'; mg.fillRect( x - 6, y - 6, 12, 12 ); mg.fillStyle = C.white; mg.fillRect( x - 3, y - 4, 2, 9 ); mg.fillRect( x - 1, y - 4, 4, 2 ); mg.fillRect( x + 2, y - 3, 2, 3 ); mg.fillRect( x - 1, y, 4, 2 ); }
 	for ( const j of track.city.jumps ) { mg.save(); mg.translate( w + ( j.x - car.x ) * k, h + ( j.z - car.z ) * k ); mg.rotate( Math.PI - j.yaw ); for ( const [ r, c ] of [ [ 6, C.night ], [ 4, C.yellow ] ] ) { mg.fillStyle = c; mg.beginPath(); mg.moveTo( 0, - r ); mg.lineTo( r, r ); mg.lineTo( - r, r ); mg.fill(); } mg.restore(); }
+	// The way to the address of the job, and the address itself, at the edge of the map if it is further away
+	if ( jobs?.target && way ) {
+
+		for ( const [ r, c ] of [ [ 5, C.night ], [ 2.5, tone( jobs ) ] ] ) { mg.lineWidth = r; mg.strokeStyle = c; mg.lineJoin = 'round'; mg.beginPath(); mg.moveTo( w, h ); for ( const [ x, z ] of way.slice( 1 ) ) mg.lineTo( w + ( x - car.x ) * k, h + ( z - car.z ) * k ); mg.stroke(); }
+		if ( ! jobs.target.home ) {
+
+			const { x, z } = jobs.target, put = ( v, size ) => Math.round( Math.max( 8, Math.min( size - 8, v ) ) ), px = put( w + ( x - car.x ) * k, map.width ), py = put( h + ( z - car.z ) * k, map.height );
+			for ( const [ r, c ] of [ [ 8, C.night ], [ 6, performance.now() % 800 < 400 ? C.white : tone( jobs ) ] ] ) { mg.fillStyle = c; mg.beginPath(); mg.arc( px, py, r, 0, 7 ); mg.fill(); }
+
+		}
+
+	}
+
 	// The workshop: a spanner, at the edge of the map if it is further away. With a damaged car it blinks
 	for ( const s of track.city.shops ) {
 
-		const hurt = hunt && ! hunt.done && hunt.warned !== null, put = ( v, size ) => Math.max( 9, Math.min( size - 9, v ) );
+		const hurt = ! s.hq && hunt && ! hunt.done && hunt.warned !== null, put = ( v, size ) => Math.max( 9, Math.min( size - 9, v ) );
 		mg.save(); mg.translate( Math.round( put( w + ( s.x - car.x ) * k, map.width ) ), Math.round( put( h + ( s.z - car.z ) * k, map.height ) ) );
-		mg.fillStyle = C.night; mg.fillRect( - 8, - 8, 16, 16 ); mg.fillStyle = hurt && performance.now() % 600 < 300 ? C.yellow : C.lime; mg.fillRect( - 7, - 7, 14, 14 );
+		mg.fillStyle = C.night; mg.fillRect( - 8, - 8, 16, 16 ); mg.fillStyle = hurt && performance.now() % 600 < 300 ? C.yellow : s.hq ? C.pink : C.lime; mg.fillRect( - 7, - 7, 14, 14 );
+		if ( s.hq ) { mg.fillStyle = C.night; mg.fillRect( - 6, 2, 12, 2 ); mg.fillRect( - 3, - 4, 6, 6 ); mg.restore(); continue; }   // the hat of the boss
 		mg.rotate( Math.PI / 4 ); mg.fillStyle = C.night; mg.fillRect( - 1.5, - 4, 3, 11 ); mg.fillRect( - 4, - 7, 3, 5 ); mg.fillRect( 1, - 7, 3, 5 ); mg.fillRect( - 4, - 4, 8, 3 );
 		mg.restore();
 
@@ -1471,11 +1566,11 @@ function drawAround() {
 	for ( const [ s, c ] of [ [ 9, C.night ], [ 6.5, C.red ] ] ) { mg.fillStyle = c; mg.beginPath(); mg.moveTo( 0, - s ); mg.lineTo( s * 0.75, s * 0.8 ); mg.lineTo( - s * 0.75, s * 0.8 ); mg.fill(); }
 	mg.restore();
 	// The police flash while they see the car, at the edge of the map if they are further away
-	if ( hunt ) for ( const { car: q } of hunt.out ) {
+	if ( hunt ) for ( const { car: q, on } of hunt.out ) {
 
 		const x = Math.max( 5, Math.min( map.width - 5, w + ( q.x - car.x ) * k ) ), y = Math.max( 5, Math.min( map.height - 5, h + ( q.z - car.z ) * k ) );
 		mg.fillStyle = C.night; mg.fillRect( x - 5, y - 5, 10, 10 );
-		mg.fillStyle = hunt.seen && performance.now() % 500 < 250 ? C.yellow : C.blue; mg.fillRect( x - 4, y - 4, 8, 8 );
+		mg.fillStyle = hunt.seen && ( on || ! jobs ) && performance.now() % 500 < 250 ? C.yellow : jobs && ! on ? '#8fb4e8' : C.blue; mg.fillRect( x - 4, y - 4, 8, 8 );
 
 	}
 
@@ -1514,11 +1609,63 @@ function altitude( tr, y ) {
 
 }
 
+// The job at hand: where to, what it is worth by now, and how suspicious one is
+let waited = 0;
+function employed( dt ) {
+
+	const J = jobs?.job, T = jobs?.target;
+	const off = ! jobs || jobs.over || jobs.state === 'home';
+	$( 'job' ).hidden = off;
+	if ( off ) { way = hint = null; return; }
+	if ( ( waited -= dt ) <= 0 || ! way ) { waited = 0.4; way = T && hunt.net.route( car, T, true ); hint = nextTurn( way, car, hunt.net ); }
+	$( 'jobname' ).textContent = J ? `${ J.name } · Job ${ jobs.n }, ×${ jobs.times }` : '';
+	$( 'jobgoal' ).textContent = T ? `${ T.at ? T.at + ', ' : '' }${ T.name }, ${ Math.round( ( way ? lengthOf( way ) : 0 ) / 10 ) * 10 } m${ jobs.still ? '' : ! T.home && Math.hypot( T.x - car.x, T.z - car.z ) < 30 ? ': stop there' : '' }` : '';
+	$( 'jobpay' ).textContent = ! J ? '' : J.ruined ? 'No pay' : thousands( jobs.pay );
+	$( 'jobleft' ).style.width = `${ J && ! J.ruined ? jobs.pay / J.full * 100 : 0 }%`;
+	$( 'slices' ).hidden = J?.kind !== 'cake' || !! J.ruined;
+	$( 'slices' ).textContent = `Cake ${ '●'.repeat( jobs.slices ) }${ '○'.repeat( JOBS.slices - jobs.slices ) }`;
+	const { heat, wanted } = hunt;
+	$( 'suspicion' ).textContent = hunt.calm ? '' : wanted ? `Wanted ×${ Math.max( 1, hunt.level ) }` : heat > 0.6 ? 'Very fishy' : heat > 0.25 ? 'A bit fishy' : 'Unsuspicious';
+	$( 'heat' ).className = wanted ? 'hot' : '';
+	$( 'heat' ).style.width = `${ Math.min( 1, wanted ? heat / WATCH.chopper : heat ) * 100 }%`;
+
+}
+
+// What the sat nav in the car gets to see: the city with the way to the address, or the course
+let satnav = new SatNav();
+const courses = new Map();
+function guide( c, w, h, dt ) {
+
+	const { city } = track, see = { car, way, hint, tone: jobs && tone( jobs ), target: jobs?.target };
+	if ( city ) {
+
+		see.plan = { cv: cityPlan( city, 2 ), k: 2, x: city.area[ 0 ], z: city.area[ 2 ] };
+		see.street = city.named( car.x, car.z )[ 0 ] || '';
+		if ( hunt ) see.dots = hunt.out.map( ( q ) => ( { x: q.car.x, z: q.car.z, color: q.on || ! jobs ? '#3a8cff' : '#8fb4e8' } ) );
+
+	} else {
+
+		if ( ! courses.has( track ) ) {
+
+			const road = new Path2D();
+			track.sections.forEach( ( [ a, b ], n ) => { if ( n && ( track.decks || track.branches )[ n - 1 ].def.secret ) return; for ( let i = a; i < b; i += 2 ) { const p = track.samples[ i ]; road[ i === a ? 'moveTo' : 'lineTo' ]( p.x, p.z ); } if ( ! n && ! track.open ) road.closePath(); } );
+			courses.set( track, road );
+
+		}
+		see.road = courses.get( track ); see.wide = 12;
+		if ( ghostAt ) see.dots = [ { x: ghostAt[ 0 ], z: ghostAt[ 1 ], color: C.blue } ];
+
+	}
+	satnav.paint( c, w, h, see, dt );
+
+}
+
 function hud( dt, controls = { z: 0 } ) {
 
 	const place = track.placeName( car.where.s );
 	$( 'times' ).classList.toggle( 'hurry', !! shift?.running && shift.left <= STUNT.warn && ! lap.done );
-	$( 'time' ).hidden = !! track.city && ( ! hunt || hunt.calm ) || !! school || practice(); 	$( 'bust' ).hidden = ! hunt?.held || hunt.done;
+	employed( dt );
+	$( 'time' ).hidden = !! jobs || !! track.city && ( ! hunt || hunt.calm ) || !! school || practice(); 	$( 'bust' ).hidden = ! hunt?.held || hunt.done;
 	$( 'mend' ).hidden = ! hunt?.mending || hunt.done;
 	$( 'mended' ).style.width = `${ ( hunt?.mending || 0 ) / HUNT.repair * 100 }%`;
 	$( 'time' ).style.opacity = hunt?.running && hunt.paused && ! hunt.done ? 0.4 : '';
@@ -1527,12 +1674,13 @@ function hud( dt, controls = { z: 0 } ) {
 	$( 'coins' ).textContent = [ track.gates.length && `Gates ${ style.gateHits }/${ track.gates.length }`, car.coins && `${ car.coins } ${ car.coins === 1 ? 'coin' : 'coins' }` ].filter( Boolean ).join( ' · ' );
 	if ( school?.now ) $( 'coins' ).textContent = school.now.miss && school.done ? 'Done!' : `${ school.now.goal }${ school.progress && ` · ${ school.progress }` }`;
 	if ( hunt?.calm ) $( 'coins' ).textContent = hunt.out.length ? `${ hunt.out.length } patrol car${ hunt.out.length > 1 ? 's' : '' } on their rounds` : '';
+	else if ( jobs ) $( 'coins' ).textContent = hunt.wanted && ! hunt.done ? `${ hunt.after.length } after you${ hunt.after.length ? `, ${ Math.round( hunt.far ) } m` : '' } · ${ hunt.seen ? 'They see you!' : hunt.chopper.sees ? 'Watched from above' : 'Out of sight' }${ hunt.warned !== null ? ' · Damaged!' : '' }` : '';
 	else if ( hunt?.running && ! hunt.done ) $( 'coins' ).textContent = hunt.still > 1 ? 'Faster! The clock only runs from 50 km/h' : hunt.out.length ? `${ hunt.out.length > 1 ? hunt.out.length + ' patrol cars' : 'Police' } ${ Math.round( hunt.far ) } m · ${ hunt.seen ? 'They see you!' : hunt.chopper.sees ? 'Watched from above' : 'Out of sight' }${ hunt.warned !== null ? ' · Damaged!' : '' }` : `Police in ${ Math.ceil( hunt.wait ) }`;
 	$( 'power' ).textContent = [ car.rocket && `Rocket ${ Math.ceil( car.rocket ) }`, car.magnet && `Magnet ${ Math.ceil( car.magnet ) }` ].filter( Boolean ).join( '   ' );
 	showStack( $( 'stack' ), car, input.pad ? padButton( 3 ) : 'Q' );
 	if ( place !== wasAt && ( ! track.stunt || Math.abs( car.where.side ) < car.where.half + 1 ) ) { wasAt = place; const B = ( track.decks || track.branches )[ Math.round( car.where.s / FAR ) - 1 ]; if ( B ) toast( B.name ); }
 	$( 'time' ).textContent = fmt( shift ? shift.left : hunt ? hunt.time : lap.t );
-	$( 'last' ).parentNode.hidden = !! shift || !! track.city || !! school; $( 'best' ).parentNode.hidden = !! track.city && ( ! hunt || hunt.calm ) || !! school || practice();
+	$( 'last' ).parentNode.hidden = !! shift || !! track.city || !! school; $( 'best' ).parentNode.hidden = !! jobs || !! track.city && ( ! hunt || hunt.calm ) || !! school || practice();
 	$( 'last' ).textContent = fmt( lap.last );
 	$( 'best' ).textContent = shift ? thousands( bestPoints ) : fmt( hunt ? longest || null : best );
 	$( 'speed' ).textContent = Math.round( car.speed * 9 );
@@ -1544,9 +1692,10 @@ function hud( dt, controls = { z: 0 } ) {
 		if ( has ) { $( 'lamp' ).textContent = C.spec.esp ? 'ESP' : 'TC'; $( 'lamp' ).className = busy && performance.now() % 240 < 150 ? 'on' : ''; }
 
 	}
-	$( 'points' ).textContent = thousands( Math.floor( style.points ) );
-	$( 'combo' ).textContent = style.combo > 1 ? `×${ style.combo }` : '';
-	$( 'comboleft' ).style.width = `${ style.combo > 1 ? Math.min( 1, style.timer / STYLE.comboTime ) * 100 : 0 }%`;
+	$( 'points' ).textContent = thousands( Math.floor( jobs ? jobs.pot : style.points ) );
+	$( 'pointsof' ).textContent = jobs ? 'in the pot' : 'points';
+	$( 'combo' ).textContent = style.combo > 1 && ! jobs ? `×${ style.combo }` : '';
+	$( 'comboleft' ).style.width = `${ style.combo > 1 && ! jobs ? Math.min( 1, style.timer / STYLE.comboTime ) * 100 : 0 }%`;
 	if ( feedTimer > 0 && ( feedTimer -= dt ) <= 0 ) $( 'feed' ).classList.remove( 'on' );
 	photo.update( dt );
 	if ( badgeCase.update( dt ) ) sound?.fanfare( 6 );
@@ -1636,7 +1785,8 @@ function openVersus() {
 
 // ---------- Loop ----------
 // A chase that counts for badges and exploring: not with realistic physics, although that has highscores
-const plain = () => !! hunt && ! hunt.mixed && ! car.chassis;
+const plain = () => !! hunt && ! jobs && ! hunt.mixed && ! car.chassis;
+let astray = 0;   // m against the traffic since it was last held against the driver
 function tick( controls ) {
 
 	const s = car.where.s;
@@ -1650,10 +1800,12 @@ function tick( controls ) {
 
 	track.city?.trams?.step( STEP, [ car, ...hunt ? hunt.out.map( ( c ) => c.car ) : [] ] );
 	if ( track.city?.trams?.trams.some( ( t ) => t.rung && Math.hypot( t.parts[ 0 ].x - car.x, t.parts[ 0 ].z - car.z ) < 60 ) ) sound?.gong();
-	car.step( lap.done || hunt?.nabbed ? { x: controls.x, z: car.speed > 2 ? - 1 : 0 } : controls );   // coast to a stop after the finish
+	car.step( lap.done || hunt?.nabbed || jobs?.state === 'home' ? { x: controls.x, z: car.speed > 2 ? - 1 : 0 } : controls );   // coast to a stop after the finish
 	springs.step( car, STEP );
 	style.look = input.peek === Math.PI;
 	hunt?.step();
+	jobs?.step( STEP );
+	if ( hunt && patrol.length < hunt.cops.length ) muster();
 	if ( track.city ) {
 
 		const pace = car.speed, down = track.city.lamps.step( STEP, [ car, ...hunt ? hunt.out.map( ( c ) => c.car ) : [] ] );
@@ -1667,12 +1819,12 @@ function tick( controls ) {
 		}
 
 		const red = track.city.lights.step( STEP, car, !! hunt?.out.length && hunt.seen );
-		if ( ! lap.done && ! car.falling ) style.points += car.speed * STEP;   // one for every metre
+		if ( ! lap.done && ! car.falling && ! jobs ) style.points += car.speed * STEP;   // one for every metre
 		const bent = track.city.oneway.knock( STEP, [ car, ...hunt ? hunt.out.map( ( c ) => c.car ) : [] ] );
 		if ( plain() && ! lap.done ) badges.topple( car, down.filter( ( p ) => ! p.by ).length, bent.filter( ( q ) => ! q.by ).length );
 		if ( track.city.oneway.fresh ) { if ( track.city.oneway.signs.some( ( q ) => q.down && q.down < 0.1 && Math.hypot( q.x - car.x, q.z - car.z ) < 25 ) ) sound?.ding( 8 ); track.city.oneway.fresh = 0; }
 		const wrong = lap.done ? 0 : track.city.oneway.step( STEP, car );
-		if ( wrong ) { style.points += wrong * ( WRONG.pay - 1 ); if ( track.city.oneway.far > 10 && feedTimer < 0.9 ) feed( `Wrong Way +${ thousands( track.city.oneway.far * WRONG.pay ) }`, `${ WRONG.pay } points per metre against the traffic`, 0.4 ); }
+		if ( wrong ) { style.points += wrong * ( WRONG.pay - 1 ); if ( track.city.oneway.far > 10 && feedTimer < 0.9 ) feed( `Wrong Way${ plus( track.city.oneway.far * WRONG.pay ) }`, jobs ? 'Hope nobody is looking' : `${ WRONG.pay } points per metre against the traffic`, 0.4 ); }
 		style.crowd = hunt?.crowd || 0;
 		if ( ! lap.done ) style.yard( car, STEP );
 		if ( ! lap.done && style.park( car, STEP ) ) style.timer = LIGHTS.combo;
@@ -1681,7 +1833,18 @@ function tick( controls ) {
 		const foot = ! lap.done && track.city.footbridges.step( STEP, car, style.crowd );
 		if ( foot ) { style.award( foot.crowd ? 'Cheeky Footbridge' : 'Footbridge', foot.points, FOOT.nitro, car, `${ foot.kmh } km/h${ foot.crowd ? `, ${ foot.crowd } patrol car${ foot.crowd > 1 ? 's' : '' } watching: ×${ 2 ** foot.crowd }!` : foot.n > 1 ? `, number ${ foot.n } here` : ', mind the cyclists' }` ); style.timer = LIGHTS.combo; }
 		if ( style.timer > 0 && ( style.timer -= STEP ) <= 0 ) style.combo = 1;
-		if ( red && ! lap.done ) { style.award( 'Red Light', red.points, LIGHTS.nitro, car, `${ red.kmh } km/h${ red.watched ? ', right in front of the police' : '' }` ); style.timer = LIGHTS.combo; }
+		if ( red && ! lap.done ) { style.award( 'Red Light', red.points, LIGHTS.nitro, car, `${ red.kmh } km/h${ red.watched ? ', right in front of the police' : jobs ? ', and nobody saw it' : '' }` ); style.timer = LIGHTS.combo; }
+		if ( jobs && ! lap.done ) {
+
+			// What the police make of all this
+			if ( red ) hunt.commit( 'red' );
+			if ( down.some( ( p ) => ! p.by ) ) hunt.commit( 'lamp' );
+			if ( bent.some( ( q ) => ! q.by ) ) hunt.commit( 'sign' );
+			if ( foot ) hunt.commit( 'foot' );
+			if ( ( astray = wrong ? astray + wrong : 0 ) > 40 ) { astray = 0; hunt.commit( 'wrong' ); }
+			if ( track.city.trams?.trams.some( ( t ) => t.kept > 6 ) ) hunt.commit( 'tram' );
+
+		}
 
 	}
 
@@ -1691,10 +1854,10 @@ function tick( controls ) {
 	if ( hunt?.smoke.left > 0 && hunt.smoke.last?.t === 0 ) fx.puff( hunt.smoke.last.x, hunt.smoke.last.y, hunt.smoke.last.z, 1.6 );
 	if ( hunt ) loot.sky( hunt.chopper.here && ! hunt.chopper.down );
 	arms.step( STEP, hunt ? [ rider, ...hunt.out ] : [ rider ] );
-	badges.ctx = { vehicle: vehicleId, custom: setup === 'eigen' || !! car.chassis, track: trackId, night: !! night, easy: !! hunt?.easy };
+	badges.ctx = { vehicle: vehicleId, custom: setup === 'eigen' || !! car.chassis, track: trackId, night: !! night, easy: !! hunt?.easy, off: !! jobs };
 	if ( car.shades && ! lap.done && track.city?.order && stare.step( STEP, track.city, car, camera ) ) badges.win( 'truth' );
-	if ( ! lap.done ) { badges.spin( car ); badges.flip( car ); }
-	if ( track.city?.trams && ! lap.done ) badges.hold( track.city.trams.delay );
+	if ( ! lap.done && ! jobs ) { badges.spin( car ); badges.flip( car ); }
+	if ( track.city?.trams && ! lap.done && ! jobs ) badges.hold( track.city.trams.delay );
 	if ( plain() ) { badges.escape( hunt.time ); badges.lurk( hunt.lurk?.t || 0 ); badges.fog( hunt.fogged ); }
 	if ( plain() && ! hunt.done && ! car.falling ) {
 
@@ -1822,7 +1985,7 @@ function turn( now ) {
 	acc += dt;
 	// Behind the license and the highscores the car rolls to a stop, the engine calms down with it
 	if ( boardIn > 0 && ( boardIn -= dt ) <= 0 ) openBoard( trackId, true );
-	const over = licenseOpen() || board.open;
+	const over = licenseOpen() || board.open || dealing();
 	if ( over ) input.pollMenu();
 	const controls = over ? { x: 0, z: 0, nitro: false } : input.poll();
 	if ( ! over ) handover();

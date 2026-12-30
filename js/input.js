@@ -58,7 +58,7 @@ export class Input {
 			if ( e.repeat ) return;
 			this.down.add( e.code );
 			if ( e.code === 'KeyR' ) on.reset();
-			else if ( e.code === 'Enter' ) on.restart();
+			else if ( e.code === 'Enter' ) { e.preventDefault(); on.restart(); }   // or it presses what that puts on the screen
 			else if ( e.code === 'Escape' ) on.pause();
 			else if ( e.code === 'KeyQ' ) on.power();
 			else if ( e.code === 'KeyG' ) on.toggleGhost();

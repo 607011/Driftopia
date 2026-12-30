@@ -4,6 +4,7 @@ A riotously colourful 3D arcade racer with a pixel look, right in your browser. 
 
 - **Race** against the clock, or fight up to three opponents, human or computer.
 - **Chase:** escape from more and more police cars, blow them up with Iskandy missiles, and get rid of their helicopter with a Stingerbread.
+- **Odd Jobs:** fetch pizza, move suitcases and deliver cakes for the boss. Nobody is after you, unless the police see what you do on the way. After every job you choose: call it a day, or risk it all for one more.
 - **Gymkhana** against the clock: score points with donuts, jumps and slalom gates. Plus a secret game within the game ;-)
 
 **[Play now](https://607011.github.io/Driftopia/)**
@@ -27,7 +28,7 @@ A riotously colourful 3D arcade racer with a pixel look, right in your browser. 
 - **Rain** on Ice Peak: a slippery road, longer braking distances and spray behind the wheels, by day or by night. Also with its own best times.
 - **Multiplayer** for up to four on a split screen: press Start on a gamepad to join, even in the middle of a race. The computer drives the free seats, on seven levels from Marshmallow to Capsaicin, and you hear its cars coming, in stereo or in surround sound: 5.1 if your audio output has six channels, or Dolby Pro Logic II over any stereo cable.
 - **Fight mode** in multiplayer, on by default: ramming others from the side earns points, the harder the more. Shoving someone off the road or into the rail is worth 1,000, over the edge 5,000. Oil pays 400, a direct hit 1,000. From Ginger upwards the computer rams back. Whoever fights hardest is Bully of the Race.
-- **Main menu** with three modes, each with levels of its own: Race, Chase and Gymkhana. Plus multiplayer, garage and badges, and *Continue* for where you left off. Esc pauses the game at any time, in multiplayer as well.
+- **Main menu** with four modes, each with levels of its own: Race, Chase, Odd Jobs and Gymkhana. Plus multiplayer, garage and badges, and *Continue* for where you left off. Esc pauses the game at any time, in multiplayer as well.
 - **Realistic physics**, a prototype, in the settings: with a gamepad, everywhere but in multiplayer and the tutorial, every vehicle drives on wheels with springs, tyres and gears of their own. They squat, lean, spin their wheels, the powerful ones drift, the front-wheel drives push straight on, and it is a good deal harder to get away in them. The same rules for everybody: the patrol cars then have to cope with it as well. Modern vehicles have traction control and a stability program, which can be switched off for donuts; a Trabonbon has neither. Best times, ghosts and highscores are separate from those with the usual physics, always with the Stock setup and without medals. Changing between gamepad and keyboard on the way changes the physics, so such a run does not count.
 - **Rivals that match** in multiplayer: the computer's cars are picked by the figures of the first player's car, so nobody has to race the Honey Ape in a Formula Fireball. Not happy? Press Y (N on the keyboard) and others turn up, evenly matched at first, then from a wider range, up to anything goes, and back again.
 - **A page for the track** in multiplayer: once everybody has a vehicle, player 1 picks the track from little maps, or lets Y (N on the keyboard) pick one. After a race, B leads back there.

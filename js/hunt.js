@@ -89,7 +89,7 @@ export class Hunt {
 
 	}
 
-	rest( cop ) { Object.assign( cop, { here: false, sunk: 0, goal: null, clue: null, hook: 0, shove: 0, sore: 0, sees: false, dizzy: undefined, hurt: null, daze: 0 } ); cop.car.siren = false; cop.car.gone = true; return cop; }
+	rest( cop ) { Object.assign( cop, { here: false, sunk: 0, goal: null, clue: null, hook: 0, shove: 0, sore: 0, sees: false, dizzy: undefined, hurt: null, daze: 0, on: false, quarter: undefined } ); cop.car.siren = false; cop.car.gone = true; return cop; }
 
 	// easy: just for looking around (debug mode). The police can do nothing to the car, the helicopter comes early, nothing counts
 	reset( easy = false ) {
@@ -106,13 +106,17 @@ export class Hunt {
 	}
 
 	get out() { return this.cops.filter( ( c ) => c.here && ! c.sunk ); }
+	// Those that are after the car, here all of them. See watch.js
+	get after() { return this.out; }
+	// How far they have worked themselves up by now, in s
+	get zeal() { return this.clock; }
 	get seen() { return this.unseen < HUNT.memory; }
 	// Nothing holds the car
 	get loose() { return !! this.player.car.boost || this.easy; }
 	// How many patrol cars are watching from close by
-	get crowd() { return this.out.filter( ( c ) => c.sees && gap( c.car, this.player.car ) < HUNT.cheek ).length; }
+	get crowd() { return this.after.filter( ( c ) => c.sees && gap( c.car, this.player.car ) < HUNT.cheek ).length; }
 	// m to the closest patrol car
-	get far() { return Math.min( Infinity, ...this.out.map( ( c ) => gap( c.car, this.player.car ) ) ); }
+	get far() { return Math.min( Infinity, ...this.after.map( ( c ) => gap( c.car, this.player.car ) ) ); }
 	// Going round in circles in front of them?
 	get circling() { return !! this.spot && this.clock - this.spot.at > HUNT.settle[ 1 ]; }
 	// Is one of them about to ram the car dangerously, from anywhere but ahead?
@@ -200,15 +204,21 @@ export class Hunt {
 		const { city, player: { car } } = this;
 		for ( const g of city.gates ) {
 
-			if ( shut ? g.shop !== shop || g.shut || city.before( g, car.x, car.z ) > - HUNT.gate : ! g.shut ) continue;
+			if ( g.shop.hq || ( shut ? g.shop !== shop || g.shut || city.before( g, car.x, car.z ) > - HUNT.gate : ! g.shut ) ) continue;   // the headquarters has its own rules, see jobs.js
 			city.bar( shut, g.shop );
 			this.on( 'gate', shut );
-			if ( shut ) for ( const { car: c } of this.out ) {
+			if ( shut ) this.aside( g );
 
-				const d = city.before( g, c.x, c.z ), room = g.w / 2 + 0.6, side = d < 0 ? - 1 : 1, way = ( side * room - d ) * g.e;
-				if ( Math.abs( d ) < room && Math.hypot( c.x - g.x, c.z - g.z ) < CITY.hall.half + 1 ) c.nudge( Math.sin( g.shop.yaw ) * way, Math.cos( g.shop.yaw ) * way, 0, 0 );
+		}
 
-			}
+	}
+
+	aside( g ) {
+
+		for ( const { car: c } of this.out ) {
+
+			const d = this.city.before( g, c.x, c.z ), room = g.w / 2 + 0.6, side = d < 0 ? - 1 : 1, way = ( side * room - d ) * g.e;
+			if ( Math.abs( d ) < room && Math.hypot( c.x - g.x, c.z - g.z ) < CITY.hall.half + 1 ) c.nudge( Math.sin( g.shop.yaw ) * way, Math.cos( g.shop.yaw ) * way, 0, 0 );
 
 		}
 
@@ -300,7 +310,7 @@ export class Hunt {
 		}
 
 		while ( this.trail.length && this.trail[ 0 ].laid < this.laid - HUNT.trail ) this.trail.shift();
-		const { out } = this;
+		const { after: out } = this;
 		if ( ! out.length ) return;
 		for ( const c of out ) if ( ( this.ticks + c.i ) % 6 === 0 ) if ( c.sees = this.spots( c ) ) this.saw.add( c.nr );
 		this.unseen = out.some( ( c ) => c.sees ) ? 0 : this.unseen + STEP;
@@ -370,7 +380,7 @@ export class Hunt {
 
 			const n = i < net.yards.length ? net.yards[ i ] : net.town[ this.random() * net.town.length | 0 ], d = gap( n, k );   // they know the backyards
 			const wide = i < net.yards.length ? 15 : 50;   // driving past is not looking inside
-			const old = been.slice( - 30 ).reduce( ( a, b ) => a + Math.max( 0, 1 - gap( b, n ) / wide ), 0 ), others = this.out.reduce( ( a, c ) => a + ( c !== cop && c.goal ? Math.max( 0, 1 - gap( c.goal, n ) / 90 ) : 0 ), 0 );
+			const old = been.slice( - 30 ).reduce( ( a, b ) => a + Math.max( 0, 1 - gap( b, n ) / wide ), 0 ), others = this.after.reduce( ( a, c ) => a + ( c !== cop && c.goal ? Math.max( 0, 1 - gap( c.goal, n ) / 90 ) : 0 ), 0 );
 			const score = - Math.max( 0, d - r ) / 25 - old - others - gap( n, cop.car ) / 250 + ( ( n.x - k.x ) * k.dx + ( n.z - k.z ) * k.dz ) / ( d + 1 ) * Math.max( 0, 1 - age / 30 );
 			if ( score > most ) { most = score; best = n; }
 
@@ -406,7 +416,14 @@ export class Hunt {
 		}
 
 		for ( const c of this.cops ) if ( c.sunk ) this.sink( c );
-		const order = this.out.map( ( c ) => [ gap( c.car, car ), c ] ).sort( ( a, b ) => ( a[ 1 ].daze > 0 ) - ( b[ 1 ].daze > 0 ) || a[ 0 ] - b[ 0 ] );   // the closest one that can drive follows
+		this.press();
+
+	}
+
+	// Everybody who is after the car drives one step, and perhaps they have got it
+	press() {
+
+		const { car } = this.player, order = this.after.map( ( c ) => [ gap( c.car, car ), c ] ).sort( ( a, b ) => ( a[ 1 ].daze > 0 ) - ( b[ 1 ].daze > 0 ) || a[ 0 ] - b[ 0 ] );   // the closest one that can drive follows
 		let got = false, hooked = false;
 		order.forEach( ( [ far, cop ], rank ) => {
 
@@ -424,27 +441,27 @@ export class Hunt {
 	}
 
 	// Peaceful: a few patrol cars drive about, each from one place to the next, and take no notice of the player
-	stroll() {
+	stroll( cars = HUNT.patrol.cars ) {
 
-		const { net, city, player: { car } } = this, { cars, beat } = HUNT.patrol;
+		const { net, city, player: { car } } = this, { beat } = HUNT.patrol, rounds = () => this.out.filter( ( c ) => ! c.on );
 		this.beat ??= net.around( city.start.x, city.start.z, beat ).filter( ( n ) => net.legal.has( n ) );   // where they get by the rules, and away again
 		const any = ( L ) => L[ this.random() * L.length | 0 ], some = ( quarter ) => any( this.beat.filter( ( n ) => net.legal.get( n ) === quarter ) );
-		if ( this.sent < cars && ( this.retry -= STEP ) <= 0 ) {
+		if ( rounds().length < cars && ( this.retry -= STEP ) <= 0 ) {
 
-			const cop = this.cops.find( ( c ) => ! c.here ), n = any( this.beat ), quarter = net.legal.get( n ), goal = some( quarter ), way = net.route( n, goal, true );
+			const cop = this.cops.find( ( c ) => ! c.here ) || this.enlist(), n = any( this.beat ), quarter = net.legal.get( n ), goal = some( quarter ), way = net.route( n, goal, true );
 			this.retry = 0.1;
 			// Not where the player would see it pop up, otherwise next time
 			if ( way && gap( n, car ) > HUNT.from[ 0 ] && ! this.out.some( ( c ) => gap( c.car, n ) < 40 ) && ! net.clear( n.x, n.z, car.x, car.z, 0 ) ) {
 
 				this.place( cop, n, way );
-				cop.goal = goal; cop.quarter = quarter; cop.wait = 0; this.sent ++;
+				cop.goal = goal; cop.quarter = quarter; cop.wait = 0;
 
 			}
 
 		}
 
-		for ( const c of this.cops ) if ( c.sunk ) { this.sink( c ); if ( ! c.here ) this.sent --; }
-		const { out } = this;
+		for ( const c of this.cops ) if ( c.sunk ) this.sink( c );
+		const out = rounds();
 		for ( const cop of out ) this.round( cop, some );
 		for ( let a = 0; a < out.length; a ++ ) for ( let b = a + 1; b < out.length; b ++ ) if ( gap( out[ a ].car, out[ b ].car ) < 6 ) bump( out[ a ], out[ b ] );
 
@@ -523,9 +540,9 @@ export class Hunt {
 		this.rest( cop );
 		this.blown ++;
 		// Nobody left who knows where the car is
-		if ( ! this.out.length ) { this.unseen = 99; this.spot = null; this.held = 0; }
+		if ( ! this.after.length ) { this.unseen = 99; this.spot = null; this.held = 0; }
 		if ( this.nabbed ) this.free();
-		if ( ! this.out.length ) this.swept();
+		if ( ! this.after.length ) this.swept();
 
 	}
 
@@ -595,7 +612,7 @@ export class Hunt {
 
 			// As fast as the car it is after allows, and a little faster as time goes by
 			const goal = this.aim( cop, rank ), [ near, extra, most ] = HUNT.chase, T = c.tuning;
-			const share = ( Math.min( HUNT.rise[ 1 ], HUNT.pace + this.clock * HUNT.rise[ 0 ] ) + ( seen ? extra * Math.max( 0, Math.min( 1, ( far - near ) / ( most - near ) ) ) : 0 ) ) * ( seen ? 1 : HUNT.stroll );
+			const share = ( Math.min( HUNT.rise[ 1 ], HUNT.pace + this.zeal * HUNT.rise[ 0 ] ) + ( seen ? extra * Math.max( 0, Math.min( 1, ( far - near ) / ( most - near ) ) ) : 0 ) ) * ( seen ? 1 : HUNT.stroll );
 			T.topSpeed = car.tuning.topSpeed * share; pilot.nerve = Math.min( HUNT.nerve, share ); pilot.legal = false; T.accel = Math.max( 0.9, Math.min( 2, car.tuning.accel * 1.05 ) );
 			if ( c.chassis ) c.chassis.force = Math.max( HUNT.force[ 0 ], Math.min( HUNT.force[ 1 ], car.chassis.power / c.chassis.power * share ** 2 ) );
 			cop.pedals = pilot.steer( goal );
@@ -610,7 +627,7 @@ export class Hunt {
 
 		c.step( cop.pedals );
 		cop.springs.step( c, STEP );
-		if ( c.sunk ) { cop.sunk = STEP; cop.sees = false; this.on( 'sunk', this.out.length ); if ( ! this.out.length ) this.swept(); return false; }
+		if ( c.sunk ) { cop.sunk = STEP; cop.sees = false; this.on( 'sunk', this.after.length ); if ( ! this.after.length ) this.swept(); return false; }
 		if ( c.event === 'respawn' ) { cop.springs.reset(); pilot.reset(); cop.snap = true; }
 		cop.hook -= STEP; cop.sore -= STEP;
 		cop.hull.mass = this.loose ? VEHICLES[ player.vehicle ].hull.mass * HUNT.free[ 0 ] : HUNT.mass;
@@ -630,8 +647,8 @@ export class Hunt {
 		if ( far < 45 && pilot.lost < HUNT.lost * 2 && net.clear( car.x, car.z, c.x, c.z, 0 ) ) return;
 		for ( const n of net.around( c.x, c.z, 60 ) ) {
 
-			if ( n.part !== net.main || this.calm && net.legal.get( n ) !== cop.quarter || gap( n, c ) < 8 || gap( n, car ) < 12 || this.out.some( ( o ) => o !== cop && gap( o.car, n ) < 6 ) ) continue;
-			const way = net.route( n, cop.goal || car, this.calm );
+			if ( n.part !== net.main || cop.quarter !== undefined && net.legal.get( n ) !== cop.quarter || gap( n, c ) < 8 || gap( n, car ) < 12 || this.out.some( ( o ) => o !== cop && gap( o.car, n ) < 6 ) ) continue;
+			const way = net.route( n, cop.goal || car, cop.quarter !== undefined );
 			if ( way ) { this.place( cop, n, way ); return; }
 
 		}

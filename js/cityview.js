@@ -261,11 +261,11 @@ export function* buildCity( city, scene, { add, mat, pixels, grain, rnd, C, land
 
 	// ---------- Workshops: a hall like a sugar cube box, open at both ends ----------
 	const shutters = [];
-	for ( const { x, z, yaw } of city.shops ) {
+	for ( const { x, z, yaw, hq } of city.shops ) {
 
 		const { long, half, wall, high } = CITY.hall, hall = new THREE.Group(), W = half + wall;
 		const part = ( w, h, l, px, py, pz, m ) => { const q = new THREE.Mesh( new THREE.BoxGeometry( w, h, l ), m ); q.position.set( px, py, pz ); q.castShadow = q.receiveShadow = true; hall.add( q ); return q; };
-		const sugar = mat( { color: '#7fe8d2' } ), pink = mat( { color: C.pink } ), white = mat( { color: C.white } ), iron = mat( { color: '#8f86b8' } );
+		const sugar = mat( { color: hq ? '#5b3f8f' : '#7fe8d2' } ), pink = mat( { color: C.pink } ), white = mat( { color: C.white } ), iron = mat( { color: '#8f86b8' } );
 		for ( const e of [ - 1, 1 ] ) {
 
 			part( wall, high, long, e * ( half + wall / 2 ), high / 2, 0, sugar );
@@ -277,7 +277,7 @@ export function* buildCity( city, scene, { add, mat, pixels, grain, rnd, C, land
 
 		part( W * 2, high - CITY.arch, long, 0, ( high + CITY.arch ) / 2, 0, sugar );
 		part( W * 2 + 0.6, 0.25, long + 0.6, 0, high + 0.12, 0, white );
-		const board = new THREE.MeshBasicMaterial( { map: pixels( 256, 40, ( px, c ) => { px( C.night, 0, 0, 256, 40 ); px( C.pink, 0, 0, 256, 4 ); px( C.pink, 0, 36, 256, 4 ); c.fillStyle = C.yellow; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '700 25px "Pixelify Sans", monospace'; c.fillText( 'DRIVE-THRU REPAIRS', 128, 21, 244 ); } ) } );
+		const board = new THREE.MeshBasicMaterial( { map: pixels( 256, 40, ( px, c ) => { px( C.night, 0, 0, 256, 40 ); px( C.pink, 0, 0, 256, 4 ); px( C.pink, 0, 36, 256, 4 ); c.fillStyle = C.yellow; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '700 25px "Pixelify Sans", monospace'; c.fillText( hq ? 'DON CANNOLI IMPORTS' : 'DRIVE-THRU REPAIRS', 128, 21, 244 ); } ) } );
 		const lamp = new THREE.MeshBasicMaterial( { color: '#fff3c4' } );
 		for ( const e of [ - 1, 1 ] ) {
 
@@ -287,10 +287,11 @@ export function* buildCity( city, scene, { add, mat, pixels, grain, rnd, C, land
 
 		}
 
-		// A big spanner on the roof, to be seen from afar
+		// A big spanner on the roof, to be seen from afar. The boss has his hat there
 		const spanner = new THREE.Group();
-		for ( const [ w, h, px, py ] of [ [ 0.5, 3, 0, 0 ], [ 1.7, 0.6, 0, 1.6 ], [ 0.55, 1, - 0.58, 2.2 ], [ 0.55, 1, 0.58, 2.2 ] ] ) { const q = new THREE.Mesh( new THREE.BoxGeometry( w, h, 0.4 ), mat( { color: C.yellow } ) ); q.position.set( px, py, 0 ); q.castShadow = true; spanner.add( q ); }
-		spanner.position.set( 0, high + 2.1, 0 ); spanner.rotation.z = - 0.5; hall.add( spanner );
+		if ( hq ) for ( const [ r, h, py, color ] of [ [ 2.3, 0.25, - 1.4, '#2a1840' ], [ 1.35, 1.5, - 0.6, '#2a1840' ], [ 1.4, 0.4, - 1.1, C.pink ] ] ) { const q = new THREE.Mesh( new THREE.CylinderGeometry( r * 0.92, r, h, 14 ), mat( { color } ) ); q.position.y = py; q.castShadow = true; spanner.add( q ); }
+		else for ( const [ w, h, px, py ] of [ [ 0.5, 3, 0, 0 ], [ 1.7, 0.6, 0, 1.6 ], [ 0.55, 1, - 0.58, 2.2 ], [ 0.55, 1, 0.58, 2.2 ] ] ) { const q = new THREE.Mesh( new THREE.BoxGeometry( w, h, 0.4 ), mat( { color: C.yellow } ) ); q.position.set( px, py, 0 ); q.castShadow = true; spanner.add( q ); }
+		spanner.position.set( 0, high + 2.1, 0 ); spanner.rotation.z = hq ? - 0.12 : - 0.5; hall.add( spanner );
 		// The gate rolls down from the ceiling
 		for ( const g of city.gates ) if ( g.shop.x === x && g.shop.z === z ) {
 

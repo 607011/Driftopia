@@ -1203,6 +1203,19 @@ export const TRACKS = {
 	},
 };
 
+// The same city with a headquarters in it, for the odd jobs (jobs.js). jobs: where the goods come from, the closest address is taken
+{
+
+	const { city, rev, ...rest } = TRACKS.butterkeks, hq = { x: 140, z: 54, yaw: 0.524, hq: true };
+	TRACKS.handlanger = {
+		...rest, name: 'Butter Biscuit Mob', rev: 1,
+		text: 'The boss has a few odd jobs in Butter Biscuit City: fetch a pizza, move a suitcase, deliver a cake in one piece. The faster, the better the pay. Nobody is after you, unless somebody sees what you do on the way: then first one patrol car turns up, later all of them. Shake them off, or the gate of the headquarters stays shut. Inside you choose: call it a day and keep the money, or take one more job for more? Get busted and nearly all of it is gone.',
+		jobs: { pizza: [ - 60, 75 ], cake: [ 40, - 150 ] },
+		city: { ...city, start: { x: hq.x, z: hq.z, yaw: hq.yaw }, shops: [ ...city.shops, hq ] },
+	};
+
+}
+
 const STEP = 1;
 const wrap = ( a ) => Math.atan2( Math.sin( a ), Math.cos( a ) );
 

@@ -77,7 +77,7 @@ function row( c, x, y, w, h, n, share, color ) {
 // What moves in a cabin, with its parts: wheel (turns about z), needles ({ hand, most, of }), figures, screen, leds, wipers, charm (what hangs from the mirror)
 function fittings( k ) {
 
-	const { box, add, body } = k, moving = { wheel: null, needles: [], leds: [], wipers: [], lives: [], scan: [], charm: null, figures: null, screen: null };
+	const { box, add, body } = k, moving = { wheel: null, needles: [], leds: [], wipers: [], lives: [], navs: [], scan: [], charm: null, figures: null, screen: null };
 	const group = ( x, y, z, parent = body ) => { const g = new THREE.Group(); g.position.set( x, y, z ); parent.add( g ); return g; };
 
 	return {
@@ -135,7 +135,16 @@ function fittings( k ) {
 
 		},
 
-		// Sat nav: whatever is on the canvas called `nav`
+		// Sat nav that knows the way (satnav.js), pixels: how fine its picture is, per m
+		navi( w, h, x, y, z, lean, pixels = 1300 ) {
+
+			const cv = Object.assign( document.createElement( 'canvas' ), { width: Math.round( w * pixels ), height: Math.round( h * pixels ) } ), map = picture( cv ), m = add( new THREE.PlaneGeometry( w, h ), '#ffffff', x, y, z, body, true );
+			m.rotation.set( - lean, PI, 0, 'YXZ' ); m.material.map = map;
+			moving.navs.push( { c: cv.getContext( '2d' ), map } );
+
+		},
+
+		// The simple kind: whatever is on the canvas called `nav`
 		screen( w, h, x, y, z, lean ) {
 
 			const m = add( new THREE.PlaneGeometry( w, h ), '#ffffff', x, y, z, body, true );
@@ -738,8 +747,8 @@ const CABINS = {
 	},
 
 	// After photos from the user: three round clocks in one hood, the big one for the engine speed with the speed in figures inside, shiny black
-	// middle with a silver ring, red lettering, three spokes. Over the wings one looks between two crests
-	rhabarber( { box, slab, shell, gloss, add, bundle }, { wheel, gauge, figures, screen, sticker, leds, wiper, group } ) {
+	// middle with a silver ring, three spokes. No radio but a large sat nav right at the top (the user's wish). Over the wings one looks between two crests
+	rhabarber( { box, slab, shell, gloss, add, bundle }, { wheel, gauge, figures, navi, sticker, leds, wiper, group } ) {
 
 		const X = 0.21, r = '#c60815', sheen = '#ff7a4a', d = '#0d0e13', soft = '#292b32', trim = '#1a1b21', shine = '#0b0b10', silver = '#aab0bb', chrome = '#e2e6ed', red = '#e0202c', glow = '#ff3a2c', lean = 0.2;
 		const paint = ( m ) => gloss( m, sheen, 30 ), shiny = ( m ) => gloss( m, '#ffffff', 50 );
@@ -778,18 +787,15 @@ const CABINS = {
 		// Vents: one in the corner on either side
 		for ( const x of [ 0.45, - 0.5 ] ) { round( 0.045, 0.02, x, 0.742, 0.192, trim ); ring( 0.037, 0.0035, x, 0.742, 0.18 ); round( 0.034, 0.01, x, 0.742, 0.184, d ); bundle( [ - 0.5, 0, 0.5 ].map( ( t ) => brick( 0.064 * Math.sqrt( 1 - t * t ), 0.004, 0.006, x, 0.742 + t * 0.034, 0.177, 0, 0, 0.35 ) ), soft ); }
 
-		// The middle: red lettering under a lid, two vents, below them the sat nav in a silver ring, all of it black and shiny
-		const M = - 0.075;
-		slab( 0.2, [ [ 0.36, 0.79 ], [ 0.24, 0.808 ], [ 0.178, 0.798 ], [ 0.19, 0.78 ], [ 0.36, 0.78 ] ], trim, M );
-		shiny( slab( 0.2, [ [ 0.2, 0.792 ], [ 0.176, 0.788 ], [ 0.166, 0.6 ], [ 0.2, 0.6 ] ], shine, M ) );
-		for ( const s of [ - 1, 1 ] ) slab( 0.012, [ [ 0.3, 0.802 ], [ 0.17, 0.796 ], [ 0.155, 0.6 ], [ 0.2, 0.6 ] ], soft, M + s * 0.106 );
-		sticker( 0.172, 0.019, M, 0.782, 0.172, 0.06, ( c, w, h ) => { c.fillStyle = '#5a0a10'; c.fillRect( 0, 0, w, h ); c.fillStyle = '#ff5a4a'; c.font = `700 ${ h }px "Pixelify Sans", monospace`; c.textBaseline = 'middle'; c.textAlign = 'left'; c.fillText( 'JAM FM', 5, h / 2 + 1 ); c.textAlign = 'right'; c.fillText( '99.9', w - 5, h / 2 + 1 ); } );
-		for ( const s of [ - 1, 1 ] ) { box( 0.082, 0.027, 0.004, M + s * 0.046, 0.754, 0.172, d ); bundle( [ - 1, 0, 1 ].map( ( i ) => brick( 0.08, 0.0035, 0.008, M + s * 0.046, 0.754 + i * 0.008, 0.169, 0.3 ) ), '#3a3c45' ); box( 0.012, 0.008, 0.006, M + s * 0.046, 0.754, 0.164, silver ); }
-		shiny( add( new THREE.CylinderGeometry( 0.024, 0.024, 0.006, 14, 1, false, - PI / 2, PI ).rotateX( PI / 2 ), silver, M, 0.734, 0.167 ) ); box( 0.01, 0.007, 0.003, M, 0.738, 0.163, red, undefined, true );
-		box( 0.108, 0.08, 0.006, M, 0.689, 0.168, d ); screen( 0.1, 0.0725, M, 0.689, 0.1635, 0.06 );
-		ring( 0.077, 0.003, M, 0.69, 0.165, chrome, undefined, PI + 0.5, PI - 0.25 );
-		const keys = [ - 1, 1 ].flatMap( ( s ) => [ 0, 1, 2, 3 ].map( ( i ) => brick( 0.022, 0.014, 0.006, M + s * 0.0705, 0.717 - i * 0.017, 0.166 ) ) ); shiny( bundle( keys, '#5b5f6a' ) );
-		for ( const s of [ - 1, 1 ] ) { round( 0.018, 0.012, M + s * 0.062, 0.62, 0.162, silver ); round( 0.013, 0.016, M + s * 0.062, 0.62, 0.16, d ); }
+		// The middle: the sat nav under a lid, in a silver frame, below it two vents and two knobs, all of it black and shiny
+		const M = - 0.078, face = ( y ) => 0.176 - ( 0.788 - y ) * 0.053;
+		slab( 0.214, [ [ 0.36, 0.79 ], [ 0.24, 0.812 ], [ 0.176, 0.806 ], [ 0.186, 0.792 ], [ 0.36, 0.78 ] ], trim, M );
+		shiny( slab( 0.21, [ [ 0.2, 0.796 ], [ 0.176, 0.79 ], [ 0.166, 0.6 ], [ 0.2, 0.6 ] ], shine, M ) );
+		for ( const s of [ - 1, 1 ] ) slab( 0.012, [ [ 0.3, 0.802 ], [ 0.17, 0.798 ], [ 0.155, 0.6 ], [ 0.2, 0.6 ] ], soft, M + s * 0.111 );
+		shiny( box( 0.19, 0.132, 0.004, M, 0.724, face( 0.724 ) - 0.001, silver ) ).rotation.x = 0.053; box( 0.184, 0.126, 0.004, M, 0.724, face( 0.724 ) - 0.003, d ).rotation.x = 0.053;
+		navi( 0.176, 0.118, M, 0.724, face( 0.724 ) - 0.006, 0.053 );
+		for ( const s of [ - 1, 1 ] ) { box( 0.082, 0.024, 0.004, M + s * 0.046, 0.64, 0.166, d ); bundle( [ - 1, 0, 1 ].map( ( i ) => brick( 0.08, 0.0035, 0.008, M + s * 0.046, 0.64 + i * 0.007, 0.163, 0.3 ) ), '#3a3c45' ); box( 0.012, 0.008, 0.006, M + s * 0.046, 0.64, 0.158, silver ); }
+		for ( const s of [ - 1, 1 ] ) { round( 0.014, 0.012, M + s * 0.062, 0.613, 0.162, silver ); round( 0.01, 0.016, M + s * 0.062, 0.613, 0.16, d ); }
 		// What it sounds like, as a sticker
 		sticker( 0.085, 0.05, - 0.246, 0.752, 0.165, 0.2, ( c, w, h ) => {
 
@@ -967,8 +973,8 @@ export class Cabin {
 
 	}
 
-	// rpm: engine speed, rain: do the wipers run? nav: a canvas for the screen, note: what a co-driver would say now (Notes.read), or the car itself (Quips.read)
-	update( dt, car, rpm, rain, nav, note = null ) {
+	// rpm: engine speed, rain: do the wipers run? nav: a canvas for the screen, lead( context, width, height, dt ): paints the sat nav, note: what a co-driver would say now (Notes.read), or the car itself (Quips.read)
+	update( dt, car, rpm, rain, nav, note = null, lead = null ) {
 
 		const { wheel, needles, leds, wipers, charm, lives, scan } = this, state = { rpm, kmh: car.speed * 9, nitro: car.nitro, heat: this.heat += ( 0.35 + ( car.boost ? 0.5 : 0.25 ) * Math.min( 1, rpm / 6000 ) - this.heat ) * ease( 0.15, dt ) };
 		if ( wheel ) wheel.rotation.z += ( car.steer * ( this.lock ?? CABIN.turn ) - wheel.rotation.z ) * ease( CABIN.hand, dt );
@@ -1003,6 +1009,7 @@ export class Cabin {
 
 		}
 
+		if ( this.navs.length && lead && ( this.look = ( this.look || 0 ) + dt ) >= CABIN.live ) { for ( const n of this.navs ) { lead( n.c, n.c.canvas.width, n.c.canvas.height, this.look ); n.map.needsUpdate = true; } this.look = 0; }
 		this.time += dt; this.way += car.speed * dt;
 		if ( lives.length && ( this.fresh -= dt ) <= 0 ) {
 

@@ -40,6 +40,7 @@ import { knobTest } from './knobs.mjs';
 import { showroomTest } from './showroom.mjs';
 import { rivalsTest } from './figures.mjs';
 import { notesTest, quipsTest } from './copilot.mjs';
+import { jobsTest, watchTest } from './jobs.mjs';
 import { Share } from './parts.mjs';
 
 const wrap = ( a ) => Math.atan2( Math.sin( a ), Math.cos( a ) );
@@ -52,7 +53,14 @@ if ( share.part && only.length !== 1 ) throw new Error( 'A part needs exactly on
 const check = ( ok, text ) => { if ( ! ok ) { failed ++; console.log( '  ERROR:', text ); } };
 
 // Cities have no course, so nothing else in here applies to them
-if ( share.rest ) for ( const id of only.length ? only : Object.keys( TRACKS ) ) if ( TRACKS[ id ].city ) { cityDrive( id, check ); patrolTest( id, check ); oneWayTest( id, check ); postTest( id, check ); wheelsFlip( check ); fogTest( id, check ); wheels( check ); wheelsAll( check, third( 0 ) ); } else if ( TRACKS[ id ].school ) { schoolDrive( id, check ); scoreTest( check ); sunTest( check ); showroomTest( check ); rivalsTest( check ); quipsTest( check ); notesTest( id, buildTrack( TRACKS[ id ] ), check ); } else if ( id === 'kringelschule' ) { wheelsSchool( check ); guards( check ); wheelsAll( check, third( 1 ) ); }
+for ( const id of only.length ? only : Object.keys( TRACKS ) ) if ( TRACKS[ id ].jobs ) {
+
+	// The same city as elsewhere, only the work is new
+	const all = Object.keys( VEHICLES ), kit = jobsTest( id, check, all.filter( ( v, i ) => share.has( 'laps', i, all.length ) ) );
+	if ( share.rest ) watchTest( id, check, kit );
+
+}
+if ( share.rest ) for ( const id of only.length ? only : Object.keys( TRACKS ) ) if ( TRACKS[ id ].city && ! TRACKS[ id ].jobs ) { cityDrive( id, check ); patrolTest( id, check ); oneWayTest( id, check ); postTest( id, check ); wheelsFlip( check ); fogTest( id, check ); wheels( check ); wheelsAll( check, third( 0 ) ); } else if ( TRACKS[ id ].school ) { schoolDrive( id, check ); scoreTest( check ); sunTest( check ); showroomTest( check ); rivalsTest( check ); quipsTest( check ); notesTest( id, buildTrack( TRACKS[ id ] ), check ); } else if ( id === 'kringelschule' ) { wheelsSchool( check ); guards( check ); wheelsAll( check, third( 1 ) ); }
 if ( ! courses.length ) { console.log( failed ? `\n${ failed } errors` : '\nAll good' ); process.exit( failed ? 1 : 0 ); }
 
 // How far a car may be beyond the edge: a bit more at a crash cushion, its flank lies next to the road
