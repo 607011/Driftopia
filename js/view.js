@@ -2,6 +2,7 @@
 // chase camera. For single player and multiplayer.
 import * as THREE from 'three';
 import { STEP } from './car.js';
+import { ORGONE } from './orgone.js';
 import { SPICE, burrow, ducking } from './spice.js';
 import { WATER } from './track.js';
 import { CITY } from './city.js';
@@ -11,6 +12,32 @@ const wrap = ( a ) => Math.atan2( Math.sin( a ), Math.cos( a ) );
 const ease = ( k, dt ) => 1 - Math.exp( - k * dt );
 
 const spot = new THREE.Vector3(), tip = new THREE.Quaternion(), nod = new THREE.Euler( 0, 0, 0, 'YXZ' );
+
+// Orgone mode: flames of another colour, and a haze around the car that swells and fades (swell from 0 to 1)
+function charge( model, on, swell ) {
+
+	if ( on !== !! model.charged ) for ( const f of model.flames ) f.children.forEach( ( m, i ) => {
+
+		if ( on ) { m.userData.plain = m.material; m.material = m.material.clone(); m.material.color.set( ORGONE.colors[ i ] ); }
+		else if ( m.userData.plain ) { m.material.dispose(); m.material = m.userData.plain; delete m.userData.plain; }
+
+	} );
+	model.charged = on;
+	if ( on && ! model.haze ) {
+
+		const look = { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false };
+		model.haze = new THREE.Group();
+		for ( const r of [ 1, 0.8 ] ) model.haze.add( new THREE.Mesh( new THREE.IcosahedronGeometry( r, 2 ), new THREE.MeshBasicMaterial( { color: ORGONE.glow, ...look } ) ) );
+		model.haze.position.set( 0, 0.4, 0.1 );
+		model.root.add( model.haze );
+
+	}
+	if ( ! model.haze ) return;
+	model.haze.visible = on;
+	model.haze.scale.set( 1.15, 0.75, 2.2 ).multiplyScalar( 1 + swell * 0.12 );
+	model.haze.children.forEach( ( m, i ) => { m.material.opacity = ( 0.1 + swell * 0.14 ) * ( 1 + i * 0.6 ); } );
+
+}
 
 // The driver's view (Chase.ride)
 export const COCKPIT = {
@@ -153,7 +180,9 @@ export function pose( car, model, springs, dt, t, snap ) {
 
 	const flare = model.flare = ( model.flare || 0 ) + ( car.boost - ( model.flare || 0 ) ) * ease( car.boost ? 18 : 10, dt );
 	if ( car.spit ) car.spit = car.spit > 0.06 ? car.spit * Math.exp( - 14 * dt ) : 0;   // bangs from the exhaust, set by the sound
-	const burn = Math.max( flare, car.spool * 0.45 || 0, car.spit || 0 );   // a jet engine always has a little flame
+	const swell = car.orgone ? 0.5 + 0.5 * Math.sin( performance.now() / 500 * Math.PI * ORGONE.beat ) : 0;
+	if ( !! car.orgone !== !! model.charged || model.haze?.visible ) charge( model, !! car.orgone, swell );
+	const burn = Math.max( flare, car.spool * 0.45 || 0, car.spit || 0, car.orgone ? 0.3 + swell * 0.3 : 0 );   // a jet engine always has a little flame
 	for ( const f of model.fans ) f.rotation.z += ( 3 + ( car.spool || 0 ) * 40 ) * dt;
 	for ( const f of model.flames ) { f.visible = burn > 0.05; f.scale.set( 0.8 + burn * 0.4, 0.8 + burn * 0.4, burn * ( 0.75 + Math.random() * 0.6 ) + 0.01 ); }
 	model.zap( flare, dt );

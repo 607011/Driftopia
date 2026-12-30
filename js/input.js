@@ -1,6 +1,7 @@
 // Keyboard and gamepad. poll() returns { x, z, nitro }, on.* are one-off actions.
 import { usePad } from './pads.js';
 import { Wheel } from './wheel.js';
+import { Whirl } from './orgone.js';
 import { Code } from './shock.js';
 
 const LEFT = [ 'ArrowLeft', 'KeyA' ], RIGHT = [ 'ArrowRight', 'KeyD' ];
@@ -41,7 +42,7 @@ export class Input {
 		this.rev = 0;      // throttle trigger in the menu, 0 to 1
 		this.sky = false;   // is there a helicopter to look at?
 		this.padHeld = {};
-		this.code = new Code(); this.signed = {};
+		this.code = new Code(); this.whirl = new Whirl(); this.signed = {};
 		this.wheel = new Wheel( ( text ) => on.wheel?.( text ) );
 		addEventListener( 'keydown', ( e ) => {
 
@@ -152,7 +153,7 @@ export class Input {
 
 		}
 
-		for ( const i in PADS ) { const now = !! pad && pad.wheel === undefined && ( pad.buttons[ i ]?.value || 0 ) > 0.5; if ( now && ! this.signed[ i ] ) this.sign( PADS[ i ] ); this.signed[ i ] = now; }
+		for ( const i in PADS ) { const now = !! pad && pad.wheel === undefined && ( pad.buttons[ i ]?.value || 0 ) > 0.5; if ( now && ! this.signed[ i ] ) { this.sign( PADS[ i ] ); if ( this.whirl.press( PADS[ i ], performance.now() / 1000 ) ) this.on.orgone?.(); } this.signed[ i ] = now; }
 		this.pad = pad && this.padOn ? pad : null;
 		return { x, z, nitro };
 

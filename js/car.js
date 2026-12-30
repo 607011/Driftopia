@@ -260,6 +260,7 @@ export class Car {
 	// Where a run begins: before the line, or in the garage of the Gymkhana, nose out
 	begin() {
 
+		this.orgone = false;   // free energy (orgone.js)
 		// The pizza boxes are stacked up again
 		this.flown.clear(); this.soccer?.reset();
 		this.cartons.forEach( ( b, i ) => {
@@ -521,7 +522,7 @@ export class Car {
 		// Steering only turns the drive direction, the ball slides after it
 		// Nitro: needs some pressure to ignite, then burns to the last drop
 		this.boost = T.nitroTime > 0 && !! input.nitro && input.z >= 0 && ! this.falling && this.nitro > ( this.boost ? 0 : 0.1 );
-		if ( this.boost ) { this.nitro = Math.max( 0, this.nitro - dt / T.nitroTime ); input = { ...input, z: 1 }; }
+		if ( this.boost ) { this.nitro = this.orgone ? 1 : Math.max( 0, this.nitro - dt / T.nitroTime ); input = { ...input, z: 1 }; }
 		else if ( ! T.nitroTime ) this.nitro = 0;
 		else this.nitro = Math.min( 1, this.nitro + dt / ( this.grounded && Math.abs( this.skid ) > 0.38 && this.speed > 5 ? T.nitroDrift : T.nitroRefill ) );
 

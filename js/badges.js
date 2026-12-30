@@ -88,6 +88,7 @@ export const BADGES = [
 	{ id: 'nightbus', tone: 'silly', mark: 'N1', name: 'Night Bus', hint: 'Up Ice Peak by night in the Citrus Bus', any: true, secret: true },
 	{ id: 'delay', tone: 'silly', mark: `+${ DELAY }`, name: 'Verzögerung im Betriebsablauf', hint: `Bring a tram to a standstill for more than ${ DELAY } seconds in one go. We apologise for any inconvenience`, any: true },
 	{ id: 'truth', tone: 'silly', mark: '●●', name: 'Bitter Truth', hint: 'Put on the sunglasses and read what the giant sign really says, for 5 seconds', any: true, secret: true },
+	{ id: 'orgone', tone: 'silly', mark: '∞', name: 'Perpetuum Mobile', hint: 'Energy is all around you. So look all around you, quickly, in something fast that hums', any: true, secret: true },
 	{ id: 'maze', tone: 'chase', mark: '×7', name: 'Smart Cookie', hint: 'Every golden butter biscuit of the Ihme-Zentrum in a single run', any: true, secret: true },
 	{ id: 'slowphoto', tone: 'silly', mark: '<50', name: 'Say Cheese', hint: 'Speed camera photo at less than 50 km/h', any: true, secret: true },
 ];
@@ -121,7 +122,7 @@ export class Badges {
 
 	save() { this.store.set( 'badges', JSON.stringify( { got: this.got, count: this.count } ) ); }
 
-	// ctx: { vehicle, custom, shocked, track, night }, set by main.js. shocked: sugar shock (shock.js), no badges at all
+	// ctx: { vehicle, custom, shocked, track, night }, set by main.js. shocked: sugar shock (shock.js) or free energy (orgone.js), no badges at all
 	win( id ) {
 
 		const b = BADGES.find( ( q ) => q.id === id );

@@ -3,6 +3,7 @@
 // V8: a loop contains nothing but the firing pulses. Its playback rate is the
 // engine speed. The fixed filters behind it are the exhaust, which is why its
 // character stays the same while the engine revs up.
+import { ORGONE } from './orgone.js';
 import { room, spread, SURROUND } from './surround.js';
 import { MOTORS, motorColour, motorLoop, motorRate } from './motors.js';
 import { DEBRIS, EXPLOSION, FIREWORKS, replay } from './replay.js';
@@ -702,6 +703,30 @@ export class Sound {
 		if ( this.spec.type === 'turbine' ) this.turbine( dt, car );
 		else if ( this.whine ) this.electric( car, gas, v ); else this.combust( dt, car, gas, v, S );
 		this.tyres( car, v, S );
+		if ( car.orgone || this.free ) this.orgone( !! car.orgone );
+
+	}
+
+	// Free energy (orgone.js): a deep hum that swells, a few tones that nearly agree
+	orgone( on ) {
+
+		if ( ! this.free ) {
+
+			const c = this.ctx, out = c.createGain(), slow = c.createOscillator(), depth = c.createGain(), sum = c.createGain();
+			out.gain.value = 0; sum.gain.value = 0.6; depth.gain.value = 0.4; slow.frequency.value = ORGONE.beat;
+			slow.connect( depth ).connect( sum.gain ); slow.start();
+			for ( const [ type, f, level ] of [ [ 'sine', 55, 1 ], [ 'triangle', 110, 0.7 ], [ 'triangle', 110.8, 0.7 ], [ 'sine', 165.4, 0.4 ], [ 'sine', 440, 0.1 ], [ 'sine', 441.7, 0.1 ] ] ) {
+
+				const o = c.createOscillator(), g = c.createGain();
+				o.type = type; o.frequency.value = f; g.gain.value = level;
+				o.connect( g ).connect( sum ); o.start();
+
+			}
+			sum.connect( out ).connect( this.master );
+			this.free = out;
+
+		}
+		this.set( this.free.gain, on ? 0.09 : 0, on ? 1.2 : 0.3 );
 
 	}
 

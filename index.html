@@ -40,7 +40,7 @@ body{margin:0;overflow:hidden;background:#5fd6ff;color:var(--white);font:500 18p
 #nitro div{height:20px;margin-top:3px;background:var(--night);border:3px solid var(--white)}
 #tank{display:block;height:100%;width:100%;background:#3ad8ff}
 body.dials :is(#nitro,#kmh){display:none}body.dials #stack{bottom:12px}
-#nitro.on #tank{background:var(--pink)}#nitro.low{opacity:.6}
+#nitro.on #tank{background:var(--pink)}#nitro.low{opacity:.6}#nitro.orgone #nitroname::after{content:" ∞"}#nitro.orgone #tank{background:#5b7cff;animation:orgone .77s ease-in-out infinite alternate}@keyframes orgone{to{background:#c4d4ff}}
 #map{position:fixed;right:12px;top:12px;width:150px;height:110px;image-rendering:pixelated;pointer-events:none}
 #side{position:fixed;right:12px;top:130px;display:grid;gap:8px;justify-items:end}
 button{min-height:44px;padding:0 14px;font:inherit;color:var(--white);background:var(--night);border:3px solid var(--pink);cursor:pointer}

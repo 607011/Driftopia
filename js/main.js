@@ -27,6 +27,7 @@ import { Badges, BadgeCase } from './badges.js';
 import { Settings } from './settings.js';
 import { Assist } from './assist.js';
 import { REAL } from './specs.js';
+import { charged, ORGONE } from './orgone.js';
 import { SHOCK } from './shock.js';
 import { facts } from './figures.js';
 import { Gallery } from './gallery.js';
@@ -661,7 +662,7 @@ function chooseVehicle( id, keep = true ) {
 	if ( ! VEHICLES[ id ] ) id = 'buggy';
 	if ( model ) { disposeCar( model ); disposeCar( ghostCar ); }
 	cabin?.dispose(); cabin = null;
-	vehicleId = id; shocked = false;
+	vehicleId = id; shocked = false; if ( car ) car.orgone = false;
 	model = buildCar( id );
 	ghostCar = buildGhost( id );
 	springs.tow( VEHICLES[ id ].trailer ); ghostTow.tow( VEHICLES[ id ].trailer );
@@ -709,6 +710,16 @@ function shock() {
 	mount(); revoice();
 	sound?.fanfare( shocked ? 5 : 1 );
 	toast( shocked ? `Sugar shock!\n${ SHOCK.set.cap } km/h. Nothing counts, hold on tight` : 'Sugar shock is over.\nBreathe', 2.6 );
+
+}
+// Free energy, the secret mode of the Formula Fizz (orgone.js): until the run starts over
+function orgone() {
+
+	if ( school || versus.mode || lap.done || hunt?.nabbed || ! charged( vehicleId, car ) ) return;
+	badges.win( 'orgone' );
+	car.orgone = true; car.nitro = 1;
+	sound?.fanfare( 6 );
+	toast( 'Orgone mode!', 2.6 ); feed( 'Physics has left the chat', 'Free energy for this run, but nothing counts', 2.6 );
 
 }
 const revoice = () => { const { sound: S } = VEHICLES[ vehicleId ]; sound?.voice( shocked ? { ...S, gears: S.gears.map( ( g ) => g * SHOCK.gears ) } : S ); };
@@ -1203,7 +1214,7 @@ const input = new Input( {
 	} },
 	shot() { if ( versus.mode ) versus.act( 'keys', 'shot' ); else shotDue = true; },
 	restart: () => versus.mode ? versus.act( 'keys', 'start' ) : restart(),
-	shock,
+	shock, orgone,
 	toggleGhost: () => versus.mode || toggleGhost(),
 	toggleShop: () => versus.mode || toggleShop(),
 	pause: () => versus.mode ? versus.act( 'keys', 'select' ) : pause( true ),
@@ -1570,7 +1581,7 @@ function hud( dt, controls = { z: 0 } ) {
 	$( 'gas' ).style.height = `${ Math.max( 0, controls.z ) * 100 }%`;
 	$( 'brake' ).style.height = `${ Math.max( 0, - controls.z ) * 100 }%`;
 	$( 'tank' ).style.width = `${ car.nitro * 100 }%`;
-	$( 'nitro' ).className = car.boost ? 'hud on' : car.nitro < 0.1 ? 'hud low' : 'hud';
+	$( 'nitro' ).className = ( car.boost ? 'hud on' : car.nitro < 0.1 ? 'hud low' : 'hud' ) + ( car.orgone ? ' orgone' : '' );
 	$( 'pad' ).textContent = input.padName ? ( input.wheel.pad ? 'Joy-Con wheel at the ready' : 'Gamepad detected' ) : 'Gamepad: press a button to connect';
 	if ( toastTimer > 0 && ( toastTimer -= dt ) <= 0 ) $( 'toast' ).classList.remove( 'on' );
 
@@ -1662,6 +1673,7 @@ function tick( controls ) {
 
 	const s = car.where.s;
 	if ( shocked ) spoil( SHOCK.why );
+	if ( car.orgone ) spoil( ORGONE.why );
 	if ( aided() ) {
 
 		controls = assist.help( car, controls, STEP );
@@ -1713,7 +1725,7 @@ function tick( controls ) {
 	if ( hunt?.smoke.left > 0 && hunt.smoke.last?.t === 0 ) fx.puff( hunt.smoke.last.x, hunt.smoke.last.y, hunt.smoke.last.z, 1.6 );
 	if ( hunt ) loot.sky( hunt.chopper.here && ! hunt.chopper.down );
 	arms.step( STEP, hunt ? [ rider, ...hunt.out ] : [ rider ] );
-	badges.ctx = { vehicle: vehicleId, custom: setup === 'eigen' || !! car.chassis, shocked, track: trackId, night: !! night, easy: !! hunt?.easy };
+	badges.ctx = { vehicle: vehicleId, custom: setup === 'eigen' || !! car.chassis, shocked: shocked || car.orgone, track: trackId, night: !! night, easy: !! hunt?.easy };
 	if ( car.shades && ! lap.done && track.city?.order && stare.step( STEP, track.city, car, camera ) ) badges.win( 'truth' );
 	if ( ! lap.done ) { badges.spin( car ); badges.flip( car ); }
 	if ( track.city?.trams && ! lap.done ) badges.hold( track.city.trams.delay );
