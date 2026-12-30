@@ -30,6 +30,7 @@ export function edgeAt( track, g, side, tyre = 0.12 ) {
 
 	}
 
+	if ( track.bowl ) return track.bowl.in * side > 0 ? d - tyre < 4 / 90 * g.half * 2 ? 'kerb' : Math.abs( d - track.bowl.apron ) < 0.4 + tyre ? 'strip' : '' : d - tyre < 0.5 ? 'strip' : '';   // the kerb of the apron and its yellow line, the white line below the wall
 	if ( track.def.snow ) return '';   // no painted edge
 	if ( track.def.nature ) return d - tyre < 7 * px ? 'strip' : '';
 	if ( G && g.s > G.paved && g.s < G.s1 ) return d - tyre < 4 * px ? 'strip' : '';

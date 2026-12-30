@@ -47,7 +47,7 @@ export class Fight {
 	// Two cars touch, before they are pushed apart. i and j: the parts, nx, nz: from i to j
 	contact( a, b, i, j, nx, nz, time ) {
 
-		const key = a.i * 8 + b.i, pair = this.pairs.get( key ) || { touched: - 9, spent: false };
+		const key = a.i * 64 + b.i, pair = this.pairs.get( key ) || { touched: - 9, spent: false };
 		this.pairs.set( key, pair );
 		if ( time - pair.touched > FIGHT.pause ) pair.spent = false;
 		pair.touched = time;

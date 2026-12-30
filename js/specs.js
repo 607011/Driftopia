@@ -90,6 +90,9 @@ export const REAL = {
 	elfer: spec( { abs: true, tc: true, mass: 1250, front: 0.42, idle: 1200, redline: 9250, nm: 500, from: 5800, to: 7000, ps: 565, at: 8500, inertia: 0.08, gears: [ 2.75, 2, 1.58, 1.31, 1.13, 1 ], axle: 4.07, tyre: 0.35, drag: 1.07, grip: 1.5, rear: 0.9, down: [ 650, 200 ], rate: 3.2, stiff: 0.6, base: 1.46, track: 1.12, height: 0.22 } ),
 	// Audi R8 V10 GT RWD, both final drives worked into the gears
 	zehner: spec( { abs: true, tc: true, esp: 0.15, mass: 1570, front: 0.4, idle: 900, redline: 8700, nm: 565, from: 6000, to: 7000, ps: 620, at: 8000, inertia: 0.1, gears: [ 3.133, 2.083, 1.576, 1.244, 0.979, 0.785, 0.677 ], axle: 4.893, tyre: 0.34, drag: 0.84, grip: 1.25, rear: 0.95, down: [ 150, 250 ], rate: 2.5, stiff: 0.6, base: 1.66, track: 1.09, height: 0.24 } ),
+	// Stock car as on ovals until 2021: 5.9 litre V8, four gears, a rear axle that hardly lets the wheels turn differently. Wheelbase, engine
+	// and gearbox as published, all the rest estimated. No aids at all, not even anti-lock brakes
+	stockcar: spec( { mass: 1580, front: 0.51, idle: 1100, redline: 9400, nm: 690, from: 6300, to: 7300, ps: 760, at: 8800, inertia: 0.08, gears: [ 2.9, 1.95, 1.37, 1 ], axle: 3.75, tyre: 0.36, drag: 1.1, grip: 1.36, rear: 1, down: [ 700, 290 ], lock: 9, rate: 3, stiff: 0.62, base: 1.79, track: 1.12, height: 0.22 } ),
 	// Tesla Model S Plaid
 	stromer: spec( { abs: true, tc: true, esp: 0.12, mass: 2183, front: 0.48, electric: true, redline: 20000, nm: 1424, ps: 1020, inertia: 0.06, split: 0.4, gears: [ 1 ], axle: 7.56, tyre: 0.35, drag: 0.49, grip: 1.25, rate: 2.2, base: 1.78, track: 1.04, height: 0.24 } ),
 	// Ford GT of 2005, supercharged. Torque, power, mass and pace by the user. Nothing but anti-lock brakes, like the real one

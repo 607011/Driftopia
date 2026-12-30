@@ -51,7 +51,7 @@ export class Tape {
 			for ( const f of [ 'grounded', 'boost', 'braking', 'falling', 'sunk', 'astray', 'dash', 'orgone', 'siren' ] ) if ( car[ f ] ) bits |= BIT[ f ];
 			if ( c ) { bits |= BIT.four; a[ o + AT.h ] = c.h; a[ o + AT.p ] = c.p; a[ o + AT.l ] = c.l; a[ o + AT.rpm ] = c.rpm; a[ o + AT.gear ] = c.gear; a[ o + AT.slide ] = c.slide; }
 			a[ o + AT.flags ] = bits;
-			if ( car.struck ) this.struck.set( n * 8 + i, car.struck );
+			if ( car.struck ) this.struck.set( n * 64 + i, car.struck );
 
 		} );
 
@@ -76,7 +76,7 @@ export class Tape {
 
 		const { first } = this;
 		this.notes = this.notes.filter( ( q ) => q.k >= first );
-		for ( const m of [ this.missiles, this.struck ] ) for ( const k of m.keys() ) if ( ( m === this.struck ? Math.floor( k / 8 ) : k ) < first ) m.delete( k );
+		for ( const m of [ this.missiles, this.struck ] ) for ( const k of m.keys() ) if ( ( m === this.struck ? Math.floor( k / 64 ) : k ) < first ) m.delete( k );
 
 	}
 
@@ -126,7 +126,7 @@ export class Actor {
 		for ( const f of [ 'grounded', 'boost', 'braking', 'falling', 'sunk', 'astray', 'dash', 'orgone', 'siren' ] ) a[ f ] = tape.is( k, i, f );
 		a.speed = Math.hypot( a.vx, a.vz );
 		a.gas = tape.get( k, i, 'gas' );
-		a.struck = tape.struck.get( k * 8 + i ) || null;
+		a.struck = tape.struck.get( k * 64 + i ) || null;
 		a.chassis = a.frame && tape.is( k, i, 'four' ) ? Object.assign( a.frame, Object.fromEntries( [ 'h', 'p', 'l', 'rpm', 'gear', 'slide' ].map( ( f ) => [ f, tape.get( k, i, f ) ] ) ) ) : null;
 		a.where = track.ground( a.x, a.z, tape.get( k, i, 'index' ), a.roving );
 		if ( track.knobs?.list.length ) track.knobs.stand( a.where, a, a.x, a.z );

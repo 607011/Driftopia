@@ -9,6 +9,7 @@ export const NIGHT = {
 	haze: [ 20, 170 ],   // m, from where to where everything sinks into the dark
 	lean: 0.45,          // share by which the headlights follow the direction of travel in a drift
 	glow: 0.7,           // factor for boards, arches and posts
+	flood: { sun: 1.25, sky: 0.7, haze: 330, color: '#f2f0ff', beam: 0.22 },   // floodlights of a stadium: from above, from all sides, how far one can see (m), what is left of the headlights, otherwise the cars in front fade to white
 	flash: 5,            // how quickly the light of a speed camera fades
 };
 
@@ -19,7 +20,7 @@ const LAMPS = {
 	grandprix: [ 1.5, 0.34, 135 ], raid: [ 1.35, 0.6, 90 ], gruppeb: [ 1.5, 0.5, 110 ],
 	pfefferpony: [ 1.4, 0.48, 100 ], rauchlaster: [ 1.4, 0.54, 95 ],
 	rhabarber: [ 1.35, 0.5, 105 ], kobra: [ 1.05, 0.52, 85 ], elfer: [ 1.45, 0.44, 115 ], zehner: [ 1.5, 0.45, 120 ], minze: [ 1.45, 0.46, 115 ], nachtschicht: [ 1.6, 0.46, 125 ], van: [ 1.45, 0.64, 85 ], familie: [ 1.2, 0.52, 90 ], stromer: [ 1.4, 0.5, 110 ], kirsche: [ 1.25, 0.52, 95 ], marmelade: [ 1.05, 0.54, 80 ], kaefer: [ 1.6, 0.6, 110 ], pappe: [ 0.8, 0.58, 60 ], ram: [ 1.45, 0.52, 100 ], cabrio: [ 1.1, 0.54, 85 ], duese: [ 1.2, 0.5, 90 ], ape: [ 0.8, 0.6, 55 ], streife: [ 1.3, 0.52, 95 ], verfolger: [ 1.4, 0.5, 105 ],
-	sattelzug: [ 1.35, 0.64, 80 ], gliederzug: [ 1.35, 0.64, 80 ],
+	stockcar: [ 1.3, 0.5, 110 ], sattelzug: [ 1.35, 0.64, 80 ], gliederzug: [ 1.35, 0.64, 80 ],
 };
 
 export class Night {
@@ -48,7 +49,7 @@ export class Night {
 			this.lamps( model );
 
 			// The beams start higher up and further back than the lamps: at lamp height they would only graze the road
-			const [ power, angle, reach ] = LAMPS[ vehicle ], sides = count === 1 ? [ 0 ] : [ - 1, 1 ], full = power * 80 * ( count === 1 ? 1.7 : 1 );
+			const [ power, angle, reach ] = LAMPS[ vehicle ], sides = count === 1 ? [ 0 ] : [ - 1, 1 ], full = power * 80 * ( count === 1 ? 1.7 : 1 ) * ( world.flood ? NIGHT.flood.beam : 1 );
 			const beams = sides.map( ( side ) => {
 
 				const l = new THREE.SpotLight( '#fff0c4', full, reach, angle, 0.8, 0.85 );

@@ -107,6 +107,16 @@ In Soda Springs, straight on at the first bend: over the ramp, turn round, and b
 - A candle burns for five seconds, and the fog stays for half a minute. Laid at speed it hides you from those behind you, but not from the side. Nearly at a standstill it becomes a wall.
 - *Proven, badges Patchy Fog, Pea Soup and Fog of War:* light a candle on a straight, turn round once it has burnt out, and go back through your own trail on nitro. For three seconds the tank of the Candy Buggy is too small. Have a Full Tank on top of the stack and set it off on the way, or take a vehicle with a bigger tank, like the Rocky Road Rig.
 
+## The stock car race
+
+Multiplayer on the Sugar Bowl Speedway. Everybody has the same car and nobody has nitro, so alone you get nowhere.
+
+- **Stay low.** The shortest way is the fastest, just above the yellow line. You never need the brakes.
+- **Tuck in.** Closer than about 28 m behind somebody and in the same lane the *Draft* bar fills up, at 4 m you get 8.5 % more top speed.
+- **Then pull out.** The swing lasts for a good second. Wait until the bar is full and you are closing in, and pass in one go.
+- **Push, do not poke.** Bumper to bumper the one in front gets a little faster as well, and you with them. Hit the corner of a tail hard and the other one spins. It pays 500 points, but you are in the middle of it.
+- **Do not lead too early.** Whoever is in front has no slipstream. In the test races the lead changes hands between six and eight different cars.
+
 ## Racing
 
 - Brake before the bend, not in it, and be back on the throttle at the apex.

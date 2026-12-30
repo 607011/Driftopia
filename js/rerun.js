@@ -19,6 +19,7 @@ export const RERUN = {
 	hold: 1.4,         // s the last picture stays before it starts all over again
 	idle: 7,           // s until the buttons go away
 	say: [ 0.25, 2.2 ],   // s before and after a moment in which it is named
+	voices: 6,         // of so many cars at most one hears the engine
 	loud: 1.1, far: 22,   // loudness of the cars, m at which half of it is left
 };
 
@@ -58,7 +59,7 @@ export class Rerun {
 		set.armsView.arms = this.arms; set.lootView.gone = null;
 		set.fx.restore( this.marks );
 		if ( this.flash > 0 ) set.world.flash( this.flashAt, false );
-		for ( const v of this.voices ) { v.rain( 0 ); v.setMuted( true ); }
+		for ( const v of this.voices ) if ( v ) { v.rain( 0 ); v.setMuted( true ); }
 		removeEventListener( 'pointermove', this.stirred );
 		document.body.classList.remove( 'rerun', 'bare' );
 		$( 'rerun' ).hidden = true;
@@ -253,7 +254,8 @@ export class Rerun {
 		const { ctx } = main;
 		if ( ! voices.has( ctx ) ) voices.set( ctx, { out: crowd( ctx ), list: [] } );
 		const { out, list } = voices.get( ctx );
-		this.voices = this.set.cast.map( ( { vehicle }, i ) => { const spec = VEHICLES[ vehicle ].sound, v = list[ i ] ??= new Sound( ctx, spec, out ); v.voice( spec ); return v; } );
+		const { cast } = this.set, n = Math.min( RERUN.voices, cast.length );
+		this.voices = cast.map( ( { vehicle }, i ) => { if ( i >= n ) return null; const spec = VEHICLES[ vehicle ].sound, v = list[ i ] ??= new Sound( ctx, spec, out ); v.voice( spec ); return v; } );
 		this.quiet = null;
 
 	}
@@ -262,17 +264,29 @@ export class Rerun {
 
 		if ( ! this.voices.length ) { if ( this.host.sound() ) this.sounds(); return; }
 		const quiet = this.host.muted() || rate === 0 && ! this.film, state = `${ quiet } ${ SOUND.volume }`;
-		if ( state !== this.quiet ) { this.quiet = state; for ( const v of this.voices ) { v.volume = SOUND.volume * RERUN.loud; v.setMuted( quiet ); } }
+		if ( state !== this.quiet ) { this.quiet = state; for ( const v of this.voices ) if ( v ) { v.volume = SOUND.volume * RERUN.loud; v.setMuted( quiet ); } }
 		const p = this.camera.position, dir = this.camera.getWorldDirection( new THREE.Vector3() ), k = was && dt > 0 && was.distanceTo( p ) < 4 ? Math.min( 1, rate, 40 * dt / was.distanceTo( p ) ) / dt : 0;   // a jerk must not sound like a jet
 		const ear = { x: p.x, z: p.z, vx: was ? ( p.x - was.x ) * k : 0, vz: was ? ( p.z - was.z ) * k : 0, yaw: Math.atan2( dir.x, dir.z ) };
+		this.lend( dt, p );
 		this.voices.forEach( ( v, i ) => {
 
+			if ( ! v ) return;
 			const a = this.actors[ i ], h = hear( ear, a ), d = Math.hypot( a.x - p.x, a.y - p.y, a.z - p.z );
 			v.place( { ...h, gain: 1 / ( 1 + ( d / RERUN.far ) ** 1.6 ), pitch: h.pitch * ( 0.55 + 0.45 * Math.min( 1, rate ) ) } );   // slow motion sounds deeper
 			v.update( dt, a, { x: 0, z: a.gas } );
 			v.rain( this.set.rain && i === this.shot.who ? 1 : 0 );
 
 		} );
+
+	}
+
+	// In a large field only the closest cars have a voice, and they all sound alike: it moves on to another one
+	lend( dt, p ) {
+
+		if ( this.actors.length <= RERUN.voices || ( this.lent = ( this.lent || 0 ) - dt ) > 0 ) return;
+		this.lent = 0.4;
+		const near = this.actors.map( ( a, i ) => [ Math.hypot( a.x - p.x, a.z - p.z ), i ] ).sort( ( a, b ) => a[ 0 ] - b[ 0 ] ).map( ( q ) => q[ 1 ] );
+		for ( const i of near.slice( 0, RERUN.voices - 1 ) ) if ( ! this.voices[ i ] ) { const j = near.findLast( ( q ) => this.voices[ q ] ); this.voices[ i ] = this.voices[ j ]; this.voices[ j ] = null; }
 
 	}
 

@@ -54,6 +54,14 @@ export function daylight( scene, world, L ) {
 	hemi.groundColor.lerp( new THREE.Color( '#3a2c78' ), dark );
 	fog.color.lerp( new THREE.Color( '#ff9d7a' ), warm * 0.5 ).lerp( new THREE.Color( HAZE ), dark );
 	fog.near += ( NIGHT.haze[ 0 ] - fog.near ) * dark; fog.far += ( NIGHT.haze[ 1 ] - fog.far ) * dark;
+	if ( world.flood && dark ) {
+
+		const F = NIGHT.flood, white = new THREE.Color( F.color );
+		sun.intensity += F.sun * dark; sun.color.lerp( white, dark ); hemi.color.lerp( white, dark * 0.8 );
+		world.ambient = hemi.intensity += F.sky * dark;
+		fog.far += ( F.haze - fog.far ) * dark;
+
+	}
 	if ( warm || dark ) {
 
 		dome.material.map.dispose();

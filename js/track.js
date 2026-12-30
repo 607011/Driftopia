@@ -19,6 +19,9 @@
 // drifts:  stretches of deep sand: { leg, at, length, sand }, sand as above.
 // knobs:   bumps for the wheels of one side, see knobs.js: [ leg, [ m along the leg, side, size ], ... ].
 // banks:   true = slopes of sand beside the road wherever it lies higher than the desert. Only without mountain.
+// oval:    banked bends as on a speedway: { tilt: stretches that lean inwards, { from, to (corners), most (rise per m) }, lean: the same
+//          everywhere else, apron: m along the inner edge that stay nearly flat, ease: [ m before a bend, m into it ] in which the bank rises,
+//          stand: leg with the grandstand }. The inner edge keeps its height. Without mountain; look in speedway.js.
 // arenas:  donut areas, very wide sections with guard rails (see style.js),
 //          rock = radius of the rock in the middle, outer = outer radius of the donut,
 //          ease = length of the transitions, icing = colour of the icing.
@@ -71,6 +74,7 @@ import { seenFrom } from './stunt.js';
 import { Wild, WILD } from './wild.js';
 import { SOCCER } from './soccer.js';
 import { withDecks, leaning } from './decks.js';
+import { speedway } from './speedway.js';
 import { Knobs } from './knobs.js';
 import { placePads, cityPads } from './dash.js';
 import { placeSchool } from './school.js';
@@ -113,6 +117,23 @@ export const TRACKS = {
 			{ type: 'hill', leg: 8, at: 0.28, height: 1.5, length: 14 },
 			{ type: 'hill', leg: 8, at: 0.7, height: 1.5, length: 14 },
 		],
+	},
+	zuckerdose: {
+		name: 'Sugar Bowl Speedway',
+		text: 'Two long straights, four steep bends, nothing but left turns. Harder than it sounds',
+		medals: [ 39.5, 42, 47 ],
+		width: 18,
+		laps: 6,
+		start: { leg: 1, at: 0.04 },
+		traps: [ { leg: 3, at: 0.62 } ],
+		corners: [
+			[ 0, 16, 300 ],                          // the kink in front of the grandstand
+			[ 170, 0, 56 ], [ 170, - 114, 56 ],      // turns 1 and 2
+			[ - 170, - 114, 56 ], [ - 170, 0, 56 ],  // turns 3 and 4
+		],
+		oval: { tilt: [ { from: 0, most: 0.26 }, { from: 1, to: 2, most: 0.62 }, { from: 3, to: 4, most: 0.62 } ], lean: 0.1, apron: 3.4, ease: [ 60, 28 ], stand: 1 },
+		features: [],
+		loot: [],
 	},
 	eisgipfel: {
 		name: 'Ice Peak',
@@ -1702,9 +1723,12 @@ function buildCourse( def ) {
 
 	}
 
+	// A speedway leans towards the inside, which is on the same side all the way round. The middle is raised, the inner edge stays
+	const bowl = def.oval && speedway( def.oval, arcs, length );
+
 	function heightAt( s, b = base( s )[ 0 ] ) {
 
-		let y = b + ( fords.length ? ford( s )[ 0 ] : 0 );
+		let y = b + ( fords.length ? ford( s )[ 0 ] : 0 ) + ( bowl ? bowl.tilt( s )[ 0 ] * bowl.shape( halfAt( s ) )[ 0 ] : 0 );
 		for ( const f of bumps ) {
 
 			if ( s < f.s0 || s > f.s1 ) continue;
@@ -1719,7 +1743,7 @@ function buildCourse( def ) {
 
 	function slopeAt( s ) {   // exact derivative, so that ramp edges stay clean
 
-		let k = base( s )[ 1 ] + ( fords.length ? ford( s )[ 1 ] : 0 );
+		let k = base( s )[ 1 ] + ( fords.length ? ford( s )[ 1 ] : 0 ) + ( bowl ? bowl.tilt( s )[ 1 ] * bowl.shape( halfAt( s ) )[ 0 ] : 0 );
 		for ( const f of bumps ) {
 
 			if ( s < f.s0 || s > f.s1 ) continue;
@@ -1738,6 +1762,12 @@ function buildCourse( def ) {
 	function surface( s, side ) {
 
 		const d = Math.max( - halfAt( s ) - 1, Math.min( halfAt( s ) + 1, side ) );
+		if ( bowl ) {
+
+			const [ m, dm ] = bowl.tilt( s ), h = halfAt( s ), [ f, df ] = bowl.shape( h - bowl.in * d ), up = f - bowl.shape( h )[ 0 ];
+			return [ heightAt( s ) + m * up, slopeAt( s ) + dm * up, bowl.in * m * df ];
+
+		}
 		let y = 0, climb = 0, bank = 0, any = false;
 		for ( const f of askew ) {
 
@@ -1770,7 +1800,7 @@ function buildCourse( def ) {
 
 		s = onto( s );
 		const q = place( s );
-		if ( askew.some( ( f ) => s > f.s0 - 9 && s < f.s1 + 9 ) ) q.up = ( d ) => surface( s, d )[ 0 ];   // height at d metres beside the middle, see rise in decks.js
+		if ( bowl || askew.some( ( f ) => s > f.s0 - 9 && s < f.s1 + 9 ) ) q.up = ( d ) => surface( s, d )[ 0 ];   // height at d metres beside the middle, see rise in decks.js
 		return q;
 
 	}
@@ -1877,8 +1907,8 @@ function buildCourse( def ) {
 		const wide = def.snow ? Math.max( 0.5, 1 + p.k * side ) : 1;
 		const along = ( dx * Math.sin( p.yaw ) + dz * Math.cos( p.yaw ) ) / wide;
 		const s = open ? Math.min( length, Math.max( 0, p.s + along ) ) : ( p.s + along + length ) % length;
-		const own = askew.length ? surface( s, side ) : null;
-		if ( own?.[ 2 ] ) return { index: best, s, side, half: halfAt( s ), ...leaning( p.yaw, ...own ), road: true };
+		const own = bowl || askew.length ? surface( s, side ) : null;
+		if ( own?.[ 2 ] ) return { bowl: !! bowl, index: best, s, side, half: halfAt( s ), ...leaning( p.yaw, ...own ), road: true };
 		return { index: best, s, side, half: halfAt( s ), y: own ? own[ 0 ] : heightAt( s ), yaw: p.yaw, slope: own ? own[ 1 ] : slopeAt( s ) / wide, road: true };
 
 	}
@@ -2063,7 +2093,7 @@ function buildCourse( def ) {
 	const wild = def.returns ? new Wild( { def, samples, length, garage, half, onLeg, at, halfAt, heightAt } ) : null;
 	return {
 		wild, def, open, fences: [], name: def.name, half, length, samples, sections: [ [ 0, samples.length ] ], branches: [], noses: [], onLeg, slopeAt, baseAt, landscape,
-		placeName: () => '', progress: ( s ) => s, ahead: ( s, d ) => s + d, features, at, turnAt, heightAt, locate, indexAt, ground, terrain, hasWall, halfAt, blocks, gates, limbo, traps, arenas, bridges, garage, looseAt, water, lakes, lakeAt, inWater, shore, drifts, askew,
+		placeName: () => '', progress: ( s ) => s, ahead: ( s, d ) => s + d, features, at, turnAt, heightAt, locate, indexAt, ground, terrain, hasWall, halfAt, blocks, gates, limbo, traps, arenas, bridges, garage, looseAt, water, lakes, lakeAt, inWater, shore, drifts, askew, bowl,
 		startS: onLeg( def.start ), finishS, splits: ( def.splits || [] ).map( onLeg ),
 	};
 

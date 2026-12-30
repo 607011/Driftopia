@@ -1,5 +1,7 @@
 // The direction of a replay: finds the best moments on a tape (tape.js), cuts them together, chooses a camera for
 // every shot and slows down where it is worth it. Without graphics, shown by rerun.js, checked by tests/replay.mjs.
+import { nth } from './race.js';
+import { bulky } from './speedway.js';
 import { STEP } from './car.js';
 import { TAPE } from './tape.js';
 import { VEHICLES } from './cars.js';
@@ -37,6 +39,7 @@ export class Director {
 		// What stands beside the road and is big: [ x, y, z, radius ], the giant jawbreakers (world.js) and the blocks of chicanes
 		const { track } = this;
 		this.balls = track.blocks.map( ( b ) => [ b.x, b.y + 0.5, b.z, 1 ] );
+		if ( track.bowl ) this.balls.push( ...bulky( track ) );
 		for ( const w of track.def.widths || [] ) if ( w.width === SQUEEZE ) for ( const end of [ - 1, 1 ] ) for ( const side of [ - 1, 1 ] ) {
 
 			const s = track.onLeg( w ) + end * ( w.length / 2 - w.ease ), p = track.at( s ), [ x, z ] = offset( p, side * ( track.halfAt( s ) + 3 ) );
@@ -79,11 +82,11 @@ export class Director {
 			const { k, who } = q;
 			if ( q.kind === 'fight' ) {
 
-				const how = { ram: 2.5 + Math.min( 3, q.gain / 300 ), rail: 6, off: 6, fall: 8, oil: 5, missile: 7 }[ q.how ] || 2;
+				const how = { ram: 2.5 + Math.min( 3, q.gain / 300 ), rail: 6, off: 6, fall: 8, spin: 6.5, oil: 5, missile: 7 }[ q.how ] || 2;
 				put( q.how === 'fall' ? 'fall' : q.how === 'missile' || q.how === 'oil' ? 'hit' : 'ram', k, k, k, q.how === 'missile' || q.how === 'oil' ? q.other : who, how, q.name, q.how === 'missile' || q.how === 'oil' ? who : q.other );
 
 			} else if ( q.kind === 'trap' ) put( 'trap', k, k, k, who, Math.min( 3.5, q.kmh / 100 ), `Flashed at ${ q.kmh } km/h` );
-			else if ( q.kind === 'finish' ) put( 'finish', k, k, k, who, 9, cast.length > 1 ? `${ [ '1st', '2nd', '3rd', '4th' ][ q.place - 1 ] } place` : 'Finish' );
+			else if ( q.kind === 'finish' ) put( 'finish', k, k, k, who, 9, cast.length > 1 ? `${ nth( q.place ) } place` : 'Finish' );
 
 		}
 

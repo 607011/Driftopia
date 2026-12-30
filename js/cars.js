@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { C } from './world.js';
 import { Lightning } from './lightning.js';
+import { BRANDS, paintBrand } from './brands.js';
 
 export const VEHICLES = {
 	buggy: {
@@ -204,6 +205,13 @@ export const VEHICLES = {
 		stats: [ 0.98, 0.78, 0.58, 0.45 ],
 		set: { topSpeed: 316, accel: 1.74, grip: 5, friction: 2.9, downforce: 3, steer: 2.75, steerResponse: 7.2, brakeForce: 11.5, offroad: 2.3, nitroTime: 2, nitroPush: 10.5, springRate: 4.8, springDamping: 0.68 },
 		sound: { type: 'odd10', idle: 900, redline: 8700, gears: [ 0.41, 0.62, 0.82, 1.03, 1.31, 1.64, 1.9 ], tone: 2.3, pops: 2.2, level: 0.62, revs: 13, shift: 0.07 },
+	},
+	stockcar: {
+		name: 'Jawbreaker 77', text: 'Big, loud and square: eight cylinders, 760 horses, four gears and not a single working headlight. No electronics, no anti-lock brakes, no right turns if it can be helped. The stickers hold it together.', par: 0.88, wetPar: 1.07, boost: 'Sugar rush',
+		hull: { reach: 0.88, radius: 0.66, mass: 1.27 },
+		stats: [ 0.99, 0.79, 0.66, 0.45 ],
+		set: { topSpeed: 316, accel: 1.74, grip: 5.4, friction: 2.8, downforce: 8, steer: 2.7, steerResponse: 6.4, brakeForce: 10.6, offroad: 2.4, nitroTime: 2.1, nitroPush: 10.5, springRate: 4.4, springDamping: 0.6 },
+		sound: { type: 'baja', idle: 1100, redline: 9300, gears: [ 0.62, 0.93, 1.32, 1.86 ], tone: 2.6, pops: 2.4, level: 1, revs: 14, shift: 0.12 },
 	},
 	stromer: {
 		name: 'Meringue S', text: 'Snow white, whisper quiet and 1,020 horses strong. From zero to a hundred before you have finished your sentence, if only the two tonnes of batteries did not want to go straight on in every corner.', par: 0.88, wetPar: 1.08, boost: 'Ludicrous',
@@ -648,6 +656,163 @@ export function mintSkin( k, front ) {
 	box( 0.13, 0.006, 0.05, 0, 0.7015, 0.61, d ).rotation.x = 0.2;
 	const disc = six( k, 0.108, 0, 0.662, 0.785 ); disc.rotation.set( - Math.PI / 2 + 0.281, 0, 0 );
 	return ribs;
+
+}
+
+// Colours of the Jawbreaker 77
+export const JAW = { b: '#ffc81a', sheen: '#fff4c0', r: '#ff4a26', blue: '#1c62e0', sky: '#5cc3f2', g: '#45b82c', pink: '#ff4fa8', plum: '#8a3fd0', w: '#fdfdf8', d: '#14151b', steel: '#b9bec9' };
+
+// Two sevens side by side, 1 high, around the middle, leaning forwards
+const SEVENS = [ - 0.38, 0.38 ].map( ( x ) => [ [ - 0.33, 0.5 ], [ 0.36, 0.5 ], [ 0.36, 0.3 ], [ 0.05, - 0.5 ], [ - 0.2, - 0.5 ], [ 0.1, 0.27 ], [ - 0.33, 0.27 ] ].map( ( [ a, c ] ) => [ x + a + c * 0.12, c ] ) );
+
+// Any other number: figures made of seven bars, the uprights in pieces so that they follow the flank
+const SEVEN = [ 'abcdef', 'bc', 'abged', 'abgcd', 'fgbc', 'afgcd', 'afgedc', 'abc', 'abcdefg', 'abcdfg' ];
+const BAR = { a: [ - 0.31, 0.29, 0.31, 0.5 ], g: [ - 0.31, - 0.1, 0.31, 0.1 ], d: [ - 0.31, - 0.5, 0.31, - 0.29 ], f: [ - 0.31, 0, - 0.09, 0.5 ], b: [ 0.09, 0, 0.31, 0.5 ], e: [ - 0.31, - 0.5, - 0.09, 0 ], c: [ 0.09, - 0.5, 0.31, 0 ] };
+function figure( no ) {
+
+	const all = String( no ).split( '' );
+	return all.flatMap( ( q, i ) => [ ...SEVEN[ q ] ].flatMap( ( bar ) => {
+
+		const [ x0, y0, x1, y1 ] = BAR[ bar ], x = ( i - ( all.length - 1 ) / 2 ) * 0.78, n = y1 - y0 > 0.4 ? 3 : 1;
+		return Array.from( { length: n }, ( _, j ) => { const lo = y0 + ( y1 - y0 ) * j / n, hi = y0 + ( y1 - y0 ) * ( j + 1 ) / n; return [ [ x + x0 + lo * 0.12, lo ], [ x + x1 + lo * 0.12, lo ], [ x + x1 + hi * 0.12, hi ], [ x + x0 + hi * 0.12, hi ] ]; } );
+
+	} ) );
+
+}
+
+// Its skin with everything painted on it: big blobs of candy that run into each other, from nose to tail or, for the driver's
+// seat (cockpit.js), only up to the windscreen. Sections as in rhabarber. Returns ribs, side: paints a shape on both flanks,
+// top: the same on bonnet, roof and boot, disc: a round shape
+export function jawSkin( k, front ) {
+
+	const L = { ...JAW, bonnet: JAW.blue, blobs: [ JAW.pink, JAW.plum, JAW.g, JAW.sky ], n: JAW.w, edge: JAW.d, no: 77, style: 'blobs', ...k.livery }, plain = L.no === 77;
+	const { shell, add, gloss } = k, { sheen, w, d } = JAW, { b, r, bonnet, n: ink, edge, style } = L, [ pink, plum, g, sky ] = L.blobs, glass = '#232a35', dark = '#15181f';
+	const all = [
+		[ 1.52, 0.44, 0.15, 0.49, 0.2, 0.5, 0.33, 0.47, 0.43, 0.39, 0.468, 0.26, 0.48, 0, 0.487 ],
+		[ 1.42, 0.55, 0.13, 0.592, 0.2, 0.6, 0.38, 0.57, 0.49, 0.47, 0.528, 0.32, 0.54, 0, 0.548 ],
+		[ 1.1, 0.6, 0.12, 0.632, 0.28, 0.638, 0.47, 0.603, 0.58, 0.5, 0.605, 0.36, 0.602, 0, 0.61 ],
+		[ 0.85, 0.605, 0.12, 0.638, 0.3, 0.643, 0.5, 0.608, 0.62, 0.51, 0.645, 0.38, 0.641, 0, 0.652 ],
+		[ 0.5, 0.605, 0.12, 0.63, 0.3, 0.633, 0.53, 0.6, 0.66, 0.535, 0.692, 0.45, 0.712, 0, 0.738 ],
+		[ 0.04, 0.605, 0.12, 0.626, 0.3, 0.627, 0.55, 0.596, 0.69, 0.45, 0.93, 0.37, 0.968, 0, 0.99 ],
+		[ - 0.3, 0.605, 0.12, 0.627, 0.3, 0.628, 0.56, 0.597, 0.7, 0.44, 0.95, 0.36, 0.99, 0, 1.012 ],
+		[ - 0.62, 0.607, 0.12, 0.632, 0.3, 0.633, 0.57, 0.602, 0.715, 0.45, 0.925, 0.37, 0.965, 0, 0.988 ],
+		[ - 1.04, 0.61, 0.12, 0.64, 0.32, 0.645, 0.57, 0.614, 0.73, 0.525, 0.772, 0.43, 0.797, 0, 0.812 ],
+		[ - 1.4, 0.6, 0.15, 0.63, 0.33, 0.632, 0.57, 0.6, 0.733, 0.5, 0.768, 0.36, 0.778, 0, 0.785 ],
+		[ - 1.5, 0.57, 0.22, 0.602, 0.36, 0.602, 0.55, 0.575, 0.7, 0.48, 0.74, 0.34, 0.75, 0, 0.757 ],
+	], sections = front ? all.slice( 0, 5 ) : all, tail = - 1.5;
+	const ribs = shell( sections, ( i, j ) => {
+
+		if ( j === 3 && i > 3 && i < 7 ) return i === 5 ? dark : glass;                                   // side windows, the middle one is only a net
+		if ( i === 4 && j > 3 ) return glass;                                                             // windscreen
+		if ( i === 7 && j === 5 ) return glass;                                                           // rear window
+		return j > 2 && i < 4 ? bonnet : b;
+
+	}, b, sheen, 34 );
+
+	// Where the skin is: how far out at this height, how high at this distance from the middle
+	const between = ( z ) => { let i = 0; while ( i < all.length - 2 && all[ i + 1 ][ 0 ] > z ) i ++; const u = Math.min( 1, Math.max( 0, ( all[ i ][ 0 ] - z ) / ( all[ i ][ 0 ] - all[ i + 1 ][ 0 ] ) ) ); return all[ i ].map( ( v, n ) => v + ( all[ i + 1 ][ n ] - v ) * u ); };
+	const flank = ( z, y ) => { const p = between( z ), h = Math.max( p[ 2 ] + 0.01, Math.min( p[ 8 ] - 0.004, y ) ); let j = 0; while ( j < 2 && p[ 4 + j * 2 ] < h ) j ++; const u = ( h - p[ 2 + j * 2 ] ) / ( p[ 4 + j * 2 ] - p[ 2 + j * 2 ] ); return [ p[ 1 + j * 2 ] + ( p[ 3 + j * 2 ] - p[ 1 + j * 2 ] ) * u, h ]; };
+	const deck = ( z, x ) => { const p = between( z ), a = Math.min( Math.abs( x ), p[ 7 ] - 0.004 ); let j = 5; while ( j > 3 && p[ 1 + j * 2 ] < a ) j --; const u = ( a - p[ 3 + j * 2 ] ) / ( p[ 1 + j * 2 ] - p[ 3 + j * 2 ] ); return [ a * Math.sign( x ), p[ 4 + j * 2 ] + ( p[ 2 + j * 2 ] - p[ 4 + j * 2 ] ) * u ]; };
+	const clamp = ( z ) => Math.max( tail + 0.01, Math.min( 1.5, z ) );
+	const lay = ( pos, color ) => { const m = gloss( add( new THREE.BufferGeometry().setAttribute( 'position', new THREE.Float32BufferAttribute( pos, 3 ) ), color, 0, 0, 0 ), '#ffffff', 34 ); m.material.side = THREE.DoubleSide; m.castShadow = false; m.userData.flat = true; return m; };
+	// Triangles as [ u, v ] around ( z, y ), u to the right for whoever looks at it, lifted by so much
+	const side = ( tris, z, y, color, up = 0.004 ) => lay( [ 1, - 1 ].flatMap( ( s ) => tris.flatMap( ( [ u, v ] ) => { const q = clamp( z - s * u ), [ x, h ] = flank( q, y + v ); return [ s * ( x + up ), h, q ]; } ) ), color );
+	// u to the right and v ahead, seen from behind and above
+	const top = ( tris, x, z, color, up = 0.004 ) => lay( tris.flatMap( ( [ u, v ] ) => { const q = clamp( z + v ), [ a, h ] = deck( q, x - u ); return [ a, h + up, q ]; } ), color );
+	const coarse = ( n ) => k.livery ? Math.ceil( n * 0.6 ) : n;   // there are twelve of them then
+	const disc = ( rad, squash = 1, fine = 6, round = 30 ) => { const rings = coarse( fine ), n = coarse( round ), at = ( i, j ) => [ Math.cos( j / n * Math.PI * 2 ) * rad * i / rings, Math.sin( j / n * Math.PI * 2 ) * rad * squash * i / rings ], t = []; for ( let i = 0; i < rings; i ++ ) for ( let j = 0; j < n; j ++ ) t.push( at( i, j ), at( i + 1, j ), at( i + 1, j + 1 ), at( i, j ), at( i + 1, j + 1 ), at( i, j + 1 ) ); return t; };
+	const flat = ( list, size ) => { const q = new THREE.ShapeGeometry( new THREE.Shape( list.map( ( [ u, v ] ) => new THREE.Vector2( u * size, v * size ) ) ) ).toNonIndexed().attributes.position; return Array.from( { length: q.count }, ( _, i ) => [ q.getX( i ), q.getY( i ) ] ); };
+	const shapes = plain ? SEVENS : figure( L.no );
+	const number = ( put, size, ...at ) => { put( shapes.flatMap( ( l ) => [ [ 1, 1 ], [ - 1, 1 ], [ 1, - 1 ], [ - 1, - 1 ] ].flatMap( ( [ du, dv ] ) => flat( l, size ).map( ( [ u, v ] ) => [ u + du * size * 0.055, v + dv * size * 0.055 ] ) ) ), ...at, edge, 0.013 ); put( shapes.flatMap( ( l ) => flat( l, size ) ), ...at, ink, 0.0165 ); };
+	const shift = ( t, u, v ) => t.map( ( [ a, c ] ) => [ a + u, c + v ] ), strip = ( u0, u1, low, high, n = 30 ) => { const at = ( i, j ) => { const u = u0 + ( u1 - u0 ) * i / n; return [ u, low( u ) + ( high( u ) - low( u ) ) * j / 3 ]; }, t = []; for ( let i = 0; i < n; i ++ ) for ( let j = 0; j < 3; j ++ ) t.push( at( i, j ), at( i + 1, j ), at( i + 1, j + 1 ), at( i, j ), at( i + 1, j + 1 ), at( i, j + 1 ) ); return t; };
+
+	// Blobs from nose to tail, each over the one before
+	side( disc( 0.52, 0.9, 16, 60 ), 1.35, 0.4, r, 0.003 );
+	if ( front ) ;
+	else if ( style === 'dots' ) {
+
+		// Dots all over, larger towards the tail
+		const many = [ [ 0.56, 0.5, 0.05 ], [ 0.44, 0.34, 0.06 ], [ 0.42, 0.56, 0.04 ], [ - 0.42, 0.56, 0.07 ], [ - 0.46, 0.3, 0.06 ], [ - 0.62, 0.46, 0.085 ], [ - 1.3, 0.56, 0.12 ], [ - 1.33, 0.3, 0.09 ], [ - 0.62, 0.66, 0.05 ], [ - 1.1, 0.68, 0.05 ] ];
+		many.forEach( ( [ z, y, rad ], i ) => side( disc( rad, 1, 3, 18 ), z, y, L.blobs[ i % 4 ], 0.004 ) );
+		side( disc( 0.33 ), - 0.08, 0.4, sky, 0.007 ); side( disc( 0.3 ), - 0.08, 0.4, b, 0.009 ); number( side, 0.33, - 0.08, 0.4 );
+
+	} else if ( style === 'band' ) {
+
+		// One broad band that climbs to the tail, a thin one above it
+		side( strip( - 1.0, 1.5, () => - 0.3, ( u ) => - 0.13 + ( u + 1 ) * 0.1 ), 0, 0.42, pink, 0.004 ); side( strip( - 1.0, 1.5, ( u ) => - 0.11 + ( u + 1 ) * 0.1, ( u ) => - 0.075 + ( u + 1 ) * 0.1 ), 0, 0.42, plum, 0.0045 );
+		number( side, 0.33, - 0.08, 0.41 );
+
+	} else if ( style === 'wave' ) {
+
+		// Waves that rise from the sill
+		const wave = ( h, a, f, o ) => strip( - 0.95, 1.5, () => - 0.32, ( u ) => h + a * Math.sin( u * f + o ) + u * 0.08 );
+		side( wave( 0.02, 0.09, 5.2, 0.4 ), 0, 0.42, plum, 0.004 ); side( wave( - 0.07, 0.09, 5.2, 0 ), 0, 0.42, pink, 0.0055 );
+		number( side, 0.33, - 0.08, 0.43 );
+
+	} else {
+
+		side( disc( 0.4 ), - 1.32, 0.45, pink, 0.003 ); side( disc( 0.3 ), - 0.66, 0.62, plum, 0.0045 );
+		side( disc( 0.34 ), 0.46, 0.42, g, 0.006 ); side( disc( 0.37 ), - 0.13, 0.4, sky, 0.009 ); if ( plain ) { side( disc( 0.075 ), 0.32, 0.53, '#8fe06a', 0.0075 ); side( disc( 0.05 ), - 0.36, 0.55, '#c9ecff', 0.0105 ); }
+		number( side, 0.33, - 0.12, 0.4 );
+
+	}
+	if ( plain ) side( disc( 0.07, 0.8 ), 1.14, 0.47, '#ff9a70', 0.0045 );
+	top( disc( 0.42, 1, 12, 48 ), 0.36, 1.38, r, 0.004 ); top( disc( 0.42, 1, 12, 48 ), - 0.36, 1.38, r, 0.004 ); top( disc( 0.27 ), 0, 0.86, w, 0.0065 ); top( disc( 0.235 ), 0, 0.86, pink, 0.009 ); if ( plain ) top( disc( 0.06 ), 0.09, 0.96, '#ffb0d8', 0.012 );
+	if ( ! front ) { top( disc( 0.27, 1.05 ), 0, - 0.3, sky, 0.006 ); top( disc( 0.25 ), 0.24, - 1.3, g, 0.004 ); top( disc( 0.2 ), - 0.28, - 1.2, r, 0.006 ); number( ( t, ...o ) => top( t, ...o ), 0.3, 0, - 0.3 ); }
+	// Headlights that run on round the corner, only printed
+	const patch = ( u0, u1, v0, v1, n = 8 ) => { const at = ( i, j ) => { const a = u0 + ( u1 - u0 ) * i / n; return [ a, v0 + ( v1 - v0 ) * ( j / 2 ) - ( a - u0 ) * 0 ]; }, t = []; for ( let i = 0; i < n; i ++ ) for ( let j = 0; j < 2; j ++ ) t.push( at( i, j ), at( i + 1, j ), at( i + 1, j + 1 ), at( i, j ), at( i + 1, j + 1 ), at( i, j + 1 ) ); return t; };
+	if ( ! front ) { side( patch( 0, 0.17, - 0.035, 0.035 ), 1.5, 0.405, d, 0.006 ); side( patch( 0, 0.15, - 0.024, 0.024 ), 1.5, 0.405, '#eef7ff', 0.0085 ); }
+	return { ribs, side, top, disc, L };
+
+}
+
+let decals = null;
+
+// One mesh out of many, for paint and stickers: everything keeps its colour or its piece of the picture
+function fuse( body, list ) {
+
+	if ( ! list.length ) return;
+	const pos = [], nor = [], col = [], uvs = [], map = list[ 0 ].material.map, m = list[ 0 ].material.clone();
+	for ( const o of list ) {
+
+		o.updateMatrix();
+		const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone(), c = o.material.color;
+		if ( ! g.attributes.normal ) g.computeVertexNormals();
+		g.applyMatrix4( o.matrix );
+		pos.push( ...g.attributes.position.array ); nor.push( ...g.attributes.normal.array );
+		for ( let i = 0; i < g.attributes.position.count; i ++ ) col.push( c.r, c.g, c.b );
+		if ( map ) uvs.push( ...g.attributes.uv.array );
+		g.dispose(); o.geometry.dispose(); o.material.dispose(); o.removeFromParent();
+
+	}
+
+	const geo = new THREE.BufferGeometry(), put = ( name, a, n ) => geo.setAttribute( name, new THREE.Float32BufferAttribute( a, n ) );
+	put( 'position', pos, 3 ); put( 'normal', nor, 3 );
+	if ( map ) put( 'uv', uvs, 2 ); else { put( 'color', col, 3 ); m.vertexColors = true; m.color.set( '#ffffff' ); }
+	const mesh = new THREE.Mesh( geo, m );
+	body.add( mesh );
+	return mesh;
+
+}
+
+// The name of a sponsor on a flat piece of plastic. Without a page (tests) only the piece
+function sponsor( add, i, w, h, x, y, z, ax, ay, parent ) {
+
+	const m = add( new THREE.PlaneGeometry( w, h ), BRANDS[ i ][ 2 ], x, y, z, parent );
+	m.rotation.set( ax, ay, 0, 'YXZ' ); m.castShadow = false;
+	if ( typeof document === 'undefined' ) return m;
+	// All of them on one picture for all cars, so that they can be drawn in one go
+	if ( ! decals ) {
+
+		const cv = Object.assign( document.createElement( 'canvas' ), { width: 192, height: 32 * BRANDS.length } ), g = cv.getContext( '2d' );
+		BRANDS.forEach( ( q, j ) => paintBrand( g, q, 0, j * 32, 192, 32, true ) );
+		decals = new THREE.CanvasTexture( cv ); decals.colorSpace = THREE.SRGBColorSpace; decals.magFilter = THREE.NearestFilter;
+
+	}
+	m.material.color.set( '#ffffff' ); m.material.map = decals; m.userData.decal = true;
+	const uv = m.geometry.attributes.uv, n = BRANDS.length;
+	for ( let j = 0; j < uv.count; j ++ ) uv.setY( j, 1 - ( i + 1 - uv.getY( j ) ) / n );
+	return m;
 
 }
 
@@ -2318,6 +2483,101 @@ const BODIES = {
 
 	},
 	// Coupe with a rotary engine: wings that stand up over the front wheels, a triangle of a rotor in the bonnet
+	// After photos from the user: a stock car as it races on ovals. A flat, broad saloon with nothing real about it: the headlights are
+	// stickers, the windows are nets, the doors do not open. All names on it are made up
+	stockcar( k ) {
+
+		const { box, add, body, ball, axle, jets, lamp, wheels, flames, gloss, strip, slab, bundle } = k, { sheen, w, d, steel } = JAW, { PI } = Math;
+		const shiny = ( m ) => gloss( m, '#ffffff', 50 ), paint = ( m ) => gloss( m, sheen, 34 ), round = ( rad, l, x, y, z, color ) => add( new THREE.CylinderGeometry( rad, rad, l, 14 ).rotateX( PI / 2 ), color, x, y, z );
+		const { ribs, side, disc, L } = jawSkin( k ), { b, r, brand } = L, plain = L.no === 77, mix = ( i, j, t ) => ribs[ i ][ j ].map( ( v, n ) => v + ( ribs[ i + 1 ][ j ][ n ] - v ) * t );
+		// Window frames, gaps of the doors that are not there, seams
+		for ( let i = 4; i < 7; i ++ ) for ( const j of [ 3, 4 ] ) strip( ribs[ i ][ j ], ribs[ i + 1 ][ j ], 0.014, d );
+		strip( ribs[ 5 ][ 3 ], ribs[ 5 ][ 4 ], 0.03, b, 0 ); strip( ribs[ 6 ][ 3 ], ribs[ 6 ][ 4 ], 0.036, b, 0 ); strip( ribs[ 7 ][ 3 ], ribs[ 7 ][ 4 ], 0.014, d );
+		for ( let i = 0; i < 4; i ++ ) strip( ribs[ i ][ 4 ], ribs[ i + 1 ][ 4 ], 0.006, d, 0 );
+		for ( const [ x, z0, z1 ] of [ [ 0.41, - 1.05, - 1.38 ] ] ) strip( [ x, 0.795, z0 ], [ x, 0.777, z1 ], 0.006, d, 0 );
+		// The net in the driver's window, clear panes in front of it and behind
+		const [ p, q ] = [ mix( 5, 3, 0.12 ), mix( 5, 4, 0.12 ) ], [ e, f ] = [ mix( 5, 3, 0.86 ), mix( 5, 4, 0.86 ) ], lerp = ( a, c, t ) => a.map( ( v, n ) => v + ( c[ n ] - v ) * t );
+		for ( let i = 0; i < 5; i ++ ) strip( lerp( p, q, i / 4 ), lerp( e, f, i / 4 ), 0.016, '#2b2d36', 0.001 );
+		for ( let i = 0; i < 6; i ++ ) strip( lerp( p, e, i / 5 ), lerp( q, f, i / 5 ), 0.013, '#2b2d36', 0.002 );
+		// Braces across the windscreen and the rear window, the edge of the roof
+		for ( const x of [ 0.12 ] ) { strip( [ x, 0.738, 0.492 ], [ x * 0.92, 0.99, 0.045 ], 0.012, steel, 0 ); strip( [ x, 0.99, - 0.62 ], [ x, 0.812, - 1.03 ], 0.012, steel, 0 ); }
+
+		for ( const s of [ - 1, 1 ] ) {
+
+			for ( const z of [ 0.93, - 0.86 ] ) {
+
+				add( new THREE.CylinderGeometry( 0.305, 0.305, 0.06, 16, 1, false, 0, PI ).rotateZ( PI / 2 ), d, s * 0.634, 0.265, z );
+				add( new THREE.TorusGeometry( 0.31, 0.012, 4, 16, PI ).rotateY( PI / 2 ), plain ? z > 0 ? '#d93a1a' : '#e8b010' : z > 0 ? r : b, s * 0.66, 0.265, z );
+
+			}
+			// Skirt with rivets, jacking post, the pipes that come out in front of the back wheel
+			box( 0.02, 0.09, 1.16, s * 0.642, 0.16, 0.03, b ); bundle( Array.from( { length: 12 }, ( _, i ) => brick( 0.008, 0.014, 0.014, s * 0.654, 0.18, 0.56 - i * 0.096 ) ), steel );
+			box( 0.03, 0.05, 0.05, s * 0.646, 0.245, - 0.02, r );
+			for ( const z of [ - 0.4, - 0.5 ] ) shiny( add( new THREE.CylinderGeometry( 0.034, 0.034, 0.06, 10 ).rotateZ( PI / 2 ).scale( 1, 0.8, 1.2 ), '#70747f', s * 0.652, 0.13, z ) );
+			// Stickers instead of headlights
+			for ( const [ list, color, z ] of [ [ [ [ 0.27, 0.445 ], [ 0.395, 0.43 ], [ 0.432, 0.36 ], [ 0.3, 0.372 ] ], d, 1.5225 ], [ [ [ 0.285, 0.434 ], [ 0.39, 0.42 ], [ 0.416, 0.371 ], [ 0.31, 0.383 ] ], '#eef7ff', 1.525 ], [ [ [ 0.33, 0.424 ], [ 0.365, 0.419 ], [ 0.375, 0.381 ], [ 0.34, 0.385 ] ], '#8fc4ea', 1.527 ] ] ) {
+
+				const m = shiny( add( new THREE.ShapeGeometry( new THREE.Shape( ( s > 0 ? list : [ ...list ].reverse() ).map( ( [ x, y ] ) => new THREE.Vector2( s * x, y ) ) ) ), color, 0, 0, z ) ); m.castShadow = false;
+
+			}
+			// Mirror, a flap on the roof, rear lights, also only a picture, apart from the brakes
+			paint( box( 0.07, 0.055, 0.08, s * 0.64, 0.735, 0.36, r ) ); box( 0.055, 0.04, 0.006, s * 0.64, 0.735, 0.317, '#9fc4e8' );
+			box( 0.012, 0.012, 0.26, s * 0.33, 1.0, - 0.3, d );
+			lamp( 0.2, 0.075, s * 0.4, 0.6, - 1.53 ); box( 0.1, 0.04, 0.02, s * 0.25, 0.6, - 1.515, w );
+			// Sponsors: a cluster on the wing, one on the pillar, one behind the door, above the back wheel
+			const flankAt = ( i, l, h, y, z, x = 0.654 ) => sponsor( add, i, l, h, s * x, y, z, 0, s * PI / 2 );
+			for ( const [ i, z, y ] of [ [ 0, 0.63, 0.6 ], [ 1, 0.63, 0.555 ], [ 5, 0.63, 0.51 ], [ 10, 0.505, 0.6 ], [ 9, 0.505, 0.555 ] ] ) flankAt( i, 0.115, 0.038, y, z, y > 0.58 ? 0.64 : 0.65 );
+			flankAt( 4, 0.2, 0.06, 0.24, 0.44, 0.65 ); flankAt( 13, 0.26, 0.07, 0.24, - 0.36, 0.652 ); flankAt( brand ?? 12, 0.3, 0.075, 0.64, - 1.0, 0.655 );
+
+		}
+		// The mascot on the quarter panel: a sour plum that sticks its tongue out, winking. One eye open, one shut
+		if ( plain ) {
+
+			const z = - 0.68, y = 0.63, arc = ( rad, wide, a, c ) => { const t = [], n = 10; for ( let i = 0; i < n; i ++ ) { const at = ( j, k ) => [ Math.cos( a + ( c - a ) * j / n ) * ( rad + k * wide ), Math.sin( a + ( c - a ) * j / n ) * ( rad + k * wide ) ]; t.push( at( i, 0 ), at( i, 1 ), at( i + 1, 1 ), at( i, 0 ), at( i + 1, 1 ), at( i + 1, 0 ) ); } return t; }, shift = ( t, u, v ) => t.map( ( [ a, c ] ) => [ a + u, c + v ] );
+			side( shift( disc( 0.055, 1.25, 3, 16 ), - 0.075, 0.005 ), z, y, w, 0.0125 ); side( shift( disc( 0.027, 1.2, 2, 12 ), - 0.066, - 0.004 ), z, y, d, 0.0145 );
+			side( shift( arc( 0.045, 0.014, 0.3, PI - 0.3 ), 0.07, - 0.02 ), z, y, d, 0.0125 );
+			side( shift( arc( 0.12, 0.018, PI + 0.35, PI * 2 - 0.35 ), 0, - 0.0 ), z, y, d, 0.0125 ); side( shift( disc( 0.045, 1.3, 3, 16 ), 0.035, - 0.15 ), z, y, '#ff5a7a', 0.0145 );
+
+		}
+		side( disc( 0.055, 1, 3, 18 ), - 0.99, 0.69, d, 0.013 ); side( disc( 0.042, 1, 3, 18 ), - 0.99, 0.69, '#39d03a', 0.0155 );   // where the fuel goes in
+
+		// The face: a grille of tape, a wide mouth, the splitter
+		const lip = ( y0, y1, half0, half1, color, z = 1.522 ) => { const m = add( new THREE.ShapeGeometry( new THREE.Shape( [ [ - half0, y0 ], [ half0, y0 ], [ half1, y1 ], [ - half1, y1 ] ].map( ( v ) => new THREE.Vector2( ...v ) ) ) ), color, 0, 0, z ); m.castShadow = false; return m; };
+		lip( 0.165, 0.3, 0.4, 0.36, d ); bundle( [ 0, 1, 2 ].map( ( i ) => brick( 0.72 - i * 0.02, 0.006, 0.01, 0, 0.2 + i * 0.035, 1.526 ) ), '#3c3f4a' ); lip( 0.385, 0.43, 0.24, 0.22, d );
+		sponsor( add, brand ?? 11, 0.42, 0.062, 0, 0.342, 1.527, 0, 0 );
+		slab( 1.2, [ [ 1.57, 0.135 ], [ 1.57, 0.158 ], [ 1.36, 0.168 ], [ 1.3, 0.12 ] ], d ); for ( const s of [ - 1, 1 ] ) box( 0.03, 0.09, 0.2, s * 0.585, 0.185, 1.43, d );
+		// Pins of the bonnet, the tail with its bumper and letters
+		for ( const s of [ - 1, 1 ] ) for ( const [ x, z ] of [ [ 0.4, 1.36 ], [ 0.17, 1.4 ] ] ) shiny( ball( 0.013, s * x, z > 1.38 ? 0.56 : 0.556, z, steel ) );
+		sponsor( add, plain ? 8 : brand, 0.56, 0.1, 0, 0.44, - 1.512, 0, PI ); box( 1.1, 0.11, 0.03, 0, 0.25, - 1.5, d ); box( 0.42, 0.05, 0.012, 0, 0.655, - 1.51, d );
+		// The spoiler: upright, clear, on black brackets, standing over the end of the boot
+		const clear = slab( 1.16, [ [ - 1.46, 0.765 ], [ - 1.47, 0.765 ], [ - 1.56, 0.955 ], [ - 1.55, 0.955 ] ], '#dff3ff' ); Object.assign( clear.material, { transparent: true, opacity: 0.42, depthWrite: false } ); clear.castShadow = false;
+		bundle( [ - 0.56, - 0.28, 0, 0.28, 0.56 ].map( ( x ) => brick( 0.016, 0.2, 0.035, x, 0.86, - 1.487, - 0.44 ) ), d ); box( 1.18, 0.018, 0.02, 0, 0.957, - 1.556, d ); box( 1.12, 0.03, 0.05, 0, 0.76, - 1.46, d );
+		// What one sees of the inside: the cage and the head rest, the aerial
+		k.aerial( 0.26, 0.1, 1.0, - 0.5, d, JAW.pink, 0.8, 5 );
+		box( 1.04, 0.07, 2.5, 0, 0.2, 0, d );
+
+		axle( 0.93, 0.56, 0.262, 0.2, d, d, true );
+		axle( - 0.86, 0.56, 0.262, 0.2, d, d );
+		// Black steel wheels with round holes, five yellow nuts, yellow letters on the tyres
+		for ( const { w: tyre } of wheels ) {
+
+			const h = tyre.geometry.parameters.height, holes = [], nuts = [];
+			tyre.children[ 0 ].scale.set( 1, 0.25, 0.25 );
+			shiny( add( new THREE.CylinderGeometry( 0.175, 0.175, h + 0.006, 20 ).rotateZ( PI / 2 ), '#23252d', 0, 0, 0, tyre ) ); shiny( add( new THREE.TorusGeometry( 0.172, 0.009, 4, 20 ).rotateY( PI / 2 ).scale( ( h + 0.02 ) / 0.018, 1, 1 ), '#3b3e49', 0, 0, 0, tyre ) );
+			for ( let i = 0; i < 10; i ++ ) { const a = i / 10 * PI * 2; holes.push( new THREE.CylinderGeometry( 0.024, 0.024, h + 0.012, 8 ).rotateZ( PI / 2 ).translate( 0, Math.cos( a ) * 0.122, Math.sin( a ) * 0.122 ) ); }
+			for ( let i = 0; i < 5; i ++ ) { const a = i / 5 * PI * 2; nuts.push( brick( h + 0.03, 0.026, 0.026, 0, Math.cos( a ) * 0.055, Math.sin( a ) * 0.055, a ) ); }
+			bundle( holes, '#07080a', tyre ); shiny( bundle( nuts, '#ffd21f', tyre ) ); shiny( add( new THREE.CylinderGeometry( 0.027, 0.027, h + 0.03, 10 ).rotateZ( PI / 2 ), steel, 0, 0, 0, tyre ) );
+			bundle( [ - 0.62, - 0.4, - 0.18, 0.04, 0.26, 0.48 ].flatMap( ( a ) => [ a, a + PI ] ).map( ( a ) => brick( h + 0.004, 0.03, 0.034, 0, Math.cos( a ) * 0.218, Math.sin( a ) * 0.218, a ) ), '#ffd21f', tyre );
+
+		}
+		// The big name on the bonnet belongs to the sponsor of the car
+		if ( ! plain ) sponsor( add, brand, 0.44, 0.13, 0, 0.664, 0.86, - PI / 2 + 0.17, PI );
+		for ( const q of [ 'flat', 'decal' ] ) { const m = fuse( body, body.children.filter( ( o ) => o.userData[ q ] ) ); if ( m ) m.castShadow = false; }
+		jets( 0.72, 0.13, - 0.48, 0.62, '#ff5a1c', '#ffe26a' );
+		flames.forEach( ( f, i ) => { f.rotation.y = i ? - 0.6 : 0.6; } );
+
+	},
+
 	// After photos from the user: a supercar that is its own ancestor from Le Mans. Baby blue and orange, low, broad, engine in the middle.
 	// No real names on it, the badge is a peppermint
 	minze( k ) {
@@ -2691,9 +2951,10 @@ const BODIES = {
 	},
 };
 
-export function buildCar( id ) {
+// livery: colours and number for the stock car, see cup.js
+export function buildCar( id, livery = null ) {
 
-	const k = kit();
+	const k = Object.assign( kit(), { livery } );
 	BODIES[ id ]( k );
 	const rear = k.wheels[ 2 ].hub.position;
 	// Lowest points, so that view.js can keep the car above the road: where the wheels touch

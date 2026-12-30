@@ -41,6 +41,7 @@ import { showroomTest } from './showroom.mjs';
 import { rivalsTest } from './figures.mjs';
 import { notesTest, quipsTest } from './copilot.mjs';
 import { replayTest } from './replay.mjs';
+import { cupTest } from './cup.mjs';
 import { orgoneTest } from './orgone.mjs';
 import { shockTest } from './shock.mjs';
 import { Share } from './parts.mjs';
@@ -93,14 +94,17 @@ function lapTime( track, courage, nitro, vid, route = [] ) {
 
 		if ( car.grounded && car.where.road ) {
 
-			// Does the visible car dip into the road?
+			// Does the visible car dip into the road? For longer than a single step, as at the back wall of a ramp
+			let deep = 0;
 			model.root.updateMatrixWorld( true );
 			for ( const [ points, part ] of [ [ model.feet, model.root ], [ model.soles, model.body ] ] ) for ( const p of points ) {
 
 				const g = track.ground( v.copy( p ).applyMatrix4( part.matrixWorld ).x, v.z, car.where.index );
-				if ( g.road ) out.sunk = Math.max( out.sunk, g.y - v.y );
+				if ( g.road ) deep = Math.max( deep, g.y - v.y );
 
 			}
+
+			out.sunk = Math.max( out.sunk, Math.min( deep, out.deep || 0 ) ); out.deep = deep;
 
 		}
 
@@ -283,7 +287,7 @@ for ( const [ id, def ] of courses ) {
 		check( r.stuck < 120, `${ vid } gets stuck on ${ id }` );
 		check( r.sunk < 0.05, `${ vid } sinks ${ Math.round( r.sunk * 100 ) } cm into the road on ${ id }` );
 		check( r.falls === 0, `${ vid } falls off on ${ id }` );
-		if ( v.trailer ) check( r.fold > 0.3 && r.fold < 1.56 && r.tail < 0.3 && r.dip < 0.2, `${ vid }: trailer goes astray on ${ id }: ${ r.fold.toFixed( 2 ) } rad, ${ r.tail.toFixed( 2 ) } m beyond the edge, ${ r.dip.toFixed( 2 ) } m deep` );
+		if ( v.trailer ) check( r.fold > ( track.bowl ? 0.1 : 0.3 ) && r.fold < 1.56 && r.tail < 0.3 && r.dip < 0.2, `${ vid }: trailer goes astray on ${ id }: ${ r.fold.toFixed( 2 ) } rad, ${ r.tail.toFixed( 2 ) } m beyond the edge, ${ r.dip.toFixed( 2 ) } m deep` );
 		if ( v.trailer ) ( slow[ vid ] ??= [] ).push( r.time ); else if ( vid === 'zitrusbus' ) bus.push( r.time );
 
 	}
@@ -354,7 +358,7 @@ for ( const [ id, def ] of courses ) {
 		};
 		const [ none, some, all ] = [ [ 0, 0 ], [ 0.7, 0 ], [ 1, 1 ] ].map( ( a ) => flat( ...a ) );
 		console.log( `  Always flat out: ${ [ none, some, all ].map( ( r ) => `${ r.time.toFixed( 0 ) } s, ${ r.hurt.toFixed( 1 ) } s along the rail, ${ r.braked.toFixed( 1 ) } s braked, nitro off ${ r.snuffed } times` ).join( ' | ' ) }` );
-		check( all.arrived && ! all.wrong && ! some.wrong && ! some.braked && ! some.off && ! some.snuffed && all.snuffed > 0 && all.snuffed < all.time && all.braked < all.time * 0.06 && all.hurt <= Math.max( 4, none.hurt ), `${ id }: throttle and brake assist: ${ JSON.stringify( [ none, some, all ] ) }` );
+		check( all.arrived && ! all.wrong && ! some.wrong && ! some.braked && ! some.off && ! some.snuffed && ( all.snuffed > 0 || track.bowl ) && all.snuffed < all.time && all.braked < all.time * 0.06 && all.hurt <= Math.max( 4, none.hurt ), `${ id }: throttle and brake assist: ${ JSON.stringify( [ none, some, all ] ) }` );
 
 	}
 
@@ -607,6 +611,7 @@ for ( const [ id, def ] of tracks ) if ( ! def.stunt ) {
 // Race: four computer drivers, every vehicle takes part, on the easiest, a middle and the hardest level
 console.log( '\nRaces' );
 const attacks = {}, levels = [ 0, 2, 5, 6 ].filter( ( l, i ) => share.has( 'races', i, 4 ) );
+for ( const [ , def ] of courses ) if ( def.oval && levels.length ) cupTest( buildTrack( def ), check, levels );
 for ( const [ id, def ] of courses.filter( ( [ , t ] ) => ! t.stunt ) ) for ( const level of levels ) for ( const field of [ [ 'buggy', 'muscle', 'minze', 'eiswagen' ], [ 'zitrusbus', 'formel', 'kobra', 'grandprix' ], [ 'raid', 'gruppeb', 'buggy', 'muscle' ], [ 'sattelzug', 'gliederzug', 'gliederzug', 'buggy' ], [ 'pfefferpony', 'rauchlaster', 'nachtschicht', 'formel' ], [ 'ape', 'streife', 'duese', 'elfer' ], [ 'stromer', 'kirsche', 'ram', 'cabrio' ], [ 'pappe', 'marmelade', 'familie', 'kaefer' ] ] ) {
 
 	const track = buildTrack( def );
@@ -1012,7 +1017,7 @@ new Rumble().send( null ); new Rumble().send( {} );   // no gamepad, no motor
 	check( flips >= 5, `Aerial does not swing on: ${ flips }` );
 	run( 8, 0, 0 ); check( whip().distanceTo( still ) < 0.02, 'Aerial does not come to rest' );
 	for ( const [ ax, az ] of [ [ 30, 0 ], [ - 30, 0 ], [ 0, 30 ], [ 0, - 30 ], [ 30, 30 ] ] ) for ( let i = 0; i < 20; i ++ ) { run( 0.1, ax, az ); check( whip().y > still.y - 0.9, 'Aerial bends into the bodywork' ); }
-	for ( const id in VEHICLES ) check( buildCar( id ).whip.length === ( { raid: 8, ram: 16, marmelade: 8, kaefer: 8 }[ id ] || 0 ), `${ id }: wrong number of aerials` );
+	for ( const id in VEHICLES ) check( buildCar( id ).whip.length === ( { raid: 8, ram: 16, marmelade: 8, kaefer: 8, stockcar: 5 }[ id ] || 0 ), `${ id }: wrong number of aerials` );
 	sp.reset(); car.vx = car.vz = 0; run( 0.6, - 8, 0 );
 
 	wobble( bus, null ); check( ! lemon.rotation.z, 'Lemon does not stand still on the turntable' );

@@ -10,6 +10,8 @@ import { buildSpice } from './spice.js';
 import { buildWater } from './water.js';
 import { buildCity } from './cityview.js';
 import { lampsOff } from './glow.js';
+import { reserved } from './speedway.js';
+import { buildSpeedway, roadPicture } from './speedwayview.js';
 
 export const C = {
 	sky: [ '#2fc4ff', '#5fd6ff', '#93e4ff', '#c8efff', '#ffe0f4', '#ffb8e4' ], fog: '#ffb8e4',
@@ -123,7 +125,7 @@ const shade = ( up ) => 0.74 + 0.34 * Math.min( 1, Math.max( 0, up / 1.5 ) );
 // Ribbon across the full road width, inset = distance from the edge
 export function ribbon( track, from, to, inset, lift, vLen ) {
 
-	const n = track.askew?.length ? 8 : 1;   // strips side by side: askew waves are no plane from edge to edge
+	const n = track.askew?.length ? 8 : track.bowl ? 18 : 1, tinted = !! track.askew?.length;   // strips side by side: askew waves are no plane from edge to edge, a banked bend with an apron neither
 	const S = track.samples.filter( ( p ) => p.s >= from && p.s <= to );
 	if ( to >= track.length && to < FAR / 2 && ! track.open ) S.push( { ...track.samples[ 0 ], s: track.length } );
 	const pos = [], uv = [], idx = [], col = [];
@@ -135,7 +137,7 @@ export function ribbon( track, from, to, inset, lift, vLen ) {
 			const [ x, z ] = offset( p, d );
 			pos.push( x, rise( p, d ) + lift, z );
 			uv.push( u, ( p.s - from ) / vLen );
-			if ( n > 1 ) { const v = shade( rise( p, d ) - p.b ); col.push( v, v, v ); }
+			if ( tinted ) { const v = shade( rise( p, d ) - p.b ); col.push( v, v, v ); }
 
 		}
 
@@ -145,7 +147,7 @@ export function ribbon( track, from, to, inset, lift, vLen ) {
 	const g = new THREE.BufferGeometry();
 	g.setAttribute( 'position', new THREE.Float32BufferAttribute( pos, 3 ) );
 	g.setAttribute( 'uv', new THREE.Float32BufferAttribute( uv, 2 ) );
-	if ( n > 1 ) g.setAttribute( 'color', new THREE.Float32BufferAttribute( col, 3 ) );
+	if ( tinted ) g.setAttribute( 'color', new THREE.Float32BufferAttribute( col, 3 ) );
 	g.setIndex( idx );
 	g.computeVertexNormals();
 	return g;
@@ -1186,7 +1188,7 @@ export function* raiseWorld( scene, track ) {
 
 	// Road
 	const L = track.length, h = track.half;
-	const roadTex = grain( 80, 64, ( px, speck ) => {
+	const roadTex = track.bowl ? roadPicture( grain, rnd, track ) : grain( 80, 64, ( px, speck ) => {
 
 		px( C.road, 0, 0, 80, 64 );
 		for ( let i = 0; i < 70; i ++ ) speck( i % 2 ? C.roadDark : C.roadLight, 6 + rnd() * 66 | 0, rnd() * 62 | 0, 2, 2 );
@@ -1307,7 +1309,7 @@ export function* raiseWorld( scene, track ) {
 	for ( const f of track.features ) if ( f.type === 'ramp' ) add( ribbon( track, f.s0, f.s1, 0.6, 0.04, 2.6 ), mat( { map: arrows, flatShading: false } ), false );
 
 	if ( snow ) for ( const side of [ - 1, 1 ] ) scene.add( net( track, side, add ) );
-	else for ( const side of [ - 1, 1 ] ) { const w = wall( track, side ); w.castShadow = w.receiveShadow = true; scene.add( w ); }
+	else if ( ! track.bowl ) for ( const side of [ - 1, 1 ] ) { const w = wall( track, side ); w.castShadow = w.receiveShadow = true; scene.add( w ); }
 
 	// Arches at the start, splits and finish
 	const stripes = pixels( 8, 8, ( px ) => { px( C.white, 0, 0, 8, 8 ); for ( let i = 0; i < 8; i ++ ) for ( let k = 0; k < 4; k ++ ) px( C.red, ( i + k ) % 8, i ); } );
@@ -1316,13 +1318,13 @@ export function* raiseWorld( scene, track ) {
 	const arch = ( s, color, knobColor ) => {
 
 		const gate = track.at( s ), h = track.halfAt( s ), g = new THREE.Group();
-		const out = h + ( track.def.airfield ? ARCH : 1.2 );
+		const out = h + ( track.def.airfield ? ARCH : 1.2 ), up = track.bowl ? 3.4 : 0;   // the outer lane lies higher
 		for ( const x of [ - out, out ] ) {
 
-			const post = new THREE.Mesh( new THREE.CylinderGeometry( 0.45, 0.45, 8, 8 ), mat( { map: nature ? bark : stripes } ) );
-			post.position.set( x, 2.7, 0 );
+			const post = new THREE.Mesh( new THREE.CylinderGeometry( 0.45, 0.45, 8 + up, 8 ), mat( { map: nature ? bark : stripes } ) );
+			post.position.set( x, 2.7 + up / 2, 0 );
 			const knob = new THREE.Mesh( new THREE.IcosahedronGeometry( 0.95, 1 ), glow( 0.8, { color: knobColor } ) );
-			knob.position.set( x, 7.2, 0 );
+			knob.position.set( x, 7.2 + up, 0 );
 			g.add( post );
 			if ( ! nature ) g.add( knob );
 
@@ -1334,7 +1336,7 @@ export function* raiseWorld( scene, track ) {
 			for ( let x = 0; x < 48; x ++ ) for ( const y of [ 0, 1, 6, 7 ] ) px( ( x + y ) % 2 ? C.white : C.night, x, y );
 
 		} ) } ) );
-		banner.position.y = 5.8;
+		banner.position.y = 5.8 + up;
 		g.add( banner );
 		g.traverse( ( o ) => o.castShadow = true );
 		g.position.set( gate.x, gate.y, gate.z );
@@ -1495,7 +1497,7 @@ export function* raiseWorld( scene, track ) {
 	const eyes = [];
 	const flashes = track.traps.map( ( p ) => {
 
-		const b = track.at( p.s + 7.5 ), g = new THREE.Group(), [ x, z ] = offset( b, track.halfAt( b.s ) + 1.5 );
+		const b = track.at( p.s + 7.5 ), g = new THREE.Group(), [ x, z ] = offset( b, track.halfAt( b.s ) + 1.5 ), foot = track.bowl ? rise( b, track.halfAt( b.s ) ) : b.y;
 		const put = ( geo, m, px, py, pz ) => { const o = new THREE.Mesh( geo, m ); o.position.set( px, py, pz ); o.castShadow = true; g.add( o ); return o; };
 		put( new THREE.CylinderGeometry( 0.16, 0.2, 2, 7 ), mat( { color: C.white } ), 0, 0.8, 0 );
 		put( new THREE.BoxGeometry( 1, 1.3, 0.8 ), glow( 0.3, { color: C.yellow } ), 0, 2.3, 0 );
@@ -1504,9 +1506,9 @@ export function* raiseWorld( scene, track ) {
 		put( new THREE.BoxGeometry( 0.6, 0.26, 0.1 ), new THREE.MeshBasicMaterial( { color: '#dffaff' } ), 0, 1.95, - 0.42 );
 		const f = put( new THREE.IcosahedronGeometry( 1.1, 1 ), new THREE.MeshBasicMaterial( { color: '#ffffff', transparent: true, opacity: 0.85, fog: false } ), 0, 2, - 0.7 );
 		f.castShadow = false; f.visible = false;
-		g.position.set( x, b.y, z );
+		g.position.set( x, foot, z );
 		g.rotation.y = Math.atan2( x - p.x, z - p.z );   // the lens (-z) points at the measuring line
-		eyes.push( [ x + ( p.x - x ) * 0.12, b.y + 2.4, z + ( p.z - z ) * 0.12 ] );
+		eyes.push( [ x + ( p.x - x ) * 0.12, foot + 2.4, z + ( p.z - z ) * 0.12 ] );
 		scene.add( g );
 		add( ribbon( track, p.s - 0.6, p.s + 1.4, 0.6, 0.035, 2 ), mat( { map: pixels( 16, 2, ( px ) => { px( C.blue, 0, 0, 16, 2 ); for ( let i = 0; i < 16; i += 2 ) px( C.white, i, 0, 1, 2 ); } ), flatShading: false } ), false );
 		return f;
@@ -1518,6 +1520,7 @@ export function* raiseWorld( scene, track ) {
 		 ( track.def.mountain?.height || 118 ) / 118;   // height zones grow with the mountain
 	const roomy = track.def.forest ? 0.6 : hill ? 3 : track.def.school ? 6 : 0;   // the grass beside the road is to be driven on
 	if ( track.def.pretzel ) { const [ x, z ] = track.def.pretzel; scene.add( buildPretzel( add, rnd, x, z ) ); spots.push( [ x, z, 14 ] ); }
+	if ( track.bowl ) spots.push( ...reserved( track ) );
 	if ( track.def.castle ) spots.push( [ ...track.def.castle, 34 ] );
 	const free = ( x, z, r ) => track.inWater( x, z ) < - r - 2 && ! track.branches.some( ( { square: q } ) => { if ( ! q ) return false; const u = ( x - q.x ) * q.sin + ( z - q.z ) * q.cos, v = - ( x - q.x ) * q.cos + ( z - q.z ) * q.sin; return u > - r - 3 && u < q.length + r + 3 && v > - q.left - r - 3 && v < q.right + r + 3; } ) && track.samples.every( ( p, i ) => i % 3 || ( p.x - x ) ** 2 + ( p.z - z ) ** 2 > ( p.h + r + roomy + ( track.def.banks ? 2 + p.b * BANK : 0 ) ) ** 2 ) && spots.every( ( q ) => ( q[ 0 ] - x ) ** 2 + ( q[ 1 ] - z ) ** 2 > ( q[ 2 ] + r ) ** 2 );
 	const yard = track.def.airfield?.fence;   // nothing grows within
@@ -1586,6 +1589,7 @@ export function* raiseWorld( scene, track ) {
 	};
 
 	let move = null, busy = null;
+	const show = track.bowl ? buildSpeedway( track, scene, { add, mat, glow, pixels, grain, lettering, C, rnd, still } ) : null;
 	if ( spice ) busy = yield* buildSpice( track, scene, add, scatter, rnd, pixels, grain, lettering );
 	else if ( track.def.forest ) ridge = yield* buildForest( track, scene, add, scatter, rnd, bark );
 	else if ( nature ) ridge = yield* buildWilderness( track, scene, add, scatter, rnd, bark );
@@ -1644,11 +1648,12 @@ export function* raiseWorld( scene, track ) {
 
 	clouds();
 
-	return { sun, hemi, dome, aim, sky: C.sky, eyes, roads, flash( i, on ) { if ( flashes[ i ] ) flashes[ i ].visible = on; }, update( dt, cars = [] ) {   // cars: [ { car, vehicle } ], for things that react to them
+	return { sun, hemi, dome, aim, sky: C.sky, eyes, roads, flood: !! track.bowl, flash( i, on ) { if ( flashes[ i ] ) flashes[ i ].visible = on; }, update( dt, cars = [] ) {   // cars: [ { car, vehicle } ], for things that react to them
 
 		busy?.( dt, cars, still );
+		if ( ! still ) clock += dt;
+		show?.( clock, cars );
 		if ( still ) return;
-		clock += dt;
 		move?.( clock );
 		float?.( clock, cars );
 		for ( const { tex, axis, speed, size } of running ) tex.offset[ axis ] = Math.floor( clock * speed * size ) / size % 1;

@@ -4,10 +4,11 @@ import * as THREE from 'three';
 import { STEP } from './car.js';
 import { TRACKS } from './track.js';
 import { padButton, showKeys, usePad } from './pads.js';
-import { VEHICLES, buildCar, disposeCar } from './cars.js';
+import { VEHICLES, buildCar, packCar, disposeCar } from './cars.js';
 import { raiseWorld, Effects, C } from './world.js';
 import { Soot } from './soot.js';
-import { Race, LEVELS, LEVEL } from './race.js';
+import { Race, LEVELS, LEVEL, nth } from './race.js';
+import { CUP, LIVERIES, called, drawn, isCup } from './cup.js';
 import { ArmsView } from './armsview.js';
 import { LootView, POWERS, showStack, usePower } from './loot.js';
 import { GateView } from './gates.js';
@@ -28,7 +29,8 @@ import { Rerun } from './rerun.js';
 
 const $ = ( id ) => document.getElementById( id );
 const REPLAY = 3;   // s after the results
-const COLORS = [ C.pink, C.blue, C.lime, C.orange ], SEATS = 4;
+const COLORS = [ C.pink, C.blue, C.lime, C.orange ], SEATS = 4, VOICES = 4;   // of so many other cars one hears the engine
+const tone = ( r ) => r.livery?.mark || COLORS[ r.i ];
 const tracks = Object.keys( TRACKS ).filter( ( id ) => ! TRACKS[ id ].stunt && ! TRACKS[ id ].city && ! TRACKS[ id ].school );
 const turn = ( list, now, by ) => list[ ( list.indexOf( now ) + by + list.length ) % list.length ];
 const label = ( who ) => who === null ? 'Computer' : who === 'keys' ? 'Keyboard' : `Gamepad ${ who + 1 }`;
@@ -135,17 +137,7 @@ export class Versus {
 		const { host } = this, first = this.humans()[ 0 ], pad = first.who !== 'keys', name = ( b, k ) => pad ? padButton( b, this.padId( first.who ) ) : k;
 		$( 'vstitle' ).textContent = 'Track'; $( 'vsgo' ).textContent = 'Go!';
 		$( 'vshint' ).textContent = `Player ${ this.seats.indexOf( first ) + 1 } chooses: ◄ ► ▲ ▼, then ${ name( 0, 'Enter' ) } to go. ${ name( 3, 'N' ) } picks one at random.`;
-		$( 'lineup' ).replaceChildren( ...this.seats.map( ( s, i ) => {
-
-			const el = document.createElement( 'span' ), cv = Object.assign( document.createElement( 'canvas' ), { width: 150, height: 96 } ), text = document.createElement( 'b' ), who = document.createElement( 'small' );
-			cv.getContext( '2d' ).drawImage( this.thumb( s.vehicle ), 0, 0 );
-			who.textContent = s.who === null ? 'Computer' : `Player ${ i + 1 }`;
-			text.append( who, VEHICLES[ s.vehicle ].name );
-			el.className = s.who === null ? '' : 'human'; el.style.setProperty( '--c', COLORS[ i ] );
-			el.append( cv, text );
-			return el;
-
-		} ) );
+		this.lined = null;
 		for ( const b of this.cards ) {
 
 			const id = b.dataset.course, tr = host.built[ id ], cv = b.querySelector( 'canvas' ), g = cv.getContext( '2d' );
@@ -162,11 +154,33 @@ export class Versus {
 
 	}
 
+	// Who drives what there. For a stock car race everybody gets another car
+	line() {
+
+		const cup = isCup( this.host.built[ this.trackId ] );
+		if ( this.lined === cup ) return;
+		this.lined = cup;
+		$( 'lineup' ).replaceChildren( ...this.seats.map( ( s, i ) => {
+
+			const el = document.createElement( 'span' ), cv = Object.assign( document.createElement( 'canvas' ), { width: 150, height: 96 } ), text = document.createElement( 'b' ), who = document.createElement( 'small' );
+			cv.getContext( '2d' ).drawImage( cup ? this.thumb( CUP.car, LIVERIES[ i ] ) : this.thumb( s.vehicle ), 0, 0 );
+			who.textContent = s.who === null ? 'Computer' : `Player ${ i + 1 }`;
+			text.append( who, cup ? called( LIVERIES[ i ] ) : VEHICLES[ s.vehicle ].name );
+			el.className = s.who === null ? '' : 'human'; el.style.setProperty( '--c', cup ? LIVERIES[ i ].mark : COLORS[ i ] );
+			el.append( cv, text );
+			return el;
+
+		} ), ...cup ? [ Object.assign( document.createElement( 'span' ), { className: 'more', textContent: `and ${ CUP.field - SEATS } more` } ) ] : [] );
+
+	}
+
 	// Only the chosen card, the pictures stay
 	mark() {
 
+		this.line();
+
 		for ( const b of this.cards ) b.setAttribute( 'aria-pressed', String( b.dataset.course === this.trackId ) );
-		$( 'vsabout' ).textContent = TRACKS[ this.trackId ].text;
+		$( 'vsabout' ).textContent = this.lined ? `Stock car race: ${ CUP.field } cars, all the same, no nitro. Use the slipstream, then pull out` : TRACKS[ this.trackId ].text;
 		this.cards.find( ( b ) => b.dataset.course === this.trackId ).scrollIntoView( { block: 'nearest' } );
 
 	}
@@ -231,12 +245,13 @@ export class Versus {
 	}
 
 	// Small picture of the vehicle: render once into a corner of the canvas and copy
-	thumb( id ) {
+	thumb( id, livery = null ) {
 
+		const key = id + ( livery?.no || '' );
 		this.thumbs ??= {};
-		if ( this.thumbs[ id ] ) return this.thumbs[ id ];
+		if ( this.thumbs[ key ] ) return this.thumbs[ key ];
 		const { renderer } = this.host, size = renderer.getSize( new THREE.Vector2() ), w = 150, h = 96;
-		const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera( 26, w / h, 0.1, 50 ), sun = new THREE.DirectionalLight( '#fff4d8', 2.4 ), model = buildCar( id );
+		const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera( 26, w / h, 0.1, 50 ), sun = new THREE.DirectionalLight( '#fff4d8', 2.4 ), model = buildCar( id, livery );
 		scene.background = new THREE.Color( C.fog );
 		sun.position.set( - 3, 6, 5 );
 		scene.add( sun, new THREE.HemisphereLight( '#ffffff', '#ffb0e0', 2 ), model.root );
@@ -249,7 +264,7 @@ export class Versus {
 		cv.getContext( '2d' ).drawImage( renderer.domElement, 0, size.y - h, w, h, 0, 0, w, h );
 		renderer.setScissorTest( false ); renderer.setViewport( 0, 0, size.x, size.y );
 		disposeCar( model );
-		return this.thumbs[ id ] = cv;
+		return this.thumbs[ key ] = cv;
 
 	}
 
@@ -381,24 +396,25 @@ export class Versus {
 		document.body.classList.add( 'versus' );
 		this.fx = new Effects( this.scene, this.track, 3 );
 		this.soot = new Soot( this.scene, 4 );
-		this.race = new Race( this.track, this.seats.map( ( s ) => ( { vehicle: s.vehicle, human: s.who !== null } ) ), ( kind, r, d ) => this.event( kind, r, d ), this.level, this.fight );
+		this.race = new Race( this.track, this.seats.map( ( s ) => ( { vehicle: s.vehicle, human: s.who !== null } ) ), ( kind, r, d ) => this.event( kind, r, d ), this.level, this.fight, isCup( this.track ) );
 		this.lootView = new LootView( this.scene, this.race.loot ); this.armsView = new ArmsView( this.scene, this.race.arms, this.fx ); this.gateView = new GateView( this.scene, this.race.track );
 		for ( const r of this.race.racers ) {
 
 			if ( r.human ) this.assist( r, this.seats[ r.i ].who );
-			r.model = buildCar( r.vehicle ); r.car.wet = host.isWet( this.trackId );
+			r.model = buildCar( r.vehicle, r.livery ); if ( r.livery ) packCar( r.model ); r.car.wet = host.isWet( this.trackId );
 			r.chase = new Chase( new THREE.PerspectiveCamera( 60, 1, 0.1, 900 ) );
 			r.rumble = new Rumble();
 			r.snap = true; r.big = r.small = null;
 			// Colourful arrow above the roof, visible to everyone else
-			r.tag = new THREE.Mesh( new THREE.ConeGeometry( 0.32, 0.6, 4 ).rotateX( Math.PI ), new THREE.MeshBasicMaterial( { color: COLORS[ r.i ] } ) );
+			r.tag = new THREE.Mesh( new THREE.ConeGeometry( 0.32, 0.6, 4 ).rotateX( Math.PI ), new THREE.MeshBasicMaterial( { color: tone( r ) } ) );
 			this.scene.add( r.model.root, r.tag );
 
 		}
 
 		const light = host.sunOver( this.trackId );
 		daylight( this.scene, this.world, light );
-		this.night = light.night ? new Night( this.scene, this.world, this.race.racers, null, light.dark ) : null;
+		this.night = light.night ? new Night( this.scene, this.world, this.race.racers.slice( 0, SEATS ), null, light.dark ) : null;
+		if ( this.night ) for ( const r of this.race.racers.slice( SEATS ) ) this.night.lamps( r.model );   // a dozen beams would be too expensive
 		this.fx.marks.material.color.multiplyScalar( 1 - 0.88 * light.dark );   // like in main.js
 		this.rain = host.isWet( this.trackId ) ? new Rain( this.scene, this.world, this.track, this.fx, light.dark, SEATS ) : null;
 		this.tape = new Tape( this.track, this.race.racers.map( ( r ) => ( { car: r.car, vehicle: r.vehicle, get human() { return r.human; } } ) ), this.race.loot, this.race.arms );
@@ -437,7 +453,7 @@ export class Versus {
 	arrange() {
 
 		const { racers } = this.race, people = racers.filter( ( r ) => r.human ), n = people.length;
-		const shown = n > 2 ? racers : n ? people : racers.slice( 0, 1 ), boxes = LAYOUTS[ shown.length ];
+		const shown = n > 2 ? racers.slice( 0, SEATS ) : n ? people : racers.slice( 0, 1 ), boxes = LAYOUTS[ shown.length ];
 		this.host.setRows( shown.length === 4 ? 440 : undefined );
 		$( 'panes' ).innerHTML = '';
 		$( 'panes' ).className = `split${ shown.length }`;
@@ -446,10 +462,11 @@ export class Versus {
 
 			const [ x, y, w, h ] = boxes[ k ], el = document.createElement( 'div' );
 			el.className = `pane p${ k }`;
-			el.style.cssText = `left:${ x * 100 }%;top:${ y * 100 }%;width:${ w * 100 }%;height:${ h * 100 }%;--c:${ COLORS[ r.i ] }`;
+			el.style.cssText = `left:${ x * 100 }%;top:${ y * 100 }%;width:${ w * 100 }%;height:${ h * 100 }%;--c:${ tone( r ) }`;
 			el.innerHTML = '<div class="pos"></div><div class="name"></div><div class="info"></div><div class="big"></div><div class="small"></div><div class="tank"><i></i></div><div class="kmh"></div><div class="stack"></div><figure class="photo"></figure>';
-			el.querySelector( '.name' ).textContent = `${ r.human ? 'Player ' + ( r.i + 1 ) : 'Computer' }, ${ VEHICLES[ r.vehicle ].name }`;
-			el.querySelector( '.tank' ).hidden = ! r.car.tuning.nitroTime;
+			el.querySelector( '.name' ).textContent = `${ r.human ? 'Player ' + ( r.i + 1 ) : 'Computer' }, ${ r.livery ? called( r.livery ) : VEHICLES[ r.vehicle ].name }`;
+			el.querySelector( '.tank' ).hidden = ! r.car.tuning.nitroTime && ! r.livery;
+			el.classList.toggle( 'cup', !! r.livery );
 			$( 'panes' ).append( el );
 			r.chase.snap = true;
 			return { r, box: boxes[ k ], photo: new Photo( el.querySelector( '.photo' ) ), el: Object.fromEntries( [ ...el.children ].map( ( c ) => [ c.className, c ] ) ), fill: el.querySelector( 'i' ) };
@@ -476,7 +493,7 @@ export class Versus {
 
 		} );
 		this.sounds.forEach( ( s, k ) => s.setMuted( this.host.muted() || k >= people.length ) );
-		const others = people.length ? this.race.racers.filter( ( r ) => ! r.human ) : [];
+		const others = people.length ? this.closest().slice( 0, this.race.pack ? VOICES : undefined ) : [];
 		others.forEach( ( r, k ) => {
 
 			const s = this.rivals[ k ] ??= new Sound( main.ctx, VEHICLES[ r.vehicle ].sound, this.crowd ??= crowd( main.ctx ) );
@@ -490,10 +507,29 @@ export class Versus {
 
 	}
 
+	// The cars of the computer, those next to a human first
+	closest() {
+
+		const { racers } = this.race, people = racers.filter( ( r ) => r.human ), away = ( r ) => Math.min( ...people.map( ( q ) => Math.hypot( q.car.x - r.car.x, q.car.z - r.car.z ) ) );
+		return racers.filter( ( r ) => ! r.human ).map( ( r ) => [ away( r ), r ] ).sort( ( a, b ) => a[ 0 ] - b[ 0 ] || a[ 1 ].i - b[ 1 ].i ).map( ( q ) => q[ 1 ] );
+
+	}
+
+	// A large field shares a few voices, which go to whoever is close; there all cars sound alike
+	lend( dt ) {
+
+		if ( ! this.race.pack || ( this.lent = ( this.lent || 0 ) - dt ) > 0 ) return;
+		this.lent = 0.4;
+		const near = this.closest();
+		for ( const r of near.slice( 0, VOICES - 1 ) ) if ( ! r.rival ) { const q = near.findLast( ( o ) => o.rival ); if ( ! q ) return; r.rival = q.rival; q.rival = null; }
+
+	}
+
 	// With several humans the one it is loudest for hears it from their side
 	listen( dt ) {
 
 		const ears = this.race.racers.filter( ( r ) => r.human ).map( ( { car, chase } ) => ( { x: car.x, z: car.z, vx: car.vx, vz: car.vz, yaw: chase.yaw } ) );
+		if ( ears.length ) this.lend( dt );
 		for ( const r of this.race.racers ) if ( r.rival && ears.length ) {
 
 			r.rival.place( ears.map( ( e ) => hear( e, r.car ) ).reduce( ( a, b ) => b.gain > a.gain ? b : a ) );
@@ -514,7 +550,7 @@ export class Versus {
 		if ( kind === 'count' ) { all( String( d ), 0.95 ); this.race.racers.forEach( ( q ) => q.sound?.tick( d ) ); }
 		else if ( kind === 'go' ) { all( 'Go!', 1 ); this.race.racers.forEach( ( q ) => q.sound?.chime( 3 ) ); }
 		else if ( kind === 'lap' ) this.say( r, r.lap === this.race.laps ? 'Final lap!' : `Lap ${ r.lap }` );
-		else if ( kind === 'finish' ) { this.say( r, r.place === 1 ? 'You won!' : `${ [ '1st', '2nd', '3rd', '4th' ][ r.place - 1 ] } place`, 4 ); r.sound?.fanfare( 5 - r.place ); }
+		else if ( kind === 'finish' ) { this.say( r, r.place === 1 ? 'You won!' : `${ nth( r.place ) } place`, 4 ); r.sound?.fanfare( Math.max( 1, 5 - r.place ) ); }
 		else if ( kind === 'bump' ) ( r.sound || r.rival )?.crash( Math.min( 0.7, d / 14 ), false );
 		else if ( kind === 'style' ) this.styled( r, d );
 		else if ( kind === 'arms' ) this.armed( r, d );
@@ -522,6 +558,11 @@ export class Versus {
 
 			this.say( r, 'Gotcha!', 1.2 );
 			this.say( d.victim, `${ d.kind === 'oil' ? 'Oiled' : 'Blown up' } by ${ this.who( r ) }!` );
+
+		} else if ( kind === 'fight' && d.kind === 'spin' ) {
+
+			this.say( r, 'Oops! Sorry!', 1.2 );
+			this.say( d.victim, `Spun round by ${ this.who( r ) }!` );
 
 		} else if ( kind === 'fight' && d.kind !== 'ram' ) {
 
@@ -584,7 +625,7 @@ export class Versus {
 
 	}
 
-	who( r ) { return r.human ? 'Player ' + ( r.i + 1 ) : VEHICLES[ r.vehicle ].name; }
+	who( r ) { return r.human ? 'Player ' + ( r.i + 1 ) : r.livery ? called( r.livery ) : VEHICLES[ r.vehicle ].name; }
 
 	// Oil and missiles, see arms.js
 	armed( r, { kind, data } ) {
@@ -627,12 +668,13 @@ export class Versus {
 	result() {
 
 		$( 'result' ).hidden = false;
+		$( 'result' ).classList.toggle( 'many', !! this.race.pack );
 		const bully = this.race.bully();
 		$( 'ranks' ).replaceChildren( ...this.race.order().map( ( r, k ) => {
 
 			const li = document.createElement( 'li' );
-			li.style.setProperty( '--c', COLORS[ r.i ] );
-			li.textContent = `${ k + 1 }. ${ r.human ? 'Player ' + ( r.i + 1 ) : 'Computer' }, ${ VEHICLES[ r.vehicle ].name }: ${ r.done ? this.host.fmt( r.time ) : 'still driving' }, ${ Math.round( r.style.points ).toLocaleString( 'en-GB' ) } points`;
+			li.style.setProperty( '--c', tone( r ) );
+			li.textContent = `${ k + 1 }. ${ r.livery ? this.who( r ) : `${ r.human ? 'Player ' + ( r.i + 1 ) : 'Computer' }, ${ VEHICLES[ r.vehicle ].name }` }: ${ r.done ? this.host.fmt( r.time ) : 'still driving' }, ${ Math.round( r.style.points ).toLocaleString( 'en-GB' ) } points`;
 			if ( r === bully ) li.append( Object.assign( document.createElement( 'em' ), { textContent: `Bully of the Race: ${ r.fight.toLocaleString( 'en-GB' ) } fight points` } ) );
 			return li;
 
@@ -746,10 +788,11 @@ export class Versus {
 
 			world.follow( r.at.x, r.at.y, r.at.z );
 			this.rain?.fall( r.chase.camera );
-			r.tag.visible = false;
+			const from = r.chase.camera.position;
+			for ( const q of race.racers ) q.tag.visible = q !== r && ( ! race.pack || ( q.human && q.tag.position.distanceTo( from ) > 11 ) );   // in the crowd one goes by the colours
 			r.model.root.visible = r.peek === null || r.peek === undefined;
 			renderer.render( scene, r.chase.camera );
-			r.tag.visible = r.model.root.visible = true;
+			r.model.root.visible = true;
 
 		};
 
@@ -777,7 +820,7 @@ export class Versus {
 			el.big.textContent = r.big?.text || '';
 			el.small.textContent = r.small?.text || '';
 			el.small.classList.toggle( 'bad', !! r.small?.bad );
-			fill.style.width = `${ r.car.nitro * 100 }%`;
+			fill.style.width = `${ ( r.livery ? drawn( r.car ) : r.car.nitro ) * 100 }%`;
 
 		}
 
@@ -787,7 +830,7 @@ export class Versus {
 		const map = $( 'vsmap' ), g = map.getContext( '2d' );
 		g.clearRect( 0, 0, map.width, map.height );
 		this.host.drawTrack( g, this.track, this.fit, 4 );
-		for ( const r of [ ...order ].reverse() ) { const x = this.fit.x( r.car.x ), y = this.fit.y( r.car.z ); g.fillStyle = C.night; g.fillRect( x - 5, y - 5, 10, 10 ); g.fillStyle = COLORS[ r.i ]; g.fillRect( x - 3, y - 3, 6, 6 ); }
+		for ( const r of [ ...order ].reverse() ) { const x = this.fit.x( r.car.x ), y = this.fit.y( r.car.z ); g.fillStyle = C.night; g.fillRect( x - 5, y - 5, 10, 10 ); g.fillStyle = tone( r ); g.fillRect( x - 3, y - 3, 6, 6 ); }
 
 	}
 

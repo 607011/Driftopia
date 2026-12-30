@@ -1,4 +1,4 @@
-// Race with four cars: starting grid, bumping, computer drivers, placing.
+// Race with four cars, or a whole field of the same ones on an oval (cup.js): starting grid, bumping, computer drivers, placing.
 // Without graphics or input, so that the test driver can check it.
 import { Car, STEP } from './car.js';
 import { setupValues, Suspension } from './setup.js';
@@ -10,7 +10,9 @@ import { Fight } from './fight.js';
 import { Arms, ARMS } from './arms.js';
 import { TRACKS, offset } from './track.js';
 import { TRAINED, nerves } from './trained.js';
+import { CUP, LIVERIES, Pack, slot } from './cup.js';
 
+export const nth = ( n ) => `${ n }${ [ '', 'st', 'nd', 'rd' ][ n ] || 'th' }`;   // of a place, up to 20
 export const LAPS = 3;         // laps on circuits
 // How well the computer drives, from tame to merciless. courage, line, slide, eager: see driver.js.
 // wait: how much it slows down when far ahead of the humans. fight: how often it rams, from 0 to 1; at 1 it
@@ -44,32 +46,36 @@ export class Race {
 
 	// entries: [ { vehicle, human } ], level: index in LEVELS, fight: points for ramming.
 	// on( kind, racer, data ): 'count' | 'go' | 'lap' | 'finish' | 'bump' | 'style' | 'fight' | 'arms'
-	constructor( track, entries, on = () => {}, level = LEVEL, fight = true ) {
+	// cup: a stock car race, whatever vehicles are entered
+	constructor( track, entries, on = () => {}, level = LEVEL, fight = true, cup = false ) {
 
 		this.track = track; this.on = on; this.level = LEVELS[ level ];
 		this.fight = fight ? new Fight( ( kind, r, victim, gain, name ) => this.on( 'fight', r, { kind, victim, gain, name } ) ) : null;
-		this.loot = new Loot( track, fight );
+		this.loot = new Loot( track, fight ); if ( cup ) this.loot.items = [];
 		this.arms = new Arms( track, ( kind, r, data ) => this.on( 'arms', r, { kind, data } ), ( ...hit ) => this.fight?.pay( ...hit ) );
-		this.goal = track.open ? track.finishS - track.startS : track.length * ( this.laps = track.def.laps || LAPS );
+		this.goal = track.open ? track.finishS - track.startS : track.length * ( this.laps = cup ? CUP.laps : track.def.laps || LAPS );
 		this.wait = COUNTDOWN; this.time = 0; this.finished = 0;
+		if ( cup ) entries = Array.from( { length: CUP.field }, ( _, i ) => ( { human: false, ...entries[ i ], vehicle: CUP.car } ) );
 		this.racers = entries.map( ( { vehicle, human }, i ) => {
 
-			const v = VEHICLES[ vehicle ], car = new Car( track, setupValues( v.set, 'original' ), v.hull );
-			const tail = v.trailer?.tail || 0, row = GRID[ i ][ 0 ] + ( tail && Math.max( 0, tail - ( i < 2 ? 3 - Math.max( 1, v.trailer.nose ) : 3.95 ) ) );   // room for a trailer, in front of the second row (and its noses) or of the start wall
+			const v = VEHICLES[ vehicle ], place = cup ? slot( i ) : GRID[ i ], car = new Car( track, { ...setupValues( v.set, 'original' ), ...cup && { nitroTime: 0 } }, v.hull );
+			const tail = v.trailer?.tail || 0, row = place[ 0 ] + ( tail && Math.max( 0, tail - ( i < 2 ? 3 - Math.max( 1, v.trailer.nose ) : 3.95 ) ) );   // room for a trailer, in front of the second row (and its noses) or of the start wall
 			car.free = human;
-			car.placeAt( track.startS + row, GRID[ i ][ 1 ] );
+			car.placeAt( cup ? ( track.startS + row + track.length ) % track.length : track.startS + row, place[ 1 ] );
 			const how = manner( track, vehicle, this.level ), { trained } = this.level;
 			if ( how.line ) racingLine( track, how.cut );   // work it out now, not at the first corner
 			const r = {
 				how, i, vehicle, human, car, springs: new Suspension( v.trailer ), input: { x: 0, z: 0, nitro: false },
 				progress: row, lap: 1, time: 0, done: false, place: 0, stuck: 0, fight: 0, hurt: null, ram: null, calm: 0, itch: 0, idle: 0, far: row,
-				courage: how.courage * ( trained ? 1 : 0.9 + Math.random() * 0.2 ), own: GRID[ i ][ 1 ] * ( trained ? 0.2 : 0.8 * ( 1 - 0.6 * this.level.line ) ), shift: 0,
+				courage: how.courage * ( trained ? 1 : 0.9 + Math.random() * 0.2 ), own: place[ 1 ] * ( trained ? 0.2 : 0.8 * ( 1 - 0.6 * this.level.line ) ), shift: 0,
 			};
 			this.choose( r );
 			r.style = new Style( ( kind, d ) => this.on( 'style', r, { kind, d } ) );
+			if ( cup ) r.livery = LIVERIES[ i ];
 			return r;
 
 		} );
+		this.pack = cup ? new Pack( track, this.racers, level, fight, ( r, victim ) => this.fight.pay( 'spin', r, victim, 'Spun Out', CUP.hit.points ) ) : null;
 
 	}
 
@@ -77,7 +83,7 @@ export class Race {
 	choose( r ) { r.car.route = this.track.branches.map( ( B ) => ! B.def.secret && ! B.def.landing && Math.random() < 0.5 ); }
 
 	// Who is ahead? Arrival order counts at the finish, distance driven before that
-	order() { return [ ...this.racers ].sort( ( a, b ) => ( a.place || 9 ) - ( b.place || 9 ) || b.progress - a.progress ); }
+	order() { return [ ...this.racers ].sort( ( a, b ) => ( a.place || 99 ) - ( b.place || 99 ) || b.progress - a.progress ); }
 
 	step() {
 
@@ -94,9 +100,10 @@ export class Race {
 
 		this.time += STEP;
 		this.loot.tick( STEP );
+		this.pack?.step( STEP );
 		for ( const r of this.racers ) this.move( r );
 		this.arms.step( STEP, this.racers );
-		for ( let a = 0; a < 4; a ++ ) for ( let b = a + 1; b < this.racers.length; b ++ ) this.bump( this.racers[ a ], this.racers[ b ] );
+		for ( let a = 0; a < this.racers.length; a ++ ) for ( let b = a + 1; b < this.racers.length; b ++ ) this.bump( this.racers[ a ], this.racers[ b ] );
 
 	}
 
@@ -196,7 +203,7 @@ export class Race {
 		// Dodging: the target is a place on the road, so the racing line has to be taken off
 		const base = r.own + ( line && ! weaves( this.track, car.where.s ) ? racingLine( this.track, cut ).side( car.where.s ) * line : 0 );
 		let aim = 0;
-		for ( const q of this.racers ) {
+		if ( ! this.pack ) for ( const q of this.racers ) {
 
 			const gap = q.progress - r.progress, aside = q.car.where.side - car.where.side;
 			if ( q !== r && gap > 0 && gap < 12 && Math.abs( aside ) < 2 && q.car.speed < car.speed + 1 ) {
@@ -221,20 +228,21 @@ export class Race {
 
 		}
 
-		const ram = this.ram( r );
+		const ram = this.pack ? null : this.ram( r );
 		if ( ram !== null ) aim = ram - base;
 		r.shift += ( aim - r.shift ) * ( ram === null ? 0.05 : 0.15 );
 		if ( car.speed < 1.5 && ! car.falling ) r.stuck += STEP; else r.stuck = 0;
 		// Bouncing about in front of an obstacle counts as well
 		if ( ! r.done && ! car.falling && r.progress < r.far + 2 ) r.idle += STEP; else { r.idle = 0; r.far = r.progress; }
 		if ( ( r.stuck > 2.5 || r.idle > 5 ) && ! r.done ) { r.stuck = r.idle = 0; r.far = r.progress; r.style.lose(); car.placeAt( car.safeS ); car.event = 'respawn'; }
+		if ( this.pack ) return this.pack.steer( r );
 		return drive( car, { ...r.how, courage, nitro: ! r.done && ( ! wait || lead < 60 ), own: r.own + r.shift } );
 
 	}
 
 	bump( a, b ) {
 
-		bump( a, b, ( p, q, closing ) => { this.on( 'bump', p, closing ); this.on( 'bump', q, closing ); }, this.fight && ( ( ...c ) => this.fight.contact( ...c, this.time ) ) );
+		bump( a, b, ( p, q, closing ) => { this.on( 'bump', p, closing ); this.on( 'bump', q, closing ); }, this.fight && ( ( p, q, i, j, nx, nz ) => { this.fight.contact( p, q, i, j, nx, nz, this.time ); this.pack?.touch( p, q, nx, nz ); } ) );
 
 	}
 

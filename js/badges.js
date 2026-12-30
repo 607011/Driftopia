@@ -44,7 +44,7 @@ export const BADGES = [
 	{ id: 'nitrofinish', tone: 'speed', mark: 'N₂!', name: 'Photo Finish', hint: 'Cross the finish line on nitro' },
 	{ id: 'busflash', tone: 'speed', mark: 'BUS', name: 'Express Service', hint: 'Get fined by a speed camera in the Citrus Bus' },
 	{ id: 'clean', tone: 'clean', mark: '✓', name: 'Spotless', hint: 'A lap or climb without touching a rail or block' },
-	{ id: 'nobrake', tone: 'clean', mark: 'GO', name: 'Brakes? What Brakes?', hint: 'A lap or climb without braking' },
+	{ id: 'nobrake', tone: 'clean', mark: 'GO', name: 'Brakes? What Brakes?', hint: 'A lap or climb without braking. Ovals are too easy' },
 	{ id: 'peak', tone: 'clean', mark: '▲', name: 'Head for Heights', hint: 'Climb Pikes Peak without falling off' },
 	{ id: 'allgates', tone: 'clean', mark: '⚑', name: 'Never Missed a Gate', hint: 'Every gate of the Sugar Slopes in one run' },
 	{ id: 'limbo', tone: 'drift', mark: '⟂', name: 'Limbo Lord', hint: 'Drift sideways under every lorry of the Gymkhana in one run' },
@@ -314,7 +314,7 @@ export class Badges {
 		const { track } = car;
 		if ( car.boost ) this.win( 'nitrofinish' );
 		if ( ! this.touched ) this.win( 'clean' );
-		if ( ! this.braked ) this.win( 'nobrake' );
+		if ( ! this.braked && ! track.bowl ) this.win( 'nobrake' );
 		if ( ! this.forward ) this.win( track.open ? 'revhill' : 'revlap' );
 		if ( ! this.fell && this.ctx?.track === 'pikespeak' ) this.win( 'peak' );
 		if ( this.ctx?.track === 'eisgipfel' && this.ctx.night && this.ctx.vehicle === 'zitrusbus' ) this.win( 'nightbus' );

@@ -136,7 +136,9 @@ export class Chassis {
 		// and only the last bit goes on to full lock. The wheels always
 		// point to the side the player steers to and straight ahead without steering, never anywhere by themselves
 		const speed = Math.hypot( f, r ), grip = S.grip * wet;
-		const most = Math.min( C.lock, Math.atan( S.base * grip * g / Math.max( 1, speed * speed ) ) + C.across * C.margin );
+		// On the bank of a speedway the bend presses the car onto the road, that is what it is there for
+		const { bank = 0, bowl } = car.where, flank = Math.hypot( 1, bank ), cling = bowl && car.grounded ? Math.max( - g / 2, g * ( 1 / flank - 1 ) + w * f * bank / flank ) : 0;
+		const most = Math.min( C.lock, Math.atan( S.base * grip * ( g + cling ) / Math.max( 1, speed * speed ) ) + C.across * C.margin );
 		const loose = speed > 3 && f > 0 ? Math.atan2( r, f ) : 0, x = input.x || 0, useful = Math.min( C.lock, most + ( x * loose > 0 ? Math.abs( loose ) : 0 ) ), want = x * ( useful + ( C.lock - useful ) * Math.abs( x ) ** C.last );
 		this.steer += clamp( want - this.steer, - C.turn * dt, C.turn * dt );
 		const sin = Math.sin( this.steer ), cos = Math.cos( this.steer );
@@ -151,7 +153,7 @@ export class Chassis {
 		this.air = ! ground; car.fell = car.vy;
 		const k = ( Math.PI * 2 * S.rate ) ** 2, c = 2 * S.damping * Math.sqrt( k ), I = this.inertia, half = S.track / 2;
 		this.bumps( car, ground );
-		const down = S.down && ground ? g * S.down[ 0 ] / S.mass * ( speed * 9 / S.down[ 1 ] ) ** 2 : 0;   // in m/s², carried by the springs and the tyres
+		const down = cling + ( S.down && ground ? g * S.down[ 0 ] / S.mass * ( speed * 9 / S.down[ 1 ] ) ** 2 : 0 );   // in m/s², carried by the springs and the tyres
 		let slide = 0;
 
 		for ( let n = 0; n < C.steps; n ++ ) {

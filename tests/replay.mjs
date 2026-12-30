@@ -8,6 +8,7 @@ import { Suspension } from '../js/setup.js';
 import { Actor, Tape } from '../js/tape.js';
 import { TRACKS, buildTrack } from '../js/track.js';
 import { drive } from '../js/driver.js';
+import { isCup } from '../js/cup.js';
 
 const FIELD = [ 'buggy', 'muscle', 'sattelzug', 'gruppeb' ].filter( ( id ) => VEHICLES[ id ] );
 
@@ -24,7 +25,7 @@ export function shoot( id, level = 4, most = 90 ) {
 		else if ( kind === 'arms' && d.kind === 'boom' ) tape.note( 'boom', r.i, { aim: { ...d.data.aim }, sky: ! d.data.target } );
 		else if ( kind === 'style' && d.kind === 'trap' ) tape.note( 'trap', r.i, { i: d.d.i, kmh: d.d.kmh } );
 
-	}, level );
+	}, level, true, isCup( track ) );   // on an oval with the whole field
 	tape = new Tape( track, race.racers.map( ( r ) => ( { car: r.car, vehicle: r.vehicle, human: r.human } ) ), race.loot, race.arms );
 	const R = race.racers[ 0 ], seen = [];
 	for ( ; k * STEP < most && ! R.done; ) {

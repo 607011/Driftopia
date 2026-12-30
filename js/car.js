@@ -292,7 +292,7 @@ export class Car {
 		Object.assign( this, {
 			x: p.x, y: pos[ 1 ], z: p.z, vx: 0, vy: 0, vz: 0, yaw: p.yaw, yawRate: 0,
 			throttle: 0, lag: 0, spool: 0, slip: 0, skid: 0, sideways: 0, speed: 0, airTime: 0, grounded: true, landed: 0, steer: 0,
-			safeS: p.s, falling: 0, offroad: 0, astray: false, cut: false, twirl: null, wade: 0, sunk: false, drowned: false, event: '', boost: false, trail: [], hit: 0, dash: null, dashed: null,
+			safeS: p.s, falling: 0, offroad: 0, astray: false, cut: false, twirl: null, wade: 0, sunk: false, drowned: false, draft: 0, event: '', boost: false, trail: [], hit: 0, dash: null, dashed: null,
 		} );
 		this.chassis?.reset();
 		if ( this.shell ) rigidBody.setTransform( this.world, this.shell, pos, [ 0, Math.sin( p.yaw / 2 ), 0, Math.cos( p.yaw / 2 ) ], false );   // no pushing on the way
@@ -514,7 +514,7 @@ export class Car {
 		this.magnet = Math.max( 0, this.magnet - dt );
 		this.shades = Math.max( 0, this.shades - dt );
 		this.rocket = Math.max( 0, this.rocket - dt );
-		const top = T.topSpeed / KMH * ( 1 + Math.min( LOOT.coinMax, this.coins ) * LOOT.coinSpeed ) * ( this.rocket ? LOOT.rocketSpeed : 1 ), drive = 100 * ( 0.4 * T.grip + 0.1 ) / 1.7 * ( 1 - 4 * dt ) / ( 1 - T.grip * dt );
+		const top = T.topSpeed / KMH * ( 1 + Math.min( LOOT.coinMax, this.coins ) * LOOT.coinSpeed ) * ( this.rocket ? LOOT.rocketSpeed : 1 ) * ( 1 + this.draft ), drive = 100 * ( 0.4 * T.grip + 0.1 ) / 1.7 * ( 1 - 4 * dt ) / ( 1 - T.grip * dt );
 		this.event = '';
 		this.prev = { x: this.x, y: this.y, z: this.z, yaw: this.yaw };
 		this.steer = input.x;
