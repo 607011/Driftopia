@@ -57,6 +57,7 @@ export class Chassis {
 		if ( spec.solo ) this.wheels.splice( 0, 2, { a, b: 0, share: spec.front, front: true } );
 		for ( const w of this.wheels ) { const mates = this.wheels.filter( ( q ) => q.front === w.front ); w.mate = mates.find( ( q ) => q !== w ) || w; w.drive = ( w.front ? spec.split : 1 - spec.split ) / mates.length; w.grip = w.front ? 1 : spec.rear; }
 		this.guard = 1;   // traction control and stability program, 0 (off) to 1 (all they can do), for vehicles that have them (tc, esp in specs.js)
+		this.abs = true;  // the switch in the settings, for vehicles that have anti-lock brakes (abs in specs.js)
 		this.force = 1;   // times the torque of the engine, for patrol cars (hunt.js)
 		this.inertia = { yaw: a * b, pitch: a * b * 0.9, roll: ( spec.track * 0.38 ) ** 2 };
 		this.reset();
@@ -171,8 +172,8 @@ export class Chassis {
 				const own = drive * o.drive - Math.sign( o.spin ) * drag * ( S.split % 1 ? 0.25 : o.drive ) * Math.min( 1, Math.abs( o.spin ) ) + ( mate.spin - o.spin ) * ( o.front ? C.diff[ 0 ] : S.lock ) * 0.5 + ( S.split % 1 ? ( mean - o.spin ) * C.diff[ 1 ] * 0.5 : 0 );
 				const heavy = 0.02 + engine * ( S.split % 1 ? 0.25 : o.drive ), all = heavy + sub * K;
 				let spin = ( o.spin * heavy + sub * ( own + K * uf ) ) / all;
-				const hard = Math.max( foot, o.pinch );
-				if ( hard ) { const stop = hard * C.brake * hold * ( o.spin * Math.sign( uf ) < Math.abs( uf ) * ( 1 - C.bias ) - 0.3 ? 0.4 : 1 ) * sub / all; spin = Math.abs( spin ) < stop ? 0 : spin - Math.sign( spin ) * stop; }
+				const hard = Math.max( foot, o.pinch ), lets = this.abs && S.abs || o.pinch > foot;   // the stability program never locks a wheel
+				if ( hard ) { const stop = hard * C.brake * hold * ( lets && o.spin * Math.sign( uf ) < Math.abs( uf ) * ( 1 - C.bias ) - 0.3 ? 0.4 : 1 ) * sub / all; spin = Math.abs( spin ) < stop ? 0 : spin - Math.sign( spin ) * stop; }
 				o.spin = spin; o.slip = s; o.race = Math.abs( spin ) > Math.abs( uf ) ? Math.abs( spin - uf ) / base / C.along : 0;
 				const Ff = clamp( K * ( spin - uf ), - hold, hold ), Fr = hold * curve * sr;
 				const F1 = o.front ? Ff * cos - Fr * sin : Ff, F2 = o.front ? Ff * sin + Fr * cos : Fr;

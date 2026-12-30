@@ -21,7 +21,7 @@ export const FIGURES = {
 	rauchlaster: [ 6.7, 39, 217 ],
 	ram: [ 4.9, 43, 218 ],
 	pfefferpony: [ 3.2, 40, 228 ],
-	duese: [ 3.8, 54, 233 ],
+	duese: [ 3.8, 56, 233 ],
 	pappe: [ 21, 64, 108 ],
 	marmelade: [ 17.5, 55, 150 ],
 	van: [ 11, 52, 155 ],
@@ -43,7 +43,7 @@ export function facts( id ) {
 
 	const [ zero, stop, top ] = FIGURES[ id ], S = REAL[ id ], peak = ( f ) => Math.round( Math.max( ...S.torque.map( f ) ) );
 	return {
-		zero, stop, top, mass: S.mass, grip: S.grip, loose: S.claws || 0, esp: !! S.esp, nitro: setupValues( VEHICLES[ id ].set, 'original' ).nitroTime,
+		zero, stop, top, mass: S.mass, grip: S.grip, loose: S.claws || 0, abs: !! S.abs, esp: !! S.esp, nitro: setupValues( VEHICLES[ id ].set, 'original' ).nitroTime,
 		ps: S.ps || peak( ( [ rpm, nm ] ) => rpm * nm / 7022 ), nm: S.nm || peak( ( [ , nm ] ) => nm ),
 		drive: S.split === 1 ? 'front' : S.split ? 'all' : 'rear',
 	};

@@ -61,11 +61,11 @@ With realistic physics steering does nothing in the air, but the car keeps the s
 
 1. *Realistic physics* on. With the Candy Buggy *Traction and stability control* may stay on.
 2. Take one of the two big ramps over the Ihme in Butter Biscuit City, with nitro all the way.
-3. On the ramp, a good car length or two before the lip: **nitro off, brake, full lock.** The tail gets light and starts to swing.
+3. On the ramp, a good car length or two before the lip: **nitro off, off the throttle, full lock.** The tail gets light and starts to swing. Do not brake: the buggy has no anti-lock brakes, and wheels that lock do not steer.
 4. Hands off as soon as you fly. You have two seconds to look at where you came from.
 5. Land dry, without touching anything on the way, and stay dry for a second.
 
-The Group Bonbon does it the same way. The Dune Praline and the Pepper Pony want to turn in earlier, about 17 m before the lip.
+The Group Bonbon, the Dune Praline and the Pepper Pony need the brake as well, but at most half of it, or the wheels lock and nothing turns. The last two want to turn in earlier, about 17 m before the lip.
 
 ### The Flip Side
 

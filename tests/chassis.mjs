@@ -158,7 +158,7 @@ export function wheelsSpin( check ) {
 
 }
 
-// The badge for turning half way round in mid-air: over the river with the brakes on and full lock on the ramp, hands off
+// The badge for turning half way round in mid-air: over the river off the throttle and with full lock on the ramp, hands off
 // from the lip on. Whoever only steers up there does not turn at all, and with the usual physics it does not count
 export function wheelsFlip( check ) {
 
@@ -175,7 +175,7 @@ export function wheelsFlip( check ) {
 
 			const to = ( c.x - q.x ) * sx + ( c.z - q.z ) * cz, was = c.yaw;
 			if ( to > - 3 && ! c.grounded ) up = true;
-			c.step( up ? { x: late, z: 0 } : to > - lead ? { x: side, z: - 1 } : { x: 0, z: 1, nitro: true } ); b.flip( c );
+			c.step( up ? { x: late, z: 0 } : to > - lead ? { x: side, z: 0 } : { x: 0, z: 1, nitro: true } ); b.flip( c );
 			if ( up && c.airTime > 0.1 ) turn += Math.abs( Math.atan2( Math.sin( c.yaw - was ), Math.cos( c.yaw - was ) ) );
 			if ( up && c.grounded && c.landed ) up = false, t = Math.max( t, 7.5 );
 
@@ -415,6 +415,26 @@ export function wheelsAll( check, ids = Object.keys( VEHICLES ) ) {
 }
 
 // Traction control and stability program: only modern vehicles have them, they keep the car from spinning, and never steer
+// Flat out on the brakes with the wheels turned: with anti-lock brakes the car goes where they point, without them it slides straight on
+export function brakes( check ) {
+
+	const track = buildTrack( TRACKS.gymkhana );
+	const go = ( id, on, z ) => {
+
+		const c = new Car( track, setupValues( VEHICLES[ id ].set, 'original' ), VEHICLES[ id ].hull ); c.mount( REAL[ id ] ); c.chassis.guard = 0; c.chassis.abs = on;
+		c.begin(); c.put( { x: - 240, y: 0, z: - 60, yaw: Math.PI / 2, s: 0 } );
+		for ( let i = 0; i < 900 && c.speed * 9 < 80; i ++ ) c.step( { x: 0, z: 1 } );
+		const yaw = c.yaw;
+		for ( let i = 0; i < 300 && c.speed > 0.3; i ++ ) c.step( { x: 0.5, z: - z } );
+		return Math.abs( c.yaw - yaw ) * 57;
+
+	};
+	for ( const id of [ 'rhabarber', 'familie', 'minze', 'elfer' ] ) { const a = go( id, true, 1 ), b = go( id, false, 1 ); check( a > 10 && b < a * 0.6, `${ id } turns ${ a.toFixed() }° on the brakes with ABS, ${ b.toFixed() }° without` ); }
+	// The old ones never have it, but dosing the brakes does the same
+	for ( const id of [ 'pappe', 'kobra', 'buggy' ] ) { const a = go( id, true, 1 ), b = go( id, false, 1 ), c = go( id, true, 0.7 ); check( a === b && c > 10 && a < c * 0.6, `${ id } turns ${ a.toFixed() }° with locked wheels, ${ b.toFixed() }° with ABS off, ${ c.toFixed() }° with 70 % brakes` ); }
+
+}
+
 export function guards( check ) {
 
 	const track = buildTrack( TRACKS.gymkhana ), rows = [];

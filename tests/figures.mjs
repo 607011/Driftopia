@@ -33,7 +33,7 @@ export function figuresTest( check, ids = Object.keys( VEHICLES ) ) {
 		const is = measure( id, field ), says = FIGURES[ id ], real = SHOWROOM.cars.includes( id );
 		check( says && ( real ? Math.abs( is[ 2 ] / says[ 2 ] - 1 ) < 0.08 : is.every( ( v, i ) => Math.abs( v - says[ i ] ) <= Math.max( [ 0.2, 1, 2 ][ i ], v * 0.03 ) ) ), `${ id }: the vehicle page says ${ says }, measured ${ is }, see js/figures.js` );
 		const f = facts( id );
-		check( [ f.ps, f.nm, f.mass, f.grip ].every( ( v ) => v > 0 ) && !! f.loose === !! VEHICLES[ id ].set.claws && f.esp === !! REAL[ id ].esp, `${ id }: facts are wrong` );
+		check( [ f.ps, f.nm, f.mass, f.grip ].every( ( v ) => v > 0 ) && !! f.loose === !! VEHICLES[ id ].set.claws && f.esp === !! REAL[ id ].esp && f.abs === !! REAL[ id ].abs, `${ id }: facts are wrong` );
 
 	}
 

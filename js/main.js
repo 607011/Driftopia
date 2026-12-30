@@ -449,7 +449,7 @@ let coasting = store.get( 'coast' ) === '1';
 const percent = ( key ) => store.get( key ) === 'on' ? 100 : Math.min( 100, Math.max( 0, parseInt( store.get( key ) ) || 0 ) );
 const aids = { share: percent( 'aid' ), gas: percent( 'aid.gas' ), brake: percent( 'aid.brake' ) }, aided = () => aids.share || aids.gas || aids.brake;
 const assist = new Assist( aids.share / 100, aids.gas / 100, aids.brake / 100 );
-let realistic = store.get( 'real' ) === 'on', guarded = store.get( 'esp' ) ? percent( 'esp' ) : 100;   // guarded: traction control and stability program in percent, for vehicles that have them
+let realistic = store.get( 'real' ) === 'on', antilock = store.get( 'abs' ) !== 'off', guarded = store.get( 'esp' ) ? percent( 'esp' ) : 100;   // guarded: traction control and stability program in percent, for vehicles that have them
 // A slider for one of them
 const aidRow = ( kind, key, row ) => ( { hide: () => realistic, min: 0, max: 100, step: 5, show: ( v ) => v ? `${ v } %` : 'Off', get: () => aids[ kind ],
 	set( v ) { aids[ kind ] = v; assist[ kind ] = v / 100; store.set( key, v ); if ( v && track && Assist.leads( car ) ) racingLine( track ); }, ...row } );
@@ -707,7 +707,7 @@ function mount() {
 	byPad = onPad();
 	car.mount( real ? REAL[ vehicleId ] : null );
 	car.tuning = real ? setupValues( VEHICLES[ vehicleId ].set, 'original' ) : TUNING;
-	if ( real ) car.chassis.guard = guarded / 100;
+	if ( real ) Object.assign( car.chassis, { guard: guarded / 100, abs: antilock } );
 	$( 'nitro' ).hidden = ! car.tuning.nitroTime;
 	if ( was === real ) return;
 	spoil( 'physics changed on the way' );
@@ -874,7 +874,7 @@ function showCar( turn ) {
 	$( 'stats' ).classList.toggle( 'firm', ! f.loose );   // only tyres made for loose ground have a figure of their own there
 	document.querySelectorAll( '#stats i' ).forEach( ( bar, k ) => bar.style.width = `${ [ speed, accel, grip, Math.min( 1, f.loose / 2 ), nitro ][ k ] * 100 }%` );
 	document.querySelectorAll( '#stats b' ).forEach( ( el, k ) => el.textContent = [ `${ f.top } km/h`, f.zero ? `${ f.zero } s` : 'never', `${ f.grip } g`, `${ f.loose } g`, f.nitro ? `${ f.nitro } s` : 'none' ][ k ] );
-	$( 'facts' ).innerHTML = [ `${ thousands( f.ps ) } hp`, `${ thousands( f.nm ) } Nm`, `${ thousands( f.mass ) } kg`, `${ f.drive }-wheel drive`, `100 to 0 in ${ f.stop } m`, `${ f.esp ? '✅' : '❌' }ESP` ].map( ( t ) => `<span>${ t }</span>` ).join( '' );
+	$( 'facts' ).innerHTML = [ `${ thousands( f.ps ) } hp`, `${ thousands( f.nm ) } Nm`, `${ thousands( f.mass ) } kg`, `${ f.drive } drive`, `100 to 0 in ${ f.stop } m`, `${ f.abs ? '✅' : '❌' }ABS`, `${ f.esp ? '✅' : '❌' }ESP` ].map( ( t ) => `<span>${ t }</span>` ).join( '' );
 	for ( const b of document.querySelectorAll( '[data-car]' ) ) { b.setAttribute( 'aria-pressed', String( b.dataset.car === vehicleId ) ); b.classList.toggle( 'locked', doors.locked( b.dataset.car ) ); }
 
 }
@@ -1597,6 +1597,12 @@ const settings = new Settings( [
 	sunRow( 'week', { id: 'opt-week', name: 'Calendar week', min: 1, max: weeksIn(), step: 1, show: ( v ) => showWeek( v, when.now ), hint: 'For the height of the sun. The weekday is that of today, the trams run by it' } ),
 	sunRow( 'lat', { id: 'opt-lat', name: 'Latitude', min: - 90, max: 90, step: 1, show: showLat, hint: () => `As far north or south as ${ placeAt( when.lat ) }` } ),
 	{ id: 'opt-real', head: 'Game', name: 'Realistic physics', hint: 'Prototype: wheels with springs, tyres and gears of their own, for every vehicle, the police included. Only with a gamepad, keys know no half throttle, and not in multiplayer. Always with the Stock setup and without driving aids. Best times and highscores of its own, but whoever changes over to the keys on the way is not counted', hide: pausing, get: () => realistic, set( on ) { realistic = on; store.set( 'real', on ? 'on' : 'off' ); if ( car ) mount(); if ( menu.page === 'track' ) showTracks(); } },
+	{ id: 'opt-abs', name: 'Anti-lock brakes', hide: () => ! realistic, hint() {
+
+		const { abs } = REAL[ vehicleId ] || {}, { name } = VEHICLES[ vehicleId ];
+		return `Keeps the wheels turning when you hit the brakes, so you can still steer. Without it, go easy on the trigger. Only vehicles that have it in real life have it here. ${ name }: ${ abs ? 'has it' : 'does not' }`;
+
+	}, get: () => antilock, set( on ) { antilock = on; store.set( 'abs', on ? 'on' : 'off' ); if ( car?.chassis ) car.chassis.abs = on; } },
 	{ id: 'opt-esp', name: 'Traction and stability control', hide: () => ! realistic, min: 0, max: 100, step: 10, show: ( v ) => v ? `${ v } %` : 'Off', hint() {
 
 		const { tc, esp } = REAL[ vehicleId ] || {}, { name } = VEHICLES[ vehicleId ];
