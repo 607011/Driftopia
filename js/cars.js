@@ -146,7 +146,7 @@ export const VEHICLES = {
 		name: 'Banana Baja', text: 'Once a well-behaved beetle, now all springs, tubes and lamps, with a tail that shows its engine to everybody. Two hundred horses hang out the back and bellow like a V8, the wheels go up and down by half a metre, and a road is just a suggestion. Peeled for the desert.', par: 1.06, wetPar: 1.12, boost: 'Potassium',
 		hull: { reach: 0.6, radius: 0.7, mass: 1.05 },
 		stats: [ 0.52, 0.56, 0.45, 0.56 ],
-		set: { topSpeed: 169, accel: 2.6, grip: 4.4, steer: 2.95, steerResponse: 5.6, brakeForce: 7.4, airSteer: 0.8, offroad: 0.3, hillDrag: 0.9, nitroTime: 3.2, nitroDrift: 4.5, nitroPush: 9.5, springRate: 1.35, springDamping: 0.25, travel: 1.5 },
+		set: { topSpeed: 169, accel: 2.6, grip: 4.4, claws: 9, steer: 2.95, steerResponse: 5.6, brakeForce: 7.4, airSteer: 0.8, offroad: 0.3, hillDrag: 0.9, nitroTime: 3.2, nitroDrift: 4.5, nitroPush: 9.5, springRate: 1.35, springDamping: 0.25, travel: 1.5 },
 		sound: { type: 'baja', idle: 1000, redline: 7000, gears: [ 0.33, 0.55, 0.8, 1.08 ], tone: 2.4, pops: 1.5, level: 0.88, revs: 11, shift: 0.13 },
 	},
 	cabrio: {

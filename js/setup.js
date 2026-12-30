@@ -13,6 +13,7 @@ export const TUNING = {
 	steer: 2.7,         // steering rate
 	steerResponse: 5,
 	grip: 4,            // higher = less sliding, top speed stays the same
+	claws: 0,           // the grip on sand, grass, rubble and snow instead, for knobbly tyres; 0 = as on tarmac
 	friction: 5,        // grip limit of the tyre; noticeable from about 1, below that it is ice
 	downforce: 0,       // downforce in m/s² at 180 km/h, grows quadratically
 	gravity: 1.5,       // lower = longer jumps

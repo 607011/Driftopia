@@ -321,6 +321,10 @@ export function wheels( check ) {
 const KNOWN = { pappe: [ 21, 64, 108 ], marmelade: [ 17.5, 55, 150 ], van: [ 11, 52, 155 ], kaefer: [ 6.5, 50, 172 ], cabrio: [ 11.7, 52, 195 ], familie: [ 10.2, 39, 196 ], kirsche: [ 9.6, 34.6, 208 ], kobra: [ 4.9, 44, 227 ], rhabarber: [ 5, 34, 269 ], nachtschicht: [ 3, 28, 290 ], elfer: [ 3.1, 28, 290 ], zehner: [ 3.4, 33, 320 ], stromer: [ 2.1, 35, 322 ] };
 export function wheelsAll( check, ids = Object.keys( VEHICLES ) ) {
 
+	// Nobody has better tyres on loose ground than the Banana Baja
+	const most = ( list ) => Math.max( ...list ), others = Object.keys( VEHICLES ).filter( ( id ) => id !== 'kaefer' );
+	if ( ids.includes( 'kaefer' ) ) check( VEHICLES.kaefer.set.claws > most( others.map( ( id ) => VEHICLES[ id ].set.claws || setupValues( VEHICLES[ id ].set, 'original' ).grip ) ) && REAL.kaefer.claws > most( others.map( ( id ) => REAL[ id ].claws || REAL[ id ].grip ) ), 'the Banana Baja has the best grip on loose ground' );
+
 	const field = buildTrack( TRACKS.gymkhana ), city = buildTrack( TRACKS.butterkeks ), school = buildTrack( TRACKS.kringelschule ), g = 14.7, rows = [];
 	for ( const id of ids ) {
 

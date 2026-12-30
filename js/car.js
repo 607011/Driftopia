@@ -471,7 +471,7 @@ export class Car {
 		}
 		const push = ( this.boost || this.rocket ? T.nitroPush * Math.max( 0, 1 - ( this.speed / top ) ** 4 ) * ( this.grounded ? 1 : 0.4 ) : 0 ) + this.jet( input, T, top, dt );
 		if ( this.touching.rail ) this.yawRate *= 0.85;   // a wall holds the car
-		this.chassis.step( this, input, dt, { g: 9.81 * T.gravity, wet: slick ? slick.grip : 1, push, top } );
+		this.chassis.step( this, input, dt, { g: 9.81 * T.gravity, wet: ( slick ? slick.grip : 1 ) * ( this.claws ? ( this.chassis.spec.claws || 0 ) / this.chassis.spec.grip || 1 : 1 ), push, top } );
 		const u = this.throttle, { where, grounded } = this;
 		this.throttle = this.lag = u * 9 / KMH;
 		if ( grounded && ! this.falling && ! this.track.city && ! this.track.stunt ) {
@@ -500,9 +500,11 @@ export class Car {
 
 		const dry = this.tuning, dt = STEP, m = this.ball.motionProperties;
 		const { twirl } = this;
-		const slick = twirl ? OILY : this.wet ? WET : this.track.def.snow ? SNOW : null;
+		// Knobbly tyres bite into anything loose, snow included, and lose nothing on it. Only rain and oil get at them
+		const claws = this.claws = ! twirl && dry.claws > 0 && ( !! this.track.def.snow || this.soft > 0 ), firm = claws ? { ...dry, grip: dry.claws } : dry;
+		const slick = twirl ? OILY : this.wet ? WET : this.track.def.snow && ! claws ? SNOW : null;
 		if ( twirl ) input = { x: 0, z: 0, nitro: false };
-		const T = slick ? { ...dry, grip: dry.grip * slick.grip, brakeForce: dry.brakeForce * slick.brakeForce, steerResponse: dry.steerResponse * slick.steerResponse } : dry;
+		const T = slick ? { ...firm, grip: firm.grip * slick.grip, brakeForce: firm.brakeForce * slick.brakeForce, steerResponse: firm.steerResponse * slick.steerResponse } : firm;
 
 		// Tuning takes effect immediately. Drive grows with grip so that top speed stays the same.
 		m.angularDamping = T.grip;
