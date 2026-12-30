@@ -38,6 +38,7 @@ import { sunTest } from './sun.mjs';
 import { Assist } from '../js/assist.js';
 import { knobTest } from './knobs.mjs';
 import { showroomTest } from './showroom.mjs';
+import { rivalsTest } from './figures.mjs';
 import { Share } from './parts.mjs';
 
 const wrap = ( a ) => Math.atan2( Math.sin( a ), Math.cos( a ) );
@@ -50,7 +51,7 @@ if ( share.part && only.length !== 1 ) throw new Error( 'A part needs exactly on
 const check = ( ok, text ) => { if ( ! ok ) { failed ++; console.log( '  ERROR:', text ); } };
 
 // Cities have no course, so nothing else in here applies to them
-if ( share.rest ) for ( const id of only.length ? only : Object.keys( TRACKS ) ) if ( TRACKS[ id ].city ) { cityDrive( id, check ); patrolTest( id, check ); oneWayTest( id, check ); postTest( id, check ); wheelsFlip( check ); fogTest( id, check ); wheels( check ); wheelsAll( check, third( 0 ) ); } else if ( TRACKS[ id ].school ) { schoolDrive( id, check ); scoreTest( check ); sunTest( check ); showroomTest( check ); } else if ( id === 'kringelschule' ) { wheelsSchool( check ); guards( check ); wheelsAll( check, third( 1 ) ); }
+if ( share.rest ) for ( const id of only.length ? only : Object.keys( TRACKS ) ) if ( TRACKS[ id ].city ) { cityDrive( id, check ); patrolTest( id, check ); oneWayTest( id, check ); postTest( id, check ); wheelsFlip( check ); fogTest( id, check ); wheels( check ); wheelsAll( check, third( 0 ) ); } else if ( TRACKS[ id ].school ) { schoolDrive( id, check ); scoreTest( check ); sunTest( check ); showroomTest( check ); rivalsTest( check ); } else if ( id === 'kringelschule' ) { wheelsSchool( check ); guards( check ); wheelsAll( check, third( 1 ) ); }
 if ( ! courses.length ) { console.log( failed ? `\n${ failed } errors` : '\nAll good' ); process.exit( failed ? 1 : 0 ); }
 
 // How far a car may be beyond the edge: a bit more at a crash cushion, its flank lies next to the road
@@ -600,7 +601,7 @@ for ( const [ id, def ] of tracks ) if ( ! def.stunt ) {
 // Race: four computer drivers, every vehicle takes part, on the easiest, a middle and the hardest level
 console.log( '\nRaces' );
 const attacks = {}, levels = [ 0, 2, 5, 6 ].filter( ( l, i ) => share.has( 'races', i, 4 ) );
-for ( const [ id, def ] of courses.filter( ( [ , t ] ) => ! t.stunt ) ) for ( const level of levels ) for ( const field of [ [ 'buggy', 'muscle', 'kirsche', 'eiswagen' ], [ 'zitrusbus', 'formel', 'kobra', 'grandprix' ], [ 'raid', 'gruppeb', 'buggy', 'muscle' ], [ 'sattelzug', 'gliederzug', 'gliederzug', 'buggy' ], [ 'pfefferpony', 'rauchlaster', 'nachtschicht', 'formel' ], [ 'ape', 'streife', 'duese', 'elfer' ], [ 'stromer', 'kirsche', 'ram', 'cabrio' ], [ 'pappe', 'marmelade', 'familie', 'kaefer' ] ] ) {
+for ( const [ id, def ] of courses.filter( ( [ , t ] ) => ! t.stunt ) ) for ( const level of levels ) for ( const field of [ [ 'buggy', 'muscle', 'minze', 'eiswagen' ], [ 'zitrusbus', 'formel', 'kobra', 'grandprix' ], [ 'raid', 'gruppeb', 'buggy', 'muscle' ], [ 'sattelzug', 'gliederzug', 'gliederzug', 'buggy' ], [ 'pfefferpony', 'rauchlaster', 'nachtschicht', 'formel' ], [ 'ape', 'streife', 'duese', 'elfer' ], [ 'stromer', 'kirsche', 'ram', 'cabrio' ], [ 'pappe', 'marmelade', 'familie', 'kaefer' ] ] ) {
 
 	const track = buildTrack( def );
 	let bumps = 0, falls = 0, fights = { ram: 0, off: 0, rail: 0, fall: 0, oil: 0, missile: 0 }, resets = 0, outside = '', seen = [];

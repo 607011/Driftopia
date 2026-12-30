@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Driftopia</title>
-<meta name="description" content="Driftopia: a riotously colourful 3D arcade racer with a pixel look, right in your browser. Twenty-nine vehicles, fourteen tracks, drifts, nitro, jumps and speed cameras.">
+<meta name="description" content="Driftopia: a riotously colourful 3D arcade racer with a pixel look, right in your browser. Thirty vehicles, fourteen tracks, drifts, nitro, jumps and speed cameras.">
 <meta property="og:title" content="Driftopia">
 <meta property="og:description" content="Riotously colourful 3D arcade racer with a pixel look, right in your browser.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' shape-rendering='crispEdges'%3E%3Cpath fill='%23ff3fa4' d='M4 1h8v2h2v6h-2v2H4V9H2V3h2z'/%3E%3Cpath fill='%23fff6fb' d='M5 3h6v1H6v4h3V6H8V5h2v4H5z'/%3E%3Cpath fill='%2335137a' d='M7 11h2v5H7z'/%3E%3C/svg%3E">
@@ -18,6 +18,7 @@
 html,body{height:100%}
 body{margin:0;overflow:hidden;background:#5fd6ff;color:var(--white);font:500 18px/1.3 "Pixelify Sans","Courier New",monospace;user-select:none}
 #view{position:fixed;inset:0;width:100%;height:100%;image-rendering:pixelated;display:block}
+#tube{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
 .hud{position:fixed;pointer-events:none;text-shadow:2px 0 var(--night),-2px 0 var(--night),0 2px var(--night),0 -2px var(--night),2px 3px var(--night)}
 #times{left:16px;top:12px;font-variant-numeric:tabular-nums}#times.hurry #lap,#times.hurry #time{color:var(--red,#ff5a6e)}
 #time{font-size:36px;font-weight:700;line-height:1.05;color:var(--yellow)}
@@ -93,10 +94,11 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--yellow)}
 #shots img{display:block;width:100%;aspect-ratio:1.6;image-rendering:pixelated}#shots span{display:block;font-size:12px;line-height:1.2;color:var(--night);text-align:center;font-weight:700;white-space:nowrap}
 #bigshot{position:fixed;left:calc((100vw - 380px)/2);top:52%;width:clamp(240px,calc(100vw - 640px),480px);margin:0;padding:16px 16px 12px;background:var(--white);color:var(--night);border:4px solid var(--night);box-shadow:8px 8px 0 #2a1a6e55;transform:translate(-50%,-50%) rotate(-2deg);cursor:pointer;z-index:2}#bigshot[hidden]{display:none}
 #bigshot img{display:block;width:100%;aspect-ratio:1.6;image-rendering:pixelated;background:#888}#bigshot figcaption{display:grid;font-size:18px;line-height:1.3;margin-top:8px}#bigshot b{font-size:36px;line-height:1.05}#bigshot .fine{color:#c4125f;font-weight:700}
-@media(max-height:820px){#carbox{padding:12px 18px}#carbox p{min-height:2.8em;margin:4px 0 8px}#stats{gap:4px 12px}#dots{margin-top:4px}#carside{gap:12px}#album{flex:none}#shots{display:flex;overflow:auto hidden}#shots button{flex:0 0 100px}}
-#stats{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 12px;align-items:center;font-size:16px}
+#stats{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:6px 12px;align-items:center;font-size:16px}#stats b{text-align:right;color:var(--yellow)}#stats.firm :nth-child(n+10):nth-child(-n+12){display:none}
+#carbox #facts{display:flex;flex-wrap:wrap;gap:2px 14px;min-height:0;margin:10px 0 0;font-size:16px;line-height:1.3}
 #stats div{height:16px;background:#1f0a4d;border:2px solid var(--white)}#stats i{display:block;height:100%;background:var(--yellow);transition:width .25s}
 #dots{display:flex;gap:4px;justify-content:center;margin-top:14px}#dots button{flex:0 1 44px;min-width:0;height:44px;padding:0;border:0;background:none}#dots button::after{content:"";display:block;width:16px;height:16px;margin:auto;background:#8a6bd0}#dots button[aria-pressed=true]::after{background:var(--yellow);transform:scale(1.35)}
+@media(max-height:820px){#carbox{padding:12px 18px}#carbox p{min-height:2.8em;margin:4px 0 8px;line-height:1.3}#stats{gap:2px 12px}#carbox #facts{margin:6px 0 0;font-size:15px}#dots{margin-top:2px}#dots button{height:30px}#carside{gap:10px}#album{flex:none}#shots{display:flex;overflow:auto hidden}#shots button{flex:0 0 100px}}
 #trackpage{flex:1;display:flex;flex-direction:column;min-height:0}#cardbox{flex:1;display:grid;align-items:center;overflow-y:auto;min-height:0}
 #carbar{display:flex;align-items:center;gap:10px;width:min(440px,100%);box-sizing:border-box;margin:10px auto 8px;padding:6px;background:var(--night);border:4px solid var(--pink);box-shadow:0 0 0 4px var(--white)}#carbar strong{flex:1;min-width:0;text-align:center;font-size:clamp(18px,2.4vw,24px);line-height:1.1;color:var(--yellow)}#carbar button{flex:none;min-width:52px;min-height:44px;padding:0 10px}
 #cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(205px,100%),1fr));gap:22px;max-width:1160px;width:100%;margin:auto;padding:8px 6px}
@@ -148,8 +150,15 @@ dt{color:#ffb8e4}dd{margin:0}
 #lobby h1{margin:0;font-size:clamp(36px,6vw,64px);line-height:1;color:var(--white);text-shadow:3px 0 var(--night),-3px 0 var(--night),0 3px var(--night),0 -3px var(--night),3px 5px var(--pink)}
 #vshint{margin:6px 0 0;color:var(--night);font-size:20px;font-weight:700}
 #seats{flex:1;display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:18px;align-content:center;max-width:1040px;width:100%;margin:auto;padding:12px 6px}
-.seat{display:grid;gap:4px;padding:12px 14px;background:var(--night);border:4px solid #8a6bd0;font-size:16px;opacity:.82}.seat canvas{width:100%;image-rendering:pixelated}.seat strong{font-size:22px;color:var(--yellow)}.seat .how{color:#ffb8e4}
+.seat{display:grid;gap:4px;padding:12px 14px;background:var(--night);border:4px solid #8a6bd0;font-size:16px;opacity:.82}.seat canvas{width:100%;image-rendering:pixelated}.seat strong{min-height:2.5em;font-size:22px;line-height:1.25;color:var(--yellow)}.seat .how{color:#ffb8e4}
 .seat.human{opacity:1;border-color:var(--c);box-shadow:0 0 0 4px var(--white)}.seat.human .who{color:var(--c);font-weight:700}
+#vsopts{flex:none;display:grid;grid-template-columns:1fr 1fr .8fr;gap:12px;padding-top:12px}#vsopts button{position:relative;display:grid;align-content:center;justify-items:start;min-width:0;height:70px;padding:0 14px;text-align:left}#vsopts button::before{position:absolute;right:9px;top:7px;margin:0}#vsopts small{font-size:15px;line-height:1.6;color:#ffb8e4}#vsopts strong{max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:20px;line-height:1.2}
+@media(max-width:700px){#vsopts{grid-template-columns:1fr;gap:8px}}
+#lobby.picking :is(#seats,#vsopts),#lobby:not(.picking) :is(#lineup,#vscardbox,#vsabout,#vsrandom){display:none}
+#lineup{flex:none;display:flex;flex-wrap:wrap;gap:8px;padding:12px 0 6px}#lineup span{display:flex;align-items:center;gap:8px;padding:2px 12px 2px 4px;background:var(--night);border:3px solid #8a6bd0;font-size:16px;line-height:1.15}#lineup span.human{border-color:var(--c)}#lineup canvas{width:63px;height:40px;image-rendering:pixelated}#lineup small{display:block;font-size:14px;color:#ffb8e4}
+#vscardbox{flex:1 1 0;min-height:150px;display:grid;align-items:center;overflow-y:auto}#vscards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(clamp(190px,17vw,290px),100%),1fr));gap:16px;max-width:1560px;width:100%;margin:auto;padding:8px 6px;box-sizing:border-box}
+#vscards button{display:grid;gap:2px;padding:8px 12px;text-align:left;border-width:4px;font-size:15px;line-height:1.25}#vscards canvas{width:100%;height:clamp(64px,calc((100vh - 580px)/3),200px);object-fit:contain;background:#5df0b0;image-rendering:pixelated}#vscards strong{font-size:20px;line-height:1.2;color:var(--yellow);white-space:nowrap}#vscards [aria-pressed=true]{border-color:var(--yellow);box-shadow:0 0 0 4px var(--white)}
+#vsabout{flex:1 1 300px;align-self:center;min-height:2.6em;margin:0;padding:6px 12px;background:var(--night);font-size:16px;line-height:1.3}
 #lobby footer{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:12px;padding-top:12px}#lobby footer button{font-size:22px;min-height:54px;padding:0 24px}#vsgo{background:var(--yellow);color:var(--night);border-color:var(--white)}
 #panes,#vsmap{display:none}.versus #panes,.versus #vsmap{display:block}.versus :is(.hud,#photo,#map,#side,#pedals){display:none}
 #panes{position:fixed;inset:0;pointer-events:none}
@@ -162,10 +171,15 @@ dt{color:#ffb8e4}dd{margin:0}
 #vsmap{position:fixed;right:12px;top:12px;width:150px;height:110px;image-rendering:pixelated;pointer-events:none}#vsmap.split2{right:auto;left:50%;transform:translateX(-50%)}#vsmap.split4{right:auto;left:50%;top:50%;transform:translate(-50%,-50%)}
 #result{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(560px,calc(100% - 32px));padding:16px 22px;background:var(--night);border:4px solid var(--pink);box-shadow:0 0 0 4px var(--white);z-index:2}#result[hidden]{display:none}#ranks{list-style:none;margin:10px 0;padding:0;display:grid;gap:6px}#ranks li{padding-left:10px;border-left:8px solid var(--c)}#ranks em{display:block;font-style:normal;color:var(--yellow)}#result p{margin:0;font-size:16px;color:#ffb8e4}
 @media(prefers-reduced-motion:reduce){.photo,.photo.on{transition:none}#toast{transition:none}#badge,#badge.on{transition:none}}
+/* Old television: away from the round corners of the glass */
+#tube:not([hidden])~#times,#tube:not([hidden])~* .pane :is(.pos,.name,.info){translate:1vw 1vh}
+#tube:not([hidden])~:is(#map,#side){translate:-1vw 1vh}
+#tube:not([hidden])~:is(#kmh,#nitro,#stack),#tube:not([hidden])~* .pane :is(.stack,.kmh,.tank){translate:-1vw -1vh}
 </style>
 </head>
 <body>
 <canvas id="view" aria-label="Racing game"></canvas>
+<canvas id="tube" aria-hidden="true" hidden></canvas>
 <div class="hud" id="times"><div id="lap">Lap 1</div><div id="time">0:00.00</div><div>Last <span id="last"></span></div><div>Best <span id="best"></span></div><div id="score"><b id="points">0</b> points <b id="combo"></b><div><i id="comboleft"></i></div></div><div id="coins"></div><div id="power"></div></div>
 <figure id="photo" class="photo"></figure>
 <div class="hud" id="feed" role="status"><div id="feedmain"></div><div id="feedsub"></div></div>
@@ -196,7 +210,7 @@ dt{color:#ffb8e4}dd{margin:0}
 <button id="prev" type="button" aria-label="Previous vehicle">‹</button>
 <button id="next" type="button" aria-label="Next vehicle">›</button>
 <div id="carside">
-<div id="carbox" aria-live="polite"><h2 id="carname"></h2><p id="cartext"></p><p id="carrec"></p><ul id="lock" aria-label="Locked. To do"></ul><div id="stats"></div><div id="dots"></div></div>
+<div id="carbox" aria-live="polite"><h2 id="carname"></h2><p id="cartext"></p><p id="carrec"></p><ul id="lock" aria-label="Locked. To do"></ul><div id="stats"></div><p id="facts"></p><div id="dots"></div></div>
 <section id="album" aria-label="Speed camera photos"><h3 data-key="12">Speed camera photos <span id="albumcount"></span></h3><p id="albumempty">None yet. Go and get flashed!</p><div id="shots"></div></section>
 <button id="badgesbtn" type="button" data-key="4">Badges <span id="badgecount"></span></button>
 </div>
@@ -234,14 +248,17 @@ dt{color:#ffb8e4}dd{margin:0}
 <section id="license" role="dialog" aria-modal="true" aria-label="Your driver's license" hidden><h2>Passed!</h2><div class="license" id="licensecard"></div><p id="licensesub"></p><button id="licensego" type="button" data-key="0">On to the real thing</button></section>
 <section id="pause" role="dialog" aria-modal="true" aria-label="Pause" hidden><h2>Pause</h2><nav id="pauselist" class="list"></nav></section>
 <section id="lobby" hidden>
-<header><h1>Multiplayer</h1><p id="vshint" role="status"></p></header>
+<header><h1 id="vstitle">Multiplayer</h1><p id="vshint" role="status"></p></header>
 <div id="seats"></div>
-<footer><button id="vsback" type="button" data-key="8">Back</button><button id="vslevel" type="button" data-key=""></button><button id="vsfight" type="button" data-key=""></button><button id="vstrack" type="button" data-key=""></button><button id="vsgo" type="button" data-key="">Go!</button></footer>
+<div id="vsopts"><button id="vslevel" type="button" data-key=""><small>Computer</small><strong></strong></button><button id="vsdice" type="button" data-key=""><small>Rivals</small><strong></strong></button><button id="vsfight" type="button" data-key=""><small>Fight</small><strong></strong></button></div>
+<div id="lineup"></div>
+<div id="vscardbox"><div id="vscards"></div></div>
+<footer><p id="vsabout" role="status"></p><button id="vsback" type="button" data-key="8">Back</button><button id="vsrandom" type="button" data-key="">Random</button><button id="vsgo" type="button" data-key="">Choose track</button></footer>
 </section>
 <section id="build" hidden><h2 id="buildname"></h2><div id="buildmeter" role="progressbar" aria-label="Building the track" aria-valuemin="0" aria-valuemax="100"><div id="buildbar"></div></div><p>Baking the track…</p></section>
 <div id="panes"></div>
 <canvas id="vsmap" width="150" height="110" aria-hidden="true"></canvas>
-<section id="result" hidden><h2>Results</h2><ol id="ranks"></ol><p>Again: <span data-name="0">A</span>, <span data-name="9">Start</span> or Enter<br>Other vehicles: <span data-name="1">B</span> or Esc</p></section>
+<section id="result" hidden><h2>Results</h2><ol id="ranks"></ol><p>Again: <span data-name="0">A</span>, <span data-name="9">Start</span> or Enter<br>Other track or vehicles: <span data-name="1">B</span> or Esc</p></section>
 <section id="help" hidden>
 <h2>Controls</h2>
 <dl>
@@ -256,7 +273,8 @@ dt{color:#ffb8e4}dd{margin:0}
 <dt>Reset</dt><dd>R, <span data-name="4">LB</span> on the pad</dd>
 <dt>Restart</dt><dd>Enter, or from the pause menu</dd>
 <dt>Pause</dt><dd>Esc, <span data-name="9">Start</span> on the pad</dd>
-<dt>Computer drivers</dt><dd>C in the multiplayer lobby, <span data-name="3">Y</span> on the pad</dd>
+<dt>Computer drivers</dt><dd>C in the multiplayer lobby, <span data-name="7">RT</span> on the pad</dd>
+<dt>Other rivals</dt><dd>N in the multiplayer lobby, <span data-name="3">Y</span> on the pad</dd>
 <dt>Fight mode</dt><dd>F in the multiplayer lobby, <span data-name="2">X</span> on the pad. Ram others from the side, shove them off the road or, best of all, over the edge</dd>
 <dt>Highscores</dt><dd>H when choosing a track, <span data-name="3">Y</span> on the pad, or from the pause menu</dd>
 <dt>Rev the engine</dt><dd><span class="usual" data-name="7">RT</span><span class="swapped" data-name="6">SL</span> when choosing a vehicle, only on the pad</dd>

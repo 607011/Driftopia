@@ -43,7 +43,7 @@ export class Input {
 			if ( e.target.type === 'range' && e.code.startsWith( 'Arrow' ) && ! ( this.menu && e.target.closest( '#settings' ) ) ) return;   // slider via keyboard; the settings see to theirs
 			if ( this.menu ) {
 
-				const go = { ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', KeyR: 'rain', KeyB: 'badges', KeyO: 'settings', KeyC: 'level', KeyF: 'fight', KeyL: 'aid', KeyG: 'pedals', Delete: 'delete', KeyH: 'scores', Enter: 'ok', Space: 'ok', Escape: 'back', Backspace: 'back' }[ e.code ];
+				const go = { ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', KeyR: 'rain', KeyB: 'badges', KeyO: 'settings', KeyC: 'level', KeyN: 'dice', KeyF: 'fight', KeyL: 'aid', KeyG: 'pedals', Delete: 'delete', KeyH: 'scores', Enter: 'ok', Space: 'ok', Escape: 'back', Backspace: 'back' }[ e.code ];
 				if ( e.repeat && go && ! this.fresh.has( e.code ) ) { e.preventDefault(); return; }   // still held down from driving
 				this.fresh.add( e.code );
 				if ( go === 'ok' && e.repeat ) { e.preventDefault(); return; }   // still held down from the page before

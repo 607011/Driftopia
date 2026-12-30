@@ -18,7 +18,7 @@ export const MIRROR = {
 export class Mirror {
 
 	// frame: the element around it, with a canvas for the cracks
-	constructor( renderer, frame ) {
+	constructor( renderer, frame, tube ) {
 
 		const cam = new THREE.PerspectiveCamera( 20, MIRROR.shape, 0.1, 430 );
 		const target = new THREE.WebGLRenderTarget( 1, 1, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, generateMipmaps: false, type: THREE.HalfFloatType } );
@@ -28,7 +28,7 @@ export class Mirror {
 		glass.add( new THREE.Mesh( g, new THREE.MeshBasicMaterial( { map: target.texture, fog: false, depthTest: false, depthWrite: false } ) ) );
 		cam.fov = 2 * Math.atan( Math.tan( MIRROR.fov * Math.PI / 360 ) / MIRROR.shape ) * 180 / Math.PI;
 		cam.updateProjectionMatrix();
-		Object.assign( this, { renderer, frame, cam, target, glass, flat: new THREE.OrthographicCamera( - 1, 1, 1, - 1, - 1, 1 ), down: 0, n: 0, size: new THREE.Vector2(), look: '' } );
+		Object.assign( this, { renderer, frame, tube, cam, target, glass, flat: new THREE.OrthographicCamera( - 1, 1, 1, - 1, - 1, 1 ), down: 0, n: 0, size: new THREE.Vector2(), look: '' } );
 		this.crack( frame.querySelector( 'canvas' ) );
 
 	}
@@ -55,11 +55,14 @@ export class Mirror {
 		// On the same coarse pixels as the rest of the picture
 		renderer.getSize( size );
 		const k = innerHeight / size.y, w = Math.round( Math.min( MIRROR.wide[ 0 ] * innerWidth, MIRROR.wide[ 1 ] * innerHeight ) / k ), h = Math.round( w / MIRROR.shape ), x = Math.round( ( size.x - w ) / 2 ), y = Math.round( MIRROR.gap / k - ( 1 - this.down ) * ( h + 2 * MIRROR.gap / k ) );
-		const blink = ( ms ) => performance.now() % ms < ms / 2, rim = threat ? blink( MIRROR.blink[ 1 ] ) ? 'red' : '' : seen && blink( MIRROR.blink[ 0 ] ) ? 'blue' : '', look = [ x, y, w, h, k, rim, cracked, cops ].join();
+		const blink = ( ms ) => performance.now() % ms < ms / 2, rim = threat ? blink( MIRROR.blink[ 1 ] ) ? 'red' : '' : seen && blink( MIRROR.blink[ 0 ] ) ? 'blue' : '', look = [ x, y, w, h, k, rim, cracked, cops, this.tube.on ].join();
 		if ( look !== this.look ) {
 
 			this.look = look;
-			Object.assign( frame.style, { left: `${ x * k }px`, top: `${ y * k }px`, width: `${ w * k }px`, height: `${ h * k }px` } );
+			// On the old television the picture bends, the frame goes along
+			const on = ( a, b ) => { const [ u, v ] = this.tube.bend( a / size.x * 2 - 1, b / size.y * 2 - 1 ); return [ ( u + 1 ) / 2 * innerWidth, ( v + 1 ) / 2 * innerHeight ]; };
+			const [ left ] = on( x, y + h / 2 ), [ right ] = on( x + w, y + h / 2 ), [ , top ] = on( x + w / 2, y ), [ , low ] = on( x + w / 2, y + h );
+			Object.assign( frame.style, { left: `${ left }px`, top: `${ top }px`, width: `${ right - left }px`, height: `${ low - top }px` } );
 			frame.className = `hud ${ rim }`;
 			frame.firstElementChild.hidden = ! cracked;
 			if ( cops ) frame.lastElementChild.textContent = `${ cops }🚓`;   // the last number stays while it folds up

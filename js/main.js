@@ -27,6 +27,7 @@ import { Badges, BadgeCase } from './badges.js';
 import { Settings } from './settings.js';
 import { Assist } from './assist.js';
 import { REAL } from './specs.js';
+import { facts } from './figures.js';
 import { Gallery } from './gallery.js';
 import { racingLine } from './driver.js';
 import { Versus } from './versus.js';
@@ -39,6 +40,7 @@ import { Hunt, HUNT, COP } from './hunt.js';
 import { CHOPPER } from './chopper.js';
 import { ChopperView } from './chopperview.js';
 import { Mirror } from './mirror.js';
+import { Tube } from './tube.js';
 import { Cabin, hasCabin } from './cockpit.js';
 import { Debug } from './debug.js';
 import { LIGHTS } from './lights.js';
@@ -90,8 +92,12 @@ function resize() {
 
 }
 
-addEventListener( 'resize', resize );
+addEventListener( 'resize', () => { resize(); redraw(); } );
 resize();
+const tube = new Tube( renderer, $( 'tube' ) );
+tube.set( store.get( 'tube' ) === 'on' );
+// While pausing nothing is drawn, so whatever changes the picture has to ask for a new one
+function redraw() { if ( ! pausing() ) return; if ( versus.mode === 'race' ) versus.draw( STEP, 1 ); else draw( STEP, 1 ); tube.show(); }
 
 // ---------- Timing ----------
 // Circuit: count laps. Hill climb: one run with split times.
@@ -839,7 +845,7 @@ const levels = ( mode = menu.mode ) => ids.filter( ( id ) => MODES[ mode ].has( 
 const cars = Object.keys( VEHICLES );
 
 $( 'dots' ).innerHTML = cars.map( ( id ) => `<button type="button" data-car="${ id }" aria-label="${ VEHICLES[ id ].name }"></button>` ).join( '' );
-$( 'stats' ).innerHTML = [ 'Speed', 'Acceleration', 'Grip', 'Nitro' ].map( ( n ) => `<span>${ n }</span><div><i></i></div>` ).join( '' );
+$( 'stats' ).innerHTML = [ 'Top speed', '0 to 100', 'Grip', 'Grip, loose', 'Nitro' ].map( ( n ) => `<span>${ n }</span><div><i></i></div><b></b>` ).join( '' );
 $( 'cards' ).innerHTML = ids.map( ( id ) => `<button type="button" data-track="${ id }"><canvas width="220" height="150"></canvas><strong>${ TRACKS[ id ].name }</strong><span>${ TRACKS[ id ].text }</span><span class="facts"></span><span class="rec"></span><span class="pts"></span><span class="aim"></span></button>` ).join( '' );
 
 function showCar( turn ) {
@@ -860,7 +866,11 @@ function showCar( turn ) {
 	$( 'barname' ).textContent = v.name;
 	$( 'cartext' ).textContent = v.text;
 	$( 'carrec' ).textContent = menu.mode ? `${ TRACKS[ menu.pick ].name }: ${ bestOf( menu.pick ) || 'no record yet' }` : '';
-	document.querySelectorAll( '#stats i' ).forEach( ( bar, k ) => bar.style.width = `${ v.stats[ k ] * 100 }%` );
+	const f = facts( vehicleId ), [ speed, accel, grip, nitro ] = v.stats;
+	$( 'stats' ).classList.toggle( 'firm', ! f.loose );   // only tyres made for loose ground have a figure of their own there
+	document.querySelectorAll( '#stats i' ).forEach( ( bar, k ) => bar.style.width = `${ [ speed, accel, grip, Math.min( 1, f.loose / 2 ), nitro ][ k ] * 100 }%` );
+	document.querySelectorAll( '#stats b' ).forEach( ( el, k ) => el.textContent = [ `${ f.top } km/h`, f.zero ? `${ f.zero } s` : 'never', `${ f.grip } g`, `${ f.loose } g`, f.nitro ? `${ f.nitro } s` : 'none' ][ k ] );
+	$( 'facts' ).innerHTML = [ `${ thousands( f.ps ) } hp`, `${ thousands( f.nm ) } Nm`, `${ thousands( f.mass ) } kg`, `${ f.drive }-wheel drive`, `100 to 0 in ${ f.stop } m`, `${ f.esp ? '✅' : '❌' }ESP` ].map( ( t ) => `<span>${ t }</span>` ).join( '' );
 	for ( const b of document.querySelectorAll( '[data-car]' ) ) { b.setAttribute( 'aria-pressed', String( b.dataset.car === vehicleId ) ); b.classList.toggle( 'locked', doors.locked( b.dataset.car ) ); }
 
 }
@@ -1073,9 +1083,9 @@ function pause( on, first ) {
 const pauseList = new List( 'pauselist', [
 	{ id: 'resume', name: 'Resume', hide: () => ! versus.mode && lap.done, run: () => pause( false ) },
 	{ id: 'restart', name: () => ! versus.mode && lap.done ? 'Again' : 'Restart', run() { pause( false ); if ( versus.mode ) versus.start(); else restart(); } },
-	{ id: 'level', name: 'Change track', hide: () => !! versus.mode || !! school, run() { menu.mode = modeOf( track.def ); menu.pick = trackId; openMenu( 'track' ); } },
+	{ id: 'level', name: 'Change track', hide: () => !! school, run() { if ( versus.mode ) { pause( false ); versus.pickTrack(); return; } menu.mode = modeOf( track.def ); menu.pick = trackId; openMenu( 'track' ); } },
 	{ id: 'car', name: 'Change vehicle', hide: () => !! versus.mode || !! school, run() { menu.mode = modeOf( track.def ); menu.pick = trackId; openMenu( 'car' ); } },
-	{ id: 'lobby', name: 'Back to the lobby', note: 'Other vehicles, track or players', hide: () => ! versus.mode, run() { pause( false ); versus.lobby(); } },
+	{ id: 'lobby', name: 'Back to the lobby', note: 'Other vehicles or players', hide: () => ! versus.mode, run() { pause( false ); versus.lobby(); } },
 	{ id: 'scores', name: 'Highscores', hide: () => !! versus.mode || !! school || practice(), run: () => openBoard( trackId, true ) },
 	{ id: 'shots', name: 'Screenshots', run: () => showGallery() },
 	{ id: 'settings', name: 'Settings', run: () => settings.show( true ) },
@@ -1114,7 +1124,7 @@ function nav( dir ) {
 
 	}
 
-	if ( [ 'level', 'fight', 'aid', 'pedals', 'delete' ].includes( dir ) ) return;   // only in the lobby
+	if ( [ 'level', 'dice', 'fight', 'aid', 'pedals', 'delete' ].includes( dir ) ) return;   // only in the lobby
 	if ( menu.page === 'main' && $( 'help' ).hidden && mainList.nav( dir ) ) return;
 	if ( dir === 'settings' ) settings.show( true );
 	else if ( dir === 'badges' ) { if ( menu.page !== 'track' ) { $( 'help' ).hidden = true; const d = license(); $( 'licensekept' ).hidden = ! d; if ( d ) showLicense( $( 'licensekept' ), d ); badgeCase.show( true ); } else toggleRain(); }
@@ -1261,7 +1271,7 @@ document.addEventListener( 'visibilitychange', hum );
 showMute();
 
 // ---------- Camera and car ----------
-const chase = new Chase( camera ), mirror = new Mirror( renderer, $( 'mirror' ) );
+const chase = new Chase( camera ), mirror = new Mirror( renderer, $( 'mirror' ), tube );
 let mirrored = store.get( 'mirror' ) !== 'off';
 let cockpit = store.get( 'cockpit' ) === 'on', riding = false, cabin = null;   // the driver's view: wanted, and on right now; what there is to see of the car then
 let gentle = store.get( 'easy' ) === 'on';   // easy chase, only in debug mode, from the next start on
@@ -1566,6 +1576,7 @@ const versus = new Versus( {
 	sunOver, isWet: ( id ) => TRACKS[ id ].rain === 'on' && isWet( id ),
 	keep: ( vehicle, shot ) => album.add( vehicle, shot ), gallery,
 	cars: () => doors.cars, aids: () => aids,
+	lastTrack: () => store.get( 'pick.versus' ), keepTrack( id ) { store.set( 'pick.versus', id ); },
 	level: parseInt( store.get( 'level' ) ), setLevel( n ) { store.set( 'level', n ); },
 	fight: store.get( 'fight' ) !== 'off', setFight( on ) { store.set( 'fight', on ? 'on' : 'off' ); },
 } );
@@ -1591,8 +1602,9 @@ const settings = new Settings( [
 	aidRow( 'share', 'aid', { id: 'opt-aid', head: 'Driving aids', name: 'Steering assist', hint: 'Pulls the car to the racing line, the gamepad gives a short rumble when it steps in' } ),
 	aidRow( 'gas', 'aid.gas', { id: 'opt-gas', name: 'Throttle assist', hint: 'Lifts off where you are too fast for the bend. From 75 % it switches off the nitro there as well. It never steps on it for you. The gamepad buzzes faintly meanwhile and rumbles hard when the nitro goes out' } ),
 	aidRow( 'brake', 'aid.brake', { id: 'opt-brake', name: 'Brake assist', hint: 'Hits the brakes when things look really grim, with a stronger buzz. Best times and highscores only count with all three off. All three work in races only, never in the chase, the Gymkhana or the tutorial. In multiplayer everybody chooses in the lobby' } ),
-	{ id: 'opt-rows', head: 'Picture and sound', name: 'Resolution', ...PIXEL_ROWS, show: ( v ) => `${ v } rows`, get: () => pixels, set( v ) { pixels = v; store.set( 'rows', v ); resize(); },
+	{ id: 'opt-rows', head: 'Picture and sound', name: 'Resolution', ...PIXEL_ROWS, show: ( v ) => `${ v } rows`, get: () => pixels, set( v ) { pixels = v; store.set( 'rows', v ); resize(); redraw(); },
 		hint: () => `Few are chunky, many are smooth but hard work. ${ finest() < PIXEL_ROWS.max ? `This window can show ${ finest() }` : '' }` },
+	{ id: 'opt-tube', name: 'Old television', hint: 'Bulging glass and faint scan lines, like in the arcades of old', get: () => tube.on, set( on ) { tube.set( on ); store.set( 'tube', on ? 'on' : 'off' ); redraw(); } },
 	{ id: 'opt-cockpit', name: 'Driver\'s view', hint: 'Through the windscreen instead of from behind. In single player only', get: () => cockpit, set( on ) { cockpit = on; store.set( 'cockpit', on ? 'on' : 'off' ); } },
 	{ id: 'opt-mirror', name: 'Rear-view mirror', hint: 'In a chase, as soon as the police are after you', get: () => mirrored, set( on ) { mirrored = on; store.set( 'mirror', on ? 'on' : 'off' ); } },
 	{ id: 'opt-volume', name: 'Volume', hint: 'Engines, tyres and everything else', min: 0, max: 100, step: 5, show: ( v ) => `${ v } %`, get: () => volume, set: setVolume },
@@ -1765,6 +1777,13 @@ function frame( now ) {
 
 	requestAnimationFrame( frame );
 	if ( game.paused ) return;
+	turn( now );
+	tube.show();
+
+}
+
+function turn( now ) {
+
 	const dt = Math.min( 0.1, ( now - then ) / 1000 ), before = then;
 	then = now;
 
@@ -1820,7 +1839,7 @@ function frame( now ) {
 }
 
 // For the console: game.TUNING.steer = 3 takes effect immediately
-const game = window.game = { style, badges, badgeCase, scores, board, mirror, TUNING, SOUND, NIGHT, RAIN, lap, doors, tick, draw, hud, get wrecks() { return wrecks; }, load, chooseVehicle, openMenu, menu, versus, HUNT, get hunt() { return hunt; }, paused: false };
+const game = window.game = { style, badges, badgeCase, scores, board, mirror, tube, redraw, TUNING, SOUND, NIGHT, RAIN, lap, doors, tick, draw, hud, get wrecks() { return wrecks; }, load, chooseVehicle, openMenu, menu, versus, HUNT, get hunt() { return hunt; }, paused: false };
 menu.pick = TRACKS[ store.get( 'track' ) ] ? store.get( 'track' ) : 'eisgipfel';
 // The name of a locked vehicle behind the address (#Trabonbon%20601) opens just this one, as long as it stands there
 function trick() {

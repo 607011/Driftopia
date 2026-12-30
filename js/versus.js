@@ -22,6 +22,7 @@ import { Sound, SOUND, hear } from './sound.js';
 import { crowd } from './surround.js';
 import { Assist } from './assist.js';
 import { racingLine } from './driver.js';
+import { RIVALS, rivals } from './figures.js';
 
 const $ = ( id ) => document.getElementById( id );
 const COLORS = [ C.pink, C.blue, C.lime, C.orange ], SEATS = 4;
@@ -38,16 +39,19 @@ const LAYOUTS = {
 
 export class Versus {
 
-	// host: what main.js provides (renderer, input, built, fmt, drawTrack, fitted, setRows, dispose, backdrop, sound, muted, leave, sunOver, isWet, keep, level, setLevel, fight, setFight)
+	// host: what main.js provides (renderer, input, built, fmt, drawTrack, fitted, setRows, dispose, backdrop, sound, muted, leave, sunOver, isWet, keep, lastTrack, keepTrack, level, setLevel, fight, setFight)
 	constructor( host ) {
 
 		Object.assign( this, { host, mode: '', held: {}, aided: new Map(), seats: [], sounds: [], rivals: [], race: null, level: LEVELS[ host.level ] ? host.level : LEVEL, fight: host.fight } );
 		$( 'seats' ).innerHTML = COLORS.map( ( c ) => `<div class="seat" style="--c:${ c }"><canvas width="150" height="96"></canvas><strong></strong><span class="who"></span><span class="how"></span></div>` ).join( '' );
-		$( 'vsback' ).addEventListener( 'click', () => this.close() );
-		$( 'vstrack' ).addEventListener( 'click', () => { this.trackId = turn( tracks, this.trackId, 1 ); this.showLobby(); $( 'vstrack' ).blur(); } );
+		$( 'vsback' ).addEventListener( 'click', () => { if ( this.mode === 'track' ) this.lobby(); else this.close(); $( 'vsback' ).blur(); } );
+		$( 'vscards' ).innerHTML = tracks.map( ( id ) => `<button type="button" data-course="${ id }"><canvas width="220" height="130"></canvas><strong>${ TRACKS[ id ].name }</strong><span></span></button>` ).join( '' );
+		for ( const b of this.cards = [ ...document.querySelectorAll( '[data-course]' ) ] ) b.addEventListener( 'click', () => { this.trackId = b.dataset.course; b.blur(); this.start(); } );
+		$( 'vsrandom' ).addEventListener( 'click', () => { this.anyTrack(); $( 'vsrandom' ).blur(); } );
 		$( 'vslevel' ).addEventListener( 'click', () => { this.nextLevel(); $( 'vslevel' ).blur(); } );
+		$( 'vsdice' ).addEventListener( 'click', () => { this.roll(); $( 'vsdice' ).blur(); } );
 		$( 'vsfight' ).addEventListener( 'click', () => { this.toggleFight(); $( 'vsfight' ).blur(); } );
-		$( 'vsgo' ).addEventListener( 'click', () => { if ( ! this.humans().length ) this.join( 'keys' ); this.start(); $( 'vsgo' ).blur(); } );
+		$( 'vsgo' ).addEventListener( 'click', () => { if ( this.mode === 'track' ) this.start(); else { if ( ! this.humans().length ) this.join( 'keys' ); this.pickTrack(); } $( 'vsgo' ).blur(); } );
 
 	}
 
@@ -70,27 +74,114 @@ export class Versus {
 	// How well the computer drives; after the hardest level comes the easiest
 	nextLevel() { this.level = ( this.level + 1 ) % LEVELS.length; this.host.setLevel( this.level ); this.showLobby(); }
 
+	// The computer's cars suit the one of the first player (figures.js); nobody drives the same as somebody else if it can be helped
+	match() {
+
+		const first = this.humans()[ 0 ] || this.seats[ 0 ], free = this.seats.filter( ( s ) => s.who === null && s !== first ), taken = this.seats.filter( ( s ) => ! free.includes( s ) ).map( ( s ) => s.vehicle );
+		const got = rivals( first.vehicle, this.host.cars().filter( ( id ) => ! taken.includes( id ) ), free.length, this.dice, free.map( ( s ) => s.vehicle ) );
+		free.forEach( ( s, i ) => { s.vehicle = got[ i ] ?? first.vehicle; } );
+
+	}
+
+	// Somebody else has picked the car of a computer driver: that one gets another
+	yield( mine ) {
+
+		const s = this.seats.find( ( q ) => q.who === null && q.vehicle === mine.vehicle ), taken = this.seats.map( ( q ) => q.vehicle );
+		if ( s ) s.vehicle = rivals( this.humans()[ 0 ].vehicle, this.host.cars().filter( ( id ) => ! taken.includes( id ) ), 1, this.dice )[ 0 ] ?? s.vehicle;
+
+	}
+
+	// Others, from a range of figures that gets wider and narrower again with every roll
+	roll() { if ( this.humans().length === SEATS ) return; this.dice ++; this.match(); this.showLobby(); }
+
 	toggleFight() { this.fight = ! this.fight; this.host.setFight( this.fight ); this.showLobby(); }
 
 	// ---------- Joining ----------
 	open( vehicle, trackId ) {
 
-		const rest = this.host.cars().filter( ( id ) => id !== vehicle ).sort( () => Math.random() - 0.5 );
-		this.seats = [ vehicle, ...rest ].slice( 0, SEATS ).map( ( id ) => ( { vehicle: id, who: null } ) );
-		this.trackId = tracks.includes( trackId ) ? trackId : tracks[ 0 ];   // the Gymkhana is for one
+		this.seats = Array.from( { length: SEATS }, () => ( { vehicle, who: null } ) );
+		this.dice = 0;
+		this.match();
+		this.trackId = [ this.host.lastTrack(), trackId, tracks[ 0 ] ].find( ( id ) => tracks.includes( id ) );   // the Gymkhana is for one
 		this.lobby();
 
 	}
 
-	lobby() {
+	lobby() { this.page( 'lobby' ); }
+
+	// After the vehicles: which track. The first player decides, the others look on (the user's explicit wish)
+	pickTrack() { this.page( this.humans().length ? 'track' : 'lobby' ); }
+
+	page( mode ) {
 
 		this.stopRace();
-		this.mode = 'lobby';
+		this.mode = mode;
 		this.host.input.menu = true;
 		document.body.classList.add( 'inmenu' );
 		$( 'lobby' ).hidden = false;
+		$( 'lobby' ).classList.toggle( 'picking', mode === 'track' );
 		for ( const p of this.pads() ) this.held[ p.index ] = this.buttons( p );   // buttons already held do not count
-		this.showLobby();
+		this.show();
+
+	}
+
+	show() { if ( this.mode === 'lobby' ) this.showLobby(); else if ( this.mode === 'track' ) this.showTracks(); }
+
+	showTracks() {
+
+		const { host } = this, first = this.humans()[ 0 ], pad = first.who !== 'keys', name = ( b, k ) => pad ? padButton( b, this.padId( first.who ) ) : k;
+		$( 'vstitle' ).textContent = 'Track'; $( 'vsgo' ).textContent = 'Go!';
+		$( 'vshint' ).textContent = `Player ${ this.seats.indexOf( first ) + 1 } chooses: ◄ ► ▲ ▼, then ${ name( 0, 'Enter' ) } to go. ${ name( 3, 'N' ) } picks one at random.`;
+		$( 'lineup' ).replaceChildren( ...this.seats.map( ( s, i ) => {
+
+			const el = document.createElement( 'span' ), cv = Object.assign( document.createElement( 'canvas' ), { width: 150, height: 96 } ), text = document.createElement( 'b' ), who = document.createElement( 'small' );
+			cv.getContext( '2d' ).drawImage( this.thumb( s.vehicle ), 0, 0 );
+			who.textContent = s.who === null ? 'Computer' : `Player ${ i + 1 }`;
+			text.append( who, VEHICLES[ s.vehicle ].name );
+			el.className = s.who === null ? '' : 'human'; el.style.setProperty( '--c', COLORS[ i ] );
+			el.append( cv, text );
+			return el;
+
+		} ) );
+		for ( const b of this.cards ) {
+
+			const id = b.dataset.course, tr = host.built[ id ], cv = b.querySelector( 'canvas' ), g = cv.getContext( '2d' );
+			g.clearRect( 0, 0, cv.width, cv.height );
+			host.drawTrack( g, tr, host.fitted( tr, cv.width, cv.height, 16 ), 5 );
+			b.querySelector( 'span' ).textContent = `${ Math.round( tr.open ? tr.finishS - tr.startS : tr.length ).toLocaleString( 'en-GB' ) } m${ [ host.sunOver( id ).night && ', night', host.isWet( id ) && ', rain' ].filter( Boolean ).join( '' ) }`;
+
+		}
+		$( 'vsback' ).dataset.key = pad ? 1 : '';
+		$( 'vsgo' ).dataset.key = pad ? 0 : '';
+		$( 'vsrandom' ).dataset.key = pad ? 3 : '';
+		showKeys();
+		this.mark();
+
+	}
+
+	// Only the chosen card, the pictures stay
+	mark() {
+
+		for ( const b of this.cards ) b.setAttribute( 'aria-pressed', String( b.dataset.course === this.trackId ) );
+		$( 'vsabout' ).textContent = TRACKS[ this.trackId ].text;
+		this.cards.find( ( b ) => b.dataset.course === this.trackId ).scrollIntoView( { block: 'nearest' } );
+
+	}
+
+	anyTrack() { const others = tracks.filter( ( id ) => id !== this.trackId ); this.trackId = others[ Math.floor( Math.random() * others.length ) ]; this.mark(); }
+
+	// Up and down go by what is on screen: as many cards as there are in a row. The last row may be shorter
+	step( what ) {
+
+		if ( what === 'left' || what === 'right' ) this.trackId = turn( tracks, this.trackId, what === 'left' ? - 1 : 1 );
+		else {
+
+			const row = this.cards.filter( ( b ) => b.offsetTop === this.cards[ 0 ].offsetTop ).length;
+			const now = tracks.indexOf( this.trackId ), last = tracks.length - 1, next = now + ( what === 'up' ? - row : row );
+			if ( next >= 0 && Math.floor( now / row ) !== ( what === 'up' ? - 1 : Math.floor( last / row ) ) ) this.trackId = tracks[ Math.min( last, next ) ];
+
+		}
+		this.mark();
 
 	}
 
@@ -118,15 +209,19 @@ export class Versus {
 
 		} );
 		const n = this.humans().length;
-		$( 'vstrack' ).textContent = `Track: ${ TRACKS[ this.trackId ].name }${ [ this.host.sunOver( this.trackId ).night && ', night', this.host.isWet( this.trackId ) && ', rain' ].filter( Boolean ).join( '' ) }`;
-		$( 'vslevel' ).textContent = `Computer: ${ LEVELS[ this.level ].name } ${ this.level + 1 }/${ LEVELS.length }`;
-		$( 'vsfight' ).textContent = `Fight: ${ this.fight ? 'on' : 'off' }`;
-		$( 'vshint' ).textContent = n ? `Press ${ padButton( 0 ) } or Enter to go. ▲ ▼ changes the track.${ n < SEATS ? ' The computer drives the free seats.' : '' }` : `To join, press ${ padButton( 9 ) } on the gamepad or Enter on the keyboard.`;
-		// Go and track selection only obey gamepads that have joined
+		const option = ( id, text ) => { $( id ).querySelector( 'strong' ).textContent = text; };   // fields of a fixed width, so nothing jumps
+		option( 'vslevel', `${ LEVELS[ this.level ].name } ${ this.level + 1 }/${ LEVELS.length }` );
+		option( 'vsdice', `${ RIVALS.names[ this.dice % RIVALS.names.length ] }` );
+		$( 'vsdice' ).disabled = n === SEATS;
+		option( 'vsfight', `${ this.fight ? 'on' : 'off' }` );
+		$( 'vstitle' ).textContent = 'Multiplayer'; $( 'vsgo' ).textContent = 'Choose track';
+		$( 'vshint' ).textContent = n ? `Press ${ padButton( 0 ) } or Enter to choose the track.${ n < SEATS ? ' The computer drives the free seats.' : '' }` : `To join, press ${ padButton( 9 ) } on the gamepad or Enter on the keyboard.`;
+		// Go and the settings only obey gamepads that have joined
 		const joined = this.humans().some( ( s ) => s.who !== 'keys' );
+		$( 'vsback' ).dataset.key = 8;
 		$( 'vsgo' ).dataset.key = joined ? 0 : '';
-		$( 'vstrack' ).dataset.key = joined ? 12 : '';
-		$( 'vslevel' ).dataset.key = joined ? 3 : '';
+		$( 'vslevel' ).dataset.key = joined ? 7 : '';
+		$( 'vsdice' ).dataset.key = joined ? 3 : '';
 		$( 'vsfight' ).dataset.key = joined ? 2 : '';
 		showKeys();
 
@@ -175,7 +270,8 @@ export class Versus {
 		const s = this.seat( who );
 		if ( ! s ) return;
 		s.who = null;
-		if ( this.mode === 'lobby' ) { this.showLobby(); return; }
+		if ( this.mode === 'track' && ! this.humans().length ) { this.lobby(); return; }
+		if ( ! this.race ) { this.show(); return; }
 		this.race.racers[ this.seats.indexOf( s ) ].human = false;
 		this.arrange();
 
@@ -190,6 +286,7 @@ export class Versus {
 
 			if ( what === 'select' ) this.close();
 			else if ( what === 'level' && ( keys || s ) ) this.nextLevel();
+			else if ( what === 'dice' && ( keys || s ) ) this.roll();
 			else if ( what === 'fight' && ( keys || s ) ) this.toggleFight();
 			else if ( what === 'aid' ) { if ( s ) this.turnAid( who, 'share' ); }
 			else if ( what === 'pedals' ) { if ( s ) this.turnAid( who, 'gas', 'brake' ); }
@@ -198,16 +295,23 @@ export class Versus {
 				if ( what === 'start' || ( keys && what === 'ok' ) ) this.join( who );
 				else if ( what === 'back' && ( keys || ! this.humans().length ) ) this.close();
 
-			} else if ( what === 'left' || what === 'right' ) { s.vehicle = turn( this.host.cars(), s.vehicle, what === 'left' ? - 1 : 1 ); this.showLobby(); }
-			else if ( what === 'up' || what === 'down' ) { this.trackId = turn( tracks, this.trackId, what === 'up' ? - 1 : 1 ); this.showLobby(); }
-			else if ( what === 'ok' ) this.start();
+			} else if ( what === 'left' || what === 'right' ) { s.vehicle = turn( this.host.cars(), s.vehicle, what === 'left' ? - 1 : 1 ); if ( s === this.humans()[ 0 ] ) this.match(); else this.yield( s ); this.showLobby(); }
+			else if ( what === 'ok' ) this.pickTrack();
 			else if ( what === 'back' ) this.drop( who );
+
+		} else if ( this.mode === 'track' ) {
+
+			if ( ! s || s !== this.humans()[ 0 ] ) return;
+			if ( what === 'ok' || what === 'start' ) this.start();
+			else if ( what === 'back' || what === 'select' ) this.lobby();
+			else if ( what === 'dice' ) this.anyTrack();
+			else if ( [ 'left', 'right', 'up', 'down' ].includes( what ) ) this.step( what );
 
 		} else if ( this.mode === 'race' ) {
 
 			if ( what === 'select' ) this.host.pause();
 			else if ( ! s ) { if ( what === 'start' && ! this.over ) this.join( who ); }
-			else if ( this.over ) { if ( what === 'ok' || what === 'start' ) this.start(); else if ( what === 'back' ) this.lobby(); }
+			else if ( this.over ) { if ( what === 'ok' || what === 'start' ) this.start(); else if ( what === 'back' ) this.pickTrack(); }
 			else if ( what === 'start' && ! keys ) this.host.pause();
 			else if ( what === 'shot' ) this.race.racers[ this.seats.indexOf( s ) ].wants = true;
 			else if ( what === 'power' ) { const r = this.race.racers[ this.seats.indexOf( s ) ]; if ( ! this.race.wait && ! r.done ) usePower( r.car, r.style ); }
@@ -225,14 +329,14 @@ export class Versus {
 	buttons( p ) {
 
 		const b = ( i ) => ( p.buttons[ i ]?.value || 0 ) > 0.5, [ ax = 0, ay = 0 ] = p.axes;
-		return { left: b( 14 ) || ax < - 0.6, right: b( 15 ) || ax > 0.6, up: b( 12 ) || ay < - 0.6, down: b( 13 ) || ay > 0.6, ok: b( 0 ), back: b( 1 ), start: b( 9 ), select: b( 8 ), level: b( 3 ), power: b( 3 ), reset: b( 4 ), aid: b( 4 ), shot: b( 5 ), pedals: b( 5 ), fight: b( 2 ) };
+		return { left: b( 14 ) || ax < - 0.6, right: b( 15 ) || ax > 0.6, up: b( 12 ) || ay < - 0.6, down: b( 13 ) || ay > 0.6, ok: b( 0 ), back: b( 1 ), start: b( 9 ), select: b( 8 ), dice: b( 3 ), level: b( 7 ), power: b( 3 ), reset: b( 4 ), aid: b( 4 ), shot: b( 5 ), pedals: b( 5 ), fight: b( 2 ) };
 
 	}
 
 	pollPads() {
 
 		const pads = this.pads();
-		if ( usePad( pads[ 0 ]?.id || '' ) && this.mode === 'lobby' ) this.showLobby();
+		if ( usePad( pads[ 0 ]?.id || '' ) ) this.show();
 		for ( const s of this.humans() ) if ( s.who !== 'keys' && ! pads.some( ( p ) => p.index === s.who ) ) this.drop( s.who );   // unplugged: the computer takes over
 		for ( const p of pads ) {
 
@@ -252,6 +356,7 @@ export class Versus {
 		if ( this.mode === 'loading' ) return;
 		this.stopRace();
 		this.mode = 'loading';
+		this.host.keepTrack( this.trackId );
 		this.host.raise( TRACKS[ this.trackId ].name, this.prepare() );
 
 	}
@@ -476,7 +581,7 @@ export class Versus {
 	frame( dt ) {
 
 		const pads = this.pollPads();
-		if ( this.mode === 'lobby' ) { this.host.backdrop( dt ); return; }
+		if ( this.mode === 'lobby' || this.mode === 'track' ) { this.host.backdrop( dt ); return; }
 		if ( this.mode !== 'race' || this.host.pausing() ) return;
 		const { race, fx } = this;
 

@@ -1,4 +1,7 @@
 // Realistic physics: does the car do what the real one does, and does it get through the city?
+import { FIGURES } from '../js/figures.js';
+import { figuresTest } from './figures.mjs';
+import { SHOWROOM } from '../js/showroom.js';
 import { Car, STEP } from '../js/car.js';
 import { CHASSIS } from '../js/chassis.js';
 import { REAL } from '../js/specs.js';
@@ -317,9 +320,11 @@ export function wheels( check ) {
 }
 
 // Every vehicle: as quick as the real one, steers where it is told to, gets over the rivers and around Donut School.
-// 0 to 100 in s, braking from 100 in m, top speed, from raw-data/cars.csv; the made-up ones have none
-const KNOWN = { pappe: [ 21, 64, 108 ], marmelade: [ 17.5, 55, 150 ], van: [ 11, 52, 155 ], kaefer: [ 6.5, 50, 172 ], cabrio: [ 11.7, 52, 195 ], familie: [ 10.2, 39, 196 ], kirsche: [ 9.6, 34.6, 208 ], kobra: [ 4.9, 44, 227 ], rhabarber: [ 5, 34, 269 ], nachtschicht: [ 3, 28, 290 ], elfer: [ 3.1, 28, 290 ], zehner: [ 3.4, 33, 320 ], stromer: [ 2.1, 35, 322 ] };
+// The round ones have the figures of the real cars, for the others js/figures.js only says what was measured
+const KNOWN = Object.fromEntries( SHOWROOM.cars.map( ( id ) => [ id, FIGURES[ id ] ] ) );
 export function wheelsAll( check, ids = Object.keys( VEHICLES ) ) {
+
+	figuresTest( check, ids );
 
 	// Nobody has better tyres on loose ground than the Banana Baja
 	const most = ( list ) => Math.max( ...list ), others = Object.keys( VEHICLES ).filter( ( id ) => id !== 'kaefer' );
