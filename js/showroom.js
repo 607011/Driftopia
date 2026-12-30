@@ -8,7 +8,7 @@ import { COP } from './hunt.js';
 import { readKey } from './scores.js';
 
 export const SHOWROOM = {
-	cars: [ 'pappe', 'marmelade', 'van', 'kaefer', 'cabrio', 'familie', 'kirsche', 'kobra', 'rhabarber', 'nachtschicht', 'elfer', 'zehner', 'stromer' ],   // the end of VEHICLES
+	cars: [ 'pappe', 'marmelade', 'van', 'kaefer', 'cabrio', 'familie', 'kirsche', 'kobra', 'rhabarber', 'nachtschicht', 'elfer', 'zehner', 'stromer', 'minze' ],   // the end of VEHICLES
 	badges: [ 'license', 'donut3', 'clean', 'nitrofinish' ],
 	modes: [ 'race', 'chase', 'gymkhana' ],   // one run each, driven to its end
 };

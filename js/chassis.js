@@ -124,7 +124,7 @@ export class Chassis {
 		const ratio = ( this.back ? S.reverse : S.gears[ this.gear ] ) * S.axle, turns = rev( this.gear ), stall = S.electric ? 0 : S.idle + gas * S.redline * C.stall, rpm = Math.max( S.idle, turns, stall );
 		const boost = 1 + ( S.auto ? C.boost : 0 ) * gas * ( stall && Math.max( 0, 1 - turns / stall ) );   // the converter slips at low speed and multiplies the torque meanwhile
 		this.rpm = Math.min( S.redline * 1.03, rpm );
-		const limit = this.back ? 5 : top;
+		const limit = this.back ? 5 : S.top ? Math.max( top, S.top / 9 ) : top;
 		let drive = ( this.shift ? C.gap[ 1 ] : 1 ) * gas * this.force * this.pull( rpm ) * boost * clamp( ( limit - Math.abs( f ) ) * 1.5, 0, 1 ) * ratio * S.loss / S.tyre / S.mass * scale;
 		if ( this.back ) drive = - drive;
 		const pedal = drive;

@@ -18,7 +18,7 @@ const LAMPS = {
 	eiswagen: [ 1, 0.56, 70 ], zitrusbus: [ 1.25, 0.66, 75 ], formel: [ 1.35, 0.34, 120 ],
 	grandprix: [ 1.5, 0.34, 135 ], raid: [ 1.35, 0.6, 90 ], gruppeb: [ 1.5, 0.5, 110 ],
 	pfefferpony: [ 1.4, 0.48, 100 ], rauchlaster: [ 1.4, 0.54, 95 ],
-	rhabarber: [ 1.35, 0.5, 105 ], kobra: [ 1.05, 0.52, 85 ], elfer: [ 1.45, 0.44, 115 ], zehner: [ 1.5, 0.45, 120 ], nachtschicht: [ 1.6, 0.46, 125 ], van: [ 1.45, 0.64, 85 ], familie: [ 1.2, 0.52, 90 ], stromer: [ 1.4, 0.5, 110 ], kirsche: [ 1.25, 0.52, 95 ], marmelade: [ 1.05, 0.54, 80 ], kaefer: [ 1.6, 0.6, 110 ], pappe: [ 0.8, 0.58, 60 ], ram: [ 1.45, 0.52, 100 ], cabrio: [ 1.1, 0.54, 85 ], duese: [ 1.2, 0.5, 90 ], ape: [ 0.8, 0.6, 55 ], streife: [ 1.3, 0.52, 95 ], verfolger: [ 1.4, 0.5, 105 ],
+	rhabarber: [ 1.35, 0.5, 105 ], kobra: [ 1.05, 0.52, 85 ], elfer: [ 1.45, 0.44, 115 ], zehner: [ 1.5, 0.45, 120 ], minze: [ 1.45, 0.46, 115 ], nachtschicht: [ 1.6, 0.46, 125 ], van: [ 1.45, 0.64, 85 ], familie: [ 1.2, 0.52, 90 ], stromer: [ 1.4, 0.5, 110 ], kirsche: [ 1.25, 0.52, 95 ], marmelade: [ 1.05, 0.54, 80 ], kaefer: [ 1.6, 0.6, 110 ], pappe: [ 0.8, 0.58, 60 ], ram: [ 1.45, 0.52, 100 ], cabrio: [ 1.1, 0.54, 85 ], duese: [ 1.2, 0.5, 90 ], ape: [ 0.8, 0.6, 55 ], streife: [ 1.3, 0.52, 95 ], verfolger: [ 1.4, 0.5, 105 ],
 	sattelzug: [ 1.35, 0.64, 80 ], gliederzug: [ 1.35, 0.64, 80 ],
 };
 

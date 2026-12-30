@@ -9,7 +9,8 @@
 // resists rolling, more means understeer. solo: a single wheel in front. lock: how firmly the back wheels are tied together. rate, damping: springs, Hz and
 // share of critical damping. tc: has traction control. esp: has a stability program, rad of sliding it lets pass, more in sports
 // cars. Only modern vehicles have them, and only what the real one has: GT3 racers no esp, Formula 1 in 2004 traction control,
-// Formula E nothing, it is banned there. base, track, height: wheels and centre of gravity of the model in m
+// Formula E nothing, it is banned there. base, track, height: wheels and centre of gravity of the model in m.
+// top: km/h up to which the engine pulls, otherwise that of the driving values, which ends a little short of the real top speed
 const curve = ( { idle, redline, nm, from, to, ps, at } ) => {
 
 	const last = ps * 7022 / at;
@@ -56,7 +57,7 @@ export const REAL = {
 	// Chevrolet C10, lowered, with two turbos
 	rauchlaster: spec( { mass: 1800, front: 0.55, idle: 750, redline: 6300, nm: 760, from: 2800, to: 4400, ps: 600, at: 5900, auto: true, gears: [ 2.97, 2.07, 1.43, 1, 0.71 ], axle: 3.4, tyre: 0.36, drag: 1.25, grip: 0.98, rear: 1.02, rate: 2, base: 1.84, track: 1.36, height: 0.3 } ),
 	// The real one: Ram 1500 TRX. mass, front, axle and gears as published, the rest estimated (torque curve from 702 hp and 881 Nm)
-	ram: spec( { tc: true, esp: 0.12,
+	ram: spec( { tc: true, esp: 0.12, ps: 712,
 		mass: 2880, front: 0.57, idle: 650, redline: 6500, auto: true,
 		torque: [ [ 600, 420 ], [ 1500, 640 ], [ 2500, 760 ], [ 3500, 830 ], [ 4800, 881 ], [ 5600, 850 ], [ 6200, 790 ], [ 6500, 740 ], [ 6700, 0 ] ],
 		gears: [ 4.71, 3.14, 2.1, 1.67, 1.29, 1, 0.84, 0.67 ], reverse: 3.3, axle: 3.55, tyre: 0.43, inertia: 0.2, drag: 1.9, split: 0.35, base: 2, track: 1.12, height: 0.4, grip: 0.9, rate: 1.7,
@@ -91,4 +92,6 @@ export const REAL = {
 	zehner: spec( { tc: true, esp: 0.15, mass: 1570, front: 0.4, idle: 900, redline: 8700, nm: 565, from: 6000, to: 7000, ps: 620, at: 8000, inertia: 0.1, gears: [ 3.133, 2.083, 1.576, 1.244, 0.979, 0.785, 0.677 ], axle: 4.893, tyre: 0.34, drag: 0.84, grip: 1.25, rear: 0.95, down: [ 150, 250 ], rate: 2.5, stiff: 0.6, base: 1.66, track: 1.09, height: 0.24 } ),
 	// Tesla Model S Plaid
 	stromer: spec( { tc: true, esp: 0.12, mass: 2183, front: 0.48, electric: true, redline: 20000, nm: 1424, ps: 1020, inertia: 0.06, split: 0.4, gears: [ 1 ], axle: 7.56, tyre: 0.35, drag: 0.49, grip: 1.25, rate: 2.2, base: 1.78, track: 1.04, height: 0.24 } ),
+	// Ford GT of 2005, supercharged. Torque, power, mass and pace by the user. No aids at all, the real one has none
+	minze: spec( { mass: 1600, front: 0.43, idle: 800, redline: 6750, nm: 774, from: 3800, to: 4500, ps: 550, at: 6500, inertia: 0.12, gears: [ 2.61, 1.71, 1.23, 0.94, 0.77, 0.63 ], axle: 3.36, tyre: 0.36, top: 345, drag: 0.72, grip: 1.2, rear: 1.04, rate: 2.4, stiff: 0.6, base: 1.61, track: 1.1, height: 0.22 } ),
 };

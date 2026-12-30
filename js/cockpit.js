@@ -2,7 +2,7 @@
 // pillars. For the vehicles in CABINS, all others are simply not there. Same measures as the bodies in cars.js:
 // from the middle of the car on the ground, x to the left, z ahead.
 import * as THREE from 'three';
-import { kit, disposeCar, bajaNose, cobraSkin, COBRA, tube, twice, brick, BAJA } from './cars.js';
+import { kit, disposeCar, bajaNose, cobraSkin, COBRA, mintSkin, MINT, tube, twice, brick, BAJA } from './cars.js';
 
 export const CABIN = {
 	turn: 2.1,            // rad the steering wheel turns at full lock
@@ -655,6 +655,81 @@ const CABINS = {
 		}
 		shiny( add( new THREE.SphereGeometry( 0.042, 12, 8 ), chrome, 0.56, 0.79, 0.34 ) ); round( 0.036, 0.008, 0.56, 0.79, 0.304, '#9fc4e8' ); box( 0.01, 0.07, 0.01, 0.56, 0.74, 0.34, chrome );
 		shiny( box( 0.12, 0.038, 0.014, - 0.07, 0.905, 0.2, chrome ) ); box( 0.109, 0.028, 0.004, - 0.07, 0.905, 0.191, '#9fc4e8' ); shiny( bundle( tube( 0.005, [ - 0.07, 0.83, 0.2 ], [ - 0.07, 0.89, 0.205 ] ), chrome ) );
+
+	},
+
+	// After photos from the user: a wide black dashboard with one long hollow full of silver rings, engine speed in front of the driver, the speed far over
+	// in the middle, a row of toggles below, round vents, the red button, a silver tunnel with a ball for a gear lever, seats with holes
+	minze( k, { wheel, gauge, screen, leds, wiper, group } ) {
+
+		const { box, slab, gloss, add, bundle } = k, { b, sheen, o, d, silver } = MINT, X = 0.2, soft = '#1f2027', seam = '#33353f', dark = '#0b0c10', chrome = '#dfe4ec', red = '#e01f2c', blue = '#22306e', lean = 0.2;
+		const shiny = ( m ) => gloss( m, '#ffffff', 50 ), paint = ( m ) => gloss( m, sheen, 40 ), hide = ( m ) => gloss( m, '#565b6b', 10 );
+		const round = ( r, l, x, y, z, color, parent, basic ) => add( new THREE.CylinderGeometry( r, r, l, 18 ).rotateX( PI / 2 ), color, x, y, z, parent, basic );
+		const ring = ( r, thick, x, y, z, parent ) => shiny( add( new THREE.TorusGeometry( r, thick, 5, 24 ), silver, x, y, z, parent ) );
+		mintSkin( k, true );
+		box( 1.05, 0.02, 0.06, 0, 0.683, 0.54, dark ); box( 1.1, 0.02, 1.2, 0, 0.2, - 0.2, dark );
+		wiper( 0.44, 0.712, 0.5, 0.4, 1.05 ); wiper( 0.0, 0.712, 0.5, 0.4, 1.05 );
+
+		// Dashboard: a broad shelf that curls over the hollow with the gauges
+		hide( slab( 1.12, [ [ 0.53, 0.675 ], [ 0.4, 0.695 ], [ 0.28, 0.711 ], [ 0.225, 0.708 ], [ 0.21, 0.697 ], [ 0.25, 0.69 ], [ 0.53, 0.65 ] ], soft ) );
+		hide( slab( 1.12, [ [ 0.5, 0.67 ], [ 0.262, 0.7 ], [ 0.238, 0.6 ], [ 0.21, 0.575 ], [ 0.225, 0.4 ], [ 0.5, 0.4 ] ], dark ) );
+		for ( const [ w, x ] of [ [ 0.32, - 0.4 ], [ 0.17, 0.475 ] ] ) hide( slab( w, [ [ 0.4, 0.69 ], [ 0.214, 0.703 ], [ 0.196, 0.66 ], [ 0.205, 0.58 ], [ 0.24, 0.5 ], [ 0.4, 0.5 ] ], soft, x ) );   // beside the hollow
+		box( 0.24, 0.003, 0.004, - 0.42, 0.655, 0.1955, seam );
+		const Y = 0.647, on = ( y ) => 0.243 - ( 0.7 - y ) * 0.2;   // the front of the panel at this height
+		const clock = ( r, x, scale, of, y = Y ) => { round( r + 0.004, 0.012, x, y, on( y ) + 0.002, dark ).rotation.x = lean; ring( r + 0.002, 0.0042, x, y, on( y ) - 0.006 ).rotation.x = lean; gauge( r, x, y, on( y ) - 0.007, lean, scale, of ); };
+		const small = ( unit, red = 9 ) => ( { most: 1, step: 0.25, named: 9, red, unit, small: true } );
+		clock( 0.045, X + 0.028, { most: 8, step: 0.5, named: 2, red: 6.5, unit: 'RPM', plain: true }, ( o ) => o.rpm / 1000 );
+		clock( 0.045, - 0.158, { most: 360, step: 20, named: 5, red: 999, unit: 'km/h', plain: true }, ( o ) => o.kmh );
+		clock( 0.0205, X + 0.102, small( 'O' ), ( o ) => Math.min( 0.85, 0.25 + o.rpm / 8000 ) );
+		clock( 0.0225, X - 0.048, small( 'N' ), ( o ) => o.nitro, Y + 0.006 );
+		clock( 0.0225, X - 0.105, small( 'H', 1 ), ( o ) => o.heat, Y + 0.006 );
+		clock( 0.0225, X - 0.162, small( 'V' ), ( o ) => 0.55 + Math.min( 0.2, o.rpm / 20000 ), Y + 0.006 );
+		clock( 0.0225, X - 0.219, small( 'B' ), ( o ) => Math.max( 0, o.rpm - 1500 ) / 6000, Y + 0.006 );   // boost of the blower
+		leds( 9, X - 0.133, 0.6115, on( 0.61 ) - 0.004, 0.0145, '#7fe0ff', blue );
+		// Toggles, each on its own silver tongue
+		const toggles = [ 0, 1, 2, 3, 4 ].map( ( i ) => X - 0.055 - i * 0.04 );
+		slab( 0.215, [ [ 0.24, 0.6 ], [ 0.2, 0.59 ], [ 0.185, 0.562 ], [ 0.24, 0.555 ] ], soft, X - 0.135 );
+		shiny( bundle( toggles.flatMap( ( x ) => [ brick( 0.03, 0.034, 0.004, x, 0.577, 0.189, 0.45 ), new THREE.CylinderGeometry( 0.013, 0.013, 0.006, 12 ).rotateX( PI / 2 - 0.45 ).translate( x, 0.588, 0.193 ) ] ), silver ) );
+		shiny( bundle( toggles.map( ( x, i ) => brick( 0.009, 0.026, 0.009, x, 0.59, 0.178, i === 1 ? 0.9 : - 0.2 ) ), chrome ) );
+		// Round vents in thick silver rings, with two blades each
+		for ( const [ x, r ] of [ [ 0.445, 0.036 ], [ - 0.262, 0.034 ], [ - 0.525, 0.034 ] ] ) {
+
+			round( r, 0.012, x, 0.648, 0.196, dark ); ring( r, 0.006, x, 0.648, 0.188 );
+			shiny( bundle( [ - 1, 1 ].map( ( s ) => brick( 0.012, r * 1.6, 0.012, x + s * r * 0.36, 0.648, 0.189, 0, s * 0.4 ) ), '#a9aeb8' ) );
+
+		}
+		// Sat nav on the passenger's side
+		shiny( box( 0.158, 0.106, 0.012, - 0.397, 0.65, 0.194, silver ) ).rotation.x = 0.1; box( 0.146, 0.095, 0.006, - 0.397, 0.65, 0.187, dark ).rotation.x = 0.1;
+		screen( 0.137, 0.087, - 0.397, 0.65, 0.1825, 0.1 );
+		// Middle: silver console with the red button and the radio, tunnel, gear lever, handbrake, knobs
+		const M = - 0.055;
+		shiny( slab( 0.2, [ [ 0.24, 0.555 ], [ 0.2, 0.55 ], [ 0.165, 0.47 ], [ 0.24, 0.46 ] ], silver, M ) ); box( 0.17, 0.034, 0.008, M, 0.497, 0.174, dark ).rotation.x = 0.4;
+		round( 0.016, 0.02, M + 0.065, 0.533, 0.186, '#8f959f' ); shiny( round( 0.0115, 0.026, M + 0.065, 0.533, 0.185, red ) ); round( 0.014, 0.024, M + 0.02, 0.533, 0.186, dark );
+		for ( const s of [ - 1, 1 ] ) shiny( round( 0.011, 0.02, M + s * 0.07, 0.497, 0.168, chrome ) ); box( 0.09, 0.012, 0.004, M, 0.5, 0.168, '#7fe0ff', undefined, true );
+		shiny( slab( 0.19, [ [ 0.2, 0.48 ], [ 0.06, 0.445 ], [ - 0.5, 0.43 ], [ - 0.5, 0.2 ], [ 0.2, 0.2 ] ], silver, M ) );
+		shiny( add( new THREE.CylinderGeometry( 0.04, 0.066, 0.045, 14 ), silver, M + 0.02, 0.465, 0.03 ) ); add( new THREE.CylinderGeometry( 0.016, 0.038, 0.03, 12 ), dark, M + 0.02, 0.5, 0.03 );
+		shiny( bundle( tube( 0.006, [ M + 0.02, 0.5, 0.03 ], [ M + 0.02, 0.56, 0.024 ] ), chrome ) ); gloss( add( new THREE.SphereGeometry( 0.024, 14, 10 ), chrome, M + 0.02, 0.578, 0.022 ), '#ffffff', 70 );
+		bundle( tube( 0.013, [ M - 0.07, 0.45, - 0.1 ], [ M - 0.06, 0.49, 0.05 ] ), dark ); shiny( bundle( tube( 0.014, [ M - 0.06, 0.49, 0.05 ], [ M - 0.057, 0.5, 0.1 ] ), silver ) );
+
+		// The wheel: thick black leather, three short silver spokes, a deep round hub with a brushed disc and the peppermint on it
+		const w = wheel( 0.14, 0.0115, X, 0.625, 0.065, 0.36, dark, o );
+		for ( const [ a, wide ] of [ [ 0.02, 0.034 ], [ PI - 0.02, 0.034 ], [ - PI / 2 - 0.16, 0.022 ], [ - PI / 2 + 0.16, 0.022 ] ] ) { const arm = group( 0, 0, 0, w ); arm.rotation.z = a; shiny( box( 0.085, wide, 0.009, 0.092, 0, 0, silver, arm ) ); if ( wide > 0.03 ) box( 0.03, 0.018, 0.004, 0.088, 0, - 0.006, soft, arm ); }
+		hide( round( 0.062, 0.03, 0, 0, - 0.004, soft, w ) ); shiny( round( 0.027, 0.004, 0, 0, - 0.021, silver, w ) );
+		round( 0.0185, 0.003, 0, 0, - 0.0235, '#fbfbf7', w ); bundle( [ 0, 1, 2, 3, 4 ].map( ( i ) => brick( 0.0055, 0.013, 0.002, Math.sin( i * 1.257 ) * 0.0095, Math.cos( i * 1.257 ) * 0.0095, - 0.0255, 0, 0, - i * 1.257 - 0.5 ) ), '#e8313f', w );
+		bundle( tube( 0.034, [ X, 0.615, 0.08 ], [ X, 0.585, 0.21 ] ), dark ); bundle( [ - 1, 1 ].flatMap( ( s ) => [ brick( 0.075, 0.011, 0.011, X + s * 0.1, 0.617, 0.12, 0, 0, s * 0.12 ), brick( 0.022, 0.018, 0.016, X + s * 0.143, 0.622, 0.118, 0, 0, s * 0.12 ) ] ), dark );   // stalks
+
+		// Around it: raked pillars, low roof, doors with silver rails, seats with holes, mirrors
+		for ( const s of [ - 1, 1 ] ) {
+
+			slab( 0.034, [ [ 0.52, 0.69 ], [ 0.44, 0.69 ], [ - 0.12, 1.04 ], [ - 0.03, 1.04 ] ], soft, s * 0.505 );
+			hide( box( 0.07, 0.04, 1.0, s * 0.565, 0.68, - 0.25, soft ) ); hide( box( 0.05, 0.5, 1.0, s * 0.575, 0.42, - 0.25, dark ) ); shiny( box( 0.014, 0.026, 0.6, s * 0.545, 0.6, - 0.12, silver ) ); shiny( box( 0.016, 0.13, 0.03, s * 0.545, 0.53, 0.06, silver ) );
+			paint( add( new THREE.SphereGeometry( 0.066, 12, 8 ), b, s * 0.685, 0.745, 0.32 ) ).scale.set( 1.25, 0.72, 0.8 ); box( 0.12, 0.062, 0.006, s * 0.685, 0.747, 0.263, '#9fc4e8' ); box( 0.08, 0.018, 0.03, s * 0.6, 0.715, 0.32, dark );
+			hide( slab( 0.34, [ [ 0.02, 0.36 ], [ - 0.02, 0.4 ], [ - 0.4, 0.37 ], [ - 0.4, 0.3 ], [ 0.02, 0.3 ] ], dark, s * 0.24 + 0.01 ) );
+			shiny( bundle( [ 0, 1, 2 ].flatMap( ( i ) => [ - 1, 0, 1 ].map( ( j ) => new THREE.TorusGeometry( 0.014, 0.004, 4, 10 ).rotateX( PI / 2 ).translate( s * 0.24 + 0.01 + j * 0.05, 0.401 - ( i + 1 ) * 0.0045, - 0.07 - i * 0.05 ) ) ), chrome ) );
+
+		}
+		box( 1.05, 0.03, 0.5, 0, 1.05, - 0.34, soft );
+		box( 0.13, 0.036, 0.014, 0, 1.0, 0.04, dark ); box( 0.118, 0.026, 0.003, 0, 1.0, 0.032, '#9fc4e8' ); box( 0.022, 0.026, 0.004, 0.0, 1.0, 0.031, o ); box( 0.01, 0.05, 0.01, 0, 1.03, 0.03, dark );
 
 	},
 
