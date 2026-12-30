@@ -39,6 +39,9 @@ function charge( model, on, swell ) {
 
 }
 
+// Back to normal at once: for a new run, and for the turntable, where nobody calls pose
+export function discharge( model ) { if ( model.charged || model.haze?.visible ) charge( model, false, 0 ); }
+
 // The driver's view (Chase.ride)
 export const COCKPIT = {
 	eye: [ 0.9, 0.1 ],   // m above the ground and ahead of the middle of the car, for all that are not in eyes. A third one: m to the left

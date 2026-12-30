@@ -12,7 +12,7 @@ import { Input } from './input.js';
 import { Wheel } from './wheel.js';
 import { Sound, SOUND, hear } from './sound.js';
 import { crowd, room, OUTPUTS } from './surround.js';
-import { Chase, pose, trails } from './view.js';
+import { discharge, Chase, pose, trails } from './view.js';
 import { Album } from './album.js';
 import { Photo } from './photo.js';
 import { Arms, ARMS } from './arms.js';
@@ -143,7 +143,7 @@ function resetTimer() { assist.reset(); copilot?.reset?.(); ranked = []; boardIn
 function restart() {
 
 	hunt?.settle();
-	car.begin();
+	car.begin(); discharge( model );
 	car.nitro = 1;
 	car.empty(); loot.reset(); arms.reset(); delete rider.dizzy;
 	springs.reset();
@@ -993,6 +993,7 @@ function openMenu( page = 'main' ) {
 	if ( hunt?.nabbed ) { hunt.settle(); boardIn = 0; }
 	board.hide();
 	pause( false );
+	if ( car ) car.orgone = false;   // free energy stays on the track
 	$( 'license' ).hidden = true;
 	if ( parked ) { chooseVehicle( parked ); parked = null; }
 	if ( page !== 'car' && doors.locked( vehicleId ) ) chooseVehicle( doors.locked( mine ) ? 'buggy' : mine );
