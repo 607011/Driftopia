@@ -39,6 +39,7 @@ import { Assist } from '../js/assist.js';
 import { knobTest } from './knobs.mjs';
 import { showroomTest } from './showroom.mjs';
 import { rivalsTest } from './figures.mjs';
+import { notesTest, quipsTest } from './copilot.mjs';
 import { Share } from './parts.mjs';
 
 const wrap = ( a ) => Math.atan2( Math.sin( a ), Math.cos( a ) );
@@ -51,7 +52,7 @@ if ( share.part && only.length !== 1 ) throw new Error( 'A part needs exactly on
 const check = ( ok, text ) => { if ( ! ok ) { failed ++; console.log( '  ERROR:', text ); } };
 
 // Cities have no course, so nothing else in here applies to them
-if ( share.rest ) for ( const id of only.length ? only : Object.keys( TRACKS ) ) if ( TRACKS[ id ].city ) { cityDrive( id, check ); patrolTest( id, check ); oneWayTest( id, check ); postTest( id, check ); wheelsFlip( check ); fogTest( id, check ); wheels( check ); wheelsAll( check, third( 0 ) ); } else if ( TRACKS[ id ].school ) { schoolDrive( id, check ); scoreTest( check ); sunTest( check ); showroomTest( check ); rivalsTest( check ); } else if ( id === 'kringelschule' ) { wheelsSchool( check ); guards( check ); wheelsAll( check, third( 1 ) ); }
+if ( share.rest ) for ( const id of only.length ? only : Object.keys( TRACKS ) ) if ( TRACKS[ id ].city ) { cityDrive( id, check ); patrolTest( id, check ); oneWayTest( id, check ); postTest( id, check ); wheelsFlip( check ); fogTest( id, check ); wheels( check ); wheelsAll( check, third( 0 ) ); } else if ( TRACKS[ id ].school ) { schoolDrive( id, check ); scoreTest( check ); sunTest( check ); showroomTest( check ); rivalsTest( check ); quipsTest( check ); notesTest( id, buildTrack( TRACKS[ id ] ), check ); } else if ( id === 'kringelschule' ) { wheelsSchool( check ); guards( check ); wheelsAll( check, third( 1 ) ); }
 if ( ! courses.length ) { console.log( failed ? `\n${ failed } errors` : '\nAll good' ); process.exit( failed ? 1 : 0 ); }
 
 // How far a car may be beyond the edge: a bit more at a crash cushion, its flank lies next to the road
@@ -287,6 +288,7 @@ for ( const [ id, def ] of courses ) {
 	if ( pace.ape ) check( pace.ape.every( ( t, i ) => t > pace.buggy[ i ] * 1.1 ), `ape on ${ id }: hardly slower than the buggy, ${ pace.ape.map( ( t ) => t.toFixed( 1 ) ) } s` );
 	for ( const vid in slow ) check( slow[ vid ].every( ( t, i ) => t > bus[ i ] && t < bus[ i ] * 1.18 ), `${ vid } on ${ id }: ${ slow[ vid ].map( ( t ) => t.toFixed( 1 ) ) } s, bus ${ bus.map( ( t ) => t.toFixed( 1 ) ) } s` );
 	if ( ! share.rest ) continue;
+	notesTest( id, track, check );
 	Object.assign( TUNING, setupValues( Object.values( VEHICLES ).at( - 1 ).set, 'original' ) );   // as after the laps, also when another part drives them
 
 	// Somebody who sees every bend late, only knows full lock and now and then turns the wrong way: with the steering assist they arrive nearly unharmed

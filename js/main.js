@@ -41,6 +41,8 @@ import { CHOPPER } from './chopper.js';
 import { ChopperView } from './chopperview.js';
 import { Mirror } from './mirror.js';
 import { Tube } from './tube.js';
+import { Notes } from './notes.js';
+import { CoDriver, Quips } from './quips.js';
 import { Cabin, hasCabin } from './cockpit.js';
 import { Debug } from './debug.js';
 import { LIGHTS } from './lights.js';
@@ -134,7 +136,7 @@ function struck( kind, by, cop, name, points ) {
 
 }
 
-function resetTimer() { assist.reset(); ranked = []; boardIn = 0; Object.assign( lap, { run: Date.now(), progress: - 6, n: 0, t: 0, last: null, splits: [], done: false, mixed: false } ); tape = []; shift = track.stunt ? new Shift( track ) : null; hunt?.reset( debug.on && gentle ); track.city?.lights?.reset(); relight( track.city?.lamps?.reset() ); wrecks?.reset(); track.city?.trams?.reset( moment( when ) ); track.city?.footbridges?.reset(); track.city?.oneway?.reset(); track.city?.leaps?.reset(); for ( const b of track.city?.bays || [] ) b.soot = 0; style.reset(); badges.reset(); school?.reset(); hidePhoto(); feedTimer = 0.01; }
+function resetTimer() { assist.reset(); copilot?.reset?.(); ranked = []; boardIn = 0; Object.assign( lap, { run: Date.now(), progress: - 6, n: 0, t: 0, last: null, splits: [], done: false, mixed: false } ); tape = []; shift = track.stunt ? new Shift( track ) : null; hunt?.reset( debug.on && gentle ); track.city?.lights?.reset(); relight( track.city?.lamps?.reset() ); wrecks?.reset(); track.city?.trams?.reset( moment( when ) ); track.city?.footbridges?.reset(); track.city?.oneway?.reset(); track.city?.leaps?.reset(); for ( const b of track.city?.bays || [] ) b.soot = 0; style.reset(); badges.reset(); school?.reset(); hidePhoto(); feedTimer = 0.01; }
 
 function restart() {
 
@@ -231,6 +233,7 @@ const fighting = () => store.get( 'fight' ) !== 'off';   // without fight mode t
 const chased = ( id ) => !! TRACKS[ id ].city && store.get( 'police' ) !== '0';
 function hunted( kind, d ) {
 
+	copilot?.hear?.( kind, d );
 	if ( kind === 'go' && hunt.calm ) toast( 'The police are only on patrol\nEnjoy the ride!', 2.4 );
 	else if ( kind === 'go' ) toast( `${ HUNT.start } seconds head start!${ hunt.easy ? '\nEasy chase: nothing counts' : '' }`, 2.4 );
 	else if ( kind === 'come' ) { muster(); toast( d === 1 ? 'Here come the police!' : `Reinforcements!\n${ d } patrol cars`, 2 ); sound?.alarm(); }
@@ -565,7 +568,7 @@ function feed( text, sub = '', time = 1.5, size = 1, hot = false, bad = false ) 
 
 const style = new Style( ( kind, d ) => {
 
-	badges.event( kind, d ); school?.event( kind );
+	badges.event( kind, d ); school?.event( kind ); copilot?.hear?.( kind, d );
 	if ( kind === 'award' ) {
 
 		feed( `${ d.name } +${ thousands( d.gain ) }`, [ d.detail, d.combo > 1 && `Combo ×${ d.combo }`, car.tuning.nitroTime && d.nitro > 0 && `+${ Math.round( d.nitro * 100 ) }% ${ VEHICLES[ vehicleId ].boost || 'Nitro' }` ].filter( Boolean ).join( '   ' ), d.big ? 2.6 : 1.7, d.big ? 1.6 : 1, d.big || d.name.startsWith( 'Nitro ' ) );
@@ -756,6 +759,7 @@ function* prepare( id ) {
 	rain = isWet( id ) ? new Rain( scene, world, track, fx, light.dark ) : null;
 	car.wet = !! rain;
 	school = track.school ? new School( track, teach ) : null;
+	copilot = school ? null : modeOf( track.def ) === 'race' ? new CoDriver( new Notes( track ) ) : new Quips();
 	blackboard = school && new SchoolView( scene, track, school );
 	$( 'shopbtn' ).hidden = !! school;
 	car.coast = coasting && ! school;
@@ -1273,7 +1277,7 @@ showMute();
 // ---------- Camera and car ----------
 const chase = new Chase( camera ), mirror = new Mirror( renderer, $( 'mirror' ), tube );
 let mirrored = store.get( 'mirror' ) !== 'off';
-let cockpit = store.get( 'cockpit' ) === 'on', riding = false, cabin = null;   // the driver's view: wanted, and on right now; what there is to see of the car then
+let cockpit = store.get( 'cockpit' ) === 'on', riding = false, cabin = null, copilot = null;   // the driver's view: wanted, and on right now; what there is to see of the car then, and what it has to say there: pace notes and a few remarks in races, all sorts of remarks in chase and Gymkhana
 let gentle = store.get( 'easy' ) === 'on';   // easy chase, only in debug mode, from the next start on
 const debug = new Debug( renderer, $( 'debug' ), $( 'times' ) );
 debug.set( store.get( 'debug' ) === 'on' );
@@ -1292,10 +1296,11 @@ function draw( dt, t ) {
 
 		if ( ! cabin && hasCabin( vehicleId ) ) { cabin = new Cabin( vehicleId ); scene.add( cabin.root ); night?.streets?.touch( cabin.root ); }
 		chase.ride( model, vehicleId, car, model.flare, dt, ! riding, cabin );
-		cabin?.update( dt, car, car.chassis?.rpm ?? sound?.rpm ?? 0, !! rain, map );
+		cabin?.update( dt, car, car.chassis?.rpm ?? sound?.rpm ?? 0, !! rain, map, copilot?.read( car, dt, { hunt, shift } ) );
 
 	}
 	riding = inside;
+	document.body.classList.toggle( 'dials', inside && !! cabin?.lives.length );   // speed and nitro are on displays of its own, which the usual ones would cover
 	chopperView?.update( dt, car );
 	showGhost( dt );
 	world.follow( at.x, at.y, at.z );

@@ -223,13 +223,13 @@ const CABINS = {
 		const at = ( y ) => 0.434 - ( 0.9 - y ) * 0.31;   // the front of the panel at this height
 		const panel = ( w, h, x, y, out, color, top = w, slip = 0 ) => { const m = plate( [ [ - w / 2, - h / 2 ], [ slip - top / 2, h / 2 ], [ slip + top / 2, h / 2 ], [ w / 2, - h / 2 ] ], 0, color, 0.004 ); m.position.set( x, y, at( y ) - out ); m.rotation.x = lean; return m; };
 		// Walls between the parts of the panel, leaning outwards
-		for ( const x of [ 0.47, 0.243, 0.157, - 0.095, - 0.43 ] ) shiny( slab( 0.012, [ [ 0.48, 0.92 ], [ 0.402, 0.924 ], [ 0.38, 0.772 ], [ 0.48, 0.76 ] ], soft, x ) );
+		for ( const x of [ 0.508, - 0.133, - 0.43 ] ) shiny( slab( 0.012, [ [ 0.48, 0.92 ], [ 0.402, 0.924 ], [ 0.38, 0.772 ], [ 0.48, 0.76 ] ], soft, x ) );
 		shiny( slab( 1.14, [ [ 0.48, 0.786 ], [ 0.396, 0.786 ], [ 0.38, 0.774 ], [ 0.388, 0.73 ], [ 0.48, 0.73 ] ], soft ) );
 
 		const word = ( c, text, x, y, color, h = 9 ) => { c.fillStyle = color; c.font = font( h ); c.textAlign = 'left'; c.textBaseline = 'top'; c.fillText( text, x, y ); };
 		const dark = ( c, w, h ) => { c.fillStyle = '#07070b'; c.fillRect( 0, 0, w, h ); c.fillStyle = '#16171f'; for ( let x = 0; x < w; x += 9 ) c.fillRect( x, 0, 1, h ); };
 		// Left: engine speed as a row of lights, speed, gear up or down, and the way driven so far
-		live( 0.21, 0.108, 0.357, 0.848, at( 0.848 ) - 0.005, lean, ( c, w, h, o ) => {
+		live( 0.21, 0.108, 0.396, 0.848, at( 0.848 ) - 0.005, lean, ( c, w, h, o ) => {
 
 			dark( c, w, h );
 			row( c, 6, 5, w - 12, 9, 26, o.rpm / 6500, heat );
@@ -247,7 +247,7 @@ const CABINS = {
 
 		} );
 		// Right: the nitro as an arc of lights, and four bars
-		live( 0.234, 0.108, 0.031, 0.848, at( 0.848 ) - 0.005, lean, ( c, w, h, o ) => {
+		live( 0.234, 0.108, - 0.009, 0.848, at( 0.848 ) - 0.005, lean, ( c, w, h, o ) => {
 
 			dark( c, w, h );
 			for ( let i = 0; i < 22; i ++ ) {
@@ -264,9 +264,10 @@ const CABINS = {
 			for ( let i = 0; i < 40; i ++ ) { const y = 86 - Math.sin( i * 0.7 + o.time * 9 ) * Math.sin( i * 0.23 - o.time * 3 ) * ( 1 + 7 * Math.min( 1, o.kmh / 150 ) ); c.fillStyle = i % 8 ? green : amber; c.fillRect( 8 + i * 5, Math.round( y ), 4, 3 ); }
 
 		} );
-		// The voice between them: it chats now and then, and shouts on nitro. Below it says how the car is being driven
-		shiny( slab( 0.076, [ [ 0.46, 0.94 ], [ 0.41, 0.952 ], [ 0.387, 0.945 ], [ 0.332, 0.768 ], [ 0.46, 0.75 ] ], d, X ) );
-		live( 0.066, 0.138, X, 0.86, 0.358, 0.301, ( c, w, h, o ) => {
+		// The voice beside them: it chats now and then, and shouts on nitro. Below it says how the car is being driven
+		const V = - 0.182;
+		shiny( slab( 0.076, [ [ 0.46, 0.94 ], [ 0.41, 0.952 ], [ 0.387, 0.945 ], [ 0.332, 0.768 ], [ 0.46, 0.75 ] ], d, V ) );
+		live( 0.066, 0.138, V, 0.86, 0.358, 0.301, ( c, w, h, o ) => {
 
 			dark( c, w, h );
 			const talk = o.boost ? 1 : Math.max( 0, Math.sin( o.time * 0.9 ) + 0.1 ) * 0.8, loud = talk * ( 0.35 + 0.65 * Math.abs( Math.sin( o.time * 13 ) * Math.sin( o.time * 7.3 ) ) );
@@ -276,19 +277,22 @@ const CABINS = {
 			[ [ 'CRUISE', green ], [ 'HURRY', amber ], [ 'PURSUIT', lit ] ].forEach( ( [ name, color ], i ) => { const on = i === mode; c.fillStyle = on ? color : '#23242e'; c.fillRect( 4, 94 + i * 15, w - 8, 13 ); c.fillStyle = on ? d : '#6d7080'; c.font = font( 12 ); c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText( name, w / 2, 101 + i * 15 ); } );
 
 		}, 1100 );
-		bundle( [ - 1, 0, 1 ].map( ( i ) => brick( 0.018, 0.007, 0.02, X + i * 0.022, 0.954, 0.402, - 0.2 ) ), amber, undefined, true );   // lights on top
+		bundle( [ - 1, 0, 1 ].map( ( i ) => brick( 0.018, 0.007, 0.02, V + i * 0.022, 0.954, 0.402, - 0.2 ) ), amber, undefined, true );   // lights on top
 
-		// Two monitors: the small map, and what the car has to say
-		for ( const x of [ - 0.182, - 0.345 ] ) { shiny( panel( 0.152, 0.116, x, 0.846, 0.012, soft, 0.142 ) ); panel( 0.132, 0.1, x, 0.846, 0.015, d ); }
-		screen( 0.122, 0.0885, - 0.182, 0.846, at( 0.846 ) - 0.018, lean );
-		live( 0.122, 0.0885, - 0.345, 0.846, at( 0.846 ) - 0.018, lean, ( c, w, h, o ) => {
+		// Two monitors: the small map, and what the car has to say, right in front of the driver above the yoke (the user's wish)
+		shiny( panel( 0.152, 0.116, - 0.345, 0.846, 0.012, soft, 0.142 ) ); panel( 0.132, 0.1, - 0.345, 0.846, 0.015, d );
+		shiny( slab( 0.17, [ [ 0.46, 0.925 ], [ 0.41, 0.937 ], [ 0.386, 0.931 ], [ 0.339, 0.778 ], [ 0.46, 0.76 ] ], soft, X ) );
+		screen( 0.122, 0.0885, - 0.345, 0.846, at( 0.846 ) - 0.018, lean );
+		live( 0.15, 0.1088, X, 0.868, 0.3625, 0.301, ( c, w, h, o ) => {
 
+			// In a race it reads the pace notes, elsewhere it has its say about what happens, in between it chats
+			if ( o.note && ! o.note.say ) { readOut( c, w, h, o, font ); return; }
 			c.fillStyle = '#16306e'; c.fillRect( 0, 0, w, h ); c.fillStyle = '#1b3a80'; for ( let y = 0; y < h; y += 4 ) c.fillRect( 0, y, w, 2 );
-			const say = o.boost ? [ 'HOLD ON', 'TO YOUR', 'TEETH!' ] : o.slip > 0.4 ? [ 'I SAW', 'THAT.', 'NICE.' ] : o.kmh < 5 ? [ 'HELLO,', 'SUGAR.', 'DRIVE?' ] : o.nitro < 0.05 ? [ 'OUT OF', 'FIZZ.' ] : o.kmh > 160 ? [ 'FASTER', 'THAN MY', 'LAWYER' ] : [ 'ALL', 'SWEETS', 'OK' ];
-			c.font = font( 19 ); c.textAlign = 'left'; c.textBaseline = 'top'; c.fillStyle = '#d8f0ff'; say.forEach( ( line, i ) => c.fillText( line, 9, 6 + i * 20 ) );
+			const say = o.note?.say ?? ( o.boost ? [ 'HOLD ON', 'TO YOUR', 'TEETH!' ] : o.slip > 0.4 ? [ 'I SAW', 'THAT.', 'NICE.' ] : o.kmh < 5 ? [ 'HELLO,', 'SUGAR.', 'DRIVE?' ] : o.nitro < 0.05 ? [ 'OUT OF', 'FIZZ.' ] : o.kmh > 160 ? [ 'FASTER', 'THAN MY', 'LAWYER' ] : [ 'ALL', 'SWEETS', 'OK' ] );
+			c.font = font( 19 ); c.textAlign = 'left'; c.textBaseline = 'top'; c.fillStyle = '#d8f0ff'; say.forEach( ( line, i ) => c.fillText( line, 9, 6 + i * 20, w - 14 ) );
 			if ( o.time * 2 % 2 < 1 ) c.fillRect( 9, h - 11, 9, 4 );
 
-		} );
+		}, 732 );
 		// Switches below, some of them lit
 		const keys = ( from, n, gap, w, color ) => bundle( Array.from( { length: n }, ( _, i ) => brick( w, 0.018, 0.008, from - i * gap, 0.78, 0.386, 0.9 ) ), color, undefined, true );
 		keys( - 0.29, 4, 0.036, 0.026, lit ); keys( 0.05, 5, 0.022, 0.016, amber ); keys( - 0.07, 5, 0.022, 0.016, green ); keys( 0.455, 4, 0.026, 0.018, lit ); keys( 0.35, 3, 0.026, 0.018, amber );
@@ -891,6 +895,50 @@ const CABINS = {
 export const hasCabin = ( id ) => id in CABINS;
 
 // The cabin of a vehicle, or null
+// Pace notes on a screen: an arrow as sharp as the bend and its number, below how far it is and what follows
+const CALLS = { jump: [ 'JUMP!', '#ffb52e' ], crest: [ 'CREST', '#8fe36a' ], bumps: [ 'BUMPS', '#8fe36a' ], dip: [ 'DIP', '#8fe36a' ], narrow: [ 'NARROW', '#ffb52e' ], split: [ 'SPLIT', '#6ff0ff' ], finish: [ 'FINISH', '#ffffff' ] };
+const SHARP = [ 0, '#ff5a5a', '#ff8a3a', '#ffc22e', '#e8f04a', '#8fe36a', '#6ff0ff' ];   // by the number of the bend
+function readOut( c, w, h, { note, time }, font ) {
+
+	const { now, gap, then, brake, lost } = note, blink = time * 6 % 2 < 1, alarm = lost || brake && blink;
+	const text = ( t, x, y, size, color, most = w - 8 ) => { c.font = font( size ); c.fillStyle = color; c.textBaseline = 'middle'; c.fillText( t, x, y, most ); };
+	// Up, then off to the side, in the end back down for a hairpin
+	const arrow = ( { side, grade, extra }, x, y, r, color ) => {
+
+		const turn = extra === 'HAIRPIN' ? Math.PI * 0.95 : [ 0, 1.95, 1.6, 1.25, 0.95, 0.65, 0.4 ][ grade ], X = ( v ) => x + side * v;
+		const P = [ [ 0, r ], [ 0, 0 ] ], R = r * 0.62;
+		for ( let i = 1; i <= 6; i ++ ) { const a = turn * i / 6; P.push( [ R * ( 1 - Math.cos( a ) ), - R * Math.sin( a ) ] ); }
+		const [ ex, ey ] = P.at( - 1 ), sx = Math.sin( turn ), sy = - Math.cos( turn ), tip = r * 0.62, tail = [ ex + sx * r * 0.15, ey + sy * r * 0.15 ];
+		const mid = Math.max( ...P.map( ( p ) => p[ 0 ] ), tail[ 0 ] + sx * tip ) / 2;
+		c.strokeStyle = c.fillStyle = color; c.lineWidth = r * 0.36; c.lineJoin = 'round';
+		c.beginPath(); for ( const [ a, b ] of [ ...P, tail ] ) c.lineTo( X( a - mid ), y + b ); c.stroke();
+		c.beginPath(); for ( const [ a, b ] of [ [ sx * tip, sy * tip ], [ - sy * r * 0.5, sx * r * 0.5 ], [ sy * r * 0.5, - sx * r * 0.5 ] ] ) c.lineTo( X( tail[ 0 ] + a - mid ), y + tail[ 1 ] + b ); c.fill();
+
+	};
+	c.fillStyle = alarm ? '#8a1020' : '#0d1a3c'; c.fillRect( 0, 0, w, h );
+	c.textAlign = 'center';
+	if ( lost ) { text( 'OTHER', w / 2, h * 0.22, h * 0.27, '#ffffff' ); text( 'WAY,', w / 2, h * 0.5, h * 0.27, '#ffffff' ); text( 'SUGAR!', w / 2, h * 0.78, h * 0.27, '#ffffff' ); return; }
+	if ( now.kind === 'bend' ) {
+
+		arrow( now, w * 0.3, h * 0.36, h * 0.27, SHARP[ now.grade ] );
+		text( now.grade, w * 0.76, h * 0.36, h * 0.66, SHARP[ now.grade ] );
+
+	} else text( CALLS[ now.kind ][ 0 ], w / 2, h * 0.36, h * 0.34, CALLS[ now.kind ][ 1 ] );
+
+	// Below: brake, or what follows, or what is special about it, or how far
+	c.fillStyle = '#050a1c'; c.fillRect( 0, h * 0.7, w, h * 0.3 );
+	if ( brake ) text( 'BRAKE, PLEASE', w / 2, h * 0.855, h * 0.2, '#ffffff' );
+	else if ( then ) {
+
+		text( 'THEN', w * 0.24, h * 0.855, h * 0.19, '#d8f0ff' );
+		if ( then.kind === 'bend' ) { arrow( then, w * 0.58, h * 0.87, h * 0.105, SHARP[ then.grade ] ); text( then.grade, w * 0.83, h * 0.855, h * 0.28, SHARP[ then.grade ] ); }
+		else text( CALLS[ then.kind ][ 0 ], w * 0.71, h * 0.855, h * 0.2, CALLS[ then.kind ][ 1 ], w * 0.52 );
+
+	} else if ( now.extra ) text( now.extra, w / 2, h * 0.855, h * 0.2, '#ffffff' );
+	else text( gap > 5 ? `${ Math.ceil( gap / 10 ) * 10 } M` : 'NOW', w / 2, h * 0.855, h * 0.22, '#d8f0ff' );
+
+}
+
 export class Cabin {
 
 	constructor( id ) {
@@ -919,8 +967,8 @@ export class Cabin {
 
 	}
 
-	// rpm: engine speed, rain: do the wipers run? nav: a canvas for the screen
-	update( dt, car, rpm, rain, nav ) {
+	// rpm: engine speed, rain: do the wipers run? nav: a canvas for the screen, note: what a co-driver would say now (Notes.read), or the car itself (Quips.read)
+	update( dt, car, rpm, rain, nav, note = null ) {
 
 		const { wheel, needles, leds, wipers, charm, lives, scan } = this, state = { rpm, kmh: car.speed * 9, nitro: car.nitro, heat: this.heat += ( 0.35 + ( car.boost ? 0.5 : 0.25 ) * Math.min( 1, rpm / 6000 ) - this.heat ) * ease( 0.15, dt ) };
 		if ( wheel ) wheel.rotation.z += ( car.steer * ( this.lock ?? CABIN.turn ) - wheel.rotation.z ) * ease( CABIN.hand, dt );
@@ -959,7 +1007,7 @@ export class Cabin {
 		if ( lives.length && ( this.fresh -= dt ) <= 0 ) {
 
 			this.fresh = CABIN.live;
-			Object.assign( state, { time: this.time, way: this.way, boost: car.boost, gas: Math.max( - 1, Math.min( 1, ( car.throttle || 0 ) / 2.2 ) ), brake: car.braking, slip: Math.abs( car.skid || 0 ) } );
+			Object.assign( state, { time: this.time, way: this.way, boost: car.boost, gas: Math.max( - 1, Math.min( 1, ( car.throttle || 0 ) / 2.2 ) ), brake: car.braking, slip: Math.abs( car.skid || 0 ), note } );
 			for ( const l of lives ) { l.c.setTransform( 1, 0, 0, 1, 0, 0 ); l.draw( l.c, l.c.canvas.width, l.c.canvas.height, state ); l.map.needsUpdate = true; }
 
 		}
