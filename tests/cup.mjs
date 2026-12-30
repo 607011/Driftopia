@@ -23,6 +23,16 @@ export function cupTest( track, check, levels = [ 0, 3, 6 ] ) {
 
 	}
 
+	// A short steering for a fine touch, but enough to turn round after a spin
+	{
+
+		const { car } = start( 3, () => {} ).racers[ 0 ], from = car.yaw;
+		let t = 0;
+		for ( ; t < 6 && Math.abs( Math.atan2( Math.sin( car.yaw - from ), Math.cos( car.yaw - from ) ) ) < 2.8; t += STEP ) car.step( { x: - 1, z: 0.6 } );
+		say( `the steering is wrong: ${ car.rack }, half a turn takes ${ t.toFixed( 1 ) } s`, car.rack < 0.8 && t < 4 );
+
+	}
+
 	// Three cars on their own: one ahead, one right behind it, one alone. No level of the computer is involved
 	{
 

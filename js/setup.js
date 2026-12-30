@@ -12,6 +12,7 @@ export const TUNING = {
 	brakeForce: 6,      // braking force in m/s² with the pedal fully pressed
 	steer: 2.7,         // steering rate
 	steerResponse: 5,
+	rack: 1,            // share of the steering left on ovals, where it only takes a little: finer on the stick
 	grip: 4,            // higher = less sliding, top speed stays the same
 	claws: 0,           // the grip on sand, grass, rubble and snow instead, for knobbly tyres; 0 = as on tarmac
 	friction: 5,        // grip limit of the tyre; noticeable from about 1, below that it is ice

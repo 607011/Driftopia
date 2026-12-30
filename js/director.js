@@ -1,7 +1,8 @@
 // The direction of a replay: finds the best moments on a tape (tape.js), cuts them together, chooses a camera for
 // every shot and slows down where it is worth it. Without graphics, shown by rerun.js, checked by tests/replay.mjs.
 import { nth } from './race.js';
-import { bulky } from './speedway.js';
+import { rise } from './decks.js';
+import { bulky, STADIUM } from './speedway.js';
 import { STEP } from './car.js';
 import { TAPE } from './tape.js';
 import { VEHICLES } from './cars.js';
@@ -162,7 +163,7 @@ export class Director {
 				for ( let q = k + 1; q <= end; q ++ ) if ( this.tape.moved( q, i ) ) { end = q; break; }
 				let shot = null;
 				if ( kind ) shot = this.plan( kind, k, end, i, m );
-				else if ( m && m.who === i ) for ( const t of TASTE[ m.kind ] ) if ( shot = this.plan( t, k, end, i, m ) ) break;
+				else if ( m && m.who === i ) { const last = shots.at( - 1 )?.kind, all = TASTE[ m.kind ]; for ( const t of [ ...all.filter( ( q ) => q !== last ), ...all.filter( ( q ) => q === last ) ] ) if ( shot = this.plan( t, k, end, i, m ) ) break; }   // not the same twice, if it can be helped
 				for ( let j = 0; ! shot && ! kind && j < ROTATION.length; j ++ ) { const t = ROTATION[ turn ++ % ROTATION.length ]; if ( t !== shots.at( - 1 )?.kind ) shot = this.plan( t, k, end, i, m ); }
 				shot ||= ! this.free( 'chase', k, end, i ) && this.plan( 'sky', k, end, i, m ) || { from: k, to: end, kind: 'chase' };
 				shots.push( { ...shot, who: i, moment: m && m.who === i ? m : null, cut: k === c.from } );
@@ -207,7 +208,8 @@ export class Director {
 		const astray = tape.is( mid, i, 'astray' ) || ! g.road && ! g.lake, half = astray ? 3 : g.half, middle = astray ? 0 : g.side, road = astray ? p.y - 0.5 : g.roadY ?? g.y;
 		for ( const away of aways ) for ( const side of [ out, - out ] ) {
 
-			const d = side * ( half + away ) - middle, x = p.x - Math.cos( yaw ) * d, z = p.z + Math.sin( yaw ) * d, y = Math.max( road, this.track.terrain( x, z )[ 0 ] ) + high, eye = [ x, y, z ];
+			if ( away > 0 && this.fenced( g.s, side ) ) continue;
+			const d = side * ( half + away ) - middle, x = p.x - Math.cos( yaw ) * d, z = p.z + Math.sin( yaw ) * d, edge = astray ? null : this.track.at( g.s ), foot = edge?.up ? rise( edge, side * ( half + Math.min( 0, away ) ) ) : road, y = Math.max( foot, this.track.terrain( x, z )[ 0 ] ) + high, eye = [ x, y, z ];   // a banked road is much higher at its edge than below the car
 			if ( this.sees( eye, k, to, i ) ) return { from: k, to, kind, eye };
 
 		}
@@ -215,6 +217,9 @@ export class Director {
 		return null;
 
 	}
+
+	// Behind the catch fence of an oval, in front of the grandstand
+	fenced( s, side ) { const { bowl, length: L, startS } = this.track; return !! bowl && side !== bowl.in && Math.abs( ( s - startS + L * 1.5 ) % L - L / 2 ) < STADIUM.stand.long + 12; }
 
 	// Does a camera at this place see car i nearly all the time, without being run over?
 	sees( eye, from, to, i ) {
@@ -253,19 +258,33 @@ export class Director {
 
 	roads( x, z, fn ) { const a = Math.floor( x / 12 ), b = Math.floor( z / 12 ); for ( let i = a - 1; i < a + 2; i ++ ) for ( let j = b - 1; j < b + 2; j ++ ) for ( const p of this.grid.get( `${ i },${ j }` ) || [] ) if ( fn( p ) ) return true; return false; }
 
+	// Height of a road that leans at this place, and of the walls of an oval, or null
+	leaning( x, z ) {
+
+		let near = null, best = 1e9;
+		this.roads( x, z, ( p ) => { const d = Math.hypot( p.x - x, p.z - z ); if ( d < best ) { best = d; near = p; } } );
+		if ( ! near?.up ) return null;
+		const side = ( z - near.z ) * Math.sin( near.yaw ) - ( x - near.x ) * Math.cos( near.yaw ), over = Math.abs( side ) - near.h;
+		if ( over <= 0 ) return rise( near, side );
+		return this.track.bowl && over < 1 ? rise( near, Math.sign( side ) * near.h ) + STADIUM.wall : null;
+
+	}
+
 	// Inside the ground, or in what holds up a road
-	buried( x, y, z ) { return this.balls.some( ( b ) => Math.hypot( b[ 0 ] - x, b[ 1 ] - y, b[ 2 ] - z ) < b[ 3 ] + 1 ) || y < this.track.terrain( x, z )[ 0 ] + 0.3 || this.roads( x, z, ( p ) => p.y > y + 0.2 && p.y < y + 5 && Math.hypot( p.x - x, p.z - z ) < p.h + 0.8 ); }
+	buried( x, y, z ) { const top = this.leaning( x, z ); return top !== null && y < top + 0.25 || this.balls.some( ( b ) => Math.hypot( b[ 0 ] - x, b[ 1 ] - y, b[ 2 ] - z ) < b[ 3 ] + 1 ) || y < this.track.terrain( x, z )[ 0 ] + 0.3 || this.roads( x, z, ( p ) => p.y > y + 0.2 && p.y < y + 5 && Math.hypot( p.x - x, p.z - z ) < p.h + 0.8 ); }
 
 	// Nothing in between: neither hills nor ramps, other roads or giant sweets
 	clear( a, b ) {
 
 		const far = Math.hypot( b[ 0 ] - a[ 0 ], b[ 1 ] - a[ 1 ], b[ 2 ] - a[ 2 ] ), dir = b.map( ( v, i ) => ( v - a[ i ] ) / ( far || 1 ) );
 		for ( const q of this.balls ) { const u = Math.max( 0, Math.min( far, ( q[ 0 ] - a[ 0 ] ) * dir[ 0 ] + ( q[ 1 ] - a[ 1 ] ) * dir[ 1 ] + ( q[ 2 ] - a[ 2 ] ) * dir[ 2 ] ) ); if ( Math.hypot( a[ 0 ] + dir[ 0 ] * u - q[ 0 ], a[ 1 ] + dir[ 1 ] * u - q[ 1 ], a[ 2 ] + dir[ 2 ] * u - q[ 2 ] ) < q[ 3 ] ) return false; }
-		const n = Math.max( 2, Math.ceil( far / 1.5 ) );
+		const n = Math.max( 2, Math.ceil( far / ( this.track.bowl ? 0.4 : 1.5 ) ) );   // the walls of an oval are thin
 		for ( let j = 1; j < n; j ++ ) {
 
 			const u = j / n, x = a[ 0 ] + ( b[ 0 ] - a[ 0 ] ) * u, y = a[ 1 ] + ( b[ 1 ] - a[ 1 ] ) * u, z = a[ 2 ] + ( b[ 2 ] - a[ 2 ] ) * u;
 			if ( y < this.track.terrain( x, z )[ 0 ] - 0.15 ) return false;
+			const top = this.leaning( x, z );
+			if ( top !== null ) { if ( y < top - 0.05 && top - y < 9 ) return false; continue; }
 			// A road is solid for a bit below its surface, that is what a ramp looks like. The nearest piece says how high it is
 			let near = null, best = 1e9;
 			this.roads( x, z, ( p ) => { const d = Math.hypot( p.x - x, p.z - z ); if ( d < p.h && d < best && p.y - y < 3.4 ) { best = d; near = p; } } );

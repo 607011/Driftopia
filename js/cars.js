@@ -210,7 +210,7 @@ export const VEHICLES = {
 		name: 'Jawbreaker 77', text: 'Big, loud and square: eight cylinders, 760 horses, four gears and not a single working headlight. No electronics, no anti-lock brakes, no right turns if it can be helped. The stickers hold it together.', par: 0.88, wetPar: 1.07, boost: 'Sugar rush',
 		hull: { reach: 0.88, radius: 0.66, mass: 1.27 },
 		stats: [ 0.99, 0.79, 0.66, 0.45 ],
-		set: { topSpeed: 316, accel: 1.74, grip: 5.4, friction: 2.8, downforce: 8, steer: 2.7, steerResponse: 6.4, brakeForce: 10.6, offroad: 2.4, nitroTime: 2.1, nitroPush: 10.5, springRate: 4.4, springDamping: 0.6 },
+		set: { topSpeed: 316, accel: 1.74, grip: 5.4, friction: 2.8, downforce: 8, steer: 2.7, steerResponse: 6.4, rack: 0.6, brakeForce: 10.6, offroad: 2.4, nitroTime: 2.1, nitroPush: 10.5, springRate: 4.4, springDamping: 0.6 },
 		sound: { type: 'baja', idle: 1100, redline: 9300, gears: [ 0.62, 0.93, 1.32, 1.86 ], tone: 2.6, pops: 2.4, level: 1, revs: 14, shift: 0.12 },
 	},
 	stromer: {

@@ -496,6 +496,9 @@ export class Car {
 	// How soft the ground is: share of the offroad drag
 	get soft() { return this.where.road ? this.where.loose ?? this.track.looseAt( this.where.s ) : this.astray ? WILD.drag : 1; }
 
+	// How far the steering goes: stock cars have a short one on ovals
+	get rack() { return this.track.bowl && this.tuning.rack || 1; }
+
 	// input: { x: -1..1 (right positive), z: -1..1 (throttle positive), nitro: bool }
 	step( input ) {
 
@@ -517,7 +520,7 @@ export class Car {
 		const top = T.topSpeed / KMH * ( 1 + Math.min( LOOT.coinMax, this.coins ) * LOOT.coinSpeed ) * ( this.rocket ? LOOT.rocketSpeed : 1 ) * ( 1 + this.draft ), drive = 100 * ( 0.4 * T.grip + 0.1 ) / 1.7 * ( 1 - 4 * dt ) / ( 1 - T.grip * dt );
 		this.event = '';
 		this.prev = { x: this.x, y: this.y, z: this.z, yaw: this.yaw };
-		this.steer = input.x;
+		this.steer = input.x * this.rack;
 
 		// Steering only turns the drive direction, the ball slides after it
 		// Nitro: needs some pressure to ignite, then burns to the last drop
@@ -533,7 +536,7 @@ export class Car {
 		const dir = Math.abs( this.throttle ) > 0.01 ? Math.sign( this.throttle ) : ( input.z < 0 ? - 1 : 1 );
 		// On its wheels a car only turns as far as it rolls, never on the spot
 		const bite = clamp( Math.abs( this.throttle ), 0.2, 1 ) * ( this.grounded ? Math.min( 1, this.speed / ROLL ) : T.airSteer );
-		this.yawRate = lerp( this.yawRate, - input.x * bite * T.steer * dir, dt * T.steerResponse );
+		this.yawRate = lerp( this.yawRate, - input.x * bite * T.steer * this.rack * dir, dt * T.steerResponse );
 		this.yaw += this.yawRate * dt;
 		if ( twirl ) {
 

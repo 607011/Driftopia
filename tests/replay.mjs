@@ -9,6 +9,8 @@ import { Actor, Tape } from '../js/tape.js';
 import { TRACKS, buildTrack } from '../js/track.js';
 import { drive } from '../js/driver.js';
 import { isCup } from '../js/cup.js';
+import { rise } from '../js/decks.js';
+import { STADIUM } from '../js/speedway.js';
 
 const FIELD = [ 'buggy', 'muscle', 'sattelzug', 'gruppeb' ].filter( ( id ) => VEHICLES[ id ] );
 
@@ -41,6 +43,14 @@ export function shoot( id, level = 4, most = 90 ) {
 	}
 
 	return { tape, race, seen, track };
+
+}
+
+// Height of what is solid at this place: a road that leans, the walls of an oval
+function solid( track, x, z, index ) {
+
+	const g = track.ground( x, z, index, 0 ), p = track.at( g.s ), half = track.halfAt( g.s ), over = Math.abs( g.side ) - half;
+	return ! p.up ? - 99 : over <= 0 ? rise( p, g.side ) : track.bowl && over < 0.7 ? rise( p, Math.sign( g.side ) * half ) + STADIUM.wall : - 99;
 
 }
 
@@ -80,7 +90,7 @@ export function replayTest( id, check ) {
 
 		// Through the lens: the car is in the picture, the camera neither below the ground nor inside a car
 		const O = new Operator( tape ), actors = tape.cast.map( ( _, i ) => Actor.of( tape, i ) );
-		let out = 0, low = 0, hit = 0, n = 0;
+		let out = 0, low = 0, hit = 0, n = 0, grey = 0;
 		for ( const s of shots ) for ( let k = s.from; k <= s.to; k += 3 ) {
 
 			for ( const c of actors ) Actor.load( c, k );
@@ -91,10 +101,13 @@ export function replayTest( id, check ) {
 			const angle = Math.acos( Math.max( - 1, Math.min( 1, dot / Math.hypot( ...u ) / Math.hypot( ...v ) ) ) ) * 180 / Math.PI;
 			if ( s.kind !== 'wheel' && angle > fov * 0.6 ) out ++;
 			if ( eye[ 1 ] < track.terrain( eye[ 0 ], eye[ 2 ] )[ 0 ] ) low ++;
+			const index = tape.get( k, s.who, 'index' ), to = [ c.x, c.y + 0.4, c.z ];
+			if ( eye[ 1 ] < solid( track, eye[ 0 ], eye[ 2 ], index ) + 0.1 || [ 0.03, 0.06, 0.1, 0.2, 0.4, 0.6, 0.8, 0.9 ].some( ( u ) => { const [ x, y, z ] = eye.map( ( e, j ) => e + ( to[ j ] - e ) * u ); return y < solid( track, x, z, index ) - 0.05; } ) ) grey ++;
 			if ( actors.some( ( q ) => q.i !== s.who && Math.hypot( q.x - eye[ 0 ], q.y - eye[ 1 ], q.z - eye[ 2 ] ) < 0.8 ) ) hit ++;
 
 		}
 
+		check( grey < n * 0.03, `${ name }, ${ what }: ${ grey } of ${ n } pictures show the inside of a banked road or a wall` );
 		check( out < n * 0.03 && ! low && hit < n * 0.02, `${ name }, ${ what }: of ${ n } pictures ${ out } miss the car, ${ low } are below the ground, ${ hit } inside another car` );
 
 	}

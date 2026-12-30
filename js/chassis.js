@@ -138,8 +138,8 @@ export class Chassis {
 		const speed = Math.hypot( f, r ), grip = S.grip * wet;
 		// On the bank of a speedway the bend presses the car onto the road, that is what it is there for
 		const { bank = 0, bowl } = car.where, flank = Math.hypot( 1, bank ), cling = bowl && car.grounded ? Math.max( - g / 2, g * ( 1 / flank - 1 ) + w * f * bank / flank ) : 0;
-		const most = Math.min( C.lock, Math.atan( S.base * grip * ( g + cling ) / Math.max( 1, speed * speed ) ) + C.across * C.margin );
-		const loose = speed > 3 && f > 0 ? Math.atan2( r, f ) : 0, x = input.x || 0, useful = Math.min( C.lock, most + ( x * loose > 0 ? Math.abs( loose ) : 0 ) ), want = x * ( useful + ( C.lock - useful ) * Math.abs( x ) ** C.last );
+		const lock = C.lock * car.rack, most = Math.min( lock, Math.atan( S.base * grip * ( g + cling ) / Math.max( 1, speed * speed ) ) + C.across * C.margin );
+		const loose = speed > 3 && f > 0 ? Math.atan2( r, f ) : 0, x = input.x || 0, useful = Math.min( lock, most + ( x * loose > 0 ? Math.abs( loose ) : 0 ) ), want = x * ( useful + ( lock - useful ) * Math.abs( x ) ** C.last );
 		this.steer += clamp( want - this.steer, - C.turn * dt, C.turn * dt );
 		const sin = Math.sin( this.steer ), cos = Math.cos( this.steer );
 
