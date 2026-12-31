@@ -5,12 +5,13 @@ import { setupValues, Suspension } from './setup.js';
 import { VEHICLES } from './cars.js';
 import { Style } from './style.js';
 import { craves, drive, racingLine, weaves } from './driver.js';
-import { Loot, usePower } from './loot.js';
+import { LOOT, Loot, usePower } from './loot.js';
 import { Fight } from './fight.js';
 import { Arms, ARMS } from './arms.js';
 import { TRACKS, offset } from './track.js';
 import { TRAINED, nerves } from './trained.js';
 import { CUP, LIVERIES, Pack, slot } from './cup.js';
+import { Far } from './net.js';
 
 export const nth = ( n ) => `${ n }${ [ '', 'st', 'nd', 'rd' ][ n ] || 'th' }`;   // of a place, up to 20
 export const LAPS = 3;         // laps on circuits
@@ -44,7 +45,7 @@ export function manner( track, vehicle, level ) {
 
 export class Race {
 
-	// entries: [ { vehicle, human } ], level: index in LEVELS, fight: points for ramming.
+	// entries: [ { vehicle, human, far, no } ], far: driven on another computer (net.js), no: seat there. level: index in LEVELS, fight: points for ramming.
 	// on( kind, racer, data ): 'count' | 'go' | 'lap' | 'finish' | 'bump' | 'style' | 'fight' | 'arms'
 	// cup: a stock car race, whatever vehicles are entered
 	constructor( track, entries, on = () => {}, level = LEVEL, fight = true, cup = false ) {
@@ -56,19 +57,21 @@ export class Race {
 		this.goal = track.open ? track.finishS - track.startS : track.length * ( this.laps = cup ? CUP.laps : track.def.laps || LAPS );
 		this.wait = COUNTDOWN; this.time = 0; this.finished = 0;
 		if ( cup ) entries = Array.from( { length: CUP.field }, ( _, i ) => ( { human: false, ...entries[ i ], vehicle: CUP.car } ) );
-		this.racers = entries.map( ( { vehicle, human }, i ) => {
+		const me = entries.findIndex((e) => !e.far);
+		this.racers = entries.map( ( { vehicle, human, far, no }, i ) => {
 
 			const v = VEHICLES[ vehicle ], place = cup ? slot( i ) : GRID[ i ], car = new Car( track, { ...setupValues( v.set, 'original' ), ...cup && { nitroTime: 0 } }, v.hull );
 			const tail = v.trailer?.tail || 0, row = place[ 0 ] + ( tail && Math.max( 0, tail - ( i < 2 ? 3 - Math.max( 1, v.trailer.nose ) : 3.95 ) ) );   // room for a trailer, in front of the second row (and its noses) or of the start wall
-			car.free = human;
+			car.free = human || !! far;
 			car.placeAt( cup ? ( track.startS + row + track.length ) % track.length : track.startS + row, place[ 1 ] );
 			const how = manner( track, vehicle, this.level ), { trained } = this.level;
 			if ( how.line ) racingLine( track, how.cut );   // work it out now, not at the first corner
 			const r = {
-				how, i, vehicle, human, car, springs: new Suspension( v.trailer ), input: { x: 0, z: 0, nitro: false },
+				how, i, no: no ?? i, vehicle, human, car, springs: new Suspension( v.trailer ), input: { x: 0, z: 0, nitro: false },
 				progress: row, lap: 1, time: 0, done: false, place: 0, stuck: 0, fight: 0, hurt: null, ram: null, calm: 0, itch: 0, idle: 0, far: row,
 				courage: how.courage * ( trained ? 1 : 0.9 + Math.random() * 0.2 ), own: place[ 1 ] * ( trained ? 0.2 : 0.8 * ( 1 - 0.6 * this.level.line ) ), shift: 0,
 			};
+			if (far) r.net = new Far(car, entries[me]?.no ?? me); else r.push = { x: 0, z: 0 };
 			this.choose( r );
 			r.style = new Style( ( kind, d ) => this.on( 'style', r, { kind, d } ) );
 			if ( cup ) r.livery = LIVERIES[ i ];
@@ -76,6 +79,19 @@ export class Race {
 
 		} );
 		this.pack = cup ? new Pack( track, this.racers, level, fight, ( r, victim ) => this.fight.pay( 'spin', r, victim, 'Spun Out', CUP.hit.points ) ) : null;
+
+	}
+
+	// Over the net: what the others have to know about the own car, and what they say about theirs (r)
+	set tell(tell) { const say = (d) => tell({ ...d, t: this.time }); this.say = this.arms.tell = say; if (this.fight) this.fight.tell = say; }
+
+	hear(r, d) {
+
+		if (!Number.isFinite(d.t)) return;
+		const late = clamp(this.time - d.t, 0, 10);
+		if (d.k === 'took') { if (Array.isArray(d.items)) for (const i of d.items) this.loot.took(i, late); }
+		else if (d.k === 'pay') { const own = this.racers.find((q) => q.no === d.by && !q.net); if (own) this.fight?.hear(own, r, d); }
+		else this.arms.hear(r, d, late, this.racers);
 
 	}
 
@@ -101,7 +117,7 @@ export class Race {
 		this.time += STEP;
 		this.loot.tick( STEP );
 		this.pack?.step( STEP );
-		for ( const r of this.racers ) this.move( r );
+		for (const r of this.racers) if (r.net) this.follow(r); else this.move(r);
 		this.arms.step( STEP, this.racers );
 		for ( let a = 0; a < this.racers.length; a ++ ) for ( let b = a + 1; b < this.racers.length; b ++ ) this.bump( this.racers[ a ], this.racers[ b ] );
 
@@ -123,12 +139,13 @@ export class Race {
 		if ( ! track.open && Math.abs( d ) > track.length / 2 ) d -= Math.sign( d ) * track.length;
 		r.progress += d;
 		if ( r.done ) return;
-		this.loot.collect( car, r.style );
+		const got = this.loot.collect( car, r.style );
+		if (got) this.say?.({ k: 'took', items: got });
 		if ( ! r.human && ( car.stack.at( - 1 ) in WEAPONS ? this.shoots( r ) : craves( car ) ) ) usePower( car, r.style );
 		if ( r.progress > 0 ) r.style.step( car, r.progress, STEP );
 		if ( r.progress >= this.goal ) {
 
-			r.done = true; r.time = this.time; r.place = ++ this.finished;
+			this.arrived(r, this.time);
 			this.on( 'finish', r );
 
 		} else if ( ! track.open && r.progress >= r.lap * track.length ) {
@@ -142,6 +159,34 @@ export class Race {
 		}
 
 	}
+
+	// Places go by the time: over the net somebody faster may report later
+	arrived(r, time) {
+
+		r.done = true; r.time = time;
+		const all = this.racers.filter((q) => q.done).sort((a, b) => a.time - b.time || (a.place || 99) - (b.place || 99));
+		all.forEach((q, k) => { q.place = k + 1; });
+		this.finished = all.length;
+
+	}
+
+	// A car driven on another computer
+	follow(r) {
+
+		const { car } = r, progress = r.net.step(this.time), owed = r.net.owed(), own = this.racers.find((q) => !q.net);
+		if (owed && !own.car.falling) { own.car.nudge(0, 0, ...owed); own.push.x += owed[0]; own.push.z += owed[1]; if (this.fight && !own.hurt?.off) own.hurt = { by: r, time: this.time, clean: !own.car.touching.rail, off: 0 }; if (Math.hypot(...owed) > 1) this.on('bump', own, Math.hypot(...owed)); }
+		r.pedals = { x: 0, z: r.net.last?.gas || 0 };
+		if (car.event === 'respawn') r.springs.reset();
+		r.springs.step(car, STEP);
+		if (progress === null) return;
+		if (!r.done && !r.lost && r.net.near(this.time)) this.loot.foresee(car, r.net.last.stacked >= LOOT.stack);
+		r.progress = progress;
+		if (!this.track.open) r.lap = clamp(Math.floor(progress / this.track.length) + 1, 1, this.laps);
+
+	}
+
+	// Time that was not driven, because the computer was busy: over the net the clock does not wait
+	skip(s) { const w = Math.min(this.wait, s); this.wait -= w; this.time += s - w; this.loot.tick(s - w); this.arms.skip(s - w); }
 
 	// Who has points to be proud of?
 	bully() { const r = this.racers.reduce( ( a, b ) => b.fight > a.fight ? b : a ); return r.fight ? r : null; }
@@ -242,7 +287,12 @@ export class Race {
 
 	bump( a, b ) {
 
-		bump( a, b, ( p, q, closing ) => { this.on( 'bump', p, closing ); this.on( 'bump', q, closing ); }, this.fight && ( ( p, q, i, j, nx, nz ) => { this.fight.contact( p, q, i, j, nx, nz, this.time ); this.pack?.touch( p, q, nx, nz ); } ) );
+		const far = a.net || b.net, own = a.net ? b : a;
+		if (far && (own.net || a.lost || b.lost || !far.near(this.time))) return;   // two cars from elsewhere are the business of their own computers
+		const got = bump( a, b, ( p, q, closing ) => { this.on( 'bump', p, closing ); this.on( 'bump', q, closing ); }, this.fight && ( ( p, q, i, j, nx, nz ) => { this.fight.contact( p, q, i, j, nx, nz, this.time ); this.pack?.touch( p, q, nx, nz ); } ) );
+		if (!far || !got) return;
+		const [x, z] = own === a ? got.slice(0, 2) : got.slice(2);
+		own.push.x += x; own.push.z += z; far.felt(x, z);
 
 	}
 
@@ -258,7 +308,8 @@ export function discs( { vehicle, car, springs } ) {
 }
 
 // Bumping: disc against disc. Heavy cars push light ones.
-// on( a, b, closing ) for the harder ones, fight( … ) for every contact, see Fight.contact
+// on( a, b, closing ) for the harder ones, fight( … ) for every contact, see Fight.contact.
+// Returns the changes of speed, [ x, z ] of the one and [ x, z ] of the other, if they touch
 export function bump( a, b, on = () => {}, fight = null ) {
 
 	const p = a.car, q = b.car;
@@ -279,8 +330,10 @@ export function bump( a, b, on = () => {}, fight = null ) {
 	fight?.( a, b, one, two, nx, nz );
 	const wa = B.mass / ( A.mass + B.mass ), wb = 1 - wa, apart = Math.min( 0.1, deep );
 	const closing = ( p.vx - q.vx ) * nx + ( p.vz - q.vz ) * nz, kick = Math.max( 0, closing ) * 1.3;
-	p.nudge( - nx * apart * wa, - nz * apart * wa, - nx * kick * wa, - nz * kick * wa );
-	q.nudge( nx * apart * wb, nz * apart * wb, nx * kick * wb, nz * kick * wb );
+	const got = [- nx * kick * wa, - nz * kick * wa, nx * kick * wb, nz * kick * wb];
+	(a.net || p).nudge(- nx * apart * wa, - nz * apart * wa, got[0], got[1]);
+	(b.net || q).nudge(nx * apart * wb, nz * apart * wb, got[2], got[3]);
 	if ( closing > 1.5 ) on( a, b, closing );
+	return got;
 
 }

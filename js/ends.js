@@ -11,6 +11,12 @@ export const ENDS = {
 	brush: 2.5,      // m/s, the tail may touch as gently as this without it counting: it does so in every good drift. Only while sliding
 	skin: 0.03,      // m from the rail that still count as touching it
 	low: 0.3,        // m, whatever ends that little above the wheels is no wall, for example the ramp below them. More on a slope, for long cars
+	// Realistic physics only. rub: friction of a wall against the force of the blow. It costs speed and holds on to the nose: from
+	// about 60 degrees on the wall no longer turns the car back into the road, it stays where it has crashed.
+	// back: share of the speed it bounces back with, in blows harder than so many m/s, or it would hop along the rail
+	// tight: wedged in, nose and tail against different walls within so many steps and slower than so many m/s, nothing rubs, or it
+	// would never get out of a narrow passage again
+	rub: 0.55, back: [0.18, 4], tight: [150, 4],
 };
 
 // Way out of a disc at ( px, pz ) from an upright box { x, z, yaw, w, l }, seen from ( cx, cz ), the middle of the car:
@@ -47,17 +53,46 @@ export function keepOut( car, ball, walls, r = ball ) {
 	if ( ! ENDS.on || L <= 0 || car.falling || car.sunk ) return;
 	const { x, z } = car, foot = car.y - ball + ENDS.low + L * Math.abs( car.where.slope || 0 ), head = car.y + ball, near = [];
 	for ( const o of walls ) { const far = L + r + Math.hypot( o.w, o.l ) / 2; if ( Math.abs( o.x - x ) < far && Math.abs( o.z - z ) < far && o.high > foot && o.low < head ) near.push( o ); }
+	const met = car.met ??= {}, now = car.metAt = (car.metAt || 0) + 1, { 1: nose, [-1]: tail } = met, fresh = (m) => m && now - m[2] < ENDS.tight[0],
+		mu = car.speed < ENDS.tight[1] && fresh(nose) && fresh(tail) && nose[0] * tail[0] + nose[1] * tail[1] < 0.5 ? 0 : ENDS.rub, I = !car.twirl && car.chassis?.inertia.yaw, [before] = car.trail.slice(-1);
+	// The ball has hit something by itself, without friction: that is made up for here
+	if (I && before && (car.touching.rail || car.touching.block)) {
+
+		const jx = car.vx - before[0], jz = car.vz - before[1], v = Math.hypot(car.vx, car.vz), k = v > 0.1 ? Math.min(1, mu * Math.hypot(jx, jz) / v) : 0;
+		car.shift(0, 0, -car.vx * k, -car.vz * k);
+
+	}
 	const push = ( end, [ nx, nz, depth ] ) => {
 
+		met[end] = [nx, nz, now];
+		// How far the end moves in a direction when the car turns
+		const arm = (x, z) => end * L * (Math.cos(car.yaw) * x - Math.sin(car.yaw) * z);
 		// Turning helps with a glancing touch and not at all head on
-		const lever = end * L * ( Math.cos( car.yaw ) * nx - Math.sin( car.yaw ) * nz ), turn = car.twirl ? 0 : Math.max( - ENDS.most, Math.min( ENDS.most, ENDS.turn * depth * lever / ( L * L ) ) );
-		car.yaw += turn;
-		const d = Math.max( 0, depth - turn * lever ), into = Math.max( 0, - car.vx * nx - car.vz * nz );
-		// On four wheels the wall has to turn the car as well, as a blow beside its middle does: the tyres hold it
-		// where it points, and once across a narrow passage it would be stuck there for good
-		const I = ! car.twirl && car.chassis?.inertia.yaw, blow = I ? Math.max( 0, into - car.yawRate * lever ) / ( 1 + lever * lever / I ) : into;
-		if ( I ) car.yawRate += blow * lever / I;
-		car.shift( nx * d, nz * d, nx * blow, nz * blow );   // no bounce, or it would hop along the rail
+		const lever = arm(nx, nz), into = Math.max( 0, - car.vx * nx - car.vz * nz );
+		if (I) {
+
+			// On four wheels it is a real blow at the end of the car: the wall pushes it away, which turns it into the road, and rubs
+			// along it, which turns it into the wall
+			const hit = Math.max(0, into - car.yawRate * lever), goal = hit * (1 + (hit > ENDS.back[1] ? ENDS.back[0] : 0));
+			const hold = arm(-nz, nx), along = car.vz * nx - car.vx * nz + car.yawRate * hold, nn = 1 + lever * lever / I, tt = 1 + hold * hold / I, nt = lever * hold / I;
+			// Either the nose sticks where it hit, or it slides on against the friction
+			let blow = (goal * tt + along * nt) / (nn * tt - nt * nt), rub = (-along - nt * blow) / tt;
+			if (blow < 0 || Math.abs(rub) > mu * blow) { const k = -Math.sign(along) * mu; blow = goal / Math.max(0.3, nn + k * nt); rub = k * blow; }
+			if (!hit) blow = rub = 0;
+			car.yawRate += (blow * lever + rub * hold) / I;
+			// Pushed out of the wall it turns only as far as the friction lets it
+			const free = Math.sign(lever) * Math.max(0, Math.abs(lever) - mu * Math.abs(hold)), turn = Math.max(-ENDS.most, Math.min(ENDS.most, ENDS.turn * depth * free / (L * L))), d = Math.max(0, depth - turn * lever);
+			car.yaw += turn;
+			car.shift(nx * d, nz * d, nx * blow - nz * rub, nz * blow + nx * rub);
+
+		} else {
+
+			const turn = car.twirl ? 0 : Math.max( - ENDS.most, Math.min( ENDS.most, ENDS.turn * depth * lever / ( L * L ) ) );
+			car.yaw += turn;
+			const d = Math.max( 0, depth - turn * lever );
+			car.shift( nx * d, nz * d, nx * into, nz * into );   // no bounce, or it would hop along the rail
+
+		}
 		return end > 0 || ! car.marks || into > ENDS.brush;
 
 	};

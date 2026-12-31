@@ -229,6 +229,7 @@ export class Rerun {
 		if ( this.flash > 0 && ( this.flash -= dt ) <= 0 ) world.flash( this.flashAt, false );
 		set.night?.update( actors, slow );
 		if ( set.rain ) { set.rain.tick( actors, slow ); set.rain.fall( camera ); }
+		set.world.mist?.see( camera );
 
 		const { renderer, gallery, toast } = this.host;
 		if ( this.wants ) { this.wants = false; gallery.take( renderer, { track: set.track.name, car: VEHICLES[ set.cast[ shot.who ].vehicle ].name }, innerWidth * devicePixelRatio, innerHeight * devicePixelRatio, () => renderer.render( set.scene, camera ) ); toast( 'Click!', 0.6 ); }

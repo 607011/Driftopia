@@ -247,7 +247,7 @@ export class Badges {
 	// So many seconds in one place while the police search elsewhere (hunt.lurk)
 	lurk( time ) { if ( time >= STEALTH ) this.win( 'stealth' ); }
 
-	// Half way round in mid-air, with the swing from the ramp. Only on four wheels (chassis.js), the usual physics steers
+	// Half way round in mid-air, with the swing from the ramp. Only on four wheels (chassis.js), the simple physics steers
 	// up there as well. flight: { turn, yaw, down: s since the landing }, null after a touch
 	flip( car ) {
 

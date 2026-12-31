@@ -1,0 +1,17 @@
+[package]
+name = "driftopia-server"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "Lets the players of Driftopia find each other by invitation code and passes on what they say"
+
+[dependencies]
+axum = { version = "0.8", features = ["ws"] }
+futures-util = "0.3"
+rand = "0.9"
+serde_json = "1"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "sync", "time", "signal"] }
+
+[profile.release]
+lto = true
+strip = true

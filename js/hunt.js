@@ -83,6 +83,7 @@ export class Hunt {
 	enlist() {
 
 		const car = new Car( this.track, { ...setupValues( VEHICLES[ COP ].set, 'original' ), grip: 5, steer: 3, steerResponse: 7, brakeForce: 14, nitroTime: 0 }, VEHICLES[ COP ].hull );
+		car.wet = this.player.car.wet;   // the same rain for everybody
 		const cop = { i: this.cops.length, vehicle: COP, style: CALM, car, hull: { ...VEHICLES[ COP ].hull, mass: HUNT.mass }, springs: new Suspension(), pilot: new Pilot( this.net, car ), pedals: { x: 0, z: 0 } };
 		this.cops.push( cop );
 		return this.rest( cop );

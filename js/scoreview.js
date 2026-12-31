@@ -56,7 +56,7 @@ export class ScoreBoard {
 		$( 'scorekind' ).textContent = `${ kind.name }${ real ? ', realistic physics' : '' }${ own ? `, ${ this.names[ this.car ] }` : '' }`;
 		$( 'scorelist' ).hidden = kinds.length < 2; $( 'scorelist' ).textContent = other ? `Show ${ other.name.toLowerCase() }` : '';
 		$( 'scorecar' ).textContent = own ? 'All vehicles' : `Only ${ this.names[ this.car ] }`;
-		$( 'scorereal' ).textContent = real ? 'Usual physics' : 'Realistic physics';
+		$( 'scorereal' ).textContent = real ? 'Simple physics' : 'Realistic physics';
 		$( 'scoreagain' ).hidden = ! this.again;
 		$( 'scoresign' ).textContent = editing ? 'Sign' : 'Change initials';
 		$( 'scorehint' ).textContent = editing ? 'Your initials, please! Type them, or up and down for the letter, left and right for the place' : list.length ? '' : 'Nobody yet. Be the first!';

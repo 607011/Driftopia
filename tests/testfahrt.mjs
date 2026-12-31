@@ -30,8 +30,10 @@ import { patrolTest } from './patrol.mjs';
 import { oneWayTest } from './oneway.mjs';
 import { postTest } from './posts.mjs';
 import { fogTest } from './fog.mjs';
-import { brakes, guards, wheels, wheelsAll, wheelsOut, wheelsSpin, wheelsFlip, wheelsRace, wheelsSchool } from './chassis.mjs';
+import { brakes, guards, wheels, wheelsAll, wheelsCrash, wheelsOut, wheelsSpin, wheelsFlip, wheelsRace, wheelsSchool } from './chassis.mjs';
 import { flipTest } from './flip.mjs';
+import { mistTest } from './mist.mjs';
+import { modelTest } from './models.mjs';
 const third = ( n ) => Object.keys( VEHICLES ).filter( ( id, i ) => i % 3 === n );   // these three tracks share the work
 import { schoolDrive } from './schule.mjs';
 import { scoreTest } from './scores.mjs';
@@ -46,7 +48,8 @@ import { cupTest } from './cup.mjs';
 import { orgoneTest } from './orgone.mjs';
 import { shockTest } from './shock.mjs';
 import { Share } from './parts.mjs';
-import { forecastTest, snowTest } from './weather.mjs';
+import { forecastTest, skyTest } from './weather.mjs';
+import { onlineTest } from './online.mjs';
 
 const wrap = ( a ) => Math.atan2( Math.sin( a ), Math.cos( a ) );
 const clamp = ( v ) => Math.max( - 1, Math.min( 1, v ) );
@@ -58,7 +61,8 @@ if ( share.part && only.length !== 1 ) throw new Error( 'A part needs exactly on
 const check = ( ok, text ) => { if ( ! ok ) { failed ++; console.log( '  ERROR:', text ); } };
 
 // Cities have no course, so nothing else in here applies to them
-if ( share.rest ) for ( const id of only.length ? only : Object.keys( TRACKS ) ) if ( TRACKS[ id ].city ) { cityDrive( id, check ); patrolTest( id, check ); oneWayTest( id, check ); postTest( id, check ); wheelsFlip( check ); fogTest( id, check ); wheels( check ); wheelsAll( check, third( 0 ) ); } else if ( TRACKS[ id ].school ) { schoolDrive( id, check ); scoreTest( check ); sunTest( check ); forecastTest( check ); showroomTest( check ); rivalsTest( check ); quipsTest( check ); shockTest( check ); orgoneTest( check ); notesTest( id, buildTrack( TRACKS[ id ] ), check ); } else if (TRACKS[id].loops) (TRACKS[id].loops[0].angle ? coilTest : loopTest)(id, check); else if ( id === 'kringelschule' ) { wheelsSchool( check ); guards( check ); brakes( check ); wheelsAll( check, third( 1 ) ); }
+if ( share.rest ) for ( const id of only.length ? only : Object.keys( TRACKS ) ) if ( TRACKS[ id ].city ) { cityDrive( id, check ); patrolTest( id, check ); oneWayTest( id, check ); postTest( id, check ); wheelsFlip( check ); fogTest( id, check ); wheels( check ); wheelsAll( check, third( 0 ) ); } else if ( TRACKS[ id ].school ) { schoolDrive( id, check ); scoreTest( check ); sunTest( check ); forecastTest( check ); showroomTest( check ); rivalsTest( check ); quipsTest( check ); shockTest( check ); orgoneTest( check ); onlineTest(check); notesTest( id, buildTrack( TRACKS[ id ] ), check ); } else if (TRACKS[id].loops) (TRACKS[id].loops[0].angle ? coilTest : loopTest)(id, check); else if ( id === 'kringelschule' ) { wheelsSchool( check ); guards( check ); brakes( check ); wheelsAll( check, third( 1 ) ); }
+if (tracks.some(([id]) => id === 'fahrschule')) modelTest(check);
 if ( ! courses.length ) { console.log( failed ? `\n${ failed } errors` : '\nAll good' ); process.exit( failed ? 1 : 0 ); }
 
 // How far a car may be beyond the edge: a bit more at a crash cushion, its flank lies next to the road
@@ -706,11 +710,11 @@ function slalomRun( track, vid ) {
 
 }
 
-// Snow: the same on every race track
-for (const [id, t] of courses) snowTest(id, buildTrack(t), check, share);
+// Rain and snow: the same on every race track
+for (const [id, t] of courses) skyTest(id, buildTrack(t), check, share);
 
 // Rain: every vehicle makes it to the finish, slower than in the dry, and a medal stays within reach
-for ( const [ id, t ] of tracks ) if ( t.rain ) {
+for ( const [ id, t ] of tracks ) if ( t.rain || id === 'eisgipfel' ) {
 
 	const track = buildTrack( t ), run = ( vid, wet, courage ) => {
 
@@ -1127,6 +1131,7 @@ for ( const [ id, def ] of tracks ) for ( const w of def.widths || [] ) if ( w.w
 }
 
 if ( tracks.some( ( [ id ] ) => id === 'brauseseen' ) ) flipTest( check );
+if (tracks.some(([id]) => id === 'brauseseen')) mistTest(check);
 
 // Water: rivers can be waded through by everyone, lakes swallow everyone who neither jumps nor takes the pier
 {
@@ -1324,7 +1329,7 @@ for ( const [ id ] of tracks ) if ( racing.includes( id ) ) wheelsRace( check, i
 
 for ( const [ id, def ] of tracks ) if ( def.airfield ) {
 
-	wheelsOut( check ); wheelsSpin( check );
+	wheelsOut( check ); wheelsSpin( check ); wheelsCrash(check);
 	wheelsAll( check, third( 2 ) );
 	const track = buildTrack( def ), [ x0, x1, z0, z1 ] = def.airfield.fence, { home, bays, rings, kickers, pitch } = track.stunt;
 	const room = ( x, z ) => Math.min( ...track.solids.map( ( o ) => { const [ u, v ] = seenFrom( o, x, z ); return Math.hypot( Math.max( 0, Math.abs( u ) - o.w / 2 ), Math.max( 0, Math.abs( v ) - o.l / 2 ) ); } ) );

@@ -74,6 +74,8 @@ export const REAL = {
 	van: spec( { mass: 2000, front: 0.5, idle: 600, redline: 4800, nm: 420, from: 2000, to: 2800, ps: 196, at: 4000, auto: true, gears: [ 3.06, 1.63, 1, 0.7 ], axle: 3.42, tyre: 0.36, drag: 1.94, grip: 0.76, rear: 0.92, rate: 1.4, stiff: 0.6, base: 1.72, track: 1.06, height: 0.38 } ),
 	// Baja Bug, unlimited class: flat four behind the back axle, crew and spare wheel on board. All estimated, there is no data sheet
 	kaefer: spec( { mass: 1250, front: 0.4, idle: 1000, redline: 7000, nm: 250, from: 3500, to: 5200, ps: 200, at: 6300, inertia: 0.1, gears: [ 3.2, 1.95, 1.35, 1 ], axle: 4.86, tyre: 0.43, drag: 1.15, grip: 0.88, claws: 2, rear: 0.88, rate: 1.35, damping: 0.4, stiff: 0.55, base: 1.58, track: 1.22, height: 0.4 } ),
+	// Golf GTI of 1979. 110 hp at 6100, 140 Nm at 5000, 9.2 s and 185 km/h are the user's figures, gears and weight published, balance, drag and grip estimated. Stiff at the back, so the tail helps
+	matcha: spec({ mass: 840, front: 0.62, idle: 950, redline: 6900, nm: 140, from: 4400, to: 5000, ps: 110, at: 6100, split: 1, inertia: 0.08, loss: 0.89, gears: [3.45, 2.12, 1.44, 1.13, 0.91], axle: 3.89, tyre: 0.28, drag: 0.76, grip: 0.85, rear: 0.96, rate: 1.9, stiff: 0.46, base: 1.68, track: 1, height: 0.28 }),
 	// Mercedes-Benz 300 SE Cabriolet
 	cabrio: spec( { mass: 1690, front: 0.54, idle: 700, redline: 6000, nm: 249, from: 3000, to: 4200, ps: 170, at: 5400, auto: true, gears: [ 3.98, 2.52, 1.58, 1 ], axle: 3.75, tyre: 0.33, drag: 0.9, grip: 0.8, rear: 0.94, rate: 1.4, base: 1.69, track: 1.04 } ),
 	// Ford S-Max 2.0 TDCi

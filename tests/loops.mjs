@@ -94,7 +94,7 @@ export function coilTest(id, check) {
 	// The corkscrew needs speed only, the ceiling wings: with the realistic physics those of the racing cars, some of them only on nitro
 	for (const [vid, real, nitro, first, second] of [['grandprix', true, false, true, true], ['nachtschicht', true, false, true, false], ['nachtschicht', true, true, true, true], ['elfer', true, true, true, true], ['kobra', true, false, false, false], ['kobra', true, true, true, false], ['stromer', true, true, true, false], ['nachtschicht', false, false, true, true], ['buggy', false, true, true, false]]) {
 
-		const got = coils(track, vid, { real, nitro }), as = `${vid}, ${real ? 'realistic' : 'usual'} physics${nitro ? ' on nitro' : ''}`;
+		const got = coils(track, vid, { real, nitro }), as = `${vid}, ${real ? 'realistic' : 'simple'} physics${nitro ? ' on nitro' : ''}`;
 		check((got[0] === 'ok') === first && (got[1] === 'ok') === second, `${name}${as}: ${got}`);
 		if (!second) check(got[1] > 0.15 && got[1] < 0.75, `${name}${as}: should fall off the ceiling, not ${got[1]}`);
 
@@ -117,11 +117,11 @@ export function loopTest(id, check) {
 		for (let u = 0.1; u < L.len; u += 0.1) { const p = L.frame(u - 0.1), q = L.frame(u), d = Math.hypot(p.x - q.x, p.y - q.y, p.z - q.z); if (d < 0.095 || d > 0.107) { check(false, `${name}the road stretches at ${u.toFixed(1)} m`); break; } }
 
 	}
-	// Everybody gets round with the usual physics on nitro, with the realistic one only who is fast. Without a jump in the picture
+	// Everybody gets round with the simple physics on nitro, with the realistic one only who is fast. Without a jump in the picture
 	for (const [vid, real, nitro, ok] of [['ape', false, true, true], ['pappe', false, true, true], ['gliederzug', false, true, true], ['buggy', false, false, true], ['nachtschicht', true, false, true], ['traube', true, true, true], ['grandprix', true, false, true], ['kobra', true, true, true], ['kobra', true, false, false], ['buggy', true, true, false], ['ape', true, true, false]]) {
 
 		const r = lap(track, vid, { real, nitro });
-		check(through(r) === ok, `${name}${vid} ${ok ? 'does not get through' : 'gets through'}, ${real ? 'realistic' : 'usual'} physics${nitro ? ' on nitro' : ''}: ${r.speeds} km/h`);
+		check(through(r) === ok, `${name}${vid} ${ok ? 'does not get through' : 'gets through'}, ${real ? 'realistic' : 'simple'} physics${nitro ? ' on nitro' : ''}: ${r.speeds} km/h`);
 		if (ok) check(r.jump < 0.06, `${name}${vid} jumps ${r.jump.toFixed(2)} m`);
 
 	}

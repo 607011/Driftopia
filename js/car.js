@@ -323,9 +323,17 @@ export class Car {
 	// Leaves tyre marks: drifting, in a city also braking, where the police read them
 	get marks() { return this.grounded && !! this.where.road && this.speed > 5 && ( Math.abs( this.skid ) > 0.38 || !! this.track.city && this.braking && this.speed > 8 || this.chassis?.slide > 2.5 ); }
 
-	nudge( dx, dz, dvx, dvz ) {
+	nudge( ...shove ) {
 
-		// Not through the guard rail, however many are shoving: only along it
+		const [dx, dz, dvx, dvz] = this.hemmed(...shove);
+		this.shift( dx, dz, dvx, dvz );
+		for ( const v of this.trail ) { v[ 0 ] += dvx; v[ 1 ] += dvz; }   // does not count as hitting the rail
+
+	}
+
+	// What is left of a shove: not through the guard rail, however many are shoving, only along it
+	hemmed(dx, dz, dvx, dvz) {
+
 		const g = this.where, side = Math.sign( g.side ), yaw = g.roadYaw ?? g.yaw, ox = - Math.cos( yaw ) * side, oz = Math.sin( yaw ) * side;
 		const out = dx * ox + dz * oz, over = Math.abs( g.side ) - g.half;
 		if ( out > 0 && over > - 0.3 && over < 0.6 && this.track.hasWall( g, side ) ) {
@@ -335,8 +343,7 @@ export class Car {
 
 		}
 
-		this.shift( dx, dz, dvx, dvz );
-		for ( const v of this.trail ) { v[ 0 ] += dvx; v[ 1 ] += dvz; }   // does not count as hitting the rail
+		return [dx, dz, dvx, dvz];
 
 	}
 
@@ -377,7 +384,7 @@ export class Car {
 	land(x, z) { return this.loop ? this.loop.ground(x, z) : this.track.ground(x, z, this.level(x, z), this.roving); }
 
 	// In a loop gravity pulls somewhere else at every place, and the bend presses the car onto the road. What the wings add decides at the top
-	// whether it stays there: with the usual physics it is in the ball already, with the realistic one only the tyres know of it so far
+	// whether it stays there: with the simple physics it is in the ball already, with the realistic one only the tyres know of it so far
 	hang(T, dt) {
 
 		const g = 9.81 * T.gravity, { along, across, lift } = pull(this, g), { down, mass } = this.chassis?.spec || {}, wings = down && this.grounded ? g * down[0] / mass * (this.speed * 9 / down[1]) ** 2 : 0, { sin, cos } = this.loop, x = (sin * along - cos * across) * dt, z = (cos * along + sin * across) * dt;

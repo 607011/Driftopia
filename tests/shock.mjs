@@ -11,7 +11,7 @@ export function shockTest( check ) {
 	const field = buildTrack( TRACKS.gymkhana );
 	for ( const real of [ false, true ] ) for ( const nitro of [ false, true ] ) {
 
-		const name = `Sugar shock, ${ real ? 'realistic' : 'usual' } physics${ nitro ? ', nitro' : '' }`;
+		const name = `Sugar shock, ${ real ? 'realistic' : 'simple' } physics${ nitro ? ', nitro' : '' }`;
 		const c = new Car( field, { ...setupValues( {}, 'original' ), ...SHOCK.set }, VEHICLES.buggy.hull );
 		if ( real ) c.mount( SHOCK.real );
 		c.begin(); c.put( { x: - 240, y: 0, z: - 60, yaw: Math.PI / 2, s: 0 } );

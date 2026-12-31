@@ -48,7 +48,7 @@ export const COCKPIT = {
 	eye: [ 0.9, 0.1 ],   // m above the ground and ahead of the middle of the car, for all that are not in eyes. A third one: m to the left
 	eyes: {
 		buggy: [ 1.1, - 0.12, 0.2 ], muscle: [1.08, -0.2, 0.21], eiswagen: [1.22, 0.35, 0.24], zitrusbus: [1.46, 1.05, 0.3], sattelzug: [1.46, 0.3, 0.29], gliederzug: [1.35, 0.4, 0.28], formel: [0.72, -0.02], grandprix: [0.76, -0.02], raid: [1.2, -0.1, 0.2],
-		ape: [1.02, 0.22], streife: [1.02, -0.16, 0.24], gruppeb: [0.98, -0.2, 0.2], rauchlaster: [1.14, 0, 0.24], ram: [ 1.33, - 0.1, 0.28 ], pappe: [ 1.02, - 0.16, 0.2 ], marmelade: [1.05, -0.2, 0.2], pfefferpony: [1.08, -0.22, 0.22], duese: [1.02, -0.12, 0.22], van: [1.17, 0.16, 0.27], nachtschicht: [0.93, -0.28, 0.2], elfer: [0.92, -0.26, 0.2], kaefer: [ 1.12, - 0.14, 0.19 ], familie: [ 1.15, - 0.02, 0.24 ], kirsche: [ 1, 0.2 ], kobra: [ 1.04, - 0.32, 0.21 ], rhabarber: [ 0.98, - 0.24, 0.21 ], zehner: [ 0.82, 0.1 ], minze: [ 0.92, - 0.24, 0.2 ], saeure: [0.95, -0.24, 0.2], dumango: [1.1, -0.24, 0.22], traube: [0.93, -0.3, 0.2], stockcar: [0.84, -0.26, 0.2],
+		ape: [1.02, 0.22], streife: [1.02, -0.16, 0.24], gruppeb: [0.98, -0.2, 0.2], rauchlaster: [1.14, 0, 0.24], ram: [ 1.33, - 0.1, 0.28 ], pappe: [ 1.02, - 0.16, 0.2 ], marmelade: [1.05, -0.2, 0.2], matcha: [0.975, -0.15, 0.2], cabrio: [1.03, -0.25, 0.21], pfefferpony: [1.08, -0.22, 0.22], duese: [1.02, -0.12, 0.22], van: [1.17, 0.16, 0.27], nachtschicht: [0.93, -0.28, 0.2], elfer: [0.92, -0.26, 0.2], kaefer: [ 1.12, - 0.14, 0.19 ], familie: [ 1.15, - 0.02, 0.24 ], kirsche: [ 1, 0.2 ], kobra: [ 1.04, - 0.32, 0.21 ], rhabarber: [ 0.98, - 0.24, 0.21 ], zehner: [ 0.82, 0.1 ], minze: [ 0.92, - 0.24, 0.2 ], saeure: [0.95, -0.24, 0.2], dumango: [1.1, -0.24, 0.22], traube: [0.93, -0.3, 0.2], stockcar: [0.84, -0.26, 0.2],
 	},
 	sway: 0.5,           // share of the diving and leaning of the body
 	drift: [ 0.45, 0.6 ],   // how far the eyes follow the direction of travel in a drift, and at most in rad
@@ -57,7 +57,7 @@ export const COCKPIT = {
 	fov: [ 68, 8, 10 ],  // degrees at a standstill, more at speed, more on nitro
 };
 
-// Working suspension of the vehicles that have legs (cars.js), so far the kaefer. Display only, for real and usual physics alike:
+// Working suspension of the vehicles that have legs (cars.js), so far the kaefer. Display only, for real and simple physics alike:
 // every wheel goes by the ground right below it, the body by its springs
 export const TRAVEL = {
 	up: 0.13, down: 0.16,   // m a wheel moves up and down from where it rests
@@ -195,6 +195,7 @@ export function pose( car, model, springs, dt, t, snap ) {
 
 	}
 
+	if (model.neon) model.neon.visible = car.grounded || !!at;   // its glow lies on the road
 	if ( legs.length ) settle( model );
 	if ( springs.trailer ) springs.trailer.pose( model, car, springs.roll, t, at );
 

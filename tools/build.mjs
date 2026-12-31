@@ -1,5 +1,6 @@
 // Builds the game for the web into dist/: all JavaScript in one minified file.
 // The source runs without this step, it only makes loading faster.
+// SERVER_URL=https://play.example.org: where the server for races over the net is (compose.yaml). Without it there are none
 
 import { build } from 'esbuild';
 import { createHash } from 'node:crypto';
@@ -23,6 +24,9 @@ if ( ! tags ) throw new Error( 'index.html: import map followed by the module sc
 const { imports } = JSON.parse( tags[ 1 ] );
 const alias = Object.fromEntries( Object.entries( imports ).map( ( [ name, path ] ) => [ name, fileURLToPath( new URL( `../${ path }`, import.meta.url ) ) ] ) );
 
+const { SERVER_URL } = process.env;
+if (SERVER_URL && !/^https?:\/\/[^/\s]+$/.test(SERVER_URL)) throw new Error(`SERVER_URL has to be like https://play.example.org, without anything behind it, not ${SERVER_URL}`);
+
 rmSync( OUT, { recursive: true, force: true } );
 mkdirSync( OUT );
 
@@ -30,6 +34,7 @@ await build( {
 	entryPoints: [ tags[ 2 ] ],
 	outfile: `${ OUT }/${ BUNDLE }`,
 	alias,
+	define: SERVER_URL ? { SERVER_URL: JSON.stringify(SERVER_URL) } : {},
 	bundle: true,
 	minify: true,
 	format: 'esm',

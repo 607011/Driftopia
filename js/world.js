@@ -9,6 +9,7 @@ import { WILD } from './wild.js';
 import { STUNT } from './stunt.js';
 import { buildSpice } from './spice.js';
 import { buildWater } from './water.js';
+import { Mist } from './mist.js';
 import { buildCity } from './cityview.js';
 import { lampsOff } from './glow.js';
 import { reserved } from './speedway.js';
@@ -1224,7 +1225,7 @@ export function* raiseWorld( scene, track ) {
 		px( C.yellow, 39, 8, 2, 28 );
 
 	} );
-	const roads = [];   // their materials, for the rain
+	const roads = [], byways = [];   // their materials, for the rain. byways: side roads that are not among them
 	const lay = ( from, to, map, lift = 0 ) => {
 
 		const m = mat( { map, flatShading: false, vertexColors: !! track.askew?.length } ), v = ( to - from ) / Math.round( ( to - from ) / 8 );
@@ -1251,7 +1252,7 @@ export function* raiseWorld( scene, track ) {
 
 		const plain = ( a, b, c ) => grain( 64, 64, ( px, speck ) => { px( a, 0, 0, 64, 64 ); for ( let i = 0; i < 90; i ++ ) speck( i % 2 ? b : c, rnd() * 62 | 0, rnd() * 62 | 0, 2, 2 ); } );
 		lay( 0, L, plain( C.road, C.roadDark, C.roadLight ) );
-		for ( const B of track.branches ) add( ribbon( track, B.base, B.base + B.len, 0, - 0.03, B.len / Math.round( B.len / 8 ) ), mat( { map: B.sand ? plain( '#8a6b45', '#7a5c3a', '#9b7c54' ) : plain( C.road, C.roadDark, C.roadLight ), flatShading: false } ), false );
+		for ( const B of track.branches ) byways.push( add( ribbon( track, B.base, B.base + B.len, 0, - 0.03, B.len / Math.round( B.len / 8 ) ), mat( { map: B.sand ? plain( '#8a6b45', '#7a5c3a', '#9b7c54' ) : plain( C.road, C.roadDark, C.roadLight ), flatShading: false } ), false ).material );
 		scene.add( edges( track ) );
 		if ( track.def.airfield ) for ( const side of [ - 1, 1 ] ) scene.add( skirt( track, side, C.red ) );   // for the ramp
 		buildForks( track, scene, add );
@@ -1561,7 +1562,7 @@ export function* raiseWorld( scene, track ) {
 			const lawn = track.stunt?.pitch?.yard;
 			if ( lawn && x > lawn[ 0 ] - r * s - 2 && x < lawn[ 1 ] + r * s + 2 && z > lawn[ 2 ] - r * s - 2 && z < lawn[ 3 ] + r * s + 2 ) continue;
 			if ( yard && x > yard[ 0 ] - r * s - 2 && x < yard[ 1 ] + r * s + 2 && z > yard[ 2 ] - r * s - 2 && z < yard[ 3 ] + r * s + 2 ) continue;
-			let y = - 0.3;
+			let y = track.def.vale ? track.terrain( x, z )[ 0 ] : - 0.3;
 			if ( hill ) {
 
 				y = track.terrain( x, z )[ 0 ];
@@ -1658,8 +1659,9 @@ export function* raiseWorld( scene, track ) {
 	}
 
 	clouds();
+	const mist = track.def.mist ? new Mist( scene, track, rnd ) : null;
 
-	return { sun, hemi, dome, aim, sky: C.sky, eyes, roads, flood: !! track.bowl, flash( i, on ) { if ( flashes[ i ] ) flashes[ i ].visible = on; }, update( dt, cars = [] ) {   // cars: [ { car, vehicle } ], for things that react to them
+	return { sun, hemi, dome, aim, sky: C.sky, eyes, roads, byways, mist, flood: !! track.bowl, flash( i, on ) { if ( flashes[ i ] ) flashes[ i ].visible = on; }, update( dt, cars = [] ) {   // cars: [ { car, vehicle } ], for things that react to them
 
 		busy?.( dt, cars, still );
 		if ( ! still ) clock += dt;
@@ -1667,6 +1669,7 @@ export function* raiseWorld( scene, track ) {
 		if ( still ) return;
 		move?.( clock );
 		float?.( clock, cars );
+		mist?.update( clock );
 		for ( const { tex, axis, speed, size } of running ) tex.offset[ axis ] = Math.floor( clock * speed * size ) / size % 1;
 
 	}, follow: chase };

@@ -1,0 +1,42 @@
+# The game with races over the net, on a server of one's own: make deploy, or docker compose up -d --build right there
+# Settings are in .env, see .env.example. Only web can be reached from outside, it passes /ws on to server.
+name: driftopia
+
+services:
+  web: # Caddy: the game, TLS with a certificate it fetches and renews by itself, the way to the server
+    image: driftopia-web:${TAG:-local}
+    build:
+      context: .
+      dockerfile: docker/web.Dockerfile
+      args:
+        SERVER_URL: ${SERVER_URL:?is missing, copy .env.example to .env}
+    environment:
+      SERVER_URL: ${SERVER_URL}
+    ports:
+      - "${HTTP_PORT:-80}:${HTTP_PORT:-80}"
+      - "${HTTPS_PORT:-443}:${HTTPS_PORT:-443}"
+      - "${HTTPS_PORT:-443}:${HTTPS_PORT:-443}/udp" # HTTP/3
+    volumes:
+      - certificates:/data
+    depends_on:
+      server:
+        condition: service_healthy
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+
+  server: # the go-between in Rust, see server/
+    image: driftopia-server:${TAG:-local}
+    build: server
+    environment:
+      ORIGINS: ${SERVER_URL},${MORE_ORIGINS:-}
+      LAG: ${LAG:-0}
+      JITTER: ${JITTER:-0}
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+
+volumes:
+  certificates:

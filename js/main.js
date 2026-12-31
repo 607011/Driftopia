@@ -4,7 +4,7 @@ import { Car, STEP } from './car.js';
 import { TUNING, PRESETS, SLIDERS, setupValues, Suspension } from './setup.js';
 import { raiseWorld, Effects, C } from './world.js';
 import { Showroom, copFor } from './showroom.js';
-import { VEHICLES, PATROL, buildCar, packCar, carBits, buildGhost, disposeCar } from './cars.js';
+import { VEHICLES, PATROL, buildCar, packCar, carBits, buildGhost, freshen } from './cars.js';
 import { Style, STYLE } from './style.js';
 import { Shift, STUNT } from './stunt.js';
 import { buildGarage } from './garage.js';
@@ -33,6 +33,8 @@ import { facts } from './figures.js';
 import { Gallery } from './gallery.js';
 import { racingLine } from './driver.js';
 import { Versus } from './versus.js';
+import { server } from './online.js';
+import { codeIn } from './net.js';
 import { padButton, showKeys } from './pads.js';
 import { Night, NIGHT } from './night.js';
 import { daylight } from './daylight.js';
@@ -517,7 +519,7 @@ const MEDALS = [ 'Gold', 'Silver', 'Bronze' ];
 const medalTimes = ( id ) => ( TRACKS[ id ].medals || [] ).map( ( m ) => Math.round( m * VEHICLES[ vehicleId ].par * ( TRACKS[ id ].rain === 'on' ? 1 : isWet( id ) ? VEHICLES[ vehicleId ].wetPar : isSnowy( id ) ? SNOWPAR[ vehicleId ] ?? SNOWPAR.usual : 1 ) * 2 ) / 2 );
 // Gymkhana: points instead of times, the slower the vehicle the fewer
 const medalPoints = ( id ) => ( TRACKS[ id ].medals || [] ).map( ( m ) => Math.round( m / VEHICLES[ vehicleId ].par / 500 ) * 500 );
-// They are meant for the usual physics, whose cars are much quicker
+// They are meant for the simple physics, whose cars are much quicker
 const medals = ( real = !! car?.chassis ) => ! real && setup === 'original';
 const medalFor = ( v, id = trackId ) => MEDALS[ TRACKS[ id ].stunt ? medalPoints( id ).findIndex( ( m ) => v >= m ) : medalTimes( id ).findIndex( ( m ) => v <= m ) ];
 
@@ -710,15 +712,25 @@ function takePhoto() {
 function hidePhoto() { photoDue = null; photo.hide(); }
 
 // ---------- Choosing a vehicle ----------
+// Models once built are kept, the detailed ones take a while: id -> { model, fresh }
+const models = new Map(), ghosts = new Map();
+function kept(store, id, build) {
+
+	if (!store.has(id)) { const model = build(id); store.set(id, { model, fresh: freshen(model) }); }
+	const { model, fresh } = store.get(id);
+	fresh();
+	return model;
+
+}
+
 // keep: this is the player's choice, not only for the tutorial
 function chooseVehicle( id, keep = true ) {
 
 	if ( ! VEHICLES[ id ] ) id = 'buggy';
-	if ( model ) { disposeCar( model ); disposeCar( ghostCar ); }
+	if ( model ) { discharge( model ); model.root.removeFromParent(); }
 	cabin?.dispose(); cabin = null;
 	vehicleId = id; shocked = false; if ( car ) car.orgone = false;
-	model = buildCar( id );
-	ghostCar = buildGhost( id );
+	model = kept(models, id, buildCar);   // its ghost only comes with the track, see prepare
 	springs.tow( VEHICLES[ id ].trailer ); ghostTow.tow( VEHICLES[ id ].trailer );
 	if ( keep ) { mine = id; store.set( 'vehicle', id ); }
 
@@ -793,13 +805,13 @@ function mount() {
 	loadRecords();
 
 }
-// Whoever takes over on the keyboard gets the usual physics, and the other way round
+// Whoever takes over on the keyboard gets the simple physics, and the other way round
 function handover() {
 
 	if ( ! realistic || lap.done || byPad === onPad() ) return;   // whatever is pressed after the run no longer matters
 	const was = !! car.chassis;
 	mount();
-	if ( was !== !! car.chassis ) toast( car.chassis ? 'Gamepad: realistic physics' : 'Keyboard: usual physics', 2 );
+	if ( was !== !! car.chassis ) toast( car.chassis ? 'Gamepad: realistic physics' : 'Keyboard: simple physics', 2 );
 
 }
 
@@ -809,7 +821,8 @@ function* prepare( id ) {
 	stopRerun(); film.now = film.last = null;
 	when.now = new Date();
 	if ( ! TRACKS[ id ] ) id = 'eisgipfel';
-	model.root.removeFromParent(); ghostCar.root.removeFromParent();
+	model.root.removeFromParent(); ghostCar?.root.removeFromParent();
+	model = kept(models, vehicleId, buildCar); ghostCar = kept(ghosts, vehicleId, buildGhost);   // also puts out the headlights after a night drive
 	cabin?.dispose(); cabin = null;
 	if ( scene ) disposeScene( scene );
 	trackId = id;
@@ -822,6 +835,7 @@ function* prepare( id ) {
 	scene = new THREE.Scene();
 	world = yield* raiseWorld( scene, track );
 	scene.add( model.root, ghostCar.root );
+	car.wet = isWet( id ); car.snowy = isSnowy( id ) || !! track.def.snow;   // before the police, they drive on the same road
 	hunt = chased( id ) ? new Hunt( track, { car, springs, vehicle: vehicleId }, hunted ) : null;
 	if ( hunt ) hunt.calm = ! fighting();
 	if ( hunt ) hunt.hope = () => car.fired === 'iskandy' || arms.missiles.some( ( m ) => m.target ) ? 'flying' : car.stack.includes( 'iskandy' ) ? 'ready' : '';
@@ -837,7 +851,6 @@ function* prepare( id ) {
 	fx = new Effects( scene, track, hunt ? HUNT.trail * 2 / 700 : 1 );   // the marks have to stay as long as the police can read them
 	fx.marks.material.color.multiplyScalar( 1 - 0.88 * light.dark );   // marks are unlit and would glow
 	rain = isWet( id ) ? new Rain( scene, world, track, fx, light.dark ) : isSnowy( id ) ? new Snowfall( scene, world, track, fx, light.dark, [ model.root, ghostCar.root ] ) : null;
-	car.wet = isWet( id ); car.snowy = isSnowy( id ) || !! track.def.snow;
 	school = track.school ? new School( track, teach ) : null;
 	copilot = school ? null : modeOf( track.def ) === 'race' ? new CoDriver( new Notes( track ) ) : new Quips();
 	blackboard = school && new SchoolView( scene, track, school );
@@ -980,7 +993,7 @@ function showTracks() {
 
 		b.hidden = ! levels().includes( b.dataset.track );
 		if ( b.hidden ) continue;
-		const id = b.dataset.track, tr = built[ id ], real = lifelike( id ), stock = medals( real ), aim = real ? 'Medals require the usual physics' : 'Medals require the Stock setup', ys = tr.samples.map( ( p ) => p.y ), cv = b.querySelector( 'canvas' ), g = cv.getContext( '2d' );
+		const id = b.dataset.track, tr = built[ id ], real = lifelike( id ), stock = medals( real ), aim = real ? 'Medals require simple physics' : 'Medals require the Stock setup', ys = tr.samples.map( ( p ) => p.y ), cv = b.querySelector( 'canvas' ), g = cv.getContext( '2d' );
 		const q = ( c ) => b.querySelector( c ), time = parseFloat( store.get( recordKey( 'best', id, real ) ) ), goals = medalTimes( id );
 		b.setAttribute( 'aria-pressed', String( id === menu.pick ) );
 		q( '.facts' ).textContent = `${ Math.round( tr.open ? tr.finishS - tr.startS : tr.length ).toLocaleString( 'en-GB' ) } m, ${ Math.round( Math.max( ...ys ) - Math.min( ...ys ) ) } m ${ tr.open && ys[ 0 ] > ys.at( - 1 ) ? 'drop' : 'elevation gain' }`;
@@ -1042,9 +1055,16 @@ function showWeather( on ) {
 
 }
 
+function togglePolice() {
+
+	if (menu.page !== 'track' || !TRACKS[menu.pick].city) return;
+	store.set('police', chased(menu.pick) ? '0' : '1');
+	showTracks();
+
+}
+
 function toggleRain() {
 
-	if ( menu.page === 'track' && TRACKS[ menu.pick ].city ) { store.set( 'police', chased( menu.pick ) ? '0' : '1' ); showTracks(); return; }
 	if ( menu.page !== 'track' || skies( TRACKS[ menu.pick ] ).length < 2 ) return;
 	showWeather( $( 'weather' ).hidden );
 
@@ -1119,7 +1139,16 @@ function goBack() {
 
 }
 
-function toggleHelp() { $( 'help' ).hidden = ! $( 'help' ).hidden; }
+function toggleHelp() { $( 'help' ).hidden = ! $( 'help' ).hidden; $('help').scrollTop = 0; }
+
+// The controls do not fit on most screens. Returns whether they were there to be scrolled
+function scrollHelp(dir) {
+
+	if ($('help').hidden || dir !== 'up' && dir !== 'down') return false;
+	$('help').scrollBy(0, dir === 'up' ? -80 : 80);
+	return true;
+
+}
 
 // ---------- Main menu ----------
 const enterMode = ( mode ) => () => {
@@ -1138,6 +1167,7 @@ const mainList = new List( 'mainlist', [
 	{ id: 'school', name: 'Tutorial', note: () => license() ? 'You have your license. Drive it again' : 'New here? Get your license first', run() { menu.last = 'school'; learn(); } },
 	...Object.entries( MODES ).map( ( [ id, m ] ) => ( { id, name: m.name, note: m.note, run: enterMode( id ) } ) ),
 	{ id: 'versus', name: 'Multiplayer', note: 'Up to four on one screen, the computer fills up', run() { menu.last = 'versus'; openVersus(); } },
+	{ id: 'online', name: 'Online', note: 'Race your friends over the net, by invitation only', hide: () => !server(), run() { menu.last = 'online'; openOnline(); } },
 	{ id: 'garage', name: 'Garage', note: 'Vehicles, tuning and speed camera photos', run: enterMode( '' ) },
 	{ id: 'shots', name: 'Screenshots', note: () => `Take one while driving: P${ input.padName && ! input.wheel.pad ? ` or ${ padButton( 5 ) }` : '' }`, run: () => showGallery() },
 	{ id: 'badges', name: 'Badges', note: () => badgeCase.tally(), key: 4, run: () => nav( 'badges' ) },
@@ -1177,11 +1207,11 @@ function pause( on, first ) {
 }
 
 const pauseList = new List( 'pauselist', [
-	{ id: 'resume', name: 'Resume', hide: () => ! versus.mode && lap.done, run: () => pause( false ) },
-	{ id: 'restart', name: () => ! versus.mode && lap.done ? 'Again' : 'Restart', run() { pause( false ); if ( versus.mode ) versus.start(); else restart(); } },
-	{ id: 'level', name: 'Change track', hide: () => !! school, run() { if ( versus.mode ) { pause( false ); versus.pickTrack(); return; } menu.mode = modeOf( track.def ); menu.pick = trackId; openMenu( 'track' ); } },
+	{ id: 'resume', name: 'Resume', note: () => versus.net ? 'The others do not wait for you' : '', hide: () => ! versus.mode && lap.done, run: () => pause( false ) },
+	{ id: 'restart', name: () => ! versus.mode && lap.done ? 'Again' : 'Restart', run() { pause( false ); if ( versus.mode ) versus.start(); else restart(); }, hide: () => versus.looksOn },
+	{ id: 'level', name: 'Change track', hide: () => !! school || versus.looksOn, run() { if ( versus.mode ) { pause( false ); versus.pickTrack(); return; } menu.mode = modeOf( track.def ); menu.pick = trackId; openMenu( 'track' ); } },
 	{ id: 'car', name: 'Change vehicle', hide: () => !! versus.mode || !! school, run() { menu.mode = modeOf( track.def ); menu.pick = trackId; openMenu( 'car' ); } },
-	{ id: 'lobby', name: 'Back to the lobby', note: 'Other vehicles or players', hide: () => ! versus.mode, run() { pause( false ); versus.lobby(); } },
+	{ id: 'lobby', name: 'Back to the lobby', note: 'Other vehicles or players', hide: () => ! versus.mode || versus.looksOn, run() { pause( false ); versus.lobby(); } },
 	{ id: 'replay', name: 'Replay', note: () => track.open ? 'All of it or the highlights, also as a video' : 'Your last lap, also as a video', hide: () => !! versus.mode || ! film.last, run() { pause( false ); startRerun(); } },
 	{ id: 'scores', name: 'Highscores', hide: () => !! versus.mode || !! school || practice(), run: () => openBoard( trackId, true ) },
 	{ id: 'shots', name: 'Screenshots', run: () => showGallery() },
@@ -1199,6 +1229,7 @@ function nav( dir ) {
 	if ( settings.open ) { settings.nav( dir ); return; }
 	if ( board.open ) { board.nav( dir ); return; }
 	if ( gallery.open ) { gallery.nav( dir ); return; }
+	if ((pausing() || !versus.mode && !badgeCase.open) && scrollHelp(dir)) return;
 	if ( dir === 'scores' ) { if ( ! versus.mode && ! pausing() && ! badgeCase.open && menu.page === 'track' && ! practice( menu.pick ) ) openBoard( menu.pick ); return; }
 	if ( pausing() ) {
 
@@ -1222,6 +1253,7 @@ function nav( dir ) {
 	}
 
 	if ( ! $( 'weather' ).hidden ) { if ( ! weatherList.nav( dir ) ) showWeather( false ); return; }
+	if ( menu.page === 'track' && ( dir === 'help' || dir === 'fight' ) ) { togglePolice(); return; }   // X or F
 	if ( [ 'level', 'dice', 'fight', 'aid', 'pedals', 'delete' ].includes( dir ) ) return;   // only in the lobby
 	if ( menu.page === 'main' && $( 'help' ).hidden && mainList.nav( dir ) ) return;
 	if ( dir === 'settings' ) settings.show( true );
@@ -1229,7 +1261,7 @@ function nav( dir ) {
 	else if ( dir === 'rain' ) toggleRain();
 	else if ( dir === 'ok' ) goOn();
 	else if ( dir === 'back' ) goBack();
-	else if ( dir === 'help' ) { if ( menu.page !== 'track' ) toggleHelp(); }
+	else if ( dir === 'help' ) toggleHelp();
 	else if ( menu.page === 'car' ) { if ( dir === 'left' ) showCar( - 1 ); if ( dir === 'right' ) showCar( 1 ); if ( dir === 'down' ) album.step( 1 ); if ( dir === 'up' ) album.step( - 1 ); }
 	else if ( menu.page === 'track' ) {
 
@@ -1257,7 +1289,7 @@ press( 'setbtn', () => settings.show( true ) );
 press( 'setclose', () => settings.show( false ) );
 press( 'scoresbtn', () => nav( 'scores' ) );
 press( 'rainbtn', toggleRain );
-press( 'copbtn', toggleRain );
+press( 'copbtn', togglePolice );
 press( 'menubtn', () => { if ( ! licenseOpen() && ! board.open ) pause( true ); } );
 for ( const b of document.querySelectorAll( '[data-car]' ) ) b.addEventListener( 'click', () => { showCar( cars.indexOf( b.dataset.car ) - cars.indexOf( vehicleId ) ); b.blur(); } );
 for ( const b of document.querySelectorAll( '[data-track]' ) ) b.addEventListener( 'click', () => { menu.pick = b.dataset.track; goOn(); } );
@@ -1268,7 +1300,8 @@ const input = new Input( {
 
 		if ( side === 'left' || side === 'right' ) { if ( settings.open ) settings.nav( side ); return; }
 		// Up and down only in the main menu and the pause (the user's wish)
-		if ( loader.work || licenseOpen() || settings.open || board.open || gallery.open || badgeCase.open || ! $( 'help' ).hidden ) return;
+		if ( loader.work || licenseOpen() || settings.open || board.open || gallery.open || badgeCase.open ) return;
+		if ((pausing() || menu.open && !versus.mode) && scrollHelp(side) || !$('help').hidden) return;
 		if ( pausing() ) pauseList.nav( side ); else if ( menu.open && menu.page === 'main' && ! versus.mode ) mainList.nav( side );
 
 	},
@@ -1414,6 +1447,7 @@ function draw( dt, t ) {
 
 	} else night?.update( [ car ], dt );
 	rain?.update( car, camera, dt );
+	world.mist?.see( camera );
 	sound?.rain( rain && ! rain.snow ? 1 : 0 );
 	if ( photoDue ) takePhoto();
 	const out = input.peek ?? null;
@@ -1674,10 +1708,10 @@ const versus = new Versus( {
 	setRows( n = 0 ) { least = n; resize(); },
 	leave() { openMenu(); },
 	tube, toast, filmed( dt ) { filmed = dt; },
-	pause: () => pause( true ), pausing, nav, stepped: () => debug.stepped(),
+	pause: () => pause( true ), resume: () => pause( false ), pausing, busy: () => gate.waiting || settings.open || pausing(), nav, stepped: () => debug.stepped(),
 	raise: ( name, work ) => loader.start( name, work ),
 	// Weather only where rain belongs to the track: on the others the computer has only learnt to drive in the dry
-	sunOver, weather: ( id ) => TRACKS[ id ].rain === 'on' ? skyOver( id ) : 'dry',
+	sunOver, sun: () => ({ hour: when.hour, day: when.day, lat: when.lat }), weather: ( id ) => TRACKS[ id ].rain === 'on' ? skyOver( id ) : 'dry',
 	keep: ( vehicle, shot ) => album.add( vehicle, shot ), gallery,
 	cars: () => doors.cars, aids: () => aids,
 	lastTrack: () => store.get( 'pick.versus' ), keepTrack( id ) { store.set( 'pick.versus', id ); },
@@ -1736,6 +1770,25 @@ function openVersus() {
 	$( 'help' ).hidden = $( 'menu' ).hidden = true;
 	menu.open = false;
 	versus.open( vehicleId, menu.pick );
+
+}
+
+// code: from an invitation
+function openOnline(code = '') {
+
+	$('help').hidden = $('menu').hidden = true;
+	menu.open = false;
+	versus.openNet(vehicleId, menu.pick, code);
+
+}
+
+// An invitation behind the address, #join-… Used up at once, reloading the page does not knock again
+function invited() {
+
+	const code = location.hash.startsWith('#join-') && codeIn(location.hash);
+	if (!code || !server() || gate.waiting || loader.work || !menu.open && !versus.net) return;
+	history.replaceState(null, '', location.pathname + location.search);
+	openOnline(code);
 
 }
 
@@ -1985,6 +2038,7 @@ function trick() {
 }
 trick();
 addEventListener( 'hashchange', trick );
+addEventListener('hashchange', invited);
 chooseVehicle( doors.locked( store.get( 'vehicle' ) ) ? 'buggy' : store.get( 'vehicle' ) );
 menu.mode = modeOf( TRACKS[ menu.pick ] );
 openMenu();
@@ -2003,6 +2057,7 @@ function enter() {
 	document.body.classList.remove( 'waiting' );
 	$( 'load' ).remove();
 	mainList.show();
+	invited();
 
 }
 

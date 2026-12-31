@@ -1,0 +1,11 @@
+# Only what tools/build.mjs needs
+*
+!package.json
+!package-lock.json
+!index.html
+!THIRD_PARTY.md
+!js
+!vendor
+!tools/build.mjs
+!docker/Caddyfile
+**/.DS_Store

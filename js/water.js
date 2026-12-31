@@ -15,7 +15,7 @@ export function buildWater( track, scene, { add, mat, pixels, grain, run, rnd, C
 	for ( let j = 0; j <= nz; j ++ ) for ( let i = 0; i <= nx; i ++ ) {
 
 		const x = x0 + i * CELL, z = z0 + j * CELL, d = track.inWater( x, z ), u = Math.min( 1, Math.max( 0, ( d + 1.5 ) / 3.5 ) );
-		pos.push( x, GROUND - DEPTH * u * u * ( 3 - 2 * u ), z ); uv.push( x / 900, - z / 900 ); wet.push( d );
+		pos.push( x, track.terrain( x, z )[ 0 ] - DEPTH * u * u * ( 3 - 2 * u ), z ); uv.push( x / 900, - z / 900 ); wet.push( d );
 
 	}
 
@@ -38,10 +38,11 @@ export function buildWater( track, scene, { add, mat, pixels, grain, run, rnd, C
 	}
 
 	// The rest of the world around the grid is flat
+	const LEVEL = GROUND + ( track.def.vale?.high || 0 );
 	const REST = 450, cx = ( x0 + x1 ) / 2, cz = ( z0 + z1 ) / 2, X0 = cx - REST, X1 = cx + REST, Z0 = cz - REST, Z1 = cz + REST;
 	for ( const [ a, b, c, d ] of [ [ X0, X1, Z0, z0 ], [ X0, X1, z1, Z1 ], [ X0, x0, z0, z1 ], [ x1, X1, z0, z1 ] ] ) {
 
-		const g = new THREE.PlaneGeometry( b - a, d - c ).rotateX( - Math.PI / 2 ).translate( ( a + b ) / 2, GROUND, ( c + d ) / 2 ), p = g.attributes.position;
+		const g = new THREE.PlaneGeometry( b - a, d - c ).rotateX( - Math.PI / 2 ).translate( ( a + b ) / 2, LEVEL, ( c + d ) / 2 ), p = g.attributes.position;
 		for ( let i = 0; i < p.count; i ++ ) g.attributes.uv.setXY( i, p.getX( i ) / 900, - p.getZ( i ) / 900 );
 		add( g, land, false );
 
