@@ -15,6 +15,10 @@ export const FIGHT = {
 	spare: 4,         // seconds after being shoved off during which nobody earns that again
 };
 
+// What a computer may claim for somebody else over the net: kind and the most it is worth. Rams are not among them,
+// everybody sees their own
+const CLAIMS = { Oiled: ['oil', 400], 'Direct Hit': ['missile', 1000], 'Collateral Damage': ['missile', 400], 'Over the Edge': ['fall', FIGHT.fall], 'Shoved Off': ['off', FIGHT.off], 'Into the Rail': ['rail', FIGHT.off] };
+
 // Who rammed whom? a and b: { x, z, vx, vz, yaw } of the parts that touch, side: b is hit on its
 // side. road: yaw of the road. Returns the lead of a over b in m/s, seen from b: only the
 // speed across b's side counts (or along b, for nose and tail). What both share along the road is
@@ -33,14 +37,28 @@ export function lead( a, b, side, road ) {
 export class Fight {
 
 	// on( kind, attacker, victim, gain, name ): 'ram' | 'off' | 'rail' | 'fall'
-	constructor( on = () => {} ) { this.on = on; this.pairs = new Map(); }
+	constructor( on = () => {} ) { this.on = on; this.tell = null; this.pairs = new Map(); }
 
 	pay( kind, r, victim, name, base ) {
 
 		if ( r.done ) return;
+		if (r.net) {   // the points are booked where this car is driven
+
+			if (kind !== 'ram') { this.tell?.({ k: 'pay', by: r.no, name, base }); this.on(kind, r, victim, 0, name); }
+			return;
+
+		}
 		const gain = r.style.award( name, base, 0, r.car );
 		r.fight = ( r.fight || 0 ) + gain;
 		this.on( kind, r, victim, gain, name );
+
+	}
+
+	// The victim's computer says what this one's driver has earned
+	hear(r, victim, { name, base }) {
+
+		const claim = Object.hasOwn(CLAIMS, name) && CLAIMS[name];
+		if (claim && base > 0) this.pay(claim[0], r, victim, name, Math.min(claim[1], base));
 
 	}
 

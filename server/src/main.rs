@@ -27,7 +27,7 @@ use tokio::sync::{Notify, Semaphore, mpsc};
 use tokio::time::{Instant, sleep, sleep_until, timeout};
 
 /// Has to be the same as VERSION in js/net.js
-const VERSION: u64 = 2;
+const VERSION: u64 = 3;
 const PLAYERS: usize = 500;
 const LONGEST: usize = 4096; // bytes per message
 const PACE: f64 = 100.0; // messages per second that are fine for long, and twice as many at once

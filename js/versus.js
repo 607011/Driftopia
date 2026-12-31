@@ -460,8 +460,7 @@ export class Versus {
 		document.body.classList.add( 'versus' );
 		this.fx = new Effects( this.scene, this.track, 3 );
 		this.soot = new Soot( this.scene, 4 );
-		this.race = new Race( this.track, this.seats.map( ( s ) => ( { vehicle: s.vehicle, human: s.who !== null, far: s.far, no: s.no } ) ), ( kind, r, d ) => this.event( kind, r, d ), this.level, this.fight && !this.net, isCup( this.track ) );
-		if (this.net) this.race.loot.items = [];   // two computers would have to agree on who gets what
+		this.race = new Race( this.track, this.seats.map( ( s ) => ( { vehicle: s.vehicle, human: s.who !== null, far: s.far, no: s.no } ) ), ( kind, r, d ) => this.event( kind, r, d ), this.level, this.net ? this.net.fight : this.fight, isCup( this.track ) );
 		this.lootView = new LootView( this.scene, this.race.loot ); this.armsView = new ArmsView( this.scene, this.race.arms, this.fx ); this.gateView = new GateView( this.scene, this.race.track );
 		for ( const r of this.race.racers ) {
 

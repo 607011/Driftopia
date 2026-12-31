@@ -6,6 +6,8 @@ import { NET, codeIn, pack, serverFor, unpack } from '../js/net.js';
 import { Race } from '../js/race.js';
 import { TRACKS, buildTrack } from '../js/track.js';
 import { VEHICLES } from '../js/cars.js';
+import { LOOT, usePower } from '../js/loot.js';
+import { craves } from '../js/driver.js';
 
 const CARS = ['buggy', 'gruppeb'];
 
@@ -67,6 +69,46 @@ export function overTheNet(id, { lag = 60, jitter = 40, most = 400, ram = false,
 
 }
 
+// Three computers, everybody picks up what lies there and uses it. Returns the races and what happened on each of them:
+// taken [ item, by, time ], and per kind of news from the weapons and the fight mode how often
+export function lootOverTheNet(id, { lag = 60, jitter = 40, most = 90, fight = true, cars = ['buggy', 'gruppeb', 'ape'], courage = [15, 15, 15] } = {}) {
+
+	const track = buildTrack(TRACKS[id]), taken = [], seen = cars.map(() => ({})), paid = cars.map(() => 0), post = cars.map(() => []), last = cars.map(() => cars.map(() => 0));
+	const races = cars.map((_, me) => new Race(track, cars.map((vehicle, i) => ({ vehicle, human: i === me, far: i !== me })), (kind, r, d) => {
+
+		const n = kind === 'arms' || kind === 'fight' ? `${kind} ${d.kind} ${r.i}` : '';
+		if (n) seen[me][n] = (seen[me][n] || 0) + 1;
+		if (kind === 'fight' && r.i === me) paid[me] += d.gain;
+
+	}, 1, fight));
+	let seed = 11, k = 0, hidden = 0;
+	const chance = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+	const send = (me, what) => cars.forEach((_, i) => { if (i !== me) { last[me][i] = Math.max(last[me][i], k * STEP + (lag + jitter * chance()) / 1000); post[i].push({ ...what, me, due: last[me][i] }); } });
+	races.forEach((race, me) => {
+
+		for (const r of race.racers) r.jumps = r.hard = r.wet = 0;
+		race.tell = (d) => { if (d.k === 'took') for (const i of d.items) taken.push([i, me, d.t]); send(me, { d: JSON.stringify(d) }); };
+
+	});
+	for (; k * STEP < most; k ++) races.forEach((race, me) => {
+
+		const r = race.racers[me], now = k * STEP, there = post[me].filter((q) => q.due <= now);
+		post[me] = post[me].filter((q) => q.due > now);
+		for (const q of there) if (q.d) race.hear(race.racers[q.me], JSON.parse(q.d)); else race.racers[q.me].net.hear(unpack(q.data));
+		r.input = drive(r.car, { courage: courage[me], line: 0, own: (me - 1) * 1.2 });
+		if (!race.wait && !r.done && (['oil', 'iskandy'].includes(r.car.stack.at(-1)) ? race.shoots(r) : craves(r.car))) usePower(r.car, r.style);
+		const was = race.loot.items.map((q) => q.hint > 0);
+		race.step();
+		race.loot.items.forEach((q, i) => { if (was[i] && !(q.hint > 0) && !(q.gone > 0)) hidden ++; });
+		if (race.wait) return;
+		if (r.car.event === 'respawn') r.jumps ++;
+		if (k % NET.every === 0) send(me, { data: pack(r, 1, race.time, race.racers) });
+
+	});
+	return { races, taken, seen, paid, hidden };
+
+}
+
 export function onlineTest(check) {
 
 	for (const id of ['zuckerschleife', 'brauseseen']) {
@@ -90,6 +132,28 @@ export function onlineTest(check) {
 
 	}
 
+	// Coins, power-ups and weapons: everything belongs to one player only, and all see the same oil, missiles and hits
+	for (const [cars, fight] of [[['buggy', 'gruppeb', 'ape'], true], [['buggy', 'buggy', 'buggy'], true], [['buggy', 'gruppeb', 'ape'], false]]) {
+
+		const { races, taken, seen, paid } = lootOverTheNet('knallbonbon', { cars, fight, most: cars[1] === 'buggy' ? 45 : 75 }), name = `Loot over the net, ${cars.join(', ')}${fight ? '' : ', no fighting'}`;
+		taken.sort((a, b) => a[0] - b[0] || a[2] - b[2]);
+		check(taken.length > 15, `${name}: only ${taken.length} items taken`);
+		taken.forEach(([i, , t], n) => { const before = taken[n - 1]; if (before?.[0] === i && t - before[2] < LOOT.back - 0.1) check(t - before[2] <= LOOT.tie + STEP, `${name}: item ${i} taken twice, ${(t - before[2]).toFixed(2)} s apart`); });
+		races[0].loot.items.forEach((q, i) => { const gone = races.map((race) => Math.max(0, race.loot.items[i].gone)); if (Math.max(...gone) < LOOT.back - 0.5) check(Math.max(...gone) - Math.min(...gone) < LOOT.tie * 2, `${name}: item ${i} is back at ${gone.map((v) => v.toFixed(2))}`); });
+		const all = [...new Set(seen.flatMap(Object.keys))];
+		if (!fight) check(!all.length, `${name}: ${all}`);
+		else check(all.some((n) => n.startsWith('arms launch')) && all.some((n) => n.startsWith('arms oil')), `${name}: no weapons used`);
+		for (const n of all) {
+
+			const times = seen.map((q) => q[n] || 0), by = +n.at(-1);
+			if (n.startsWith('arms')) check(Math.max(...times) - Math.min(...times) <= 1, `${name}: ${n} seen ${times} times`);
+			else if (!n.startsWith('fight ram')) check(Math.abs(times.reduce((a, b) => a + b) - 2 * times[by]) <= 1, `${name}: ${n} paid ${times} times`);
+
+		}
+		if (fight) check(paid.some((v) => v > 0) && races.every((race, i) => Math.abs((race.racers[i].fight || 0) - paid[i]) < 1), `${name}: fight points ${paid}`);
+
+	}
+
 	// Nobody runs into a car whose line has gone dead
 	const race = new Race(buildTrack(TRACKS.zuckerschleife), [{ vehicle: 'buggy', human: true }, { vehicle: 'ape', far: true }], () => {}, 1, false), [me, him] = race.racers;
 	while (race.wait) race.step();
@@ -102,6 +166,8 @@ export function onlineTest(check) {
 	const r = { car: { x: 1, y: 2, z: 3, where: { y: 1, index: 4 } }, progress: 5, jumps: 0 }, good = pack(r, 3, 1.5);
 	check(unpack(good)?.x === 1 && unpack(good).round === 3, 'What was sent is not what arrives');
 	check(!unpack(good.slice(4)) && !unpack(new ArrayBuffer(0)), 'Half a car passes for one');
+	for (const d of [{ k: 'took', items: 5 }, { k: 'took', items: [-1, 1e9, 'x', null] }, { k: 'oil', x: 1 }, { k: 'slip' }, { k: 'launch', from: null, aim: 3 }, { k: 'launch', from: { x: 'a' }, aim: {}, flight: 1 }, { k: 'pay', by: 0, name: 'toString', base: 1e9 }, { k: 'pay', by: 0, name: 'Oiled', base: 1e9 }]) race.hear(him, { ...d, t: 1 });
+	check(!race.arms.slicks.length && !race.arms.missiles.length && !race.loot.items.some((q) => q.gone > 0), 'Rubbish from the net has an effect');
 	for (const bad of [NaN, Infinity, 1e9]) { const a = new Float32Array(good.slice(0)); a[2] = bad; check(!unpack(a.buffer), `A car at ${bad} passes for one`); }
 
 	check(codeIn(' abc234 ') === 'ABC234' && codeIn('Come! http://localhost:8000/#join-ABC234') === 'ABC234' && !codeIn('ABC23') && !codeIn('ABC10O') && !codeIn(''), 'Invitation codes are not read as they should be');

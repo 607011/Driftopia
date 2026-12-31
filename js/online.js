@@ -1,6 +1,6 @@
 // Multiplayer over the net: getting in by invitation code, the room, starting together. The race itself runs in
 // versus.js, where the others are cars with a Far (net.js). One player per computer. Only the first one in the room
-// chooses the track and starts, as on one screen. No loot, no fight mode, no computer drivers, no replay yet.
+// chooses the track and starts, as on one screen. Loot and fight mode (the first player's setting) as there. No computer drivers, no replay yet.
 import { STEP } from './car.js';
 import { VEHICLES } from './cars.js';
 import { CODE, Line, NET, codeIn, pack, serverFor } from './net.js';
@@ -130,7 +130,8 @@ export class Online {
 		const { versus } = this, r = this.racer(from), now = d.round === this.round;
 		if (d.k === 'car' && known(VEHICLES, d.vehicle)) { this.cars.set(from, d.vehicle); if (!this.versusRacing) { this.sit(); versus.show(); } }
 		else if (d.k === 'ready' && now) { this.ready.add(from); this.check(); }
-		else if (d.k === 'finish' && now && r && Number.isFinite(d.time)) { r.style.points = number(d.points, 0, 1e9, 0); versus.race.arrived(r, Math.max(0, d.time)); }
+		else if (d.k === 'finish' && now && r && Number.isFinite(d.time)) { r.style.points = number(d.points, 0, 1e9, 0); r.fight = number(d.fight, 0, 1e9, 0); versus.race.arrived(r, Math.max(0, d.time)); }
+		else if (['took', 'pay', 'oil', 'slip', 'launch'].includes(d.k)) { if (now && r && versus.mode === 'race') versus.race.hear(r, d); }
 		else if (from !== this.leader) return;   // the rest is up to the first player
 		else if (d.k === 'page') {
 
@@ -229,7 +230,7 @@ export class Online {
 
 		const { versus } = this, { host, trackId } = versus;
 		this.sit();
-		const d = { k: 'load', round: this.round % 250 + 1, track: trackId, sky: host.weather(trackId), sun: host.sun(), cars: versus.seats.map((s) => [s.no, s.vehicle]) };
+		const d = { k: 'load', round: this.round % 250 + 1, track: trackId, fight: versus.fight, sky: host.weather(trackId), sun: host.sun(), cars: versus.seats.map((s) => [s.no, s.vehicle]) };
 		this.line.say(d); this.load(d);
 
 	}
@@ -241,7 +242,7 @@ export class Online {
 		const cars = Array.isArray(d.cars) ? d.cars.filter((q) => Array.isArray(q) && this.cars.has(q[0]) && known(VEHICLES, q[1])) : [];
 		if (!versus.courses.includes(d.track) || !cars.some((q) => q[0] === this.me)) { this.busy = true; versus.show(); return; }
 		Object.assign(this, { round: d.round, begin: 0, busy: false, next: null, verdict: 0 });
-		this.ready.clear();
+		this.ready.clear(); this.fight = d.fight !== false;
 		this.cars = new Map([...this.cars, ...cars]);
 		const inside = this.cars;
 		this.cars = new Map(cars); this.sit(); this.cars = inside;   // whoever has come in just now has to wait
@@ -262,6 +263,8 @@ export class Online {
 		if (this.lost) { setTimeout(() => this.out(this.news)); return; }
 		if (next) { setTimeout(() => { if (versus.net !== this || this.next !== next) return; this.next = null; if (next.k === 'load') this.load(next); else versus.page(next.track ? 'track' : 'lobby'); }); return; }
 		for (const s of versus.seats) if (!this.cars.has(s.no)) this.peer({ seat: s.no, here: false, leader: this.leader });
+		const { round } = this;
+		versus.race.tell = (d) => this.line?.say({ ...d, round });
 		this.since = performance.now();
 		this.ready.add(this.me);
 		this.line.say({ k: 'ready', round: this.round });
@@ -313,6 +316,6 @@ export class Online {
 
 	}
 
-	finished(r) { this.line?.say({ k: 'finish', round: this.round, time: r.time, points: r.style.points }); this.verdict = ONLINE.verdict; }
+	finished(r) { this.line?.say({ k: 'finish', round: this.round, time: r.time, points: r.style.points, fight: r.fight }); this.verdict = ONLINE.verdict; }
 
 }

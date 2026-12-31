@@ -5,7 +5,7 @@ import { setupValues, Suspension } from './setup.js';
 import { VEHICLES } from './cars.js';
 import { Style } from './style.js';
 import { craves, drive, racingLine, weaves } from './driver.js';
-import { Loot, usePower } from './loot.js';
+import { LOOT, Loot, usePower } from './loot.js';
 import { Fight } from './fight.js';
 import { Arms, ARMS } from './arms.js';
 import { TRACKS, offset } from './track.js';
@@ -82,6 +82,19 @@ export class Race {
 
 	}
 
+	// Over the net: what the others have to know about the own car, and what they say about theirs (r)
+	set tell(tell) { const say = (d) => tell({ ...d, t: this.time }); this.say = this.arms.tell = say; if (this.fight) this.fight.tell = say; }
+
+	hear(r, d) {
+
+		if (!Number.isFinite(d.t)) return;
+		const late = clamp(this.time - d.t, 0, 10);
+		if (d.k === 'took') { if (Array.isArray(d.items)) for (const i of d.items) this.loot.took(i, late); }
+		else if (d.k === 'pay') { const own = this.racers.find((q) => q.no === d.by && !q.net); if (own) this.fight?.hear(own, r, d); }
+		else this.arms.hear(r, d, late, this.racers);
+
+	}
+
 	// Computer drivers pick their way at random, anew every lap
 	choose( r ) { r.car.route = this.track.branches.map( ( B ) => ! B.def.secret && ! B.def.landing && Math.random() < 0.5 ); }
 
@@ -126,7 +139,8 @@ export class Race {
 		if ( ! track.open && Math.abs( d ) > track.length / 2 ) d -= Math.sign( d ) * track.length;
 		r.progress += d;
 		if ( r.done ) return;
-		this.loot.collect( car, r.style );
+		const got = this.loot.collect( car, r.style );
+		if (got) this.say?.({ k: 'took', items: got });
 		if ( ! r.human && ( car.stack.at( - 1 ) in WEAPONS ? this.shoots( r ) : craves( car ) ) ) usePower( car, r.style );
 		if ( r.progress > 0 ) r.style.step( car, r.progress, STEP );
 		if ( r.progress >= this.goal ) {
@@ -160,18 +174,19 @@ export class Race {
 	follow(r) {
 
 		const { car } = r, progress = r.net.step(this.time), owed = r.net.owed(), own = this.racers.find((q) => !q.net);
-		if (owed && !own.car.falling) { own.car.nudge(0, 0, ...owed); own.push.x += owed[0]; own.push.z += owed[1]; if (Math.hypot(...owed) > 1) this.on('bump', own, Math.hypot(...owed)); }
+		if (owed && !own.car.falling) { own.car.nudge(0, 0, ...owed); own.push.x += owed[0]; own.push.z += owed[1]; if (this.fight && !own.hurt?.off) own.hurt = { by: r, time: this.time, clean: !own.car.touching.rail, off: 0 }; if (Math.hypot(...owed) > 1) this.on('bump', own, Math.hypot(...owed)); }
 		r.pedals = { x: 0, z: r.net.last?.gas || 0 };
 		if (car.event === 'respawn') r.springs.reset();
 		r.springs.step(car, STEP);
 		if (progress === null) return;
+		if (!r.done && !r.lost && r.net.near(this.time)) this.loot.foresee(car, r.net.last.stacked >= LOOT.stack);
 		r.progress = progress;
 		if (!this.track.open) r.lap = clamp(Math.floor(progress / this.track.length) + 1, 1, this.laps);
 
 	}
 
 	// Time that was not driven, because the computer was busy: over the net the clock does not wait
-	skip(s) { const w = Math.min(this.wait, s); this.wait -= w; this.time += s - w; }
+	skip(s) { const w = Math.min(this.wait, s); this.wait -= w; this.time += s - w; this.loot.tick(s - w); this.arms.skip(s - w); }
 
 	// Who has points to be proud of?
 	bully() { const r = this.racers.reduce( ( a, b ) => b.fight > a.fight ? b : a ); return r.fight ? r : null; }

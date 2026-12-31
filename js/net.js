@@ -6,7 +6,7 @@ import { STEP } from './car.js';
 
 // Messages to the server: open, join { code }, ping { c }, say { d }. From it: room { code, you, leader, seats },
 // peer { seat, here, leader }, no { why }, pong { c, s }, say { from, d }. State of a car goes as bytes, see pack
-export const VERSION = 2;   // has to be the same as VERSION in server/src/main.rs. Up with every change to what is said
+export const VERSION = 3;   // has to be the same as VERSION in server/src/main.rs. Up with every change to what is said
 export const CODE = { letters: 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', length: 6 };
 export const NET = {
 	server: '',      // address for the published game, wss://…/ws. As long as there is none, only a local game can go online
@@ -85,10 +85,11 @@ export class Line {
 }
 
 // ---------- State of a car ----------
-const FIELDS = [ 'round', 't', 'x', 'y', 'z', 'yaw', 'vx', 'vy', 'vz', 'yawRate', 'throttle', 'steer', 'skid', 'spool', 'wade', 'landed', 'splash', 'gas', 'progress', 'high', 'index', 'jumps', 'flags', 'pushx', 'pushz',
+const FIELDS = [ 'round', 't', 'x', 'y', 'z', 'yaw', 'vx', 'vy', 'vz', 'yawRate', 'throttle', 'steer', 'skid', 'spool', 'wade', 'landed', 'splash', 'gas', 'progress', 'high', 'index', 'jumps', 'flags', 'magnet', 'stacked', 'pushx', 'pushz',
 	...[0, 1, 2, 3].flatMap((no) => [`gavex${no}`, `gavez${no}`]) ];
-const PLAIN = [ 'throttle', 'steer', 'skid', 'spool', 'wade' ];
-const FLAGS = [ 'grounded', 'boost', 'braking', 'falling', 'sunk', 'astray', 'dash' ];
+const PLAIN = [ 'throttle', 'steer', 'skid', 'spool', 'wade', 'magnet' ];
+const FLAGS = [ 'grounded', 'boost', 'braking', 'falling', 'sunk', 'astray', 'dash', 'twirl' ];
+const SPUN = 1 << FLAGS.indexOf('twirl');
 const wrap = ( a ) => Math.atan2( Math.sin( a ), Math.cos( a ) );
 
 // round: number of the race, so that nothing from the last one gets into this one. t: s since the start.
@@ -97,6 +98,8 @@ export function pack( r, round, t, racers = [] ) {
 
 	const { car } = r, one = { ...car, round, t, gas: r.pedals?.z, progress: r.progress, high: car.y - car.where.y, index: car.where.index ?? - 1, jumps: r.jumps, landed: r.hard, splash: r.wet };
 	one.flags = FLAGS.reduce( ( n, f, i ) => n | ( car[ f ] ? 1 << i : 0 ), 0 );
+	one.stacked = car.stack?.length;
+	if (car.twirl) one.yawRate = wrap(car.yaw - car.prev.yaw) / STEP;   // spun by oil or a missile, not by steering
 	one.pushx = r.push?.x; one.pushz = r.push?.z;
 	for (const { net, no } of racers) if (net) { one[`gavex${no}`] = net.gave.x; one[`gavez${no}`] = net.gave.z; }
 	r.hard = r.wet = 0;
@@ -165,7 +168,7 @@ export class Far {
 	// Where it is at this time, going on as it did: round the bend it is in, up and down with the road or in free fall
 	guess( t ) {
 
-		const s = this.last, d = Math.max( - 0.2, Math.min( NET.most, t - s.t ) ), up = !! ( s.flags & 1 ), a = s.yawRate * d / 2, c = Math.cos( a ), n = Math.sin( a );
+		const s = this.last, d = Math.max( - 0.2, Math.min( NET.most, t - s.t ) ), up = !! ( s.flags & 1 ), a = s.flags & SPUN ? 0 : s.yawRate * d / 2, c = Math.cos( a ), n = Math.sin( a );
 		return {
 			x: s.x + ( s.vx * c + s.vz * n ) * d, z: s.z + ( s.vz * c - s.vx * n ) * d, yaw: s.yaw + s.yawRate * d,
 			y: up ? s.y : s.y + s.vy * d - 9.81 * this.car.tuning.gravity * d * Math.abs( d ) / 2, d,
@@ -199,7 +202,7 @@ export class Far {
 		const k = Math.exp( - NET.calm * STEP );
 		off.x *= k; off.z *= k; off.yaw *= k;
 		car.x = at.x + off.x; car.z = at.z + off.z; car.yaw = at.yaw + off.yaw;
-		const turned = s.yawRate * at.d, c = Math.cos( turned ), n = Math.sin( turned ), rolls = at.d < NET.most;
+		const turned = s.flags & SPUN ? 0 : s.yawRate * at.d, c = Math.cos( turned ), n = Math.sin( turned ), rolls = at.d < NET.most;
 		car.vx = rolls ? s.vx * c + s.vz * n : 0; car.vz = rolls ? s.vz * c - s.vx * n : 0; car.vy = s.vy;
 		if (rolls) { car.vx += pend.x; car.vz += pend.z; }
 		car.speed = Math.hypot( car.vx, car.vz );

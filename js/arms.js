@@ -1,5 +1,6 @@
 // Oil, Iskandy missiles and, against the helicopter of the police, Stingerbread missiles: what happens after usePower (loot.js) has set one off. Rules only, without
 // graphics, so that the test driver can check them; ArmsView in armsview.js shows them.
+// Over the net every computer decides only what happens to its own car and tells the others (tell, hear).
 // Racers are those of race.js; in single player there is just one, { i, car, style, vehicle }, in a city
 // also the patrol cars of hunt.js. There is no course there, everything goes by the place.
 import { VEHICLES } from './cars.js';
@@ -35,7 +36,7 @@ export class Arms {
 
 	// sky: the helicopter, smoke: the fog of a hunt (chopper.js, smoke.js), both set from outside
 	// on( kind, racer, data ): 'oil' | 'slip' | 'launch' | 'lock' | 'boom' | 'smoke'. pay( kind, attacker, victim, name, base )
-	constructor( track, on = () => {}, pay = () => {} ) { Object.assign( this, { track, on, pay, sky: null, smoke: null } ); this.reset(); }
+	constructor( track, on = () => {}, pay = () => {} ) { Object.assign( this, { track, on, pay, sky: null, smoke: null, tell: null, n: 0 } ); this.reset(); }
 
 	reset() { this.slicks = []; this.missiles = []; this.rising = []; this.time = 0; }   // time as in race.js, for fight.js
 
@@ -53,12 +54,13 @@ export class Arms {
 		for ( const o of this.slicks ) for ( const r of racers ) {
 
 			const { car } = r;
-			if ( ! o.hits || ! car.grounded || ( r === o.by && this.time - o.time < ARMS.oilSpare ) || ! this.touchy( r ) ) continue;
+			if ( r.net || ! o.hits || ! car.grounded || ( r === o.by && this.time - o.time < ARMS.oilSpare ) || ! this.touchy( r ) ) continue;
 			if ( Math.hypot( car.x - o.x, car.z - o.z ) > ARMS.oilRadius || Math.abs( car.y - o.y ) > 1.5 || car.speed < 4 ) continue;
 			o.hits --;
 			this.spin( r, ARMS.oilSpin );
 			if ( r !== o.by ) this.blame( 'oil', o.by, r, 'Oiled', ARMS.oilPoints );
 			this.on( 'slip', r, o );
+			this.tell?.({ k: 'slip', id: o.id });
 
 		}
 
@@ -67,6 +69,33 @@ export class Arms {
 		this.missiles = this.missiles.filter( ( m ) => m.t < m.flight );
 		for ( const m of this.rising ) this.climb( m, dt );
 		this.rising = this.rising.filter( ( m ) => m.t < m.flight );
+
+	}
+
+	// Time that was not driven, see race.js
+	skip(s) { this.time += s; for (const m of this.missiles) m.t += s; }
+
+	// What the car r on another computer has set off or run into, late s ago
+	hear(r, d, late, racers) {
+
+		const fine = (...all) => all.every(Number.isFinite), spot = (p) => p && fine(p.x, p.y, p.z);
+		if (d.k === 'oil' && spot(d) && fine(d.s, d.side, d.yaw, d.slope)) {
+
+			const { id, x, y, z, s, side, yaw, slope } = d, o = { by: r, id, x, y, z, s, side, yaw, slope, time: this.time - late, hits: ARMS.oilHits };
+			this.slicks.push(o); this.on('oil', r, o);
+
+		} else if (d.k === 'slip') {
+
+			const o = this.slicks.find((q) => q.id === d.id);
+			if (o) { o.hits --; this.on('slip', r, o); }
+
+		} else if (d.k === 'launch' && spot(d.from) && spot(d.aim) && fine(d.flight)) {
+
+			const { from, aim } = d, target = racers.find((q) => q.no === d.target && q !== r) || null;
+			const m = { by: r, target, t: late, flight: Math.min(20, Math.max(ARMS.flight, d.flight)), from: { x: from.x, y: from.y, z: from.z }, aim: { x: aim.x, y: aim.y, z: aim.z }, locked: false };
+			this.place(m); this.missiles.push(m); this.on('launch', r, m);
+
+		}
 
 	}
 
@@ -116,7 +145,7 @@ export class Arms {
 
 		const { car } = r, d = 1.6 + ( VEHICLES[ r.vehicle ].trailer?.tail || VEHICLES[ r.vehicle ].hull.reach );
 		const px = car.x - Math.sin( car.yaw ) * d, pz = car.z - Math.cos( car.yaw ) * d, g = this.track.ground( px, pz, car.where.index );
-		const o = { by: r, s: g.s, slope: g.slope, time: this.time, hits: ARMS.oilHits };
+		const o = { by: r, id: `${r.no}:${++ this.n}`, s: g.s, slope: g.slope, time: this.time, hits: ARMS.oilHits };
 		if ( this.track.city ) { Object.assign( o, { x: px, y: g.y, z: pz, side: 0, yaw: g.yaw } ); if ( g.lake ) o.hits = 0; }   // the river takes it
 		else {
 
@@ -127,6 +156,7 @@ export class Arms {
 
 		this.slicks.push( o );
 		this.on( 'oil', r, o );
+		this.tell?.({ ...o, by: undefined, hits: undefined, time: undefined, k: 'oil' });
 
 	}
 
@@ -140,7 +170,7 @@ export class Arms {
 
 		}
 
-		const gap = ( q ) => q.progress - r.progress, near = racers.filter( ( q ) => q !== r && ! q.done && ! q.car.falling ).sort( ( a, b ) => Math.abs( gap( a ) ) - Math.abs( gap( b ) ) );
+		const gap = ( q ) => q.progress - r.progress, near = racers.filter( ( q ) => q !== r && ! q.done && ! q.lost && ! q.car.falling ).sort( ( a, b ) => Math.abs( gap( a ) ) - Math.abs( gap( b ) ) );
 		return near.find( ( q ) => gap( q ) > 0 && gap( q ) < ARMS.range ) || near.find( ( q ) => gap( q ) <= 0 && gap( q ) > - ARMS.range / 2 ) || null;
 
 	}
@@ -155,6 +185,7 @@ export class Arms {
 		this.place( m );
 		this.missiles.push( m );
 		this.on( 'launch', r, m );
+		this.tell?.({ k: 'launch', target: target?.no, flight: m.flight, from: m.from, aim: m.aim });
 
 	}
 
@@ -200,13 +231,13 @@ export class Arms {
 		else if ( m.target ) for ( const r of racers ) {
 
 			const { car } = r, dx = car.x - m.aim.x, dz = car.z - m.aim.z, d = Math.hypot( dx, dz );
-			if ( r === m.by || d > ARMS.blast || Math.abs( car.y - m.aim.y ) > 4 || ! this.touchy( r ) ) continue;
+			if ( r === m.by || r.net || d > ARMS.blast || Math.abs( car.y - m.aim.y ) > 4 || ! this.touchy( r ) ) continue;
 			const k = 1 - 0.5 * d / ARMS.blast, push = 3 * k / ( d || 1 );
 			car.hurl( dx * push, ARMS.lift * k, dz * push, ARMS.keep );
 			this.spin( r, 1.2 );
 			this.blame( 'missile', m.by, r, r === m.target ? 'Direct Hit' : 'Collateral Damage', r === m.target ? ARMS.hitPoints : ARMS.nearPoints );
 
-		} else m.by.style.award( 'Fireworks', ARMS.show, 0, m.by.car );
+		} else if (!m.by.net) m.by.style.award( 'Fireworks', ARMS.show, 0, m.by.car );
 		this.on( 'boom', m.target || m.by, m );
 
 	}

@@ -16,6 +16,8 @@ export const LOOT = {
 	coinSpeed: 0.003,  // share of top speed per coin
 	coinMax: 50,       // more coins only earn points
 	rocketSpeed: 1.35, // multiple of top speed
+	foreseen: 0.6,     // s an item is hidden because somebody else's car (net.js) seems to have got it, until its computer says so
+	tie: 0.1,          // s: whoever comes no later than that behind it gets one as well, nobody can tell over the net
 	stack: 5,          // power-ups that fit into the car, any more stay on the road
 };
 
@@ -45,7 +47,7 @@ export class Loot {
 
 	// extra: more items, see stash.js. back: s until one is back, if not as usual
 	constructor( track, fight = true, extra = [] ) { this.items = [ ...placeLoot( track ), ...extra.map( ( q ) => ( { ...q } ) ) ]; if ( ! fight ) for ( const q of this.items ) q.kind = PEACE[ q.kind ] || q.kind; }
-	reset() { for ( const q of this.items ) q.gone = 0; }
+	reset() { for ( const q of this.items ) q.gone = q.hint = 0; }
 	// While the helicopter is up, one place in the city holds the only missile against it instead of oil (sky in stash.js)
 	sky( up, random = Math.random ) {
 
@@ -56,24 +58,42 @@ export class Loot {
 
 	}
 
-	tick( dt ) { for ( const q of this.items ) if ( q.gone > 0 ) q.gone -= dt; }
+	tick( dt ) { for ( const q of this.items ) { if ( q.gone > 0 ) q.gone -= dt; if (q.hint > 0) q.hint -= dt; } }
 
-	// Everything within reach goes to this car. style books the points
+	reaches({ x, y, z, magnet }, q) {
+
+		const dx = q.x - x, dz = q.z - z, reach = q.kind === 'coin' && magnet > 0 ? LOOT.magnetReach : LOOT.reach;
+		return dx * dx + dz * dz <= reach * reach && Math.abs(q.y - y) <= 3;
+
+	}
+
+	// A car driven on another computer: what it seems to get is out of sight at once, took follows
+	foresee(car, full) {
+
+		if (!car.falling) for (const q of this.items) if (!(q.gone > 0 || q.hint > 0) && (q.kind === 'coin' || !full) && this.reaches(car, q)) q.hint = LOOT.foreseen;
+
+	}
+
+	took(i, late) { const q = this.items[i]; if (q) { q.gone = Math.max(q.gone, LOOT.back - late); q.hint = 0; } }
+
+	// Everything within reach goes to this car. style books the points. Returns the numbers of the items, if any
 	collect( car, style ) {
 
-		if ( car.falling ) return;
+		let got = null;
+		if ( car.falling ) return got;
 		for ( const q of this.items ) {
 
-			if ( q.gone > 0 || q.off ) continue;
-			const dx = q.x - car.x, dz = q.z - car.z, reach = q.kind === 'coin' && car.magnet > 0 ? LOOT.magnetReach : LOOT.reach;
-			if ( dx * dx + dz * dz > reach * reach || Math.abs( q.y - car.y ) > 3 ) continue;
+			if ( q.gone > 0 || q.off || q.hint > 0 && q.hint < LOOT.foreseen - LOOT.tie || ! this.reaches(car, q) ) continue;
 			if ( q.kind !== 'coin' && q.kind !== 'shades' && q.kind !== 'biscuit' && car.stack.length >= LOOT.stack ) continue;
 			q.gone = q.back || LOOT.back;
 			const kind = q.kind === 'nitro' && ! car.tuning.nitroTime ? 'rocket' : q.kind;   // cars without a tank get a rocket instead
 			if ( kind === 'coin' ) car.coins ++; else if ( kind === 'shades' ) car.shades = SHADES.time; else if ( kind !== 'biscuit' ) car.stack.push( kind );
 			style.loot( kind, car );
+			(got ||= []).push(this.items.indexOf(q));
 
 		}
+
+		return got;
 
 	}
 
@@ -132,7 +152,7 @@ export class LootView {
 	update( dt, car = null ) {
 
 		this.t += dt;
-		const left = ( q ) => this.gone ? this.gone[ this.n.get( q ) ] : q.gone;
+		const left = ( q ) => this.gone ? this.gone[ this.n.get( q ) ] : q.gone > 0 ? q.gone : q.hint > 0 ? 1 : 0;
 		this.coins.forEach( ( q, i ) => {
 
 			// Shrinks away when collected, grows back before it can be taken again
