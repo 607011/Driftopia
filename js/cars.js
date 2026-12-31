@@ -754,8 +754,10 @@ const FROG = [
 function slice(piece, far) {
 
 	const d = piece.map(far), low = [], high = [];
-	if (Math.max(...d) < 1e-5) return [piece, []];
-	if (Math.min(...d) > -1e-5) return [[], piece];
+	let least = Infinity, most = -Infinity;
+	for (const x of d) { if (x < least) least = x; if (x > most) most = x; }
+	if (most < 1e-5) return [piece, []];
+	if (least > -1e-5) return [[], piece];
 	piece.forEach((v, i) => {
 
 		const n = (i + 1) % piece.length;
@@ -807,17 +809,35 @@ function tub({ add, plate }, o, from, to, color) {
 }
 export const mirrored = (o) => o.map(([x, y]) => [-x, y]).reverse();
 
-// Paint on a skin made by shell, on both sides: the part of it where all far( point ) are below 0, lifted by m
-function decal({ add }, skin, color, lift, far) {
+// The triangles of a skin with their normals. Kept, because every line of a drawing is cut out of the same skin
+const FACETS = new WeakMap();
+function facets(geo) {
 
-	const p = skin.geometry.attributes.position, out = [];
+	if (FACETS.has(geo)) return FACETS.get(geo);
+	const p = geo.attributes.position, all = [];
 	for (let i = 0; i < p.count; i += 3) {
 
 		const tri = [0, 1, 2].map((j) => [p.getX(i + j), p.getY(i + j), p.getZ(i + j)]), [u, v, w] = tri.map((q) => new THREE.Vector3(...q));
-		const n = v.sub(u).cross(w.sub(u)).normalize().multiplyScalar(lift);
+		all.push({ tri, n: v.sub(u).cross(w.sub(u)).normalize() });
+
+	}
+	FACETS.set(geo, all);
+	return all;
+
+}
+
+// Paint on a skin made by shell, on both sides: the part of it where all far( point ) are below 0, lifted by m
+function decal({ add }, skin, color, lift, far) {
+
+	const out = [], off = (f, [a, b, c]) => f(a) > -1e-5 && f(b) > -1e-5 && f(c) > -1e-5 && !(f(a) < 1e-5 && f(b) < 1e-5 && f(c) < 1e-5);   // as slice sees it, but without making anything
+	for (const { tri, n: up } of facets(skin.geometry)) {
+
+		if (far.some((f) => off(f, tri))) continue;   // nearly all of them
 		let piece = tri;
 		for (const f of far) if (piece.length) piece = slice(piece, f)[0];
-		if (piece.length > 2) out.push(...fan3(piece).flat().map(([x, y, z]) => new THREE.Vector3(x, y, z).add(n)));
+		if (piece.length < 3) continue;
+		const n = up.clone().multiplyScalar(lift);
+		out.push(...fan3(piece).flat().map(([x, y, z]) => new THREE.Vector3(x, y, z).add(n)));
 
 	}
 	return add(new THREE.BufferGeometry().setFromPoints(out), color, 0, 0, 0);
@@ -834,7 +854,19 @@ const within = (points, a, b) => {
 function sharpen(body, ends) {
 
 	const bend = (list, v) => { const n = list.findIndex(([at]) => at > v); if (n < 1) return (n ? list.at(-1) : list[0])[1]; const [a, p] = list[n - 1], [c, q] = list[n]; return p + (q - p) * (v - a) / (c - a); };
-	const split = (tris, axis, at) => tris.flatMap((tri) => slice(tri, (v) => v[axis] - at).flatMap(fan3));
+	const split = (tris, axis, at) => {
+
+		const out = [], far = (v) => v[axis] - at;
+		for (const tri of tris) {
+
+			const a = far(tri[0]), b = far(tri[1]), c = far(tri[2]);
+			if ((a < 1e-5 && b < 1e-5 && c < 1e-5) || (a > -1e-5 && b > -1e-5 && c > -1e-5)) out.push(tri);   // nothing to cut
+			else for (const piece of slice(tri, far)) out.push(...fan3(piece));
+
+		}
+		return out;
+
+	};
 	const still = (m) => m !== body && (m.userData.stay || still(m.parent)), v = new THREE.Vector3();
 	body.updateMatrixWorld(true);
 	const out = body.matrixWorld.clone().invert(), meshes = [];
@@ -849,7 +881,7 @@ function sharpen(body, ends) {
 			if (!tris.some((tri) => tri.some(([, , z]) => (z - from) * way > 0))) continue;
 			hit = true;
 			for (const z of [from, full]) tris = split(tris, 2, z);
-			const near = tris.filter((tri) => tri.some(([, , z]) => (z - from) * way > 1e-5)), rest = tris.filter((tri) => !near.includes(tri));
+			const near = tris.filter((tri) => tri.some(([, , z]) => (z - from) * way > 1e-5)), rest = tris.filter((tri) => !tri.some(([, , z]) => (z - from) * way > 1e-5));
 			let cut = near;
 			for (const [y] of height) cut = split(cut, 1, y);
 			for (const [x] of aside) for (const s of x ? [-1, 1] : [1]) cut = split(cut, 0, x * s);
@@ -4028,6 +4060,25 @@ export function buildGhost( id ) {
 	g.root.traverse( ( o ) => { if ( o.isMesh ) { o.material.dispose(); o.material = m; o.castShadow = false; } } );
 	g.material = m;
 	return g;
+
+}
+
+// How a model looks when it has just been built: returns what puts it back to that after a drive (wheels, springs, glowing lamps)
+export function freshen(c) {
+
+	const parts = [], paints = new Map();
+	c.root.traverse((o) => {
+
+		parts.push([o, o.position.clone(), o.quaternion.clone(), o.scale.clone(), o.visible]);
+		if (o.material && !paints.has(o.material)) paints.set(o.material, [o.material.color?.clone(), o.material.emissive?.clone(), o.material.emissiveIntensity, o.material.opacity]);
+
+	});
+	return () => {
+
+		for (const [o, position, quaternion, scale, visible] of parts) { o.position.copy(position); o.quaternion.copy(quaternion); o.scale.copy(scale); o.visible = visible; }
+		for (const [m, [color, emissive, glow, opacity]] of paints) { if (color) m.color.copy(color); if (emissive) { m.emissive.copy(emissive); m.emissiveIntensity = glow; } m.opacity = opacity; }
+
+	};
 
 }
 

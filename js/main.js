@@ -4,7 +4,7 @@ import { Car, STEP } from './car.js';
 import { TUNING, PRESETS, SLIDERS, setupValues, Suspension } from './setup.js';
 import { raiseWorld, Effects, C } from './world.js';
 import { Showroom, copFor } from './showroom.js';
-import { VEHICLES, PATROL, buildCar, packCar, carBits, buildGhost, disposeCar } from './cars.js';
+import { VEHICLES, PATROL, buildCar, packCar, carBits, buildGhost, freshen } from './cars.js';
 import { Style, STYLE } from './style.js';
 import { Shift, STUNT } from './stunt.js';
 import { buildGarage } from './garage.js';
@@ -712,15 +712,25 @@ function takePhoto() {
 function hidePhoto() { photoDue = null; photo.hide(); }
 
 // ---------- Choosing a vehicle ----------
+// Models once built are kept, the detailed ones take a while: id -> { model, fresh }
+const models = new Map(), ghosts = new Map();
+function kept(store, id, build) {
+
+	if (!store.has(id)) { const model = build(id); store.set(id, { model, fresh: freshen(model) }); }
+	const { model, fresh } = store.get(id);
+	fresh();
+	return model;
+
+}
+
 // keep: this is the player's choice, not only for the tutorial
 function chooseVehicle( id, keep = true ) {
 
 	if ( ! VEHICLES[ id ] ) id = 'buggy';
-	if ( model ) { disposeCar( model ); disposeCar( ghostCar ); }
+	if ( model ) { discharge( model ); model.root.removeFromParent(); }
 	cabin?.dispose(); cabin = null;
 	vehicleId = id; shocked = false; if ( car ) car.orgone = false;
-	model = buildCar( id );
-	ghostCar = buildGhost( id );
+	model = kept(models, id, buildCar);   // its ghost only comes with the track, see prepare
 	springs.tow( VEHICLES[ id ].trailer ); ghostTow.tow( VEHICLES[ id ].trailer );
 	if ( keep ) { mine = id; store.set( 'vehicle', id ); }
 
@@ -811,7 +821,8 @@ function* prepare( id ) {
 	stopRerun(); film.now = film.last = null;
 	when.now = new Date();
 	if ( ! TRACKS[ id ] ) id = 'eisgipfel';
-	model.root.removeFromParent(); ghostCar.root.removeFromParent();
+	model.root.removeFromParent(); ghostCar?.root.removeFromParent();
+	model = kept(models, vehicleId, buildCar); ghostCar = kept(ghosts, vehicleId, buildGhost);   // also puts out the headlights after a night drive
 	cabin?.dispose(); cabin = null;
 	if ( scene ) disposeScene( scene );
 	trackId = id;
