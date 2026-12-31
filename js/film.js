@@ -45,7 +45,7 @@ export class Film {
 		this.due = Math.max( 0, Math.min( this.due - 1 / FILM.fps, 1 / FILM.fps ) );
 		g.imageSmoothingEnabled = from.height > h;   // the coarse pixels stay sharp
 		g.drawImage( from, 0, 0, w, h );
-		const write = ( text, size, x, y, color ) => { g.font = `700 ${ size * u }px "Pixelify Sans", monospace`; g.lineJoin = 'round'; g.lineWidth = size * u * 0.22; g.strokeStyle = '#35137a'; g.strokeText( text, x, y ); g.fillStyle = color; g.fillText( text, x, y ); };
+		const write = ( text, size, x, y, color ) => { g.font = `700 ${ size * u }px "Jersey 10", monospace`; g.lineJoin = 'round'; g.lineWidth = size * u * 0.22; g.strokeStyle = '#35137a'; g.strokeText( text, x, y ); g.fillStyle = color; g.fillText( text, x, y ); };
 		g.globalAlpha = Math.max( 0, Math.min( 1, ( FILM.title - this.time ) * 2 ) );
 		if ( g.globalAlpha ) { g.textAlign = 'left'; write( title[ 0 ], 8, 5 * u, 14 * u, '#ffe135' ); write( title[ 1 ], 4.4, 5 * u, 20.5 * u, '#fff6fb' ); }
 		g.globalAlpha = 1;

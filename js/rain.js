@@ -24,7 +24,7 @@ const CLOUDS = [ '#8f93b4', '#9da1c0', '#a9adca' ], HAZE = '#aeb2cc';
 const DARK = [ '#0a0d20', '#0d1128', '#111530' ], DARKHAZE = '#0a0d22';
 const mod = ( a, n ) => ( ( a % n ) + n ) % n;
 
-function cloudySky( [ top, mid, low ], haze ) {
+export function cloudySky( [ top, mid, low ], haze ) {
 
 	return pixels( 512, 256, ( px ) => {
 

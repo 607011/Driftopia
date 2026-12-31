@@ -39,7 +39,7 @@ export function buildAirfield( track, scene, rnd, pixels, grain, lettering, flag
 
 		const end = e < 0 ? x0 : x1;
 		for ( let i = 0; i < 8; i ++ ) flat( 15, 1.7, end - e * 21, y, RZ + ( i - 3.5 ) * 3.2, paint );   // threshold
-		const digits = lettering( 64, 40, ( px, g ) => { g.fillStyle = '#d9d0c0'; g.font = '700 40px "Pixelify Sans", monospace'; g.fillText( e < 0 ? '09' : '27', 32, 21 ); } );
+		const digits = lettering( 64, 40, ( px, g ) => { g.fillStyle = '#d9d0c0'; g.font = '700 40px "Jersey 10", monospace'; g.fillText( e < 0 ? '09' : '27', 32, 21 ); } );
 		flat( 14, 9, end - e * 40, y, RZ, new THREE.MeshLambertMaterial( { map: digits, transparent: true, depthWrite: false } ), e < 0 ? - Math.PI / 2 : Math.PI / 2 );
 
 	}
@@ -74,7 +74,7 @@ export function buildAirfield( track, scene, rnd, pixels, grain, lettering, flag
 	const parts = [ new THREE.CylinderGeometry( 0.09, 0.09, TALL, 5 ).translate( 0, TALL / 2, 0 ), new THREE.CylinderGeometry( 0.06, 0.06, 0.95, 5 ).rotateZ( - 0.6 ).translate( 0.27, TALL + 0.38, 0 ) ];
 	for ( const geo of parts ) { const m = new THREE.InstancedMesh( geo, mat( { color: STEEL } ), posts.length ); posts.forEach( ( [ x, z, yaw ], i ) => { o.position.set( x, APRON, z ); o.rotation.set( 0, yaw, 0 ); o.updateMatrix(); m.setMatrixAt( i, o.matrix ); } ); m.castShadow = true; m.frustumCulled = false; scene.add( m ); }
 	for ( const [ x, z, yaw, i ] of posts ) if ( i % 7 === 3 ) { const g = new THREE.Group(); flag( g ); g.position.set( x, 0, z ); g.rotation.y = yaw - Math.PI / 2; scene.add( g ); }
-	const board = lettering( 256, 64, ( px, c ) => { px( BONE, 0, 0, 256, 64 ); px( CHILLI, 0, 0, 256, 6 ); px( CHILLI, 0, 58, 256, 6 ); c.fillStyle = DARK; c.font = '700 26px "Pixelify Sans", monospace'; c.fillText( 'AIRPORT CLOSED', 128, 22, 240 ); c.font = '600 16px "Pixelify Sans", monospace'; c.fillText( 'Too spicy for take-off', 128, 45, 230 ); } );
+	const board = lettering( 256, 64, ( px, c ) => { px( BONE, 0, 0, 256, 64 ); px( CHILLI, 0, 0, 256, 6 ); px( CHILLI, 0, 58, 256, 6 ); c.fillStyle = DARK; c.font = '700 26px "Jersey 10", monospace'; c.fillText( 'AIRPORT CLOSED', 128, 22, 240 ); c.font = '600 16px "Jersey 10", monospace'; c.fillText( 'Too spicy for take-off', 128, 45, 230 ); } );
 	for ( const [ x, z, turn ] of [ [ 40, z0 + 0.15, 0 ], [ x1 - 0.15, 120, - Math.PI / 2 ], [ - 60, z1 - 0.15, Math.PI ], [ x0 + 0.15, 90, Math.PI / 2 ] ] ) { const m = new THREE.Mesh( new THREE.PlaneGeometry( 9, 2.25 ), new THREE.MeshLambertMaterial( { map: board } ) ); m.position.set( x, 1.9, z ); m.rotation.y = turn; scene.add( m ); }
 
 	// ---------- What was left behind ----------
@@ -86,7 +86,7 @@ export function buildAirfield( track, scene, rnd, pixels, grain, lettering, flag
 		// Airliner with sagging tyres; the third one has lost an engine
 		plane( g ) {
 
-			const n = planes ++, color = [ CHILLI, '#f2b01e', '#2f7d3a' ][ n % 3 ], hull = lettering( 256, 32, ( px, c ) => { px( BONE, 0, 0, 256, 32 ); px( color, 0, 20, 256, 6 ); for ( let x = 8; x < 250; x += 9 ) px( GLASS, x, 11, 5, 5 ); for ( let i = 0; i < 40; i ++ ) px( RUST, rnd() * 254 | 0, rnd() * 31 | 0, 2, 1 ); c.fillStyle = color; c.font = '700 11px "Pixelify Sans", monospace'; c.fillText( [ 'AIR DIAVOLA', 'PIZZA JET', 'BASIL AIRWAYS' ][ n % 3 ], 128, 5, 120 ); } );
+			const n = planes ++, color = [ CHILLI, '#f2b01e', '#2f7d3a' ][ n % 3 ], hull = lettering( 256, 32, ( px, c ) => { px( BONE, 0, 0, 256, 32 ); px( color, 0, 20, 256, 6 ); for ( let x = 8; x < 250; x += 9 ) px( GLASS, x, 11, 5, 5 ); for ( let i = 0; i < 40; i ++ ) px( RUST, rnd() * 254 | 0, rnd() * 31 | 0, 2, 1 ); c.fillStyle = color; c.font = '700 11px "Jersey 10", monospace'; c.fillText( [ 'AIR DIAVOLA', 'PIZZA JET', 'BASIL AIRWAYS' ][ n % 3 ], 128, 5, 120 ); } );
 			const skin = mat( { map: hull } );
 			put( new THREE.CylinderGeometry( 1.75, 1.75, 21, 12, 1, true ).rotateX( Math.PI / 2 ).rotateZ( Math.PI / 2 ), mat( { color: BONE, side: THREE.DoubleSide } ), 0, 3, 1, g );
 			for ( const e of [ - 1, 1 ] ) { const m = new THREE.Mesh( new THREE.PlaneGeometry( 21, 2.4 ).rotateY( e * Math.PI / 2 ), skin ); m.position.set( e * 1.78, 3.3, 1 ); g.add( m ); }
@@ -120,7 +120,7 @@ export function buildAirfield( track, scene, rnd, pixels, grain, lettering, flag
 
 			const front = windows( '#d8c7a8', GLASS, 8 ); front.repeat.set( 9, 1 );
 			box( 84, 7, 15, 0, 3.5, 0, mat( { map: front } ), g ); box( 86, 0.7, 17, 0, 7.3, 0, CHILLI, g ); box( 24, 3.4, 11, 0, 9.3, 0, '#cdbfa8', g );
-			const name = lettering( 256, 40, ( px, c ) => { px( DARK, 0, 0, 256, 40 ); c.fillStyle = '#ffc21f'; c.font = '700 27px "Pixelify Sans", monospace'; c.fillText( 'AEROPORTO DIAVOLA', 128, 21, 246 ); } );
+			const name = lettering( 256, 40, ( px, c ) => { px( DARK, 0, 0, 256, 40 ); c.fillStyle = '#ffc21f'; c.font = '700 27px "Jersey 10", monospace'; c.fillText( 'AEROPORTO DIAVOLA', 128, 21, 246 ); } );
 			for ( const e of [ - 1, 1 ] ) { const m = new THREE.Mesh( new THREE.PlaneGeometry( 22, 3 ).rotateY( e < 0 ? Math.PI : 0 ), new THREE.MeshLambertMaterial( { map: name } ) ); m.position.set( 0, 9.3, e * 5.6 ); g.add( m ); }
 
 		},
@@ -149,7 +149,7 @@ export function buildAirfield( track, scene, rnd, pixels, grain, lettering, flag
 			put( new THREE.ShapeGeometry( front ), CHILLI, 0, 0, 11.9, g );
 			for ( const e of [ - 1, 1 ] ) box( 0.5, 6.7, 0.5, e * 8.3, 3.35, 12, '#ffc21f', g );
 			box( 17.1, 0.5, 0.5, 0, 6.8, 12, '#ffc21f', g );
-			const name = lettering( 256, 40, ( px, c ) => { px( DARK, 0, 0, 256, 40 ); c.fillStyle = '#ffc21f'; c.font = '700 29px "Pixelify Sans", monospace'; c.fillText( 'GARAGE DIAVOLA', 128, 21, 246 ); } );
+			const name = lettering( 256, 40, ( px, c ) => { px( DARK, 0, 0, 256, 40 ); c.fillStyle = '#ffc21f'; c.font = '700 29px "Jersey 10", monospace'; c.fillText( 'GARAGE DIAVOLA', 128, 21, 246 ); } );
 			const sign = new THREE.Mesh( new THREE.PlaneGeometry( 13, 2 ), new THREE.MeshBasicMaterial( { map: name } ) ); sign.position.set( 0, 8.1, 12.05 ); g.add( sign );
 			// Floor in chequers, lamps, and what a garage needs
 			const tiles = pixels( 16, 16, ( px ) => { for ( let x = 0; x < 2; x ++ ) for ( let z = 0; z < 2; z ++ ) px( ( x + z ) % 2 ? BONE : '#b5402f', x * 8, z * 8, 8, 8 ); } );
@@ -181,7 +181,7 @@ export function buildAirfield( track, scene, rnd, pixels, grain, lettering, flag
 
 		c.clearRect( 0, 0, 40, 64 );
 		for ( const [ x, y, w, h ] of [ [ 0, 0, 3, 64 ], [ 37, 0, 3, 64 ], [ 0, 61, 40, 3 ] ] ) px( '#ffc21f', x, y, w, h );
-		c.fillStyle = '#ffc21f'; c.font = '700 34px "Pixelify Sans", monospace'; c.fillText( 'P', 20, 33 );
+		c.fillStyle = '#ffc21f'; c.font = '700 34px "Jersey 10", monospace'; c.fillText( 'P', 20, 33 );
 
 	} ), decal = ( map, opacity = 1 ) => new THREE.MeshLambertMaterial( { map, transparent: true, opacity, depthWrite: false, polygonOffset: true, polygonOffsetFactor: - 2 } );
 	for ( const b of stunt.bays ) flat( bw, bl, b.x, 0.02, b.z, decal( bay ), b.yaw + Math.PI );
@@ -225,7 +225,7 @@ export function buildAirfield( track, scene, rnd, pixels, grain, lettering, flag
 	// Posts and sign of the gate, its two wings, the ball
 	const portal = new THREE.Group();
 	for ( const e of [ - 1, 1 ] ) box( 0.5, 5.4, 0.5, e * ( gate.width / 2 + 0.3 ), 2.7, 0.3, CHILLI, portal );
-	const club = lettering( 256, 48, ( px, q ) => { px( BONE, 0, 0, 256, 48 ); px( BASIL, 0, 0, 256, 5 ); px( CHILLI, 0, 43, 256, 5 ); q.fillStyle = DARK; q.font = '700 25px "Pixelify Sans", monospace'; q.fillText( 'FC DIAVOLA', 128, 18, 240 ); q.font = '600 14px "Pixelify Sans", monospace'; q.fillText( 'Members only. Please knock', 128, 36, 230 ); } );
+	const club = lettering( 256, 48, ( px, q ) => { px( BONE, 0, 0, 256, 48 ); px( BASIL, 0, 0, 256, 5 ); px( CHILLI, 0, 43, 256, 5 ); q.fillStyle = DARK; q.font = '700 25px "Jersey 10", monospace'; q.fillText( 'FC DIAVOLA', 128, 18, 240 ); q.font = '600 14px "Jersey 10", monospace'; q.fillText( 'Members only. Please knock', 128, 36, 230 ); } );
 	box( gate.width + 1.1, 2.1, 0.25, 0, 5.4, 0.3, DARK, portal );
 	for ( const e of [ - 1, 1 ] ) { const m = new THREE.Mesh( new THREE.PlaneGeometry( gate.width + 0.8, 1.9 ).rotateY( e < 0 ? Math.PI : 0 ), new THREE.MeshLambertMaterial( { map: club } ) ); m.position.set( 0, 5.4, 0.3 + e * 0.14 ); portal.add( m ); }
 	portal.position.set( gate.x, APRON, gate.z ); scene.add( portal );

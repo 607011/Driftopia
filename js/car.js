@@ -14,6 +14,7 @@ import { keepOut } from './ends.js';
 import { CITY } from './city.js';
 import { TRAMS } from './trams.js';
 import { Chassis, CHASSIS } from './chassis.js';
+import { LOOP, bounce, pull, travel, tumble } from './loops.js';
 
 const KMH = 92.3;   // displayed km/h per unit of engine power
 
@@ -219,7 +220,7 @@ export class Car {
 		track.city?.open();
 		this.nitro = 1;   // tank level 0..1
 		this.flown = new Set();   // pizza boxes that have burst apart
-		this.wet = track.def.rain === 'on';   // the pages set it themselves
+		this.wet = track.def.rain === 'on'; this.snowy = !! track.def.snow;   // the pages set them themselves
 		this.free = false;   // open desert: only people jump the rail, computer drivers would lose their way out there
 		this.empty();
 		this.route = [];   // for computer drivers: which branches to take
@@ -292,7 +293,7 @@ export class Car {
 		Object.assign( this, {
 			x: p.x, y: pos[ 1 ], z: p.z, vx: 0, vy: 0, vz: 0, yaw: p.yaw, yawRate: 0,
 			throttle: 0, lag: 0, spool: 0, slip: 0, skid: 0, sideways: 0, speed: 0, airTime: 0, grounded: true, landed: 0, steer: 0,
-			safeS: p.s, falling: 0, offroad: 0, astray: false, cut: false, twirl: null, wade: 0, sunk: false, drowned: false, draft: 0, event: '', boost: false, trail: [], hit: 0, dash: null, dashed: null,
+			safeS: p.s, falling: 0, offroad: 0, astray: false, cut: false, twirl: null, wade: 0, sunk: false, drowned: false, draft: 0, loop: null, tumble: null, event: '', boost: false, trail: [], hit: 0, dash: null, dashed: null,
 		} );
 		this.chassis?.reset();
 		if ( this.shell ) rigidBody.setTransform( this.world, this.shell, pos, [ 0, Math.sin( p.yaw / 2 ), 0, Math.cos( p.yaw / 2 ) ], false );   // no pushing on the way
@@ -372,9 +373,22 @@ export class Car {
 	// On a steep slope the ball touches the ground beside its lowest point and so sits higher above it
 	get lifted() { return this.where.bank ? R * ( Math.hypot( 1, this.where.slope ) - 1 ) : 0; }
 
+	// The ground at a place: that of the loop the car is in, otherwise that of the world
+	land(x, z) { return this.loop ? this.loop.ground(x, z) : this.track.ground(x, z, this.level(x, z), this.roving); }
+
+	// In a loop gravity pulls somewhere else at every place, and the bend presses the car onto the road. What the wings add decides at the top
+	// whether it stays there: with the usual physics it is in the ball already, with the realistic one only the tyres know of it so far
+	hang(T, dt) {
+
+		const g = 9.81 * T.gravity, { along, across, lift } = pull(this, g), { down, mass } = this.chassis?.spec || {}, wings = down && this.grounded ? g * down[0] / mass * (this.speed * 9 / down[1]) ** 2 : 0, { sin, cos } = this.loop, x = (sin * along - cos * across) * dt, z = (cos * along + sin * across) * dt;
+		rigidBody.addLinearVelocity(this.world, this.ball, [x, (lift - wings) * dt, z]);
+		this.vx += x; this.vz += z;
+
+	}
+
 	moveFloor( x, z ) {
 
-		const low = this.y - R, { wild } = this.track, g = this.track.ground( x, z, this.level( x, z ), this.roving );
+		const low = this.y - R, { wild } = this.track, g = this.land(x, z);
 		if ( this.track.knobs?.list.length ) this.track.knobs.stand( g, this, x, z );
 		if ( g.rim && low > g.roadY + WILD.over ) g.y = g.roadY + WILD.rail;   // sliding along on top of the rail
 		if ( g.jump && low < g.y - 0.6 ) { g.y = 0; g.slope = 0; }
@@ -412,7 +426,7 @@ export class Car {
 	// Meanwhile its place on the road stays where it left it, otherwise laps could be cut short
 	roam() {
 
-		const { wild } = this.track, at = () => this.where = this.track.ground( this.x, this.z, this.level( this.x, this.z ), this.roving );
+		const { wild } = this.track, at = () => this.where = this.land(this.x, this.z);
 		this.cut = false;
 		at();
 		if ( this.track.knobs?.list.length ) this.track.knobs.stand( this.where, this, this.x, this.z );
@@ -505,8 +519,8 @@ export class Car {
 		const dry = this.tuning, dt = STEP, m = this.ball.motionProperties;
 		const { twirl } = this;
 		// Knobbly tyres bite into anything loose, snow included, and lose nothing on it. Only rain and oil get at them
-		const claws = this.claws = ! twirl && dry.claws > 0 && ( !! this.track.def.snow || this.soft > 0 ), firm = claws ? { ...dry, grip: dry.claws } : dry;
-		const slick = twirl ? OILY : this.wet ? WET : this.track.def.snow && ! claws ? SNOW : null;
+		const claws = this.claws = ! twirl && dry.claws > 0 && ( this.snowy || this.soft > 0 ), firm = claws ? { ...dry, grip: dry.claws } : dry;
+		const slick = twirl ? OILY : this.wet ? WET : this.snowy && ! claws ? SNOW : null;
 		if ( twirl ) input = { x: 0, z: 0, nitro: false };
 		const T = slick ? { ...firm, grip: firm.grip * slick.grip, brakeForce: firm.brakeForce * slick.brakeForce, steerResponse: firm.steerResponse * slick.steerResponse } : firm;
 
@@ -633,6 +647,7 @@ export class Car {
 
 		}
 
+		if (this.loop) this.hang(T, dt);
 		this.streets?.( this.x, this.z );
 		this.tramway?.( this.x, this.z, dt );
 		this.moveFloor( this.x + this.vx * dt, this.z + this.vz * dt );
@@ -651,6 +666,7 @@ export class Car {
 		if ( this.touching.carton && this.speed > CARTON.burst ) this.burst();
 		if ( this.touching.carton && this.speed > 1 ) { const k = - Math.min( 0.06, this.touching.carton * CARTON.drag / this.speed ); this.nudge( 0, 0, this.vx * k, this.vz * k ); }
 		keepOut( this, R, this.walls(), this.track.city ? this.hull.radius : R );
+		if (this.track.loops.length && travel(this, R)) { rigidBody.setPosition(this.world, this.ball, [this.x, this.y, this.z], true); rigidBody.setLinearVelocity(this.world, this.ball, [this.vx, this.vy, this.vz]); }
 		this.roam();
 		this.hit = this.touching.rail || this.touching.block || this.touching.rock ? Math.hypot( this.vx - ox, this.vz - oz ) : 0;   // force in m/s
 
@@ -673,7 +689,7 @@ export class Car {
 
 		// Fallen off or lost in the terrain: continue at the last safe spot
 		const g = this.where;
-		if ( g.road && this.grounded && g.deck === undefined && Math.abs( g.side ) < g.half - 0.4 ) { this.safeS = this.track.shore ? this.track.shore( g.s ) : g.s; this.offroad = 0; }
+		if ( g.road && this.grounded && g.deck === undefined && !g.loop && !this.tumble && Math.abs( g.side ) < g.half - 0.4 ) { this.safeS = this.track.loops.find((L) => g.s < L.s && g.s > L.s - L.back) ? this.track.loops.reduce((s, L) => g.s < L.s && g.s > L.s - L.back ? L.s - L.back : s, g.s) : this.track.shore ? this.track.shore( g.s ) : g.s; this.offroad = 0; }
 		if ( ! g.road && ! this.astray ) this.offroad += dt;
 		this.ford = g.road && ! this.sunk && this.track.water?.find( ( w ) => ! w.deep && g.s > w.s0 && g.s < w.s1 );
 		this.wade = this.ford ? Math.max( 0, WATER.level - ( this.y - R ) ) : 0;
@@ -690,7 +706,8 @@ export class Car {
 		}
 
 		if ( this.drowned ) return;   // out of the game, see hunt.js
-		if ( this.falling > T.fallTime || this.offroad > 4 || this.y < - 12 ) { this.rescue(); this.event = 'respawn'; }
+		if (this.tumble) { tumble(this, dt); if (bounce(this)) { rigidBody.setPosition(this.world, this.ball, [this.x, this.y, this.z], true); rigidBody.setLinearVelocity(this.world, this.ball, [this.vx, this.vy, this.vz]); } }
+		if ( this.falling > T.fallTime + (this.tumble ? LOOP.linger : 0) || this.offroad > 4 || this.y < - 12 ) { this.rescue(); this.event = 'respawn'; }
 		if ( this.cut || this.where.away > WILD.far ) { const { cut } = this; this.placeAt( this.safeS ); Object.assign( this, { event: 'respawn', cut } ); }
 
 	}

@@ -77,7 +77,7 @@ export function buildTrams( trams, scene, { add, mat, pixels, C } ) {
 		const k = `${ line } ${ to }`;
 		if ( ! signs.has( k ) ) {
 
-			const m = mat( { map: pixels( 128, 32, ( px, g ) => { px( '#140a26', 0, 0, 128, 32 ); g.fillStyle = '#ffb52e'; g.font = '700 22px "Pixelify Sans", monospace'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText( line ? `${ line } ${ to }` : to, 64, 17, 120 ); } ) } );
+			const m = mat( { map: pixels( 128, 32, ( px, g ) => { px( '#140a26', 0, 0, 128, 32 ); g.fillStyle = '#ffb52e'; g.font = '700 22px "Jersey 10", monospace'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText( line ? `${ line } ${ to }` : to, 64, 17, 120 ); } ) } );
 			m.userData.glow = 1.6;
 			signs.set( k, lots( new THREE.PlaneGeometry( 1.8, 0.45 ).rotateX( - 0.12 ).translate( 0, 2.98, nose - 0.24 ), m, MOST ) );
 
@@ -144,7 +144,7 @@ export function buildTrams( trams, scene, { add, mat, pixels, C } ) {
 		if ( text === b.text ) return;
 		b.text = text;
 		const { g } = b;
-		g.fillStyle = '#140a26'; g.fillRect( 0, 0, WIDE, TALL ); g.fillStyle = '#ffb52e'; g.font = '700 19px "Pixelify Sans", monospace'; g.textBaseline = 'middle';
+		g.fillStyle = '#140a26'; g.fillRect( 0, 0, WIDE, TALL ); g.fillStyle = '#ffb52e'; g.font = '700 19px "Jersey 10", monospace'; g.textBaseline = 'middle';
 		rows.forEach( ( [ line, to, when ], k ) => { const y = 12 + k * 20.5; g.textAlign = 'left'; g.fillText( line, 5, y ); g.fillText( to, 30, y, 126 ); g.textAlign = 'right'; g.fillText( when, WIDE - 5, y ); } );
 		b.map.needsUpdate = true;
 

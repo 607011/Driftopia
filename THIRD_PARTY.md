@@ -10,7 +10,7 @@
 | Streets, houses, rivers and tram tracks of Hannover, © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) | ODbL 1.0 | `js/hannover.js` and `js/hannover-rails.js`, made by `tools/osm2city.mjs` and `tools/osm2rails.mjs`, simplified; they stay under the ODbL |
 | Departure times of tram lines 10, 12 and 17 in Hannover, from the public timetables of [ÜSTRA](https://www.uestra.de/fahrplan/fahrplaene/) | no license stated, facts only | `js/timetable.js`, typed in by hand; not an official source, ÜSTRA has nothing to do with this game |
 | EU-DEM v1.1, © European Union, Copernicus Land Monitoring Service, via [Open Topo Data](https://www.opentopodata.org) | free with attribution | Heights of `gruenehoelle`, smoothed |
-| Pixelify Sans | SIL Open Font License 1.1 | `vendor/fonts` |
+| Jersey 10 | SIL Open Font License 1.1 | `vendor/fonts` |
 
 The license texts are in the respective folders. The following applies to Starter Kit Racing:
 

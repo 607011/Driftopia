@@ -8,15 +8,13 @@
 <meta property="og:description" content="Riotously colourful 3D arcade racer with a pixel look, right in your browser.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' shape-rendering='crispEdges'%3E%3Cpath fill='%23ff3fa4' d='M4 1h8v2h2v6h-2v2H4V9H2V3h2z'/%3E%3Cpath fill='%23fff6fb' d='M5 3h6v1H6v4h3V6H8V5h2v4H5z'/%3E%3Cpath fill='%2335137a' d='M7 11h2v5H7z'/%3E%3C/svg%3E">
 <meta name="viewport" content="width=device-width">
-<link rel="preload" href="vendor/fonts/pixelify-sans-latin-500-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="vendor/fonts/pixelify-sans-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="vendor/fonts/jersey-10-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
 <style>
-@font-face{font-family:"Pixelify Sans";font-weight:500;font-display:swap;src:url(vendor/fonts/pixelify-sans-latin-500-normal.woff2) format("woff2")}
-@font-face{font-family:"Pixelify Sans";font-weight:700;font-display:swap;src:url(vendor/fonts/pixelify-sans-latin-700-normal.woff2) format("woff2")}
+@font-face{font-family:"Jersey 10";font-weight:400 700;font-display:swap;size-adjust:125%;ascent-override:75%;descent-override:21%;line-gap-override:0%;src:url(vendor/fonts/jersey-10-latin-400-normal.woff2) format("woff2")}
 :root{color-scheme:light;--night:#35137a;--pink:#ff3fa4;--yellow:#ffe135;--white:#fff6fb}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
-body{margin:0;overflow:hidden;background:#5fd6ff;color:var(--white);font:500 18px/1.3 "Pixelify Sans","Courier New",monospace;user-select:none}
+body{margin:0;overflow:hidden;background:#5fd6ff;color:var(--white);font:500 18px/1.3 "Jersey 10","Courier New",monospace;user-select:none}
 #view{position:fixed;inset:0;width:100%;height:100%;image-rendering:pixelated;display:block}
 #tube{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
 .hud{position:fixed;pointer-events:none;text-shadow:2px 0 var(--night),-2px 0 var(--night),0 2px var(--night),0 -2px var(--night),2px 3px var(--night)}
@@ -79,7 +77,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--yellow)}
 #mainpage{flex:1;min-height:0;display:grid;align-items:center;justify-content:end;overflow-y:auto}#mainpage[hidden]{display:none}#mainpage .list{width:min(400px,calc(100vw - 40px));padding:6px}
 .list{display:grid;gap:8px}.list button[data-cap]::before{position:absolute;right:12px;top:50%;translate:0 -50%;margin:0}.list button{position:relative;display:grid;gap:2px;justify-items:start;align-content:center;padding:8px 16px;text-align:left;border-width:4px}.list button[hidden]{display:none}.list strong{font-size:24px;line-height:1.15}.list small{font-size:15px;line-height:1.2;color:#ffb8e4}.list small:empty{display:none}
 .list button:focus{outline:none}.list button.on{background:var(--yellow);color:var(--night);border-color:var(--white);box-shadow:0 0 0 3px var(--night)}.list button.on small{color:var(--night)}
-#pause{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(380px,calc(100% - 32px));max-height:calc(100% - 32px);box-sizing:border-box;overflow-y:auto;padding:16px 20px 20px;background:var(--night);border:4px solid var(--pink);box-shadow:0 0 0 4px var(--white);z-index:2}#pause[hidden]{display:none}#pause h2{margin-bottom:12px;font-size:36px}
+#pause,#weather{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(380px,calc(100% - 32px));max-height:calc(100% - 32px);box-sizing:border-box;overflow-y:auto;padding:16px 20px 20px;background:var(--night);border:4px solid var(--pink);box-shadow:0 0 0 4px var(--white);z-index:2}#pause[hidden],#weather[hidden]{display:none}:is(#pause,#weather) h2{margin-bottom:12px;font-size:36px}
 #lock{display:none}.locked>#cartext,.locked>#carrec{display:none}.locked>#lock{display:grid;grid-template-columns:1fr 1fr;gap:3px 10px;list-style:none;margin:8px 0 14px;padding:0;font-size:16px;line-height:1.25}#lock::before{content:"Locked! First you need:";grid-column:1/-1;color:#ffb8e4;font-weight:700}#lock li::before{content:"☐ "}#lock li.done{color:var(--yellow)}#lock li.done::before{content:"✓ "}#go:disabled{opacity:.6;cursor:default}#dots button.locked::after{background:none;box-shadow:inset 0 0 0 3px #8a6bd0}#dots button.locked[aria-pressed=true]::after{box-shadow:inset 0 0 0 3px var(--yellow)}
 #carbox #carrec{min-height:0;margin:-6px 0 12px;color:var(--yellow);font-weight:700}#carrec:empty,#cards button[hidden],#menu footer button[hidden]{display:none}
 @media(max-height:760px){.list{gap:5px}.list button{min-height:0;padding:4px 14px}.list strong{font-size:20px}}
@@ -229,7 +227,7 @@ dt{color:#ffb8e4}dd{margin:0}
 <div id="carbar"><button id="barprev" type="button" aria-label="Previous vehicle">▲</button><strong id="barname" aria-live="polite"></strong><button id="barnext" type="button" aria-label="Next vehicle">▼</button></div>
 <div id="cardbox"><div id="cards"></div></div>
 </div>
-<footer><button id="back" type="button" data-key="1">Back</button><button id="scoresbtn" type="button" data-key="3" hidden>Highscores</button><button id="copbtn" type="button" data-key="4" hidden>Police: on</button><button id="rainbtn" type="button" data-key="4" hidden>Rain: off</button><button id="setbtn" type="button" data-key="5">Settings</button><button id="go" type="button" data-key="0">Continue</button></footer>
+<footer><button id="back" type="button" data-key="1">Back</button><button id="scoresbtn" type="button" data-key="3" hidden>Highscores</button><button id="copbtn" type="button" data-key="4" hidden>Police: on</button><button id="rainbtn" type="button" data-key="4" aria-haspopup="dialog" aria-expanded="false" hidden>Weather: dry</button><button id="setbtn" type="button" data-key="5">Settings</button><button id="go" type="button" data-key="0">Continue</button></footer>
 </main>
 <section id="badges" aria-label="Badges" hidden>
 <header><h2>Badges <span id="badgesum"></span></h2><button id="badgesclose" type="button" data-key="1">Close</button></header>
@@ -255,6 +253,7 @@ dt{color:#ffb8e4}dd{margin:0}
 <div id="setrows"></div>
 </section>
 <section id="license" role="dialog" aria-modal="true" aria-label="Your driver's license" hidden><h2>Passed!</h2><div class="license" id="licensecard"></div><p id="licensesub"></p><button id="licensego" type="button" data-key="0">On to the real thing</button></section>
+<section id="weather" role="dialog" aria-label="Weather" hidden><h2>Weather</h2><nav id="weatherlist" class="list"></nav></section>
 <section id="pause" role="dialog" aria-modal="true" aria-label="Pause" hidden><h2>Pause</h2><nav id="pauselist" class="list"></nav></section>
 <section id="lobby" hidden>
 <header><h1 id="vstitle">Multiplayer</h1><p id="vshint" role="status"></p></header>

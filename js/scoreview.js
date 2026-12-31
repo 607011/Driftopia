@@ -65,7 +65,7 @@ export class ScoreBoard {
 
 			const mine = !! run && e.run === run, li = el( 'li', '', mine ? 'mine' : '' ), who = el( 'b', editing && mine ? '' : e.who || SCORES.nobody, 'who' ), what = el( 'span', '', 'what' );
 			if ( editing && mine ) write( who );
-			const how = [ e.night && 'night', e.rain && 'rain', e.setup !== 'original' && `${ this.setups[ e.setup ] || e.setup } setup`, e.coast && 'realistic coasting' ].filter( Boolean ).join( ', ' );
+			const how = [ e.night && 'night', e.rain && 'rain', e.snow && 'snow', e.setup !== 'original' && `${ this.setups[ e.setup ] || e.setup } setup`, e.coast && 'realistic coasting' ].filter( Boolean ).join( ', ' );
 			what.append( el( 'span', this.names[ e.car ] || 'Unknown car' ), el( 'small', [ e.at ? new Date( e.at ).toLocaleDateString( 'en-GB' ) : 'Before the lists', how ].filter( Boolean ).join( ', ' ) ) );
 			const value = el( 'span', '', 'value' );
 			value.append( el( 'b', this.show( kind, e.v ) ), el( 'small', other && e.o !== null ? this.show( other, e.o ) : '' ) );

@@ -28,7 +28,7 @@ export class Trailer {
 	reset() { this.at = null; this.next?.reset(); }
 
 	// What the next link sees as its tractor
-	lead( car ) { return { x: this.x, y: this.y + 0.5, z: this.z, yaw: this.yaw, yawRate: this.rate, slope: car.slope, wet: car.wet, track: car.track, tuning: car.tuning, where: this.where }; }
+	lead( car ) { return { x: this.x, y: this.y + 0.5, z: this.z, yaw: this.yaw, yawRate: this.rate, slope: car.slope, wet: car.wet, snowy: car.snowy, track: car.track, tuning: car.tuning, where: this.where, loop: car.loop }; }
 
 	// Straight behind the car, at rest
 	place( car ) {
@@ -72,9 +72,9 @@ export class Trailer {
 
 		}
 
-		const floor = () => { const g = track.ground( this.x, this.z, this.index ); return track.knobs?.list.length ? track.knobs.carry( g, this.x, this.z, this.yaw ) : g; };
+		const floor = () => { if (car.loop) return car.loop.ground(this.x, this.z); const g = track.ground( this.x, this.z, this.index ); return track.knobs?.list.length ? track.knobs.carry( g, this.x, this.z, this.yaw ) : g; };
 		const air = track && this.y - floor().y > 0.15;
-		const grip = air ? 0 : TRAILER.grip * ( car.wet || track?.def.snow ? TRAILER.slick : 1 );
+		const grip = air ? 0 : TRAILER.grip * ( car.wet || car.snowy ? TRAILER.slick : 1 );
 		this.rate = clamp( this.rate + ( pull + clamp( this.slide * TRAILER.hold, grip ) ) / length * dt, 8 );
 		this.yaw += this.rate * dt;
 
@@ -94,7 +94,7 @@ export class Trailer {
 		// The rail holds the tail back
 		let g = floor();
 		const over = Math.abs( g.side ) - g.half + TRAILER.room, side = Math.sign( g.side );
-		if ( over > 0 && over < 3 && Math.abs( car.where.side ) < car.where.half && track.hasWall( g, side ) ) {
+		if ( !car.loop && over > 0 && over < 3 && Math.abs( car.where.side ) < car.where.half && track.hasWall( g, side ) ) {
 
 			const yaw = g.roadYaw ?? g.yaw, x = this.x + Math.cos( yaw ) * over * side, z = this.z - Math.sin( yaw ) * over * side, was = this.yaw;
 			this.yaw += wrap( Math.atan2( p[ 0 ] - x, p[ 1 ] - z ) - this.yaw );
@@ -120,10 +120,36 @@ export class Trailer {
 	// Discs for bumping, along the trailer: position, velocity and heading
 	discs() { return this.at ? [ ...this.spec.discs.map( ( d ) => [ this.at[ 0 ] - Math.sin( this.yaw ) * d, this.at[ 1 ] - Math.cos( this.yaw ) * d, ( this.v?.[ 0 ] || 0 ) - Math.cos( this.yaw ) * this.rate * d, ( this.v?.[ 1 ] || 0 ) + Math.sin( this.yaw ) * this.rate * d, this.yaw ] ), ...this.next?.discs() || [] ] : []; }
 
+	// In a loop (loops.js) every link reaches from what it hangs on to where its axles stand on the bent road. u, side: the tractor there.
+	// Falling out of one, everything stays in line
+	bend({ root, trailer }, car, roll, t, { u, side }) {
+
+		const { loop } = car, at = root.position.clone(), turn = root.quaternion.clone();
+		let yaw = car.prev.yaw + wrap(car.yaw - car.prev.yaw) * t - (loop?.p.yaw || 0);
+		for (let link = this, part = trailer; link; link = link.next, part = part.next) {
+
+			const { group, box, h } = part, { z } = group.position, { prev } = link;
+			box.rotation.z = roll;
+			if (!loop) { group.quaternion.identity(); continue; }
+			at.add(up.copy(group.position).applyQuaternion(turn));
+			u += Math.cos(yaw) * z; side -= Math.sin(yaw) * z;   // where it hangs
+			yaw = prev.yaw + wrap(link.yaw - prev.yaw) * t - loop.p.yaw;
+			const { length } = link.spec, f = loop.frame(u - Math.cos(yaw) * length, side + Math.sin(yaw) * length, h);
+			fwd.set(at.x - f.x, at.y - f.y, at.z - f.z).normalize();
+			right.crossVectors(up.set(...f.up), fwd).normalize(); up.crossVectors(fwd, right);
+			quat.setFromRotationMatrix(m4.makeBasis(right, up, fwd));
+			group.quaternion.copy(turn).invert().multiply(quat);
+			turn.copy(quat);
+
+		}
+
+	}
+
 	// Turn the model between two steps (t = 0..1), after its tractor has been placed
-	pose( { root, trailer }, car, roll, t ) {
+	pose( { root, trailer }, car, roll, t, placed ) {
 
 		if ( ! this.at ) this.place( car );
+		if (placed) { this.bend({ root, trailer }, car, roll, t, placed); return; }
 		const at = root.position.clone(), turn = root.quaternion.clone();   // of what the link hangs on
 		for ( let link = this, part = trailer; link; link = link.next, part = part.next ) {
 

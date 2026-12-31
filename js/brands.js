@@ -20,7 +20,7 @@ export const BRANDS = [
 // Paints one into w x h at x, y. plain: only the name, for small stickers
 export function paintBrand( g, [ name, line, back, ink, spot, shape ], x, y, w, h, plain ) {
 
-	const font = ( px ) => { g.font = `700 ${ px }px "Pixelify Sans", monospace`; };
+	const font = ( px ) => { g.font = `700 ${ px }px "Jersey 10", monospace`; };
 	const fit = ( text, px, room ) => { font( px ); const long = g.measureText( text ).width; if ( long > room ) font( px * room / long ); return Math.min( long, room ); };
 	g.save(); g.translate( x, y );
 	g.fillStyle = back; g.fillRect( 0, 0, w, h );

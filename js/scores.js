@@ -12,14 +12,14 @@ export const LISTS = { race: [ TIME, POINTS ], chase: [ ESCAPE, POINTS ], gymkha
 
 export const nth = ( n ) => n + ( n % 100 > 10 && n % 100 < 14 ? 'th' : [ 'th', 'st', 'nd', 'rd' ][ n % 10 ] || 'th' );
 
-// What a key of a single record says (recordKey in main.js): { kind, id, rev, vehicle, setup, night, rain, coast, real }, null for anything else
+// What a key of a single record says (recordKey in main.js): { kind, id, rev, vehicle, setup, night, rain, snow, coast, real }, null for anything else
 export function readKey( key, vehicles ) {
 
 	const [ kind, id, rev, ...rest ] = key.split( '.' );
 	if ( ! [ 'best', 'escape', 'points' ].includes( kind ) || ! rev ) return null;
 	if ( rest.includes( 'aid' ) ) return null;   // from the first days of the steering assist, no longer counts
 	const d = { kind, id, rev: + rev, vehicle: 'buggy', setup: 'original' };
-	for ( const r of rest ) if ( [ 'night', 'rain', 'coast', 'real' ].includes( r ) ) d[ r ] = true; else if ( vehicles.includes( r ) ) d.vehicle = r; else d.setup = r;
+	for ( const r of rest ) if ( [ 'night', 'rain', 'snow', 'coast', 'real' ].includes( r ) ) d[ r ] = true; else if ( vehicles.includes( r ) ) d.vehicle = r; else d.setup = r;
 	return d;
 
 }
@@ -39,7 +39,7 @@ export class Scores {
 	// real: the lists for realistic physics, everything apart from the others
 	key( kind, id, real = false ) { return `top.${ kind.id }.${ id }.${ this.revOf( id ) }${ real ? '.real' : '' }`; }
 
-	// Entries, best first: { v, o (the other value, null if unknown), who ('' if not signed), car, setup, night, rain, coast, at (ms, 0 if unknown), run }
+	// Entries, best first: { v, o (the other value, null if unknown), who ('' if not signed), car, setup, night, rain, snow, coast, at (ms, 0 if unknown), run }
 	list( kind, id, real ) { try { const l = JSON.parse( this.store.get( this.key( kind, id, real ) ) ); return Array.isArray( l ) ? l.filter( ( e ) => ! e?.aid ) : []; } catch { return []; } }
 
 	// The value first, then the other one, then whoever was first
@@ -103,7 +103,7 @@ export class Scores {
 
 			const d = readKey( key, this.vehicles ), kind = d && this.kinds( d.id ).find( ( k ) => k.old === d.kind ), v = kind && parseFloat( this.store.get( key ) );
 			if ( ! ( v > 0 ) || d.rev !== this.revOf( d.id ) ) continue;
-			this.put( kind, d.id, { v, o: null, who: '', car: d.vehicle, setup: d.setup, night: d.night, rain: d.rain, coast: d.coast, at: 0 }, d.real );
+			this.put( kind, d.id, { v, o: null, who: '', car: d.vehicle, setup: d.setup, night: d.night, rain: d.rain, snow: d.snow, coast: d.coast, at: 0 }, d.real );
 
 		}
 

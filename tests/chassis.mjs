@@ -352,7 +352,8 @@ export function wheelsAll( check, ids = Object.keys( VEHICLES ) ) {
 		let least = 9, against = 0, slip = 0;
 		for ( const z of [ 0.3, 1 ] ) {
 
-			c = lane(); for ( let i = 0; i < 100; i ++ ) c.step( { x: 0, z: 1 } );
+			c = lane(); c.put({ x: -240, y: 0, z: -70, yaw: Math.PI / 2, s: 0 });   // further out, the Stinggrape is at 250 km/h by then
+			for ( let i = 0; i < 100; i ++ ) c.step( { x: 0, z: 1 } );
 			for ( let i = 0; i < 100; i ++ ) { c.step( { x: 1, z } ); slip = Math.max( slip, Math.abs( c.skid ) ); if ( i > 15 ) least = Math.min( least, c.chassis.steer / CHASSIS.lock ); if ( i > 15 && c.yawRate > 0.05 ) against ++; }
 			let rest = c.skid;   // up to where something stands in the way
 			for ( let i = 0; i < 180; i ++ ) { c.step( { x: 0, z: 0 } ); if ( c.touching.rail || c.touching.block ) { check( i > 40, `${ id } on four wheels: no room to catch itself` ); break; } rest = c.speed < 1 ? 0 : c.skid; }

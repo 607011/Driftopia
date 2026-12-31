@@ -5,7 +5,7 @@ import { offset } from './track.js';
 import { SCHOOL, LINES } from './school.js';
 import { padButton } from './pads.js';
 
-const FONT = '"Pixelify Sans", monospace', TONES = { lime: '#a8f03a', yellow: '#ffe135', red: '#ff4a62', white: '#fff6fb', night: '#35137a', pink: '#ff3fa4', green: '#1c7a4c' };
+const FONT = '"Jersey 10", monospace', TONES = { lime: '#a8f03a', yellow: '#ffe135', red: '#ff4a62', white: '#fff6fb', night: '#35137a', pink: '#ff3fa4', green: '#1c7a4c' };
 const OF = { safe: 'lime', smooth: 'yellow', brave: 'red', scenic: 'white' };
 const W = 256, H = 80, LOW = 3, WIDE = 13, TALL = WIDE * H / W;   // picture in pixels, lower edge and size of a sign in m
 

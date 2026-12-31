@@ -5,7 +5,7 @@
 // mass: kg, trailers included. front: share of the weight on the front wheels. idle, redline: rpm. nm: torque in Nm, from …
 // to rpm, ps at rpm: the highest power. drag: m², drag coefficient times frontal area. split: share of the drive that goes
 // to the front wheels. tyre: rolling radius in m. grip: tyre on dry tarmac at its best. rear: grip of the back wheels against
-// that, wider tyres. down: kg of downforce at so many km/h. auto: torque converter. stiff: share of the front axle in what
+// that, wider tyres. bite: how much more the back tyres hold under power, drag tyres only. launch: launch control and a gearbox that never lets go. down: kg of downforce at so many km/h. auto: torque converter. stiff: share of the front axle in what
 // resists rolling, more means understeer. solo: a single wheel in front. lock: how firmly the back wheels are tied together. rate, damping: springs, Hz and
 // share of critical damping. tc: has traction control. esp: has a stability program, rad of sliding it lets pass, more in sports
 // cars. Only modern vehicles have them, and only what the real one has: GT3 racers no esp, Formula 1 in 2004 traction control,
@@ -94,7 +94,16 @@ export const REAL = {
 	// and gearbox as published, all the rest estimated. No aids at all, not even anti-lock brakes
 	stockcar: spec( { mass: 1580, front: 0.51, idle: 1100, redline: 9400, nm: 690, from: 6300, to: 7300, ps: 760, at: 8800, inertia: 0.08, gears: [ 2.9, 1.95, 1.37, 1 ], axle: 3.75, tyre: 0.36, drag: 1.1, grip: 1.36, rear: 1, down: [ 700, 290 ], lock: 9, rate: 3, stiff: 0.62, base: 1.79, track: 1.12, height: 0.22 } ),
 	// Tesla Model S Plaid
+	// Dodge Durango SRT Hellcat. Power, torque, mass, pace and tyres by the user, engine and gearbox those of the ram, final drive, split,
+	// braking and grip as published, the rest estimated
+	dumango: spec({ abs: true, tc: true, esp: 0.1, mass: 2529, front: 0.54, idle: 700, redline: 6300, nm: 875, from: 3900, to: 4800, ps: 720, at: 6100, auto: true, inertia: 0.18, split: 0.4, gears: [4.71, 3.14, 2.1, 1.67, 1.29, 1, 0.84, 0.67], reverse: 3.3, axle: 3.7, tyre: 0.375, drag: 1.2, grip: 1.05, launch: true, rate: 1.8, stiff: 0.55, base: 1.93, track: 1.11, height: 0.36 }),
 	stromer: spec( { abs: true, tc: true, esp: 0.12, mass: 2183, front: 0.48, electric: true, redline: 20000, nm: 1424, ps: 1020, inertia: 0.06, split: 0.4, gears: [ 1 ], axle: 7.56, tyre: 0.35, drag: 0.49, grip: 1.25, rate: 2.2, base: 1.78, track: 1.04, height: 0.24 } ),
 	// Ford GT of 2005, supercharged. Torque, power, mass and pace by the user. Nothing but anti-lock brakes, like the real one
 	minze: spec( { abs: true, mass: 1600, front: 0.43, idle: 800, redline: 6750, nm: 774, from: 3800, to: 4500, ps: 550, at: 6500, inertia: 0.12, gears: [ 2.61, 1.71, 1.23, 0.94, 0.77, 0.63 ], axle: 3.36, tyre: 0.36, top: 345, drag: 0.72, grip: 1.2, rear: 1.04, rate: 2.4, stiff: 0.6, base: 1.61, track: 1.1, height: 0.22 } ),
+	// Dodge Challenger Demon 170. Power by the user, torque, mass and drag as published, gears of its gearbox. bite: how much better the
+	// soft back tyres hold when they push than when they steer, the only way to 100 in 1.7 s
+	saeure: spec({ abs: true, tc: true, esp: 0.16, mass: 1941, front: 0.56, idle: 800, redline: 6500, nm: 1281, from: 3600, to: 4600, ps: 1076, at: 6500, auto: true, inertia: 0.16, gears: [4.71, 3.14, 2.1, 1.67, 1.29, 1, 0.84, 0.67], reverse: 3.3, axle: 3.09, tyre: 0.37, drag: 0.92, grip: 0.96, rear: 1.04, bite: 3, launch: true, rate: 1.9, stiff: 0.58, base: 1.87, track: 1.12, height: 0.34 }),
+	// Corvette ZR1 of 2025. Power, torque, mass, pace, revs and tyres by the user, final drive that of the Z06, downforce as published,
+	// gears, balance and grip estimated. bite, launch: see above, the only way to 100 in 2.3 s with two driven wheels
+	traube: spec({ abs: true, tc: true, esp: 0.15, mass: 1665, front: 0.4, idle: 850, redline: 8000, nm: 1123, from: 3800, to: 6000, ps: 1080, at: 7000, inertia: 0.08, gears: [2.91, 1.76, 1.22, 0.88, 0.65, 0.51, 0.4, 0.33], axle: 5.56, tyre: 0.35, top: 392, drag: 0.93, grip: 1.25, rear: 1.02, bite: 1.6, launch: true, down: [544, 375], rate: 2.6, stiff: 0.6, base: 1.72, track: 1.13, height: 0.22 }),
 };

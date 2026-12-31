@@ -43,6 +43,8 @@ export class Input {
 		this.pad = null;   // the gamepad, while it and not the keyboard is steering
 		this.padName = '';
 		this.rev = 0;      // throttle trigger in the menu, 0 to 1
+		this.near = 0;     // the same for the brake trigger, a closer look at the car
+		this.turn = 0;     // right stick in the menu, turns the car by hand, -1 to 1
 		this.show = false; this.fast = false;   // a replay is running (rerun.js), and fast forward is held
 		this.sky = false;   // is there a helicopter to look at?
 		this.padHeld = {};
@@ -107,6 +109,9 @@ export class Input {
 		this.padName = pad ? pad.id : '';
 		usePad( this.padName );
 		this.rev = pad ? pedal( pad, pad.swap ? 6 : 7 ) : 0;
+		this.near = pad ? pedal(pad, pad.swap ? 7 : 6) : 0;
+		const tilt = pad?.mapping === 'standard' && pad.axes[2] || 0, far = Math.max(0, Math.abs(tilt) - 0.15) / 0.8;   // elsewhere axis 2 may be a trigger
+		this.turn = Math.sign(tilt) * Math.min(1, far) ** 1.6;
 		if ( ! pad ) return;
 		const b = ( i ) => ( pad.buttons[ i ]?.value || 0 ) > 0.5, [ ax = 0, ay = 0 ] = pad.axes;
 		const now = { left: b( 14 ) || ax < - 0.6, right: b( 15 ) || ax > 0.6, up: b( 12 ) || ay < - 0.6, down: b( 13 ) || ay > 0.6, ok: b( 0 ) || b( 9 ), back: b( 1 ) || b( 8 ), help: b( 2 ), badges: b( 4 ), settings: b( 5 ), scores: b( 3 ) };

@@ -7,6 +7,8 @@
 // and all other accelerations grow with it, so the car grips, leans and squats as it should, only quicker.
 // All forces are per kilogram of the car. Right is positive, also for turning. Without graphics.
 // What the vehicles are made of is in specs.js.
+import { pull } from './loops.js';
+
 export const CHASSIS = {
 	steps: 8,        // per step of the physics
 	real: 2.5,       // real m/s per m/s of the game
@@ -119,14 +121,14 @@ export class Chassis {
 
 			// It goes by the speed of the car: with spinning wheels it holds the gear, and the limiter keeps them from running away
 			const pace = Math.hypot( f, r ), next = rev( this.gear, pace ) > S.redline * ( C.up[ 0 ] + C.up[ 1 ] * gas ) && this.gear < S.gears.length - 1 && ! this.air ? 1 : this.gear && rev( this.gear - 1, pace ) < S.redline * ( C.down[ 0 ] + C.down[ 1 ] * gas ) ? - 1 : 0;
-			if ( next ) { this.gear += next; this.shift = C.gap[ 0 ]; this.wait = next > 0 ? C.rest : C.gap[ 0 ]; }
+			if ( next ) { this.gear += next; this.shift = C.gap[ 0 ]; this.wait = next > 0 && !S.launch ? C.rest : C.gap[ 0 ]; }
 
 		}
 		const ratio = ( this.back ? S.reverse : S.gears[ this.gear ] ) * S.axle, turns = rev( this.gear ), stall = S.electric ? 0 : S.idle + gas * S.redline * C.stall, rpm = Math.max( S.idle, turns, stall );
 		const boost = 1 + ( S.auto ? C.boost : 0 ) * gas * ( stall && Math.max( 0, 1 - turns / stall ) );   // the converter slips at low speed and multiplies the torque meanwhile
 		this.rpm = Math.min( S.redline * 1.03, rpm );
 		const limit = this.back ? 5 : S.top ? Math.max( top, S.top / 9 ) : top;
-		let drive = ( this.shift ? C.gap[ 1 ] : 1 ) * gas * this.force * this.pull( rpm ) * boost * clamp( ( limit - Math.abs( f ) ) * 1.5, 0, 1 ) * ratio * S.loss / S.tyre / S.mass * scale;
+		let drive = (this.shift ? S.launch ? 0.85 : C.gap[1] : 1) * gas * this.force * this.pull( rpm ) * boost * clamp( ( limit - Math.abs( f ) ) * 1.5, 0, 1 ) * ratio * S.loss / S.tyre / S.mass * scale;
 		if ( this.back ) drive = - drive;
 		const pedal = drive;
 		const drag = gas < 0.05 ? C.coast * Math.min( 1, rpm / S.redline * 1.86 ) : 0;
@@ -137,7 +139,7 @@ export class Chassis {
 		// point to the side the player steers to and straight ahead without steering, never anywhere by themselves
 		const speed = Math.hypot( f, r ), grip = S.grip * wet;
 		// On the bank of a speedway the bend presses the car onto the road, that is what it is there for
-		const { bank = 0, bowl } = car.where, flank = Math.hypot( 1, bank ), cling = bowl && car.grounded ? Math.max( - g / 2, g * ( 1 / flank - 1 ) + w * f * bank / flank ) : 0;
+		const { bank = 0, bowl } = car.where, flank = Math.hypot( 1, bank ), cling = car.loop && car.grounded ? Math.max(-g, -pull(car, g).lift) : bowl && car.grounded ? Math.max( - g / 2, g * ( 1 / flank - 1 ) + w * f * bank / flank ) : 0;
 		const lock = C.lock * car.rack, most = Math.min( lock, Math.atan( S.base * grip * ( g + cling ) / Math.max( 1, speed * speed ) ) + C.across * C.margin );
 		const loose = speed > 3 && f > 0 ? Math.atan2( r, f ) : 0, x = input.x || 0, useful = Math.min( lock, most + ( x * loose > 0 ? Math.abs( loose ) : 0 ) ), want = x * ( useful + ( lock - useful ) * Math.abs( x ) ** C.last );
 		this.steer += clamp( want - this.steer, - C.turn * dt, C.turn * dt );
@@ -170,14 +172,14 @@ export class Chassis {
 				const base = Math.max( C.slow, Math.abs( uf ) ), sf = ( o.spin - uf ) / base / C.along, sr = - ur / base / C.across, s = Math.hypot( sf, sr );
 				const hold = F * grip * o.grip * ( 1 - C.tired * Math.min( 4, F / ( o.share * g ) - 1 ) ), curve = s > 1e-4 ? Math.sin( C.shape * Math.atan( B * s ) ) / s : C.shape * B;
 				// The wheel: drive, differentials and brakes against the tyre. Solved ahead, otherwise it would shake
-				const K = hold * curve / base / C.along, { mate } = o;
+				const pull = S.bite && ! o.front && pedal > 0 && ! foot ? S.bite : 1, K = hold * pull * curve / base / C.along, { mate } = o;
 				const own = drive * o.drive - Math.sign( o.spin ) * drag * ( S.split % 1 ? 0.25 : o.drive ) * Math.min( 1, Math.abs( o.spin ) ) + ( mate.spin - o.spin ) * ( o.front ? C.diff[ 0 ] : S.lock ) * 0.5 + ( S.split % 1 ? ( mean - o.spin ) * C.diff[ 1 ] * 0.5 : 0 );
 				const heavy = 0.02 + engine * ( S.split % 1 ? 0.25 : o.drive ), all = heavy + sub * K;
 				let spin = ( o.spin * heavy + sub * ( own + K * uf ) ) / all;
 				const hard = Math.max( foot, o.pinch ), lets = this.abs && S.abs || o.pinch > foot;   // the stability program never locks a wheel
 				if ( hard ) { const stop = hard * C.brake * hold * ( lets && o.spin * Math.sign( uf ) < Math.abs( uf ) * ( 1 - C.bias ) - 0.3 ? 0.4 : 1 ) * sub / all; spin = Math.abs( spin ) < stop ? 0 : spin - Math.sign( spin ) * stop; }
 				o.spin = spin; o.slip = s; o.race = Math.abs( spin ) > Math.abs( uf ) ? Math.abs( spin - uf ) / base / C.along : 0;
-				const Ff = clamp( K * ( spin - uf ), - hold, hold ), Fr = hold * curve * sr;
+				const Ff = clamp(K * (spin - uf), -hold, hold * pull), Fr = hold * curve * sr;
 				const F1 = o.front ? Ff * cos - Fr * sin : Ff, F2 = o.front ? Ff * sin + Fr * cos : Fr;
 				sumF += F1; sumR += F2; turn += o.a * F2 - o.b * F1;
 				lift += F; nose += o.a * F; lean += o.b * F;
@@ -225,7 +227,7 @@ export class Chassis {
 
 		const race = Math.max( ...this.wheels.map( ( o ) => o.drive ? o.race : 0 ) ), over = ( race - tc[ 0 ] - free * loose[ 2 ] ) * alert;
 		if ( ! S.tc || ! awake || ! gas ) this.leash = 1;
-		else this.leash = over > 0 ? Math.max( tc[ 3 ], Math.min( this.leash, 1 / ( 1 + over * tc[ 1 ] ) ) - over * tc[ 1 ] * dt * 4 ) : Math.min( 1, this.leash + tc[ 2 ] * dt );
+		else this.leash = over > 0 ? Math.max( tc[ 3 ], Math.min( this.leash, 1 / ( 1 + over * tc[ 1 ] ) ) - over * tc[ 1 ] * dt * 4 ) : Math.min( 1, this.leash + tc[2] * (S.launch ? 4 : 1) * dt);
 		this.tc = this.leash < 0.9;
 
 		this.reins = 1; this.esp = false;
@@ -247,7 +249,7 @@ export class Chassis {
 		const g = car.where, sin = Math.sin( car.yaw ), cos = Math.cos( car.yaw );
 		for ( const o of this.wheels ) {
 
-			if ( ! ground ) { o.up = 0; continue; }
+			if (!ground || car.loop) { o.up = 0; continue; }
 			const x = sin * o.a - cos * o.b, z = cos * o.a + sin * o.b, there = car.track.ground( car.x + x, car.z + z, g.index );
 			o.up = clamp( there.y - g.y - ( g.slope || 0 ) * ( x * Math.sin( g.yaw ) + z * Math.cos( g.yaw ) ), - 0.3, 0.12 );
 

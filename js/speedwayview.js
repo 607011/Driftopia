@@ -142,7 +142,7 @@ export function buildSpeedway( track, scene, { add, mat, glow, pixels, grain, le
 	columns.castShadow = true; columns.frustumCulled = false; scene.add( columns );
 	{
 
-		const p = along( 0 ), [ x, z ] = offset( p, near( p ) + out * 2.8 ), m = glow( 0.7, { map: lettering( 256, 24, ( px, c ) => { px( C.night, 0, 0, 256, 24 ); for ( let i = 0; i < 256; i += 8 ) for ( const y of [ 0, 22 ] ) px( i % 16 ? C.yellow : C.pink, i, y, 8, 2 ); c.font = '700 17px "Pixelify Sans", monospace'; c.fillStyle = C.yellow; c.fillText( 'SUGAR BOWL SPEEDWAY', 128, 13 ); } ) } );
+		const p = along( 0 ), [ x, z ] = offset( p, near( p ) + out * 2.8 ), m = glow( 0.7, { map: lettering( 256, 24, ( px, c ) => { px( C.night, 0, 0, 256, 24 ); for ( let i = 0; i < 256; i += 8 ) for ( const y of [ 0, 22 ] ) px( i % 16 ? C.yellow : C.pink, i, y, 8, 2 ); c.font = '700 17px "Jersey 10", monospace'; c.fillStyle = C.yellow; c.fillText( 'SUGAR BOWL SPEEDWAY', 128, 13 ); } ) } );
 		const sign = add( new THREE.PlaneGeometry( 30, 2.8 ), m ); sign.position.set( x, high + 6.6, z ); sign.rotation.y = p.yaw + out * PI / 2; sign.castShadow = false;
 
 	}
@@ -189,15 +189,15 @@ export function buildSpeedway( track, scene, { add, mat, glow, pixels, grain, le
 		if ( text === shown ) return;
 		shown = text;
 		pen.fillStyle = '#140a2c'; pen.fillRect( 0, 0, 96, 192 ); pen.fillStyle = C.pink; pen.fillRect( 0, 0, 96, 25 );
-		pen.textAlign = 'center'; pen.textBaseline = 'middle'; pen.font = '700 16px "Pixelify Sans", monospace'; pen.fillStyle = '#ffffff'; pen.fillText( 'TOP SPEED', 48, 13 );
+		pen.textAlign = 'center'; pen.textBaseline = 'middle'; pen.font = '700 16px "Jersey 10", monospace'; pen.fillStyle = '#ffffff'; pen.fillText( 'TOP SPEED', 48, 13 );
 		for ( let i = 0; i < 6; i ++ ) {
 
 			const y = 38 + i * 27, e = list[ i ]?.[ 1 ];
 			pen.fillStyle = i % 2 ? '#1f1240' : '#281850'; pen.fillRect( 0, y - 13, 96, 27 );
-			pen.font = '700 20px "Pixelify Sans", monospace'; pen.textAlign = 'left'; pen.fillStyle = C.yellow; pen.fillText( i + 1, 5, y );
+			pen.font = '700 20px "Jersey 10", monospace'; pen.textAlign = 'left'; pen.fillStyle = C.yellow; pen.fillText( i + 1, 5, y );
 			if ( ! e ) continue;
 			pen.textAlign = 'right'; pen.fillStyle = '#ffffff'; pen.fillText( Math.round( e.top ), 92, y - 3 );
-			pen.font = '700 8px "Pixelify Sans", monospace'; pen.textAlign = 'left'; pen.fillStyle = '#a8f03a'; pen.fillText( e.name.toUpperCase().slice( 0, 17 ), 20, y + 9, 72 );
+			pen.font = '700 8px "Jersey 10", monospace'; pen.textAlign = 'left'; pen.fillStyle = '#a8f03a'; pen.fillText( e.name.toUpperCase().slice( 0, 17 ), 20, y + 9, 72 );
 
 		}
 		face.needsUpdate = true;

@@ -1,6 +1,7 @@
 // Everything visible: track, candy landscape, car, sugar dust.
 // All textures are painted in code as small pixel images.
 import * as THREE from 'three';
+import { buildLoops } from './loopsview.js';
 import { offset, FAR, EDGE, ARCH, SQUEEZE, MEADOW, WATER, sugared } from './track.js';
 import { DECK, rise } from './decks.js';
 import { DashView } from './dash.js';
@@ -114,6 +115,8 @@ export function grain( w, h, paint ) {
 
 const mat = ( o ) => new THREE.MeshLambertMaterial( { flatShading: true, ...o } );
 // Glows by itself at night (night.js), k = brightness; no effect during the day
+// Stays clean when it snows (snow.js), it has to be seen
+const bare = (o) => { const m = mat(o); m.userData.bare = true; return m; };
 const glow = ( k, o ) => { const m = mat( o ); m.userData.glow = k; return m; };
 
 // Running arrows, in pictures per second: on ramps, corner boards and chicane blocks
@@ -579,7 +582,14 @@ function buildGarage( track, add ) {
 	};
 
 	const roof = Math.max( ...S.map( ( p ) => p.b ) ), R = r + track.half + 1.25;
-	for ( let i = 0; i < 16; i ++ ) { const a = ( i + 0.5 ) / 16 * Math.PI * 2; pillar( x + Math.cos( a ) * R, z + Math.sin( a ) * R, roof + 1 ); }
+	for (let i = 0; i < 16; i ++) {
+
+		// Where the way out crosses the ring, they carry the road instead of sticking through it
+		const a = (i + 0.5) / 16 * Math.PI * 2, px = x + Math.cos(a) * R, pz = z + Math.sin(a) * R, far = (q) => Math.hypot(q.x - px, q.z - pz);
+		const over = S.filter((q) => q.y > roof - 4 && far(q) < q.h + 1.05).sort((m, n) => far(m) - far(n))[0];
+		pillar(px, pz, over ? over.b - THICK : roof + 1);
+
+	}
 	for ( let s = s1 - 2; s > s0; s -= 13 ) {
 
 		const p = track.at( s );
@@ -930,7 +940,7 @@ function lettering( w, h, paint ) {
 // A coin marks the way on which there is something to collect.
 function buildForks( track, scene, add ) {
 
-	const FONT = '"Pixelify Sans", monospace', coin = ( g, x, y ) => { g.fillStyle = '#ffc21f'; g.beginPath(); g.arc( x, y, 9, 0, 7 ); g.fill(); g.fillStyle = '#fff08a'; g.fillRect( x - 2, y - 5, 4, 10 ); };
+	const FONT = '"Jersey 10", monospace', coin = ( g, x, y ) => { g.fillStyle = '#ffc21f'; g.beginPath(); g.arc( x, y, 9, 0, 7 ); g.fill(); g.fillStyle = '#fff08a'; g.fillRect( x - 2, y - 5, 4, 10 ); };
 	const steel = '#8f979c', board = sugared( track.def ) ? '#a3286f' : '#1c5f38';
 	for ( const n of track.noses ) {
 
@@ -969,7 +979,7 @@ function buildForks( track, scene, add ) {
 // the edge above the lake with buoys, and signs that say what is wanted
 function buildSquare( track, { base, square: Q }, scene, add, { rnd } ) {
 
-	const W = Q.left + Q.right, mid = ( Q.right - Q.left ) / 2, FONT = '"Pixelify Sans", monospace', g = new THREE.Group();
+	const W = Q.left + Q.right, mid = ( Q.right - Q.left ) / 2, FONT = '"Jersey 10", monospace', g = new THREE.Group();
 	g.position.set( Q.x, 0, Q.z ); g.rotation.y = Q.yaw; scene.add( g );   // z is u, x is - v
 	const put = ( geo, m, u, v, y ) => { const q = add( geo, m ); q.position.set( - v, y, u ); g.add( q ); return q; };
 	const plain = grain( 64, 64, ( px, speck ) => { px( C.road, 0, 0, 64, 64 ); for ( let i = 0; i < 80; i ++ ) speck( i % 2 ? C.roadDark : C.roadLight, rnd() * 62 | 0, rnd() * 62 | 0, 2, 2 ); } );
@@ -1018,7 +1028,7 @@ function buildPaint( track, add ) {
 	for ( let s = 60; s < track.length - 40; s += 105 ) {
 
 		if ( Math.abs( track.at( s + 6 ).k ) > 1 / 60 || track.noses.some( ( n ) => Math.abs( n.s - s ) < 60 ) || Math.abs( s - track.startS ) < 25 ) continue;
-		const text = words[ k % words.length ], tex = lettering( 128, 40, ( px, g ) => { g.fillStyle = [ '#f1f2ee', '#ffd9e8', '#fff3b0' ][ k % 3 ]; g.font = '700 27px "Pixelify Sans", monospace'; g.fillText( text, 64, 21, 122 ); } );
+		const text = words[ k % words.length ], tex = lettering( 128, 40, ( px, g ) => { g.fillStyle = [ '#f1f2ee', '#ffd9e8', '#fff3b0' ][ k % 3 ]; g.font = '700 27px "Jersey 10", monospace'; g.fillText( text, 64, 21, 122 ); } );
 		add( ribbon( track, s, s + 7, 1.2, 0.03, 7 ), new THREE.MeshLambertMaterial( { map: tex, transparent: true, opacity: 0.75, depthWrite: false } ), false );
 		k ++;
 
@@ -1247,34 +1257,34 @@ export function* raiseWorld( scene, track ) {
 		buildForks( track, scene, add );
 		buildPaint( track, add );
 
-	} else if ( track.garage ) {   // concrete in the car park, sand everywhere else
+	} else if ( track.garage || track.drifts.length ) {
 
-		const { paved, s1 } = track.garage;
-		lay( 0, paved, roadTex );
-		lay( paved, s1, grain( 80, 64, ( px, speck ) => {
+		// Sand: hard ground, and deep sand with ripples
+		const deep = track.drifts.length && grain(80, 64, (px, speck) => {
 
-			px( '#8f86a8', 0, 0, 80, 64 );
-			for ( let i = 0; i < 60; i ++ ) speck( i % 2 ? '#857c9e' : '#9a91b3', rnd() * 76 | 0, rnd() * 62 | 0, 3, 2 );
-			for ( const x of [ 2, 76 ] ) px( C.white, x, 0, 2, 64 );
-			px( C.yellow, 39, 8, 2, 28 );
+			px('#eebb62', 0, 0, 80, 64);
+			for (let y = 0; y < 64; y += 8) for (let x = 0; x < 80; x += 2) px('#d99c46', x, y + Math.round(Math.sin(x * 0.157 + y) * 1.6 + 2), 2, 2);
+			for (let i = 0; i < 40; i ++) speck(i % 2 ? '#f9d488' : '#e2a951', rnd() * 77 | 0, rnd() * 62 | 0, 2, 1);
+			for (let y = 0; y < 64; y += 16) for (const x of [0, 77]) { px(C.white, x, y, 3, 8); px(C.pink, x, y + 8, 3, 8); }
 
-		} ) );
-		lay( s1, L, roadTex );
-		buildGarage( track, add );
+		});
+		const sand = (from, to) => { for (const d of track.drifts) if (d.s0 >= from && d.s1 <= to) { lay(from, d.s0, roadTex); lay(d.s0, d.s1, deep); from = d.s1; } lay(from, to, roadTex); };
+		const { paved = L, s1 } = track.garage || {};
+		sand(0, paved);
+		if (track.garage) {   // concrete in the car park
 
-	} else if ( track.drifts.length ) {   // hard ground, and deep sand with ripples
+			lay(paved, s1, grain(80, 64, (px, speck) => {
 
-		const deep = grain( 80, 64, ( px, speck ) => {
+				px('#8f86a8', 0, 0, 80, 64);
+				for (let i = 0; i < 60; i ++) speck(i % 2 ? '#857c9e' : '#9a91b3', rnd() * 76 | 0, rnd() * 62 | 0, 3, 2);
+				for (const x of [2, 76]) px(C.white, x, 0, 2, 64);
+				px(C.yellow, 39, 8, 2, 28);
 
-			px( '#eebb62', 0, 0, 80, 64 );
-			for ( let y = 0; y < 64; y += 8 ) for ( let x = 0; x < 80; x += 2 ) px( '#d99c46', x, y + Math.round( Math.sin( x * 0.157 + y ) * 1.6 + 2 ), 2, 2 );
-			for ( let i = 0; i < 40; i ++ ) speck( i % 2 ? '#f9d488' : '#e2a951', rnd() * 77 | 0, rnd() * 62 | 0, 2, 1 );
-			for ( let y = 0; y < 64; y += 16 ) for ( const x of [ 0, 77 ] ) { px( C.white, x, y, 3, 8 ); px( C.pink, x, y + 8, 3, 8 ); }
+			}));
+			sand(s1, L);
+			buildGarage(track, add);
 
-		} );
-		let s = 0;
-		for ( const d of track.drifts ) { lay( s, d.s0, roadTex ); lay( d.s0, d.s1, deep ); s = d.s1; }
-		lay( s, L, roadTex );
+		}
 
 	} else lay( 0, L, roadTex );
 	if ( track.def.banks ) for ( const side of [ - 1, 1 ] ) { const m = banks( track, side ); m.receiveShadow = true; scene.add( m ); }
@@ -1289,11 +1299,12 @@ export function* raiseWorld( scene, track ) {
 	const float = track.def.water ? buildWater( track, scene, { add, mat, pixels, grain, run, rnd, C }, box3, land ) : null;
 	if ( track.water.length && ! track.def.banks ) for ( const side of [ - 1, 1 ] ) scene.add( skirt( track, side ) );
 
+	if (track.loops.length) buildLoops(track, scene, { add, mat, glow, grain, pixels, run, rnd, C });
 	if ( track.pads.length ) new DashView( scene, track, { pixels, mat, glow, run } );
 
 	// Finish line and ramp arrows lie just above the road
 	const check = pixels( 20, 4, ( px ) => { for ( let y = 0; y < 4; y ++ ) for ( let x = 0; x < 20; x ++ ) px( ( x + y ) % 2 ? C.white : C.night, x, y ); } );
-	const line = ( s ) => add( ribbon( track, s - 1.2, s + 2.2, 0.6, 0.03, 2 ), mat( { map: check, flatShading: false } ), false );
+	const line = ( s ) => add( ribbon( track, s - 1.2, s + 2.2, 0.6, 0.03, 2 ), bare( { map: check, flatShading: false } ), false );
 	if ( ! track.stunt ) line( Math.floor( track.startS ) );
 	else if ( ! track.def.airfield ) for ( const e of [ - 1, 1 ] ) line( Math.floor( track.startS ) + e * STUNT.room[ 1 ] );   // to stop between when the time is up
 	if ( track.open ) line( Math.floor( track.finishS ) );
@@ -1304,9 +1315,9 @@ export function* raiseWorld( scene, track ) {
 
 	} );
 	run( arrows, 'y', - RUN.ramp );
-	for ( const k of track.stunt?.kickers || [] ) scene.add( kicker( k, mat( { map: arrows, flatShading: false } ), mat( { color: C.red } ) ) );
-	for ( const k of track.wild?.ramps || [] ) { const m = kicker( k, mat( { map: arrows, flatShading: false } ), mat( { color: C.red } ) ); m.position.y = WILD.floor + 0.02; scene.add( m ); }
-	for ( const f of track.features ) if ( f.type === 'ramp' ) add( ribbon( track, f.s0, f.s1, 0.6, 0.04, 2.6 ), mat( { map: arrows, flatShading: false } ), false );
+	for ( const k of track.stunt?.kickers || [] ) scene.add( kicker( k, bare( { map: arrows, flatShading: false } ), mat( { color: C.red } ) ) );
+	for ( const k of track.wild?.ramps || [] ) { const m = kicker( k, bare( { map: arrows, flatShading: false } ), mat( { color: C.red } ) ); m.position.y = WILD.floor + 0.02; scene.add( m ); }
+	for ( const f of track.features ) if ( f.type === 'ramp' ) add( ribbon( track, f.s0, f.s1, 0.6, 0.04, 2.6 ), bare( { map: arrows, flatShading: false } ), false );
 
 	if ( snow ) for ( const side of [ - 1, 1 ] ) scene.add( net( track, side, add ) );
 	else if ( ! track.bowl ) for ( const side of [ - 1, 1 ] ) { const w = wall( track, side ); w.castShadow = w.receiveShadow = true; scene.add( w ); }

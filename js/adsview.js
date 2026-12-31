@@ -14,7 +14,7 @@ const kit = ( g ) => {
 	const blob = ( c, x, y, rx, ry = rx, p = 4 ) => { g.fillStyle = c; for ( let v = - ry; v < ry; v += p ) for ( let u = - rx; u < rx; u += p ) if ( ( ( u + p / 2 ) / rx ) ** 2 + ( ( v + p / 2 ) / ry ) ** 2 < 1 ) g.fillRect( x + u, y + v, p, p ); };
 	const text = ( t, x, y, size, c, { edge = null, align = 'center', wide = W - 20, bold = 700 } = {} ) => {
 
-		g.font = `${ bold } ${ size }px "Pixelify Sans", monospace`; g.textAlign = align; g.textBaseline = 'middle';
+		g.font = `${ bold } ${ size }px "Jersey 10", monospace`; g.textAlign = align; g.textBaseline = 'middle';
 		if ( edge ) { g.strokeStyle = edge; g.lineWidth = 8; g.lineJoin = 'round'; g.strokeText( t, x, y, wide ); }
 		g.fillStyle = c; g.fillText( t, x, y, wide );
 

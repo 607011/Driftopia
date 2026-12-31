@@ -44,7 +44,7 @@ export class Assist {
 	static allowed( track ) { return modeOf( track.def ) === 'race'; }
 
 	// Is there a course to follow right here?
-	static leads( car ) { return Assist.allowed( car.track ) && ! car.chassis && ! car.astray && ! car.falling; }
+	static leads( car ) { return Assist.allowed( car.track ) && ! car.chassis && ! car.astray && ! car.falling && !car.track.loops.length; }   // nor before loops, the line knows nothing of the lanes
 
 	// Takes what the player does and returns what the car gets
 	help( car, input, dt ) {

@@ -4,6 +4,22 @@ import * as THREE from 'three';
 import { C } from './world.js';
 import { Soot } from './soot.js';
 
+const SPIN = { idle: 0.55, hand: 3.6, ease: 9 };   // rad/s by itself and at most with the stick, how quickly it changes (per s)
+// A closer look with the brake trigger: how far the camera stays off the corners of the car at least, how far above the middle of
+// its height it is then (m), what is left of the turning, how quickly it follows (per s)
+const CLOSE = { gap: 0.95, above: 0.7, turn: 0.3, ease: 7 };
+
+// How far the car reaches from the axis of the turntable, and how high the middle of it is. Without flames and all else that is hidden
+function size(root) {
+
+	const all = new THREE.Box3(), one = new THREE.Box3();
+	root.removeFromParent(); root.updateMatrixWorld(true);
+	root.traverseVisible((o) => { if (o.isMesh && o.castShadow) all.union(one.setFromBufferAttribute(o.geometry.attributes.position).applyMatrix4(o.matrixWorld)); });
+	const { min, max } = all;
+	return { reach: Math.hypot(Math.max(max.x, -min.x), Math.max(max.z, -min.z)), mid: max.y / 2 };
+
+}
+
 export function buildGarage() {
 
 	const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera( 34, 1, 0.1, 100 ), table = new THREE.Group(), cake = new THREE.Group();
@@ -53,15 +69,20 @@ export function buildGarage() {
 	}
 
 	const soot = new Soot( scene );
-	let hop = 0;
+	let hop = 0, zoom = 0, spin = 0, body = null;
+	const far = new THREE.Vector3(), close = new THREE.Vector3();
 	return {
 		scene,
 		show( model ) { discharge( model ); model.brake( false ); for ( const f of model.flames ) f.visible = false; model.zap( 0 ); model.body.position.y = 0; model.body.rotation.set( 0, 0, 0 ); wobble( model, null ); model.root.position.set( 0, 0, model.middle ); for ( let p = model.trailer; p; p = p.next ) p.group.quaternion.identity(); cake.scale.x = cake.scale.z = Math.max( 1, model.span / 4.9 );   // nobody hangs over the edge
-		 model.root.quaternion.identity(); table.add( model.root ); hop = 1; },
-		render( renderer, model, dt, still ) {
+		 model.root.quaternion.identity(); body = size(model.root); table.add( model.root ); hop = 1; },
+		// near: how far the camera has moved in, 0 to 1, hand: turned by hand, -1 to 1, to the right the near side goes to the right
+		render( renderer, model, dt, still, near = 0, hand = 0 ) {
 
 			const wide = innerWidth > 760, w = innerWidth, h = innerHeight;
-			if ( ! still ) table.rotation.y += dt * 0.55;
+			zoom += (near - zoom) * (1 - Math.exp(-CLOSE.ease * dt));
+			const slow = 1 - zoom * (1 - CLOSE.turn);
+			spin += ((hand ? hand * SPIN.hand : still ? 0 : SPIN.idle) * slow - spin) * (1 - Math.exp(-SPIN.ease * dt));
+			table.rotation.y += spin * dt;
 			hop = Math.max( 0, hop - dt * 2.4 );
 			model.root.position.y = Math.abs( Math.sin( hop * Math.PI ) ) * 0.5;
 			for ( const wh of model.wheels ) if ( wh.front ) wh.hub.rotation.y = Math.sin( performance.now() / 900 ) * 0.25;
@@ -72,8 +93,9 @@ export function buildGarage() {
 			camera.fov = wide ? 34 : 46;
 			// Move the car into the free half of the picture: left of or above the text
 			if ( wide ) camera.setViewOffset( w, h, w * 0.17, h * 0.02, w, h ); else camera.setViewOffset( w, h, 0, h * 0.25, w, h );
-			camera.position.set( 0, 2.9, 10.4 ).multiplyScalar( 1 + model.middle * 0.16 );   // back off for a long vehicle
-			camera.lookAt( 0, 0.75, 0 );
+			far.set( 0, 2.9, 10.4 ).multiplyScalar( 1 + model.middle * 0.16 );   // back off for a long vehicle
+			camera.position.lerpVectors(far, close.set(0, body.mid + CLOSE.above, body.reach + CLOSE.gap), zoom);
+			camera.lookAt(0, 0.75 + (body.mid - 0.75) * zoom, 0);
 			camera.updateProjectionMatrix();
 			renderer.render( scene, camera );
 

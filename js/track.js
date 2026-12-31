@@ -71,6 +71,7 @@
 // chicanes: count blocks alternating from left and right, gap = clear passage.
 // Width that lets one car through at a time: two of the smallest do not fit side by side
 import { seenFrom } from './stunt.js';
+import { placeLoops } from './loops.js';
 import { Wild, WILD } from './wild.js';
 import { SOCCER } from './soccer.js';
 import { withDecks, leaning } from './decks.js';
@@ -356,10 +357,13 @@ export const TRACKS = {
 
 	karamellduenen: {
 		name: 'Caramel Dunes',
-		text: 'Desert rally: hump after hump, up the car park spiral and off the ski jump',
-		medals: [ 77, 84, 96 ],
+		text: 'Desert rally: humps and deep sand, up the car park spiral and off the ski jump',
+		medals: [80, 87, 100],
 		desert: true,
+		rev: 1,
 		sand: 0.12,
+		// Deep sand on about half of the way (the user's wish), bends included. Not in the car park nor before the jump: that takes speed
+		drifts: [{ leg: 0, at: 0.533, length: 80, sand: 0.3 }, { leg: 10, at: 1, length: 105, sand: 0.3 }, { leg: 12, at: 0.055, length: 110, sand: 0.3 }, { leg: 13, at: 0.094, length: 85, sand: 0.3 }, { leg: 15, at: 0.008, length: 130, sand: 0.3 }, { leg: 16, at: 0.03, length: 60, sand: 0.3 }],
 		width: 11,
 		start: { leg: 0, at: 0.2 },
 		traps: [ { leg: 13, at: 0.9 } ],
@@ -988,6 +992,39 @@ export const TRACKS = {
 			],
 		},
 	},
+	salto: {
+		name: 'Upside Down',
+		text: 'A test track: nearly round, very short, with two loops, a small one and a huge one. Bring speed, or wings',
+		width: 11,
+		start: { leg: 1, at: 0.94 },
+		corners: [
+			[ 0, 0, 58 ],
+			[ 0, 216, 58 ],
+			[ -118, 216, 58 ],
+			[ -118, 0, 58 ],
+		],
+		features: [],
+		// Up on the left, down on the right. The blocks keep the other lane shut
+		loops: [ { leg: 1, at: 0.45, high: 13 }, { leg: 3, at: 0.4, high: 27 } ],
+		widths: [ { leg: 1, at: 0.48, width: 15, length: 62, ease: 20 }, { leg: 3, at: 0.5, width: 15, length: 74, ease: 20 } ],
+		chicanes: [ { leg: 1, at: 0.44, count: 1, spacing: 1, gap: 7.4 }, { leg: 3, at: 0.39, count: 1, spacing: 1, gap: 7.4 } ],
+	},
+	korkenzieher: {
+		name: 'Ceiling Fan',
+		text: 'A test track: straight on or turn off, into a corkscrew on one side and along the ceiling on the other. Speed gets you up there, only wings keep you there',
+		width: 11,
+		start: { leg: 1, at: 0.97 },
+		corners: [
+			[ 0, 0, 58 ],
+			[ 0, 560, 58 ],
+			[ -118, 560, 58 ],
+			[ -118, 0, 58 ],
+		],
+		features: [],
+		// See Coil in loops.js. The square around them has room for the course and the way up beside it
+		loops: [{ leg: 1, at: 0.44, angle: 0.68, side: 5, roof: 18, bend: 1.5 }, { leg: 3, at: 0.36, angle: 0.44, side: 5, roof: 22 }],
+		widths: [{ leg: 1, at: 0.49, width: 42, length: 270, ease: 45 }, { leg: 3, at: 0.52, width: 42, length: 260, ease: 45 }],
+	},
 	kringelschule: {
 		name: 'Donut School',
 		text: 'Three rocks, small, medium, huge, and all the time in the world to drive donuts around them. No clock, no highscores, just practice',
@@ -1241,6 +1278,7 @@ export function buildTrack( def ) {
 	const main = buildCourse( def );
 	if ( def.city ) return roaming( main, def );
 	const track = def.branches?.length ? withBranches( main, def ) : def.decks ? withDecks( main, buildCourse ) : main;
+	track.loops = placeLoops(track, def.loops);
 	track.pads = placePads( track );
 	if ( def.school ) track.school = placeSchool( track );
 	track.knobs = new Knobs( track, def.knobs );
@@ -1256,7 +1294,7 @@ export function buildTrack( def ) {
 function roaming( main, def ) {
 
 	const city = new City( def.city );
-	return { ...main, city, pads: cityPads( city ), solids: [], cartons: [], ground: ( x, z ) => city.ground( x, z ), terrain: () => [ 0 ], hasWall: () => false, looseAt: () => 0 };
+	return { ...main, city, loops: [], pads: cityPads( city ), solids: [], cartons: [], ground: ( x, z ) => city.ground( x, z ), terrain: () => [ 0 ], hasWall: () => false, looseAt: () => 0 };
 
 }
 

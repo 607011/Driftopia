@@ -36,7 +36,7 @@ export const TUNING = {
 // Wet road: factors applied to the driving values, see rain.js for the look
 export const WET = { grip: 0.7, brakeForce: 0.6, steerResponse: 0.85 };
 
-// Snow: the same for tracks with snow
+// Snow: the same for tracks with snow, and for any other when it snows
 export const SNOW = { grip: 0.78, brakeForce: 0.75, steerResponse: 0.95 };
 
 // Oil, or hit by a missile: for as long as the car spins (arms.js)

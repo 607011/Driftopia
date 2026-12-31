@@ -37,6 +37,8 @@ export function hear( ear, car ) {
 const FIRING = {
 	// V8, firing order 1-8-4-3-6-5-7-2: the banks fire unevenly and one is louder -> burble
 	v8: { fires: [ 0, 1, 1, 0, 1, 0, 0, 1 ].map( ( bank, i ) => [ i / 8 + bank * 0.055, bank ? 0.34 : 1 ] ), decay: 34, jitter: 0.012, wild: 0.5 },
+	// V8 with a flat crankshaft: the banks take turns, perfectly even, a wail instead of a burble
+	flat8: { fires: [0, 1, 2, 3, 4, 5, 6, 7].map((i) => [i / 8 + (i % 2) * 0.004, i % 2 ? 0.7 : 1]), decay: 42, jitter: 0.004, wild: 0.2 },
 	five: { fires: [ 0, 1, 2, 3, 4 ].map( ( i ) => [ i / 5 + [ 0, 0.012, - 0.01, 0.016, 0 ][ i ], [ 1, 0.6, 0.85, 0.5, 0.75 ][ i ] ] ), decay: 26, jitter: 0.007, wild: 0.3 },
 	v10: { fires: [ 0, 1, 2, 3, 4, 5, 6, 7, 8, 9 ].map( ( i ) => [ i / 10, i % 2 ? 0.72 : 1 ] ), decay: 46, jitter: 0.003, wild: 0.14 },
 	// Road-going V10, 90 degrees between the banks and two rods per crankpin: fires after 54 and 90 degrees in
@@ -120,6 +122,9 @@ function knocking( d, t0, amp, cycle ) {
 
 // Resonances of block, head and valve cover: [ Hz, Q, level ]
 const KNOCK = [ [ 780, 5, 0.8 ], [ 1450, 7, 1 ], [ 2350, 8, 0.8 ], [ 3900, 5, 0.4 ] ];
+
+// Whistle of the turbos (spool in the sound of a vehicle): how quickly they spin up and down, per s, from which to which Hz
+const TURBO = { up: 3, down: 5, tone: [1800, 6800], loud: 0.07 };
 
 // Screw-type supercharger, geared to the crankshaft: its lobes mesh this many times per revolution.
 // The rotors are never quite even, hence the detuned pair and the growl at the speed of the shaft
@@ -209,6 +214,7 @@ export class Sound {
 		this.lump = this.coast = null;
 		this.whine?.forEach( ( w ) => w.osc.stop() ); this.whine = null;
 		this.screw?.tones.forEach( ( w ) => w.osc.stop() ); this.screw?.out.disconnect(); this.screw = null;
+		this.spool?.tones.forEach((w) => w.osc.stop()); this.spool?.out.disconnect(); this.spool = null;
 		this.set( this.engineGain.gain, 0, 0.01 ); this.set( this.knock.gain, 0, 0.01 );
 
 		if ( spec.type === 'turbine' ) {
@@ -310,6 +316,7 @@ export class Sound {
 		this.body[ 1 ].frequency.value = 340 * spec.tone;
 		this.edge.gain.value = spec.rasp || 0;
 		if ( spec.blower ) this.screw = this.supercharger();
+		if (spec.spool) this.spool = this.turbos();
 
 	}
 
@@ -328,6 +335,17 @@ export class Sound {
 		const rush = this.loop( this.noise ); rush.connect( air ).connect( gain( 0.5 ) ).connect( bright );
 		tones.push( { osc: rush } );
 		return { tones, bright, air, out };
+
+	}
+
+	// Two turbos: a thin whistle, never quite in tune with each other, and the air they swallow
+	turbos() {
+
+		const c = this.ctx, out = c.createGain(), rush = this.loop(this.noise), air = c.createBiquadFilter();
+		out.gain.value = 0; out.connect(this.master);
+		air.type = 'bandpass'; air.Q.value = 3; rush.connect(air).connect(out);
+		const tones = [[1, 0.5], [1.013, 0.4], [2.02, 0.1]].map(([ratio, level]) => { const osc = c.createOscillator(), g = c.createGain(); g.gain.value = level; osc.connect(g).connect(out); osc.start(); return { osc, ratio }; });
+		return { tones: [...tones, { osc: rush }], air, out, at: 0 };
 
 	}
 
@@ -814,6 +832,18 @@ export class Sound {
 
 		}
 
+		// Turbos: need a moment to spin up, by load and revs, and are faster to let go
+		if (this.spool) {
+
+			const T = this.spool, want = l * Math.sqrt(r);
+			T.at += (want - T.at) * (1 - Math.exp(-dt * (want > T.at ? TURBO.up : TURBO.down)));
+			const f = TURBO.tone[0] + (TURBO.tone[1] - TURBO.tone[0]) * T.at;
+			for (const w of T.tones) if (w.ratio) this.set(w.osc.frequency, f * w.ratio, 0.03);
+			this.set(T.air.frequency, f * 0.7, 0.05);
+			this.set(T.out.gain, S.engine * S.level * S.spool * TURBO.loud * T.at * T.at, 0.05);
+
+		}
+
 		// Overrun burble: irregular backfires after lifting off the throttle
 		if ( S.turbo && gas < 0.1 && before > 0.6 && r > 0.3 && this.overrun <= 0 ) { this.burst( this.master, 0.3, 0.22, 5200 ); this.burst( this.master, 0.16, 0.12, 3000, 0.1 ); }   // wastegate
 		if ( gas < 0.1 && before > 0.6 && r > 0.3 ) this.overrun = 0.8 + r * 1;
@@ -845,7 +875,7 @@ export class Sound {
 	tyres( car, v, S ) {
 
 		const spin = car.chassis ? clamp( ( car.chassis.slide - 1.3 ) / 3 ) * 0.8 : 0;   // also wheels that spin or slide straight on
-		const slide = car.grounded && ( car.speed > 4 || spin ) ? Math.max( spin, clamp( ( Math.abs( car.skid ) - S.squealFrom ) / ( S.squealFull - S.squealFrom ) ) ) * ( car.track?.def.snow ? 0.15 : car.wet ? 0.45 : 1 ) : 0;   // wet tyres hardly squeal, on snow even less
+		const slide = car.grounded && ( car.speed > 4 || spin ) ? Math.max( spin, clamp( ( Math.abs( car.skid ) - S.squealFrom ) / ( S.squealFull - S.squealFrom ) ) ) * ( car.snowy ? 0.15 : car.wet ? 0.45 : 1 ) : 0;   // wet tyres hardly squeal, on snow even less
 		this.set( this.squeal.gain, S.squeal * slide ** 0.8 * clamp( car.speed / 10, 0.3 ), slide ? 0.05 : 0.08 );
 		const pitch = 930 + slide * 330 + Math.min( 1, v ) * 200;
 		for ( const t of this.tones ) { this.set( t.osc.frequency, pitch * t.ratio, 0.06 ); this.set( t.band.frequency, pitch * t.ratio, 0.06 ); }

@@ -6,6 +6,7 @@ import { ORGONE } from './orgone.js';
 import { SPICE, burrow, ducking } from './spice.js';
 import { WATER } from './track.js';
 import { CITY } from './city.js';
+import { placed } from './loops.js';
 
 const up = new THREE.Vector3(), fwd = new THREE.Vector3(), right = new THREE.Vector3(), m4 = new THREE.Matrix4(), quat = new THREE.Quaternion();
 const wrap = ( a ) => Math.atan2( Math.sin( a ), Math.cos( a ) );
@@ -46,8 +47,8 @@ export function discharge( model ) { if ( model.charged || model.haze?.visible )
 export const COCKPIT = {
 	eye: [ 0.9, 0.1 ],   // m above the ground and ahead of the middle of the car, for all that are not in eyes. A third one: m to the left
 	eyes: {
-		buggy: [ 1.1, - 0.12, 0.2 ], eiswagen: [ 1.3, 0.5 ], zitrusbus: [ 1.5, 1.5 ], sattelzug: [ 1.5, 0.6 ], gliederzug: [ 1.5, 0.7 ], formel: [ 0.65, 0.1 ], grandprix: [ 0.65, 0.1 ], raid: [ 1.2, 0 ],
-		ape: [ 1.15, 0.4 ], rauchlaster: [ 1.1, 0.1 ], ram: [ 1.33, - 0.1, 0.28 ], pappe: [ 1.02, - 0.16, 0.2 ], van: [ 1.15, 0.5 ], kaefer: [ 1.12, - 0.14, 0.19 ], familie: [ 1.15, - 0.02, 0.24 ], kirsche: [ 1, 0.2 ], kobra: [ 1.04, - 0.32, 0.21 ], rhabarber: [ 0.98, - 0.24, 0.21 ], elfer: [ 0.82, 0.1 ], zehner: [ 0.82, 0.1 ], minze: [ 0.92, - 0.24, 0.2 ], stockcar: [ 0.93, - 0.26, 0.2 ],
+		buggy: [ 1.1, - 0.12, 0.2 ], muscle: [1.08, -0.2, 0.21], eiswagen: [1.22, 0.35, 0.24], zitrusbus: [1.46, 1.05, 0.3], sattelzug: [1.46, 0.3, 0.29], gliederzug: [1.35, 0.4, 0.28], formel: [0.72, -0.02], grandprix: [0.76, -0.02], raid: [1.2, -0.1, 0.2],
+		ape: [1.02, 0.22], streife: [1.02, -0.16, 0.24], gruppeb: [0.98, -0.2, 0.2], rauchlaster: [1.14, 0, 0.24], ram: [ 1.33, - 0.1, 0.28 ], pappe: [ 1.02, - 0.16, 0.2 ], marmelade: [1.05, -0.2, 0.2], pfefferpony: [1.08, -0.22, 0.22], duese: [1.02, -0.12, 0.22], van: [1.17, 0.16, 0.27], nachtschicht: [0.93, -0.28, 0.2], elfer: [0.92, -0.26, 0.2], kaefer: [ 1.12, - 0.14, 0.19 ], familie: [ 1.15, - 0.02, 0.24 ], kirsche: [ 1, 0.2 ], kobra: [ 1.04, - 0.32, 0.21 ], rhabarber: [ 0.98, - 0.24, 0.21 ], zehner: [ 0.82, 0.1 ], minze: [ 0.92, - 0.24, 0.2 ], saeure: [0.95, -0.24, 0.2], dumango: [1.1, -0.24, 0.22], traube: [0.93, -0.3, 0.2], stockcar: [0.84, -0.26, 0.2],
 	},
 	sway: 0.5,           // share of the diving and leaning of the body
 	drift: [ 0.45, 0.6 ],   // how far the eyes follow the direction of travel in a drift, and at most in rad
@@ -140,11 +141,26 @@ export function wobble( model, o ) {
 
 }
 
+// The same in a loop, or while falling out of one (loops.js): there the road says which way is up
+function hung(car, model, springs, dt, t, at) {
+
+	const { root, body: b, legs } = model, much = legs.length ? TRAVEL.body : 1;
+	quat.setFromRotationMatrix(m4.makeBasis(right.set(...at.right).negate(), up.set(...at.up), fwd.set(...at.ahead)));
+	root.quaternion.copy(quat); root.position.set(at.x, at.y, at.z);
+	b.rotation.set(springs.pitch * much, 0, springs.roll * much);
+	b.position.y = springs.y * much;
+	wobble(model, springs.load);
+	legs.forEach((l, i) => { l.travel = 0; model.feet[i].y = 0; });
+	model.lift = model.raise = 0;
+
+}
+
 // Fit the model between two physics steps (t = 0..1). Returns position and heading
 export function pose( car, model, springs, dt, t, snap ) {
 
 	const p = car.prev, x = p.x + ( car.x - p.x ) * t, y = p.y + ( car.y - p.y ) * t - 0.5 - ( car.grounded ? car.lifted : 0 ), z = p.z + ( car.z - p.z ) * t;
-	const yaw = p.yaw + ( car.yaw - p.yaw ) * t, w = car.where;
+	const yaw = p.yaw + ( car.yaw - p.yaw ) * t, w = car.where, at = car.loop || car.tumble ? placed(car, 0.5, t) : null, { legs } = model;
+	if (at) hung(car, model, springs, dt, t, at); else {
 
 	// Tilt: like the road when on the ground, along the flight path in the air
 	const slope = car.grounded ? Math.min( 1.5, w.slope ) : 0.5 * car.vy / Math.max( 6, car.speed );
@@ -159,7 +175,7 @@ export function pose( car, model, springs, dt, t, snap ) {
 
 	// The body hangs on the springs, the wheels stay on the ground
 	const b = model.body;
-	const { legs } = model, much = legs.length ? TRAVEL.body : 1;
+	const much = legs.length ? TRAVEL.body : 1;
 	b.rotation.set( springs.pitch * much, 0, springs.roll * much );
 	b.position.y = springs.y * much;
 	wobble( model, springs.load );
@@ -170,7 +186,8 @@ export function pose( car, model, springs, dt, t, snap ) {
 	const sink = snap ? 0 : Math.exp( - 12 * dt );
 	model.root.position.y += model.lift = Math.max( legs.length ? Math.min( model.climb, reach( model, car, dt, snap ) ) : depth( model.feet, model, car ), ( model.lift || 0 ) * sink );
 	b.position.y += model.raise = Math.max( depth( model.soles, model, car, true ), ( model.raise || 0 ) * sink );
-	if ( car.track?.knobs?.list.length && model.raise > 0.05 ) { const more = depth( model.soles, model, car, true ); b.position.y += more; model.raise += more; }   // a leaning car goes up askew, a long nose is still in the bump then
+	if ( car.track?.knobs?.list.length && model.raise > 0.05 ) { const more = depth( model.soles, model, car, true ); b.position.y += more; model.raise += more; }
+	}   // a leaning car goes up askew, a long nose is still in the bump then
 	for ( const wh of model.wheels ) {
 
 		wh.w.rotation.x += ( car.throttle * 12 ) * dt * 2;
@@ -179,7 +196,7 @@ export function pose( car, model, springs, dt, t, snap ) {
 	}
 
 	if ( legs.length ) settle( model );
-	if ( springs.trailer ) springs.trailer.pose( model, car, springs.roll, t );
+	if ( springs.trailer ) springs.trailer.pose( model, car, springs.roll, t, at );
 
 	const flare = model.flare = ( model.flare || 0 ) + ( car.boost - ( model.flare || 0 ) ) * ease( car.boost ? 18 : 10, dt );
 	if ( car.spit ) car.spit = car.spit > 0.06 ? car.spit * Math.exp( - 14 * dt ) : 0;   // bangs from the exhaust, set by the sound
@@ -190,6 +207,7 @@ export function pose( car, model, springs, dt, t, snap ) {
 	for ( const f of model.flames ) { f.visible = burn > 0.05; f.scale.set( 0.8 + burn * 0.4, 0.8 + burn * 0.4, burn * ( 0.75 + Math.random() * 0.6 ) + 0.01 ); }
 	model.zap( flare, dt );
 	model.brake( !! car.braking ); model.siren( car.boost || car.siren, performance.now() / 1000 );
+	if (at) return { x: at.x, y: at.y, z: at.z, yaw, tail: springs.trailer?.spec.tail || 0, at };
 	return { x, y, z, yaw, tail: springs.trailer?.spec.tail || 0 };
 
 }
@@ -199,9 +217,49 @@ export class Chase {
 
 	constructor( camera ) { Object.assign( this, { camera, snap: true, yaw: 0, y: 0, fov: 60, tilt: 0, calm: 0, room: 1, lid: null, outside: null, gaze: null, up: 0, glance: 0, lens: COCKPIT.fov[ 0 ] } ); }   // gaze: something in the sky to look up to, { x, y, z }
 
-	follow( car, { x, y, z, yaw, tail = 0 }, style, flare, dt ) {
+	follow( car, { x, y, z, yaw, tail = 0, at = null }, style, flare, dt ) {
+
+		if (car.loop && at) { this.loop(car, at, yaw, flare, dt, tail); return; }
+		this.settle(car, { x, y, z, yaw, tail }, style, flare, dt);
+		this.recover(dt);
+
+	}
+
+	// In a loop the camera drives behind on the same road, so it stands up and turns over as well
+	loop(car, { x, y, z, u, side }, yaw, flare, dt, tail) {
+
+		const { camera } = this, L = car.loop, pace = Math.min(1, car.speed / 20), dist = 6.2 + pace * 0.8 + tail * 0.8;
+		this.yaw += wrap(yaw - car.skid * 0.45 - this.yaw) * ease(5, dt); this.y = L.p.y; this.tilt = 0; this.outside = null;
+		const a = this.yaw - L.p.yaw, eye = L.frame(u - Math.cos(a) * dist, side + Math.sin(a) * dist, 3.9 + tail * 0.55), far = 4.5 * Math.max(0.1, 1 - L.tight(u) * 7), aim = L.frame(u + Math.cos(a) * far, side - Math.sin(a) * far, 0.7);   // in a tight bend not so far ahead, or the car drops out of the picture
+		camera.position.set(eye.x, eye.y, eye.z); this.high ??= new THREE.Vector3(0, 1, 0);
+		this.high.set(...L.frame(u - dist / 2).up); camera.up.copy(this.high); camera.lookAt(aim.x, aim.y, aim.z); camera.up.set(0, 1, 0);
+		this.wide(car, flare, dt, pace); this.snap = false; this.home = { p: camera.position.clone(), q: camera.quaternion.clone(), left: 1 };
+
+	}
+
+	// Back to the usual view without a jump
+	recover(dt) {
+
+		const { camera, home } = this;
+		if (!home) return;
+		if (this.snapped || (home.left *= Math.exp(-5 * dt)) < 0.01) { this.home = null; return; }
+		home.off ??= home.p.sub(camera.position); home.turn ??= home.q.premultiply(quat.copy(camera.quaternion).invert());
+		camera.position.addScaledVector(home.off, home.left); camera.quaternion.multiply(quat.identity().slerp(home.turn, home.left));
+
+	}
+
+	wide(car, flare, dt, pace) {
+
+		const { camera } = this, wide = camera.aspect < 1 ? 14 : 0;
+		this.fov += (56 + wide + pace * 14 + (flare + (car.dash ? 0.9 : 0)) * 13 - this.fov) * ease(4, dt);
+		camera.fov = this.fov; camera.updateProjectionMatrix();
+
+	}
+
+	settle(car, { x, y, z, yaw, tail = 0 }, style, flare, dt) {
 
 		const camera = this.camera, w = car.where, target = yaw - car.skid * 0.45;
+		this.snapped = this.snap;
 		if ( this.snap ) { this.yaw = target; this.y = y; }
 		// During donuts the camera keeps still and backs off, otherwise you get dizzy
 		this.calm += ( ( style.spin > 2.2 && style.orbit < style.spin * 0.6 ? 1 : 0 ) - this.calm ) * ease( 3, dt );
@@ -210,7 +268,8 @@ export class Chase {
 		const pace = Math.min( 1, car.speed / 20 ), dist = 6.2 + pace * 0.8 + this.calm * 5 + tail * 0.8;   // room for a trailer
 		if ( car.falling ) {   // on a fall, stay at the top and watch the car go
 
-			if ( this.outside ) camera.position.copy( this.outside );
+			if (car.tumble) { const { x: sx, y: sy, z: sz } = car.tumble.seat; camera.position.set(sx, sy, sz); this.home = null; }
+			else if ( this.outside ) camera.position.copy( this.outside );
 			camera.lookAt( x, y, z );
 
 		} else {
@@ -230,9 +289,7 @@ export class Chase {
 
 		}
 
-		const wide = camera.aspect < 1 ? 14 : 0;
-		this.fov += ( 56 + wide + pace * 14 + ( flare + ( car.dash ? 0.9 : 0 ) ) * 13 - this.fov ) * ease( 4, dt );
-		camera.fov = this.fov; camera.updateProjectionMatrix();
+		this.wide(car, flare, dt, pace);
 		this.snap = false;
 
 	}
@@ -317,6 +374,7 @@ export class Chase {
 // clean: only dust, no marks
 export function trails( car, model, fx, trailer, clean = false ) {
 
+	if (car.loop || car.tumble) return;   // it is not where x and z say
 	const sliding = car.marks;
 	const tide = car.track.city ? CITY.river : WATER.level, g = car.where, travel = Math.atan2( car.vx, car.vz ), sin = Math.sin( car.yaw ), cos = Math.cos( car.yaw );
 	for ( const side of [ - 1, 1 ] ) {
@@ -329,7 +387,7 @@ export function trails( car, model, fx, trailer, clean = false ) {
 
 		}
 
-		if ( car.track.def.snow && car.grounded && Math.random() < car.speed * 0.012 ) fx.puff( x, g.y, z, 0.5 );   // powder
+		if ( car.snowy && car.grounded && Math.random() < car.speed * 0.012 ) fx.puff( x, g.y, z, 0.5 );   // powder
 		if ( car.boost && ! model.electric && Math.random() < 0.5 ) fx.puff( x - sin * 1.2, car.y - 0.35, z - cos * 1.2, 0.5 );
 		if ( car.dash && car.grounded ) for ( let i = 0; i < 2; i ++ ) fx.puff( x, g.y, z, 1.1 );   // sherbet
 		if ( car.landed ) for ( let i = 0; i < 10; i ++ ) fx.puff( x, g.y, z, 1 );

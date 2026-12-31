@@ -114,7 +114,7 @@ export class Actor {
 	static of( tape, i ) {
 
 		const { car, vehicle } = tape.cast[ i ], a = Object.create( Car.prototype );
-		return Object.assign( a, { tape, i, vehicle, track: tape.track, tuning: car.tuning, hull: car.hull, wet: car.wet, free: car.free, route: car.route, frame: car.chassis ? { spec: car.chassis.spec } : null, trail: [], hit: 0, event: '', prev: { x: 0, y: 0, z: 0, yaw: 0 } } );
+		return Object.assign( a, { tape, i, vehicle, track: tape.track, tuning: car.tuning, hull: car.hull, wet: car.wet, snowy: car.snowy, free: car.free, route: car.route, frame: car.chassis ? { spec: car.chassis.spec } : null, trail: [], hit: 0, event: '', prev: { x: 0, y: 0, z: 0, yaw: 0 } } );
 
 	}
 

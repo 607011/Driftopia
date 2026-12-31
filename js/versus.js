@@ -18,6 +18,8 @@ import { Photo } from './photo.js';
 import { Night } from './night.js';
 import { daylight } from './daylight.js';
 import { Rain } from './rain.js';
+import { Snowfall } from './snow.js';
+import { WEATHER } from './weather.js';
 import { padControls } from './input.js';
 import { Sound, SOUND, hear } from './sound.js';
 import { crowd } from './surround.js';
@@ -31,7 +33,7 @@ const $ = ( id ) => document.getElementById( id );
 const REPLAY = 3;   // s after the results
 const COLORS = [ C.pink, C.blue, C.lime, C.orange ], SEATS = 4, VOICES = 4;   // of so many other cars one hears the engine
 const tone = ( r ) => r.livery?.mark || COLORS[ r.i ];
-const tracks = Object.keys( TRACKS ).filter( ( id ) => ! TRACKS[ id ].stunt && ! TRACKS[ id ].city && ! TRACKS[ id ].school );
+const tracks = Object.keys( TRACKS ).filter( ( id ) => ! TRACKS[ id ].stunt && ! TRACKS[ id ].city && ! TRACKS[ id ].school && !TRACKS[id].loops );
 const turn = ( list, now, by ) => list[ ( list.indexOf( now ) + by + list.length ) % list.length ];
 const label = ( who ) => who === null ? 'Computer' : who === 'keys' ? 'Keyboard' : `Gamepad ${ who + 1 }`;
 
@@ -44,7 +46,7 @@ const LAYOUTS = {
 
 export class Versus {
 
-	// host: what main.js provides (renderer, input, built, fmt, drawTrack, fitted, setRows, dispose, backdrop, sound, muted, leave, sunOver, isWet, keep, lastTrack, keepTrack, level, setLevel, fight, setFight)
+	// host: what main.js provides (renderer, input, built, fmt, drawTrack, fitted, setRows, dispose, backdrop, sound, muted, leave, sunOver, weather, keep, lastTrack, keepTrack, level, setLevel, fight, setFight)
 	constructor( host ) {
 
 		Object.assign( this, { host, mode: '', held: {}, aided: new Map(), seats: [], sounds: [], rivals: [], race: null, level: LEVELS[ host.level ] ? host.level : LEVEL, fight: host.fight } );
@@ -143,7 +145,7 @@ export class Versus {
 			const id = b.dataset.course, tr = host.built[ id ], cv = b.querySelector( 'canvas' ), g = cv.getContext( '2d' );
 			g.clearRect( 0, 0, cv.width, cv.height );
 			host.drawTrack( g, tr, host.fitted( tr, cv.width, cv.height, 16 ), 5 );
-			b.querySelector( 'span' ).textContent = `${ Math.round( tr.open ? tr.finishS - tr.startS : tr.length ).toLocaleString( 'en-GB' ) } m${ [ host.sunOver( id ).night && ', night', host.isWet( id ) && ', rain' ].filter( Boolean ).join( '' ) }`;
+			b.querySelector( 'span' ).textContent = `${ Math.round( tr.open ? tr.finishS - tr.startS : tr.length ).toLocaleString( 'en-GB' ) } m${ [ host.sunOver( id ).night && ', night', host.weather( id ) !== 'dry' && `, ${ WEATHER[ host.weather( id ) ].name.toLowerCase() }` ].filter( Boolean ).join( '' ) }`;
 
 		}
 		$( 'vsback' ).dataset.key = pad ? 1 : '';
@@ -401,7 +403,7 @@ export class Versus {
 		for ( const r of this.race.racers ) {
 
 			if ( r.human ) this.assist( r, this.seats[ r.i ].who );
-			r.model = buildCar( r.vehicle, r.livery ); if ( r.livery ) packCar( r.model ); r.car.wet = host.isWet( this.trackId );
+			r.model = buildCar( r.vehicle, r.livery ); if ( r.livery ) packCar( r.model ); r.car.wet = host.weather( this.trackId ) === 'rain'; r.car.snowy = host.weather( this.trackId ) === 'snow' || !! this.track.def.snow;
 			r.chase = new Chase( new THREE.PerspectiveCamera( 60, 1, 0.1, 900 ) );
 			r.rumble = new Rumble();
 			r.snap = true; r.big = r.small = null;
@@ -416,7 +418,8 @@ export class Versus {
 		this.night = light.night ? new Night( this.scene, this.world, this.race.racers.slice( 0, SEATS ), null, light.dark ) : null;
 		if ( this.night ) for ( const r of this.race.racers.slice( SEATS ) ) this.night.lamps( r.model );
 		this.fx.marks.material.color.multiplyScalar( 1 - 0.88 * light.dark );   // like in main.js
-		this.rain = host.isWet( this.trackId ) ? new Rain( this.scene, this.world, this.track, this.fx, light.dark, SEATS ) : null;
+		const sky = host.weather( this.trackId );
+		this.rain = sky === 'rain' ? new Rain( this.scene, this.world, this.track, this.fx, light.dark, SEATS ) : sky === 'snow' ? new Snowfall( this.scene, this.world, this.track, this.fx, light.dark, this.race.racers.flatMap( ( r ) => [ r.model.root, r.tag ] ) ) : null;
 		this.tape = new Tape( this.track, this.race.racers.map( ( r ) => ( { car: r.car, vehicle: r.vehicle, get human() { return r.human; } } ) ), this.race.loot, this.race.arms );
 		const map = $( 'vsmap' );
 		this.fit = host.fitted( this.track, map.width, map.height, 12 );
@@ -762,7 +765,7 @@ export class Versus {
 		world.update( dt, race.racers );
 		const all = race.racers.map( ( r ) => r.car );
 		this.night?.update( all, dt ); this.rain?.tick( all, dt );
-		race.racers.find( ( r ) => r.sound )?.sound.rain( this.rain ? 1 : 0 );   // heard once is enough
+		race.racers.find( ( r ) => r.sound )?.sound.rain( this.rain && ! this.rain.snow ? 1 : 0 );   // heard once is enough
 
 		// Photos first, the panes then draw over the corner used for them
 		for ( const { r, photo } of this.views ) {

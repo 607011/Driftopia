@@ -31,12 +31,15 @@ export const FIGURES = {
 	kirsche: [ 9.6, 34.6, 208 ],
 	kobra: [ 4.9, 44, 227 ],
 	rhabarber: [ 5, 34, 269 ],
+	dumango: [3.7, 36, 290],
 	nachtschicht: [ 3, 28, 290 ],
 	elfer: [ 3.1, 28, 290 ],
 	zehner: [ 3.4, 33, 320 ],
 	stockcar: [ 3.5, 33, 320 ],
 	stromer: [ 2.1, 35, 322 ],
 	minze: [ 3.9, 34, 330 ],
+	saeure: [1.7, 37, 346],
+	traube: [2.3, 30, 375],
 };
 
 // Everything the page shows. grip, loose: in g, loose only for tyres made for it. ps, nm: from the curve where there is no figure

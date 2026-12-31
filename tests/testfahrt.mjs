@@ -2,6 +2,7 @@
 // that it arrives, does not get stuck and does not fall off. Usage: npm test
 // Only certain tracks: npm test -- eisgipfel pikespeak
 // Only a part of one track (see parts.mjs): node tests/testfahrt.mjs gruenehoelle --part=laps0
+import { loopTest, coilTest } from './loops.mjs';
 import { TRACKS, buildTrack, FAR, SQUEEZE, WATER, offset } from '../js/track.js';
 import { Car, STEP } from '../js/car.js';
 import { PerspectiveCamera, Vector3 } from 'three';
@@ -45,18 +46,19 @@ import { cupTest } from './cup.mjs';
 import { orgoneTest } from './orgone.mjs';
 import { shockTest } from './shock.mjs';
 import { Share } from './parts.mjs';
+import { forecastTest, snowTest } from './weather.mjs';
 
 const wrap = ( a ) => Math.atan2( Math.sin( a ), Math.cos( a ) );
 const clamp = ( v ) => Math.max( - 1, Math.min( 1, v ) );
 let failed = 0;
-const only = process.argv.slice( 2 ).filter( ( a ) => ! a.startsWith( '--' ) ), courses = Object.entries( TRACKS ).filter( ( [ id ] ) => ! only.length || only.includes( id ) ).filter( ( [ , t ] ) => ! t.city && ! t.school );
+const only = process.argv.slice( 2 ).filter( ( a ) => ! a.startsWith( '--' ) ), courses = Object.entries( TRACKS ).filter( ( [ id ] ) => ! only.length || only.includes( id ) ).filter( ( [ , t ] ) => ! t.city && ! t.school && !t.loops );
 if ( only.some( ( id ) => ! TRACKS[ id ] ) ) throw new Error( `Unknown track, available: ${ Object.keys( TRACKS ).join( ', ' ) }` );
 const share = new Share( only[ 0 ], process.argv.find( ( a ) => a.startsWith( '--part=' ) )?.slice( 7 ) ), tracks = share.rest ? courses : [];   // laps and races go by courses, everything else belongs to the rest
 if ( share.part && only.length !== 1 ) throw new Error( 'A part needs exactly one track' );
 const check = ( ok, text ) => { if ( ! ok ) { failed ++; console.log( '  ERROR:', text ); } };
 
 // Cities have no course, so nothing else in here applies to them
-if ( share.rest ) for ( const id of only.length ? only : Object.keys( TRACKS ) ) if ( TRACKS[ id ].city ) { cityDrive( id, check ); patrolTest( id, check ); oneWayTest( id, check ); postTest( id, check ); wheelsFlip( check ); fogTest( id, check ); wheels( check ); wheelsAll( check, third( 0 ) ); } else if ( TRACKS[ id ].school ) { schoolDrive( id, check ); scoreTest( check ); sunTest( check ); showroomTest( check ); rivalsTest( check ); quipsTest( check ); shockTest( check ); orgoneTest( check ); notesTest( id, buildTrack( TRACKS[ id ] ), check ); } else if ( id === 'kringelschule' ) { wheelsSchool( check ); guards( check ); brakes( check ); wheelsAll( check, third( 1 ) ); }
+if ( share.rest ) for ( const id of only.length ? only : Object.keys( TRACKS ) ) if ( TRACKS[ id ].city ) { cityDrive( id, check ); patrolTest( id, check ); oneWayTest( id, check ); postTest( id, check ); wheelsFlip( check ); fogTest( id, check ); wheels( check ); wheelsAll( check, third( 0 ) ); } else if ( TRACKS[ id ].school ) { schoolDrive( id, check ); scoreTest( check ); sunTest( check ); forecastTest( check ); showroomTest( check ); rivalsTest( check ); quipsTest( check ); shockTest( check ); orgoneTest( check ); notesTest( id, buildTrack( TRACKS[ id ] ), check ); } else if (TRACKS[id].loops) (TRACKS[id].loops[0].angle ? coilTest : loopTest)(id, check); else if ( id === 'kringelschule' ) { wheelsSchool( check ); guards( check ); brakes( check ); wheelsAll( check, third( 1 ) ); }
 if ( ! courses.length ) { console.log( failed ? `\n${ failed } errors` : '\nAll good' ); process.exit( failed ? 1 : 0 ); }
 
 // How far a car may be beyond the edge: a bit more at a crash cushion, its flank lies next to the road
@@ -704,6 +706,9 @@ function slalomRun( track, vid ) {
 
 }
 
+// Snow: the same on every race track
+for (const [id, t] of courses) snowTest(id, buildTrack(t), check, share);
+
 // Rain: every vehicle makes it to the finish, slower than in the dry, and a medal stays within reach
 for ( const [ id, t ] of tracks ) if ( t.rain ) {
 
@@ -1314,7 +1319,7 @@ for ( const [ id, def ] of tracks ) {
 
 }
 
-const racing = Object.keys( TRACKS ).filter( ( id ) => modeOf( TRACKS[ id ] ) === 'race' );
+const racing = Object.keys( TRACKS ).filter( ( id ) => modeOf( TRACKS[ id ] ) === 'race' && !TRACKS[id].loops );
 for ( const [ id ] of tracks ) if ( racing.includes( id ) ) wheelsRace( check, id, racing.indexOf( id ), racing.length );
 
 for ( const [ id, def ] of tracks ) if ( def.airfield ) {

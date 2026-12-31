@@ -312,7 +312,7 @@ function landmarks( city, scene, { mat, pixels } ) {
 	const board = ( text, color, back, f, y, w ) => {
 
 		const { a, b } = f, l = Math.hypot( b[ 0 ] - a[ 0 ], b[ 1 ] - a[ 1 ] ), nx = - ( b[ 1 ] - a[ 1 ] ) / l, nz = ( b[ 0 ] - a[ 0 ] ) / l;
-		const map = pixels( 128, 20, ( px, g ) => { px( back, 0, 0, 128, 20 ); g.fillStyle = color; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '700 19px "Pixelify Sans", monospace'; g.fillText( text, 64, 11, 120 ); } );
+		const map = pixels( 128, 20, ( px, g ) => { px( back, 0, 0, 128, 20 ); g.fillStyle = color; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '700 19px "Jersey 10", monospace'; g.fillText( text, 64, 11, 120 ); } );
 		const m = mat( { map } ); m.userData.glow = 0.9;
 		const s = new THREE.Mesh( new THREE.PlaneGeometry( w, w * 20 / 128 ), m );
 		s.position.set( ( a[ 0 ] + b[ 0 ] ) / 2 + nx * 0.2, y, ( a[ 1 ] + b[ 1 ] ) / 2 + nz * 0.2 ); s.rotation.y = Math.atan2( nx, nz );

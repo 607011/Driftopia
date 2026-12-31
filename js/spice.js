@@ -178,7 +178,7 @@ export function* buildSpice( track, scene, add, scatter, rnd, pixels, grain, let
 		}
 
 		for ( let k = 0; k < 5; k ++ ) for ( const x of [ - 9, 9 ] ) { const m = box( 1.2, 0.2, 5, x, H * 0.86, ( k - 2 ) * len / 5.5, new THREE.MeshBasicMaterial( { color: '#fff0c0' } ), g ); m.castShadow = false; }
-		const banner = lettering( 256, 40, ( px, c ) => { px( '#2f7d3a', 0, 0, 85, 40 ); px( BONE, 85, 0, 86, 40 ); px( CHILLI, 171, 0, 85, 40 ); px( DARK, 8, 8, 240, 24 ); c.fillStyle = '#ffc21f'; c.font = '700 22px "Pixelify Sans", monospace'; c.fillText( 'HANGAR DIAVOLA', 128, 21, 230 ); } );
+		const banner = lettering( 256, 40, ( px, c ) => { px( '#2f7d3a', 0, 0, 85, 40 ); px( BONE, 85, 0, 86, 40 ); px( CHILLI, 171, 0, 85, 40 ); px( DARK, 8, 8, 240, 24 ); c.fillStyle = '#ffc21f'; c.font = '700 22px "Jersey 10", monospace'; c.fillText( 'HANGAR DIAVOLA', 128, 21, 230 ); } );
 		for ( const e of [ - 1, 1 ] ) { const m = new THREE.Mesh( new THREE.PlaneGeometry( 24, 3.8 ).rotateY( e < 0 ? Math.PI : 0 ), new THREE.MeshLambertMaterial( { map: banner, side: THREE.DoubleSide } ) ); m.position.set( 0, H + 0.4, e * ( len / 2 + 0.3 ) ); g.add( m ); }
 		place( g, p );
 
@@ -214,7 +214,7 @@ export function* buildSpice( track, scene, add, scatter, rnd, pixels, grain, let
 		// Boxes: loose bodies in the physics of the car (cartons in car.js), here they only get their looks
 		const gate = track.at( B.base + B.mouth[ 0 ] + 7 ), h = track.halfAt( gate.s ), { cartons } = track, { w, h: tall, l } = cartons[ 0 ];
 		// A sign that gives nothing away and hides the salami
-		const sign = new THREE.Group(), note = lettering( 256, 80, ( px, c ) => { px( BONE, 0, 0, 256, 80 ); px( CHILLI, 0, 0, 256, 6 ); px( CHILLI, 0, 74, 256, 6 ); c.fillStyle = DARK; c.font = '700 30px "Pixelify Sans", monospace'; c.fillText( 'NOTHING TO SEE HERE', 128, 28, 240 ); c.font = '600 17px "Pixelify Sans", monospace'; c.fillText( 'Just boxes. Please drive on', 128, 57, 230 ); } );
+		const sign = new THREE.Group(), note = lettering( 256, 80, ( px, c ) => { px( BONE, 0, 0, 256, 80 ); px( CHILLI, 0, 0, 256, 6 ); px( CHILLI, 0, 74, 256, 6 ); c.fillStyle = DARK; c.font = '700 30px "Jersey 10", monospace'; c.fillText( 'NOTHING TO SEE HERE', 128, 28, 240 ); c.font = '600 17px "Jersey 10", monospace'; c.fillText( 'Just boxes. Please drive on', 128, 57, 230 ); } );
 		box( h * 2 + 2.4, 4, 0.2, 0, 7, 0, '#8a5a34', sign );
 		const face = new THREE.Mesh( new THREE.PlaneGeometry( h * 2 + 2.2, 3.8 ).rotateY( Math.PI ), new THREE.MeshLambertMaterial( { map: note } ) ); face.position.set( 0, 7, - 0.12 ); sign.add( face );
 		for ( const x of [ - h - 1, h + 1 ] ) box( 0.3, 9, 0.3, x, 4.4, 0.2, '#6b4326', sign );

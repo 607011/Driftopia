@@ -72,7 +72,7 @@ export function* buildCity( city, scene, { add, mat, pixels, grain, rnd, C, land
 			g.fillStyle = lot; g.fillRect( - CITY.lot.pitch / 2, - CITY.lot.back, CITY.lot.pitch, bl / 2 + CITY.lot.back );
 			g.fillStyle = C.white; for ( const e of [ - 1, 1 ] ) g.fillRect( e * CITY.lot.pitch / 2 - 0.13, - bl / 2, 0.26, bl );
 			g.fillRect( - bw / 2, - bl / 2 - 0.1, bw, 0.25 );
-			g.font = '700 2px "Pixelify Sans", monospace'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText( 'P', 0, 0.3 );
+			g.font = '700 2px "Jersey 10", monospace'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText( 'P', 0, 0.3 );
 			g.restore();
 
 		}
@@ -277,7 +277,7 @@ export function* buildCity( city, scene, { add, mat, pixels, grain, rnd, C, land
 
 		part( W * 2, high - CITY.arch, long, 0, ( high + CITY.arch ) / 2, 0, sugar );
 		part( W * 2 + 0.6, 0.25, long + 0.6, 0, high + 0.12, 0, white );
-		const board = new THREE.MeshBasicMaterial( { map: pixels( 256, 40, ( px, c ) => { px( C.night, 0, 0, 256, 40 ); px( C.pink, 0, 0, 256, 4 ); px( C.pink, 0, 36, 256, 4 ); c.fillStyle = C.yellow; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '700 25px "Pixelify Sans", monospace'; c.fillText( 'DRIVE-THRU REPAIRS', 128, 21, 244 ); } ) } );
+		const board = new THREE.MeshBasicMaterial( { map: pixels( 256, 40, ( px, c ) => { px( C.night, 0, 0, 256, 40 ); px( C.pink, 0, 0, 256, 4 ); px( C.pink, 0, 36, 256, 4 ); c.fillStyle = C.yellow; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '700 25px "Jersey 10", monospace'; c.fillText( 'DRIVE-THRU REPAIRS', 128, 21, 244 ); } ) } );
 		const lamp = new THREE.MeshBasicMaterial( { color: '#fff3c4' } );
 		for ( const e of [ - 1, 1 ] ) {
 
@@ -312,8 +312,8 @@ export function* buildCity( city, scene, { add, mat, pixels, grain, rnd, C, land
 		const text = pixels( 256, 72, ( px, c ) => {
 
 			px( C.white, 0, 0, 256, 72 ); px( '#e0263c', 0, 0, 256, 5 ); px( '#e0263c', 0, 67, 256, 5 ); px( '#e0263c', 0, 0, 5, 72 ); px( '#e0263c', 251, 0, 5, 72 );
-			c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#e0263c'; c.font = '700 27px "Pixelify Sans", monospace'; c.fillText( 'NO REVERSE PARKING', 128, 25, 236 );
-			c.fillStyle = C.night; c.font = '600 18px "Pixelify Sans", monospace'; c.fillText( 'Exhaust fumes stain our wall!', 128, 51, 236 );
+			c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#e0263c'; c.font = '700 27px "Jersey 10", monospace'; c.fillText( 'NO REVERSE PARKING', 128, 25, 236 );
+			c.fillStyle = C.night; c.font = '600 18px "Jersey 10", monospace'; c.fillText( 'Exhaust fumes stain our wall!', 128, 51, 236 );
 
 		} ), sign = new THREE.Mesh( new THREE.PlaneGeometry( 7.5, 7.5 * 72 / 256 ), new THREE.MeshLambertMaterial( { map: text, emissive: '#ffffff', emissiveMap: text, emissiveIntensity: 0.25 } ) );
 		sign.position.set( x + Math.sin( yaw ) * 0.08, 3.6, z + Math.cos( yaw ) * 0.08 ); sign.rotation.y = yaw; scene.add( sign );

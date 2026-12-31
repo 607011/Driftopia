@@ -10,7 +10,7 @@ import { BRANDS, paintBrand } from './brands.js';
 
 export const VEHICLES = {
 	buggy: {
-		name: 'Candy Buggy', text: 'The all-rounder. Slides willingly, forgives a lot.', par: 1, wetPar: 1.16,
+		name: 'Candy Buggy', text: 'The all-rounder. Slides willingly, forgives a lot. And it has a secret mode, but you did not hear that from us: KVKUIRCMKJGFEQSB', par: 1, wetPar: 1.16,
 		hull: { reach: 0.5, radius: 0.62, mass: 1 },
 		stats: [ 0.6, 0.55, 0.45, 0.5 ], set: {},
 		sound: { type: 'v8', idle: 600, redline: 3900, gears: [ 0.22, 0.4, 0.61, 0.83, 1.2 ], tone: 1, pops: 1.2, level: 1 },
@@ -52,7 +52,7 @@ export const VEHICLES = {
 		sound: { type: 'diesel', idle: 400, redline: 1600, gears: [ 0.11, 0.21, 0.34, 0.5, 0.72, 1.05 ], tone: 0.42, pops: 0, level: 0.95, knock: 5.5, revs: 2.3, shift: 0.55, horn: 'air' },
 	},
 	formel: {
-		name: 'Formula Fizz', text: 'Fully electric, nothing launches harder. Downforce glues it to the road at speed, but it gets moody when slow.', par: 0.88, wetPar: 1.05, boost: 'Boost',
+		name: 'Formula Fizz', text: 'Fully electric, nothing launches harder. Downforce glues it to the road at speed, but it gets moody when slow. Its secret: KVJEITBAO5UXI2DJNYQDC4ZAMF2CAMRQGA', par: 0.88, wetPar: 1.05, boost: 'Boost',
 		hull: { reach: 0.85, radius: 0.66, mass: 0.85 },
 		stats: [ 0.82, 1, 0.8, 0.4 ],
 		set: { topSpeed: 245, accel: 3, torque: 45, grip: 7, friction: 1.5, downforce: 22, steer: 2.6, steerResponse: 7, brakeForce: 13, nitroTime: 1.7, nitroPush: 7, springRate: 6.5, springDamping: 0.9 },
@@ -186,7 +186,7 @@ export const VEHICLES = {
 		sound: { type: 'rotary', idle: 1050, redline: 9000, gears: [ 0.355, 0.59, 0.81, 1.13, 1.335, 1.6 ], tone: 1.9, rasp: 11, pops: 1.7, level: 0.8, revs: 15, shift: 0.09, spit: true },
 	},
 	nachtschicht: {
-		name: 'Grape Nightshift', text: 'Built to race for 24 hours without a nap: endless bonnet, thundering V8 up front, wing out the back. Heavier than the Sour Lime GT, pulls like a freight train, and it growls in its sleep.', par: 0.885, wetPar: 1.05,
+		name: 'Grapeshift', text: 'Built to race for 24 hours without a nap: endless bonnet, thundering V8 up front, wing out the back. Heavier than the Sour Lime GT, pulls like a freight train, and it growls in its sleep.', par: 0.885, wetPar: 1.05,
 		hull: { reach: 0.72, radius: 0.65, mass: 1.03 },
 		stats: [ 0.92, 0.82, 0.82, 0.5 ],
 		set: { topSpeed: 284, accel: 1.98, grip: 6, friction: 3, downforce: 14.9, steer: 2.75, steerResponse: 6.8, brakeForce: 12.1, offroad: 2.2, nitroTime: 2.3, nitroPush: 10.5, springRate: 4.6, springDamping: 0.65 },
@@ -198,6 +198,13 @@ export const VEHICLES = {
 		stats: [ 0.92, 0.81, 0.82, 0.45 ],
 		set: { topSpeed: 285, accel: 1.87, grip: 6, friction: 3, downforce: 15.3, steer: 2.8, steerResponse: 7.5, brakeForce: 12.1, offroad: 2.4, nitroTime: 2, nitroPush: 10, springRate: 5, springDamping: 0.7 },
 		sound: { type: 'flat6', idle: 1200, redline: 9250, gears: [ 0.61, 0.84, 1.07, 1.29, 1.5, 1.69 ], tone: 2.1, pops: 1.8, level: 0.75, shift: 0.06 },
+	},
+	dumango: {
+		name: 'Dumango', text: 'Seven seats, two and a half tonnes and 720 supercharged horses on all four wheels. Looks like the school run, sounds like the end of the world. The kids are there before the bell has finished ringing, and still hold their mango juice.', par: 0.9, wetPar: 1.09, boost: 'Mango juice',
+		hull: { reach: 0.92, radius: 0.68, mass: 2.02 },
+		stats: [0.9, 0.8, 0.42, 0.6],
+		set: { topSpeed: 299, accel: 2.1, grip: 4.7, friction: 2.7, downforce: 5, steer: 2.7, steerResponse: 5.2, brakeForce: 10, offroad: 1.2, nitroTime: 2.8, nitroPush: 10.5, springRate: 2.3, springDamping: 0.36, travel: 0.6 },
+		sound: { type: 'v8', idle: 700, redline: 6300, gears: [0.34, 0.51, 0.76, 0.96, 1.24, 1.6, 1.91, 2.39], tone: 0.82, pops: 2.4, level: 0.95, revs: 10, shift: 0.1, blower: 1.2 },
 	},
 	zehner: {
 		name: 'Tangerine Ten', text: 'Ten cylinders right behind your ears, 620 horses, no turbo, no filter. Orange enough to be seen from space, and at 8,000 revs you can hear it from there, too.', par: 0.88, wetPar: 1.05,
@@ -226,6 +233,20 @@ export const VEHICLES = {
 		stats: [ 1, 0.76, 0.56, 0.48 ],
 		set: { topSpeed: 325, accel: 1.54, grip: 4.9, friction: 2.9, downforce: 2.6, steer: 2.75, steerResponse: 7, brakeForce: 11.2, offroad: 2.3, nitroTime: 2.1, nitroPush: 10.5, springRate: 4.6, springDamping: 0.66 },
 		sound: { type: 'gt40', idle: 1000, redline: 6750, gears: [ 0.58, 0.89, 1.23, 1.61, 1.97, 2.4 ], tone: 1.2, pops: 2.3, level: 0.9, revs: 11, shift: 0.13, blower: 0.22 },
+	},
+	saeure: {
+		name: 'Sublime SRT', text: 'The colour is called Sublime, the letters stand for Sublime Rush Tech: 1,076 horses, a blower the size of a beer keg and back tyres made for the drag strip. Zero to sixty in 1.66 seconds, corners by appointment only.', par: 0.83, wetPar: 1.03, boost: 'Sour rush',
+		hull: { reach: 0.88, radius: 0.67, mass: 1.55 },
+		stats: [1, 1, 0.45, 0.45],
+		set: { topSpeed: 355, accel: 2.4, torque: 16.5, grip: 5, friction: 2.9, downforce: 7, steer: 2.7, steerResponse: 5.8, brakeForce: 10.4, offroad: 4, nitroTime: 2, nitroPush: 12, springRate: 2.8, springDamping: 0.4, travel: 0.7 },
+		sound: { type: 'v8', idle: 800, redline: 6500, gears: [0.34, 0.51, 0.76, 0.96, 1.24, 1.6, 1.91, 2.39], tone: 0.72, pops: 3, level: 1.05, revs: 12, shift: 0.08, blower: 1.5 },
+	},
+	traube: {
+		name: 'Stinggrape', text: 'Pressed from the darkest grapes: 1,080 horses out of five and a half litres and two turbos, right behind your neck. Eight thousand revs, 375 km/h, and a wing that keeps the rear axle in the same country as the front one.', par: 0.815, wetPar: 1.04, boost: 'Grape rush',
+		hull: { reach: 0.78, radius: 0.66, mass: 1.33 },
+		stats: [1, 0.95, 0.65, 0.45],
+		set: { topSpeed: 392, accel: 2.15, grip: 5.4, friction: 2.9, downforce: 7, steer: 2.75, steerResponse: 7.2, brakeForce: 11.9, offroad: 3, nitroTime: 2, nitroPush: 11.5, springRate: 4.6, springDamping: 0.66 },
+		sound: { type: 'flat8', idle: 850, redline: 8000, gears: [0.37, 0.61, 0.88, 1.21, 1.64, 2.09, 2.67, 3.24], tone: 1.45, pops: 2.6, level: 0.7, revs: 14, shift: 0.05, turbo: true, spool: 1 },
 	},
 };
 
@@ -659,6 +680,441 @@ export function mintSkin( k, front ) {
 
 }
 
+// Colours of the Sublime SRT
+export const ACID = { b: '#8fe000', sheen: '#fbffd0', d: '#16171b', matt: '#212227', mesh: '#3c3f47', silver: '#c9ced8', guard: '#ffd400', red: '#e01228' };
+
+// Its skin with the black bonnet and the scoop, from nose to tail or, for the driver's seat (cockpit.js), only up to the windscreen.
+// Sections as in mintSkin: point 2 is the crease along the flank, point 3 the edge below the windows
+export function acidSkin(k, front) {
+
+	const { shell, box, slab, gloss, bundle } = k, { b, sheen, d, matt, mesh } = ACID, glass = '#20262e';
+	const all = [
+		// A face like a wall, the corners a little further back
+		[1.56, 0.47, 0.17, 0.505, 0.22, 0.525, 0.36, 0.53, 0.515, 0.5, 0.55, 0.3, 0.578, 0, 0.585],
+		[1.45, 0.57, 0.14, 0.605, 0.24, 0.617, 0.4, 0.607, 0.54, 0.56, 0.598, 0.36, 0.618, 0, 0.623],
+		[1.05, 0.6, 0.13, 0.64, 0.28, 0.648, 0.51, 0.622, 0.62, 0.56, 0.655, 0.38, 0.662, 0, 0.668],
+		[0.62, 0.6, 0.13, 0.625, 0.3, 0.63, 0.56, 0.602, 0.672, 0.545, 0.708, 0.42, 0.712, 0, 0.72],
+		[0.25, 0.6, 0.13, 0.62, 0.3, 0.622, 0.565, 0.6, 0.682, 0.44, 0.882, 0.36, 0.918, 0, 0.938],
+		[-0.12, 0.6, 0.13, 0.62, 0.3, 0.622, 0.565, 0.6, 0.69, 0.44, 0.902, 0.36, 0.938, 0, 0.955],
+		[-0.52, 0.6, 0.13, 0.642, 0.32, 0.642, 0.58, 0.61, 0.728, 0.435, 0.886, 0.35, 0.922, 0, 0.938],
+		// The hips: wider than the doors, and the window line climbs over them
+		[-0.9, 0.6, 0.13, 0.668, 0.34, 0.672, 0.59, 0.636, 0.742, 0.52, 0.782, 0.4, 0.787, 0, 0.792],
+		[-1.2, 0.6, 0.16, 0.655, 0.34, 0.66, 0.585, 0.622, 0.738, 0.52, 0.775, 0.4, 0.78, 0, 0.785],
+		[-1.43, 0.58, 0.2, 0.622, 0.32, 0.628, 0.56, 0.602, 0.71, 0.51, 0.758, 0.38, 0.766, 0, 0.77],
+		[-1.5, 0.53, 0.22, 0.57, 0.32, 0.58, 0.53, 0.565, 0.67, 0.48, 0.715, 0.35, 0.727, 0, 0.732],
+	];
+	const ribs = shell(front ? all.slice(0, 4) : all, (i, j) => {
+
+		if (j === 3 && i === 3) return [b, glass];       // the pillar beside the windscreen, then the door window
+		if (j === 3 && i === 4) return glass;
+		if (i === 3 && j > 3) return glass;
+		if (i === 6 && j === 5) return glass;
+		return b;
+
+	}, b, sheen, 46);
+	// The bonnet: matt black, raised, open at the front. It breathes through the middle of it
+	const top = [[1.27, 0.625], [1.27, 0.685], [1.21, 0.703], [1.05, 0.716], [0.75, 0.732], [0.63, 0.731], [0.63, 0.69]];
+	slab(0.62, top, matt);
+	for (const s of [-1, 1]) slab(0.06, top.map(([z, y], i) => [i < 3 ? z - 0.05 : z, i && i < 6 ? y - 0.022 : y]), matt, s * 0.34);
+	box(0.54, 0.036, 0.012, 0, 0.66, 1.27, '#040406'); bundle([-1, 1].map((s) => brick(0.014, 0.036, 0.02, s * 0.1, 0.66, 1.272)), mesh);
+	return ribs;
+
+}
+
+// Pulls both ends of a finished body into points, with everything on them. Per end: from and to say where along the car it begins and
+// where it is all there, by height and by distance from the middle how far a place moves, as lists of kinks [m, m along the car].
+// Never so far that the skin overtakes the wheel arch. Cuts every triangle at the kinks, so edges stay sharp and lamps lie flush. What has userData.stay is left alone
+const SHARK = [
+	// A brow above the slit with the lamps, everything below it draws back, and so do the corners
+	{ from: 1.34, to: 1.5, height: [[0.17, -0.035], [0.385, 0.015], [0.53, 0.085], [0.585, 0.02], [0.63, -0.05]], aside: [[0, 0], [0.3, -0.025], [0.5, -0.1], [0.65, -0.115]] },
+	// The tail is furthest back below the lights
+	{ from: -1.26, to: -1.42, height: [[0.17, 0.08], [0.32, 0.03], [0.54, -0.075], [0.67, -0.02], [0.74, 0.04]], aside: [[0, 0], [0.34, 0.01], [0.55, 0.065], [0.66, 0.08]] },
+];
+// The Dumango: upright, only the corners go back
+const HULK = [
+	{ from: 1.37, to: 1.53, height: [[0.17, 0], [0.32, 0.02], [0.45, 0], [0.62, 0], [0.7, -0.035]], aside: [[0, 0], [0.3, -0.015], [0.46, -0.05], [0.57, -0.11]] },
+	{ from: -1.44, to: -1.58, height: [[0.2, 0.02], [0.33, -0.015], [0.5, 0], [0.7, 0.01]], aside: [[0, 0], [0.35, 0.008], [0.52, 0.035], [0.62, 0.065]] },
+];
+// The Stinggrape: a beak over the mouth, corners swept far back, a tail that is furthest back between lights and grilles
+const RAY = [
+	{ from: 1.1, to: 1.35, height: [[0.17, -0.03], [0.3, 0], [0.42, 0.06], [0.46, 0.03], [0.52, -0.02]], aside: [[0, 0], [0.27, -0.03], [0.5, -0.1], [0.62, -0.15]] },
+	{ from: -1.2, to: -1.35, height: [[0.17, 0.05], [0.3, 0], [0.47, -0.05], [0.64, -0.015], [0.69, 0.02]], aside: [[0, 0], [0.3, 0.01], [0.62, 0.06]] },
+];
+// The Grapeshift: a round face, corners swept far back, a tail that droops
+const OWL = [
+	{ from: 1.12, to: 1.4, height: [[0.17, -0.02], [0.33, 0.02], [0.45, 0.02], [0.56, -0.03]], aside: [[0, 0], [0.3, -0.025], [0.48, -0.08], [0.64, -0.15]] },
+	{ from: -1.16, to: -1.34, height: [[0.2, 0.05], [0.34, 0], [0.5, -0.045], [0.63, -0.02], [0.71, 0.05]], aside: [[0, 0], [0.26, 0.012], [0.45, 0.06], [0.62, 0.16]] },
+];
+// The Sour Lime GT: a snub nose with corners swept far back, a round tail
+const FROG = [
+	{ from: 1.03, to: 1.25, height: [[0.17, 0], [0.3, 0.025], [0.4, 0.005], [0.5, -0.04]], aside: [[0, 0], [0.28, -0.02], [0.46, -0.07], [0.62, -0.16]] },
+	{ from: -1.05, to: -1.26, height: [[0.2, 0.04], [0.4, -0.01], [0.55, -0.02], [0.66, 0.02]], aside: [[0, 0], [0.28, 0.012], [0.46, 0.05], [0.62, 0.15]] },
+];
+// Cuts a flat piece in two where far( point ) changes its sign: [the part below 0, the part above], either may be empty
+function slice(piece, far) {
+
+	const d = piece.map(far), low = [], high = [];
+	if (Math.max(...d) < 1e-5) return [piece, []];
+	if (Math.min(...d) > -1e-5) return [[], piece];
+	piece.forEach((v, i) => {
+
+		const n = (i + 1) % piece.length;
+		if (d[i] <= 0) low.push(v);
+		if (d[i] >= 0) high.push(v);
+		if (d[i] * d[n] < 0) { const m = v.map((c, j) => c + (piece[n][j] - c) * d[i] / (d[i] - d[n])); low.push(m); high.push(m); }
+
+	});
+	return [low, high];
+
+}
+const fan3 = (piece) => piece.slice(2).map((v, i) => [piece[0], piece[i + 1], v]);
+
+// Cuts openings into the flat end of a skin at z. They are convex, [x, y] anticlockwise
+function punch(m, z, openings) {
+
+	const p = m.geometry.attributes.position, out = [];
+	for (let i = 0; i < p.count; i += 3) {
+
+		const tri = [0, 1, 2].map((j) => [p.getX(i + j), p.getY(i + j), p.getZ(i + j)]);
+		let left = [tri];
+		if (tri.every((v) => Math.abs(v[2] - z) < 1e-5)) for (const o of openings) left = left.flatMap((piece) => {
+
+			const keep = [];
+			o.forEach(([x, y], n) => {
+
+				if (!piece.length) return;
+				const [u, w] = o[(n + 1) % o.length], [outside, inside] = slice(piece, (v) => (u - x) * (v[1] - y) - (w - y) * (v[0] - x));
+				if (outside.length) keep.push(outside);
+				piece = inside;
+
+			});
+			return keep;
+
+		});
+		out.push(...left.flatMap(fan3).flat());
+
+	}
+	m.geometry.dispose(); m.geometry = new THREE.BufferGeometry().setFromPoints(out.map((v) => new THREE.Vector3(...v)));
+
+}
+
+// What lies behind such an opening: walls from one z to the other and a bottom
+function tub({ add, plate }, o, from, to, color) {
+
+	add(new THREE.BufferGeometry().setFromPoints(o.flatMap((p, i) => { const q = o[(i + 1) % o.length], [e, f, g, h] = [[p, from], [q, from], [q, to], [p, to]].map(([[x, y], z]) => new THREE.Vector3(x, y, z)); return [e, f, g, e, g, h]; })), color, 0, 0, 0).material.side = THREE.DoubleSide;
+	plate(o, to - (to < from ? 0.012 : 0), color);
+
+}
+export const mirrored = (o) => o.map(([x, y]) => [-x, y]).reverse();
+
+// Paint on a skin made by shell, on both sides: the part of it where all far( point ) are below 0, lifted by m
+function decal({ add }, skin, color, lift, far) {
+
+	const p = skin.geometry.attributes.position, out = [];
+	for (let i = 0; i < p.count; i += 3) {
+
+		const tri = [0, 1, 2].map((j) => [p.getX(i + j), p.getY(i + j), p.getZ(i + j)]), [u, v, w] = tri.map((q) => new THREE.Vector3(...q));
+		const n = v.sub(u).cross(w.sub(u)).normalize().multiplyScalar(lift);
+		let piece = tri;
+		for (const f of far) if (piece.length) piece = slice(piece, f)[0];
+		if (piece.length > 2) out.push(...fan3(piece).flat().map(([x, y, z]) => new THREE.Vector3(x, y, z).add(n)));
+
+	}
+	return add(new THREE.BufferGeometry().setFromPoints(out), color, 0, 0, 0);
+
+}
+// For decal: inside this convex outline, seen along the third axis. a, b: 0 is the distance from the middle, 1 the height, 2 along the car
+const within = (points, a, b) => {
+
+	const turn = Math.sign(points.reduce((sum, [x, y], i) => { const [u, w] = points[(i + 1) % points.length]; return sum + x * w - u * y; }, 0));
+	return points.map(([x, y], i) => { const [u, w] = points[(i + 1) % points.length]; return (v) => -turn * ((u - x) * (v[b] - y) - (w - y) * ((a ? v[a] : Math.abs(v[0])) - x)); });
+
+};
+
+function sharpen(body, ends) {
+
+	const bend = (list, v) => { const n = list.findIndex(([at]) => at > v); if (n < 1) return (n ? list.at(-1) : list[0])[1]; const [a, p] = list[n - 1], [c, q] = list[n]; return p + (q - p) * (v - a) / (c - a); };
+	const split = (tris, axis, at) => tris.flatMap((tri) => slice(tri, (v) => v[axis] - at).flatMap(fan3));
+	const still = (m) => m !== body && (m.userData.stay || still(m.parent)), v = new THREE.Vector3();
+	body.updateMatrixWorld(true);
+	const out = body.matrixWorld.clone().invert(), meshes = [];
+	body.traverse((m) => { if (m.isMesh && !still(m)) meshes.push(m); });
+	for (const m of meshes) {
+
+		const to = out.clone().multiply(m.matrixWorld), g = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry, p = g.attributes.position;
+		let tris = Array.from({ length: p.count / 3 }, (_, i) => [0, 1, 2].map((j) => v.fromBufferAttribute(p, i * 3 + j).applyMatrix4(to).toArray())), hit = false;
+		for (const { from, to: full, height, aside } of ends) {
+
+			const way = Math.sign(full - from);
+			if (!tris.some((tri) => tri.some(([, , z]) => (z - from) * way > 0))) continue;
+			hit = true;
+			for (const z of [from, full]) tris = split(tris, 2, z);
+			const near = tris.filter((tri) => tri.some(([, , z]) => (z - from) * way > 1e-5)), rest = tris.filter((tri) => !near.includes(tri));
+			let cut = near;
+			for (const [y] of height) cut = split(cut, 1, y);
+			for (const [x] of aside) for (const s of x ? [-1, 1] : [1]) cut = split(cut, 0, x * s);
+			tris = rest.concat(cut.map((tri) => tri.map(([x, y, z]) => [x, y, z + Math.min(1, Math.max(0, (z - from) / (full - from))) * (bend(height, y) + bend(aside, Math.abs(x)))])));
+
+		}
+		if (!hit) continue;
+		const back = to.invert(), shape = new THREE.BufferGeometry().setFromPoints(tris.flat().map((q) => new THREE.Vector3(...q).applyMatrix4(back)));
+		shape.computeVertexNormals(); m.geometry.dispose(); m.geometry = shape;
+
+	}
+
+}
+
+// A gummy bear with horns, h high, seen from the side of the car
+export function imp({ add }, h, x, y, z, yaw, color) {
+
+	const g = new THREE.Shape([[-0.12, -0.5], [-0.3, -0.42], [-0.22, -0.2], [-0.42, -0.02], [-0.3, 0.06], [-0.24, 0.22], [-0.38, 0.5], [-0.12, 0.34], [0.12, 0.34], [0.38, 0.5], [0.24, 0.22], [0.3, 0.06], [0.42, -0.02], [0.22, -0.2], [0.3, -0.42], [0.12, -0.5]].map(([a, c]) => new THREE.Vector2(a * h, c * h)));
+	const m = add(new THREE.ShapeGeometry(g), color, x, y, z); m.rotation.y = yaw;
+	for (const s of [-1, 1]) add(new THREE.CircleGeometry(h * 0.055, 6), ACID.b, s * h * 0.1, h * 0.16, 0.003, m);
+	return m;
+
+}
+
+// Colours of the Dumango
+export const STEEL = { b: '#7c8083', sheen: '#e6eef8', d: '#131418', matt: '#1f2025', mesh: '#3b3d45', silver: '#c9ced8', red: '#e3142c', fruit: '#ffb020', cheek: '#ff5a2a', leaf: '#3fae3a' };
+
+// Its skin, from nose to tail or, for the driver's seat (cockpit.js), only up to the windscreen. Sections as in familie
+export function dumangoSkin(k, front) {
+
+	const { shell, slab, box, gloss, body, bundle } = k, { b, sheen, d, mesh } = STEEL, glass = '#262b35', dark = '#15181f';
+	const all = [
+		[1.58, 0.5, 0.19, 0.555, 0.24, 0.575, 0.42, 0.57, 0.61, 0.5, 0.67, 0.3, 0.698, 0, 0.703],
+		[1.48, 0.575, 0.16, 0.62, 0.24, 0.63, 0.44, 0.615, 0.64, 0.54, 0.712, 0.34, 0.735, 0, 0.738],
+		[1.05, 0.6, 0.16, 0.645, 0.3, 0.65, 0.53, 0.625, 0.725, 0.56, 0.785, 0.38, 0.8, 0, 0.798],
+		[0.72, 0.6, 0.16, 0.628, 0.3, 0.632, 0.56, 0.61, 0.775, 0.57, 0.825, 0.46, 0.85, 0, 0.87],
+		[0.54, 0.6, 0.16, 0.62, 0.3, 0.625, 0.57, 0.604, 0.797, 0.575, 0.838, 0.49, 0.93, 0, 0.965],
+		[0.08, 0.6, 0.16, 0.62, 0.3, 0.622, 0.585, 0.602, 0.818, 0.505, 1.055, 0.43, 1.112, 0, 1.142],
+		[-0.36, 0.6, 0.16, 0.62, 0.3, 0.622, 0.6, 0.602, 0.832, 0.49, 1.085, 0.42, 1.143, 0, 1.17],
+		[-0.78, 0.6, 0.16, 0.634, 0.32, 0.634, 0.61, 0.606, 0.846, 0.488, 1.08, 0.41, 1.138, 0, 1.165],
+		[-1.2, 0.6, 0.17, 0.645, 0.34, 0.642, 0.62, 0.606, 0.862, 0.49, 1.05, 0.4, 1.112, 0, 1.138],
+		[-1.42, 0.595, 0.19, 0.635, 0.34, 0.632, 0.62, 0.598, 0.868, 0.492, 1.015, 0.4, 1.08, 0, 1.105],
+		[-1.56, 0.575, 0.21, 0.615, 0.32, 0.62, 0.57, 0.592, 0.76, 0.51, 0.822, 0.4, 0.83, 0, 0.835],
+		[-1.62, 0.555, 0.22, 0.595, 0.3, 0.605, 0.5, 0.59, 0.715, 0.51, 0.768, 0.38, 0.778, 0, 0.78],
+	];
+	const from = body.children.length;
+	const ribs = shell(front ? all.slice(0, 4) : all, (i, j) => {
+
+		if (j === 3 && i > 3 && i < 8) return i > 5 ? dark : glass;   // side windows, darker for the back seats
+		if (j === 5 && (i === 3 || i === 4)) return glass;            // windscreen
+		if (j > 3 && i === 9) return dark;                            // rear window
+		return b;
+
+	}, b, sheen, 46);
+	const skin = body.children.slice(from).find((m) => m.material.color.getHexString() === new THREE.Color(b).getHexString());
+	// The bonnet: a scoop in the middle, a vent on either side of it
+	for (const [w, x, drop] of [[0.34, 0, 0], [0.06, 0.19, 0.016], [0.06, -0.19, 0.016]]) gloss(slab(w, [[1.2, 0.76], [1.19, 0.824 - drop], [1.1, 0.838 - drop], [0.84, 0.862 - drop], [0.74, 0.852], [0.8, 0.8]], b, x), sheen, 46);
+	box(0.31, 0.03, 0.012, 0, 0.806, 1.194, '#050507'); bundle([-0.1, 0, 0.1].map((x) => brick(0.005, 0.03, 0.006, x, 0.806, 1.202)), mesh);
+	decal(k, skin, d, 0.003, [...within([[0.27, 0.94], [0.44, 0.97], [0.42, 0.9], [0.29, 0.875]], 0, 2), (v) => 0.6 - v[1]]);
+	return { ribs, skin };
+
+}
+// A mango with a red cheek and a leaf, h high, looking along z or turned by yaw. A sticker, so it is nearly flat
+export function mango({ add }, h, x, y, z, yaw = 0) {
+
+	const g = add(new THREE.SphereGeometry(h * 0.42, 14, 10), STEEL.fruit, x, y, z); g.scale.set(1.12, 0.86, 0.16); g.rotation.set(0, yaw, 0.35, 'YXZ');
+	const cheek = add(new THREE.SphereGeometry(h * 0.3, 12, 8), STEEL.cheek, h * 0.13, h * 0.07, h * 0.16, g); cheek.scale.set(0.9, 0.95, 0.95);
+	add(new THREE.SphereGeometry(h * 0.07, 8, 6), '#fff3c4', -h * 0.2, h * 0.17, h * 0.33, g);
+	add(new THREE.CylinderGeometry(h * 0.03, h * 0.03, h * 0.16, 5), '#6b4a22', h * 0.02, h * 0.46, 0, g);
+	const leaf = add(new THREE.SphereGeometry(h * 0.2, 8, 6), STEEL.leaf, h * 0.2, h * 0.52, 0, g); leaf.scale.set(1, 0.42, 0.6); leaf.rotation.z = 0.35;
+	return g;
+
+}
+
+// Colours of the Stinggrape
+export const VINE = { b: '#450f86', sheen: '#a884e6', d: '#121218', carbon: '#1e1f27', mesh: '#3c3f4a', silver: '#c6ccd8', red: '#ff2238', leaf: '#4fc03a' };
+
+// Its skin, from nose to tail or, for the driver's seat (cockpit.js), only up to the windscreen. Sections as in mintSkin: point 4 is
+// the crest of the wings. Returns ribs and the painted part, for decal
+export function vineSkin(k, front) {
+
+	const { shell, gloss, body } = k, { b, sheen, d, carbon } = VINE, glass = '#23242f';
+	const all = [
+		[1.4, 0.5, 0.17, 0.56, 0.22, 0.58, 0.34, 0.57, 0.425, 0.45, 0.46, 0.25, 0.46, 0, 0.455],
+		[1.3, 0.56, 0.15, 0.615, 0.24, 0.625, 0.38, 0.605, 0.49, 0.48, 0.525, 0.3, 0.505, 0, 0.5],
+		[1.05, 0.6, 0.14, 0.64, 0.28, 0.648, 0.44, 0.622, 0.58, 0.51, 0.62, 0.34, 0.575, 0, 0.57],
+		[0.8, 0.6, 0.13, 0.645, 0.3, 0.652, 0.48, 0.628, 0.645, 0.52, 0.68, 0.36, 0.625, 0, 0.622],
+		[0.56, 0.6, 0.13, 0.625, 0.3, 0.628, 0.5, 0.602, 0.655, 0.53, 0.69, 0.44, 0.672, 0, 0.69],
+		[0.42, 0.6, 0.13, 0.612, 0.3, 0.612, 0.52, 0.594, 0.662, 0.54, 0.705, 0.47, 0.738, 0, 0.765],
+		[0.02, 0.6, 0.13, 0.606, 0.3, 0.606, 0.54, 0.59, 0.682, 0.44, 0.875, 0.35, 0.913, 0, 0.932],
+		[-0.18, 0.6, 0.13, 0.612, 0.31, 0.612, 0.55, 0.594, 0.7, 0.43, 0.876, 0.345, 0.916, 0, 0.936],
+		[-0.44, 0.6, 0.13, 0.628, 0.32, 0.632, 0.56, 0.606, 0.728, 0.455, 0.838, 0.345, 0.88, 0, 0.898],
+		// The hips
+		[-0.86, 0.6, 0.13, 0.668, 0.34, 0.678, 0.56, 0.645, 0.728, 0.53, 0.778, 0.33, 0.785, 0, 0.798],
+		[-1.15, 0.6, 0.15, 0.662, 0.35, 0.67, 0.55, 0.638, 0.71, 0.52, 0.748, 0.32, 0.735, 0, 0.74],
+		[-1.36, 0.585, 0.17, 0.63, 0.3, 0.645, 0.48, 0.628, 0.66, 0.51, 0.7, 0.32, 0.692, 0, 0.695],
+		[-1.42, 0.56, 0.17, 0.6, 0.28, 0.625, 0.46, 0.612, 0.645, 0.49, 0.682, 0.32, 0.678, 0, 0.68],
+	];
+	const from = body.children.length;
+	const ribs = shell(front ? all.slice(0, 5) : all, (i, j) => {
+
+		if (j === 3 && (i === 5 || i === 6)) return glass;
+		if (j === 3 && i === 7) return [glass, b];                                  // the window ends in a tip that points back
+		if (j === 5 && (i === 4 || i === 5) || j === 4 && i === 4) return glass;   // windscreen
+		if (j === 5 && i === 8) return glass;                                      // over the engine
+		return b;
+
+	}, b, sheen, 60);
+	const skin = body.children.slice(from).find((m) => m.material.color.getHexString() === new THREE.Color(b).getHexString());
+	// The air from the big mouth comes out of the bonnet again
+	decal(k, skin, d, 0.003, [...within([[0, 1.1], [0.17, 1.08], [0.24, 0.8], [0, 0.76]], 0, 2), (v) => 0.5 - v[1]]);
+	gloss(k.slab(0.3, [[0.98, 0.592], [0.985, 0.6], [0.92, 0.622], [0.9, 0.612]], carbon), '#9aa0b4', 30);
+	return { ribs, skin };
+
+}
+
+// A bunch of grapes with a leaf, h high, facing the driver of whatever stands in front of it (z forwards) or turned by yaw
+export function grapes({ add }, h, x, y, z, turn = [0, 0], one = '#8f4bff', leaf = VINE.leaf) {
+
+	const g = add(new THREE.CircleGeometry(h * 0.62, 16), '#14141b', x, y, z); g.rotation.set(turn[0], turn[1], 0, 'YXZ');
+	for (const [a, c] of [[-0.24, 0.12], [0, 0.14], [0.24, 0.12], [-0.12, -0.1], [0.12, -0.1], [0, -0.32]]) add(new THREE.SphereGeometry(h * 0.14, 8, 6), one, a * h, c * h, h * 0.02, g).scale.z = 0.5;
+	const l = add(new THREE.CircleGeometry(h * 0.17, 5), leaf, h * 0.08, h * 0.36, h * 0.05, g); l.scale.x = 1.5;
+	return g;
+
+}
+
+// Colours of the Grapeshift
+export const NIGHT = { b: '#e052e8', sheen: '#ffd9ff', u: '#7b45f0', d: '#17161c', carbon: '#23242c', w: '#fff6fb', r: '#ff2f3e', y: '#e9ff3a', gray: '#8b90a0', silver: '#b4b9c4' };
+
+// A drawing on any mesh: lines [[p, q], …] w wide, or filled convex shapes. at( v ) turns a point of the car into [p, q], where: only
+// where all of these are below 0. Everything of one colour becomes one mesh
+export const outline = (points, w) => points.slice(1).map(([x1, y1], i) => {
+
+	const [x0, y0] = points[i], l = Math.hypot(x1 - x0, y1 - y0), a = (x1 - x0) / l * w / 2, c = (y1 - y0) / l * w / 2;
+	return [[x0 - a - c, y0 - c + a], [x0 - a + c, y0 - c - a], [x1 + a + c, y1 + c - a], [x1 + a - c, y1 + c + a]];
+
+});
+export function sketch(k, mesh, color, lift, shapes, at, ...where) {
+
+	const parts = shapes.map((points) => {
+
+		const turn = Math.sign(points.reduce((sum, [x, y], i) => { const [u, w] = points[(i + 1) % points.length]; return sum + x * w - u * y; }, 0));
+		const m = decal(k, mesh, color, lift, [...points.map(([x, y], i) => { const [u, w] = points[(i + 1) % points.length]; return (v) => { const [p, q] = at(v); return -turn * ((u - x) * (q - y) - (w - y) * (p - x)); }; }), ...where]);
+		m.removeFromParent(); m.material.dispose();
+		return m.geometry;
+
+	});
+	return k.bundle(parts, color);
+
+}
+// Letters and doodles in chalk, 1 high, lines from the bottom left
+const CHALK = {
+	S: [0.55, [[0.55, 0.85], [0.3, 1], [0, 0.8], [0.08, 0.56], [0.48, 0.44], [0.55, 0.2], [0.25, 0], [0, 0.15]]], U: [0.58, [[0, 1], [0, 0.2], [0.18, 0], [0.4, 0], [0.58, 0.2], [0.58, 1]]], R: [0.58, [[0, 0], [0, 1], [0.4, 1], [0.56, 0.76], [0.4, 0.5], [0, 0.5]], [[0.28, 0.5], [0.58, 0]]],
+	L: [0.48, [[0, 1], [0, 0], [0.48, 0]]], I: [0, [[0, 0], [0, 1]]], M: [0.75, [[0, 0], [0, 1], [0.375, 0.35], [0.75, 1], [0.75, 0]]], E: [0.5, [[0.5, 0], [0, 0], [0, 1], [0.5, 1]], [[0, 0.5], [0.42, 0.5]]], 1: [0.3, [[0, 0.75], [0.3, 1], [0.3, 0]]],
+	N: [0.6, [[0, 0], [0, 1], [0.6, 0], [0.6, 1]]], O: [0.6, [[0.15, 0], [0, 0.3], [0.05, 0.85], [0.4, 1], [0.6, 0.7], [0.5, 0.1], [0.15, 0]]], A: [0.65, [[0, 0], [0.32, 1], [0.65, 0]], [[0.13, 0.38], [0.52, 0.38]]],
+	P: [0.55, [[0, 0], [0, 1], [0.55, 0.78], [0, 0.42]]], H: [0.55, [[0, 0], [0, 1]], [[0.55, 0], [0.55, 1]], [[0, 0.5], [0.55, 0.5]]], 2: [0.55, [[0, 0.8], [0.25, 1], [0.55, 0.75], [0, 0], [0.55, 0]]], 4: [0.6, [[0.45, 0], [0.45, 1], [0, 0.33], [0.62, 0.33]]], ' ': [0.25],
+	heart: [1, [[0.5, 0], [0, 0.6], [0.22, 0.95], [0.5, 0.7], [0.78, 0.95], [1, 0.6], [0.5, 0]]], star: [1, [[0.2, 0], [0.5, 1], [0.8, 0], [0, 0.62], [1, 0.62], [0.2, 0]]], crown: [1.1, [[0, 0], [0, 0.8], [0.28, 0.4], [0.55, 1], [0.82, 0.4], [1.1, 0.8], [1.1, 0], [0, 0]]],
+	moon: [0.8, [[0.7, 0.95], [0.25, 0.9], [0, 0.5], [0.25, 0.1], [0.7, 0.05], [0.42, 0.3], [0.42, 0.7], [0.7, 0.95]]], arrow: [1.4, [[0, 0.5], [1.4, 0.5], [1.05, 0.9]], [[1.4, 0.5], [1.05, 0.1]]], bolt: [0.6, [[0.4, 1], [0, 0.45], [0.6, 0.55], [0.2, 0]]],
+};
+// text: a word or a list of doodles. Around x, from y upwards, h high, slanted
+export const chalk = (text, x, y, h, w, slant = 0.1) => {
+
+	const all = [...text].map((q) => CHALK[q]), wide = all.reduce((n, [l]) => n + l + 0.28, -0.28);
+	let from = -wide / 2;
+	return all.flatMap(([l, ...lines]) => { const shift = from; from += l + 0.28; return lines.flatMap((line) => outline(line.map(([a, c]) => [x + (shift + a + (c - 0.5) * slant) * h, y + c * h]), w)); });
+
+};
+
+// Its skin, from nose to tail or, for the driver's seat (cockpit.js), only up to the windscreen. Sections as in mintSkin: point 4 is
+// the crest of the wings. Returns ribs, the painted part, the black cabin and the glass, for decal and sketch
+export function nightSkin(k, front) {
+
+	const { shell, body, box, gloss } = k, { b, sheen, d } = NIGHT, glass = '#28303f';
+	const all = [
+		[1.42, 0.5, 0.19, 0.555, 0.25, 0.575, 0.36, 0.56, 0.45, 0.46, 0.51, 0.27, 0.535, 0, 0.545],
+		[1.32, 0.575, 0.15, 0.622, 0.25, 0.63, 0.4, 0.61, 0.52, 0.5, 0.578, 0.33, 0.583, 0, 0.587],
+		[1.08, 0.61, 0.14, 0.655, 0.28, 0.662, 0.46, 0.635, 0.615, 0.53, 0.66, 0.37, 0.632, 0, 0.635],
+		[0.82, 0.61, 0.13, 0.66, 0.3, 0.667, 0.5, 0.642, 0.67, 0.54, 0.708, 0.38, 0.675, 0, 0.675],
+		[0.52, 0.605, 0.13, 0.632, 0.3, 0.635, 0.52, 0.608, 0.685, 0.53, 0.724, 0.4, 0.71, 0, 0.71],
+		[0.32, 0.6, 0.13, 0.612, 0.3, 0.614, 0.54, 0.592, 0.695, 0.53, 0.735, 0.44, 0.732, 0, 0.745],
+		[0.2, 0.6, 0.13, 0.608, 0.3, 0.61, 0.55, 0.59, 0.702, 0.53, 0.745, 0.44, 0.79, 0, 0.822],
+		[-0.16, 0.6, 0.13, 0.608, 0.3, 0.61, 0.565, 0.594, 0.72, 0.445, 0.92, 0.35, 0.965, 0, 0.985],
+		[-0.42, 0.6, 0.13, 0.625, 0.32, 0.626, 0.575, 0.602, 0.735, 0.43, 0.925, 0.34, 0.972, 0, 0.992],
+		// The hips, and a roof that falls all the way to the tail
+		[-0.72, 0.605, 0.13, 0.665, 0.34, 0.672, 0.585, 0.635, 0.757, 0.45, 0.872, 0.33, 0.925, 0, 0.945],
+		[-1.0, 0.605, 0.14, 0.672, 0.36, 0.68, 0.58, 0.642, 0.755, 0.5, 0.808, 0.33, 0.842, 0, 0.857],
+		[-1.22, 0.595, 0.18, 0.65, 0.34, 0.658, 0.55, 0.63, 0.71, 0.5, 0.757, 0.33, 0.762, 0, 0.77],
+		[-1.36, 0.555, 0.23, 0.605, 0.33, 0.62, 0.5, 0.602, 0.645, 0.49, 0.69, 0.33, 0.702, 0, 0.707],
+	];
+	const from = body.children.length;
+	const ribs = shell(front ? all.slice(0, 6) : all, (i, j) => {
+
+		if (j === 5 && i > 4 && i < 7) return glass;               // windscreen
+		if (j === 3 && i === 6) return [b, glass];                 // the pillar, then the door window
+		if (j === 3 && i === 7) return glass;
+		if (j === 5 && (i === 9 || i === 10)) return glass;         // rear window
+		return j > 2 && i > 5 && i < 11 ? d : b;
+
+	}, b, sheen, 50);
+	const of = (c) => body.children.slice(from).find((m) => m.material.color.getHexString() === new THREE.Color(c).getHexString()), skin = of(b), above = (v) => 0.5 - v[1], top = (v) => [v[0], v[2]];
+	const both = (points) => [points, mirrored(points)];
+	// Claws have torn the bonnet open, right through to the black below: a rim, then the wound
+	for (const [m, color, lift] of [[0.016, NIGHT.u, 0.002], [0, d, 0.004]]) sketch(k, skin, color, lift, [[-0.27, 0.72, 1.26, 0.03], [-0.03, 0.6, 1.3, 0.035], [0.2, 0.7, 1.24, 0.03]].flatMap(([x, back, fore, w]) => {
+
+		const mid = (back + fore) / 2, a = w + m;
+		return [[[x - 0.05, back - m], [x + a, mid - 0.06], [x - a, mid]], [[x + a - 0.02, mid - 0.1], [x + 0.07, fore + m], [x - a, mid + 0.03]]];
+
+	}), top, above);
+	// The big outlet for the hot air, a smaller one on each side at the windscreen, slots over the wheels
+	sketch(k, skin, '#0a0a0e', 0.006, [[[-0.2, 0.7], [0.2, 0.7], [0.15, 0.96], [-0.15, 0.96]], ...both([[0.3, 0.41], [0.44, 0.41], [0.46, 0.54], [0.33, 0.56]]), ...[0, 1, 2, 3].flatMap((i) => both([[0.5, 0.76 + i * 0.06], [0.615, 0.74 + i * 0.06], [0.615, 0.765 + i * 0.06], [0.5, 0.79 + i * 0.06]]))], top, above);
+	gloss(k.slab(0.36, [[0.66, 0.66], [0.665, 0.702], [0.72, 0.712], [0.75, 0.7], [0.72, 0.66]], b), sheen, 50);
+	for (const x of [-0.07, 0.07]) box(0.012, 0.012, 0.24, x, 0.672, 0.83, NIGHT.carbon).rotation.x = 0.12;
+	return { ribs, skin, cabin: of(d), glass: of(glass) };
+
+}
+
+// Colours of the Sour Lime GT
+export const LIME = { b: '#dcf51e', sheen: '#9aa84a', g: '#2fd24a', deep: '#0fae3e', d: '#17161c', carbon: '#23242c', mesh: '#3a3c46', w: '#fbfff0', r: '#ff2f3e', v: '#8a3ff0', blue: '#3f7bff', silver: '#b4b9c4' };
+
+// Its skin, from nose to tail or, for the driver's seat (cockpit.js), only up to the windscreen. Sections as in mintSkin: point 4 is
+// the crest of the wings, well above the bonnet in front. Returns ribs, the painted part and the glass, for decal and sketch
+export function limeSkin(k, front) {
+
+	const { shell, body } = k, { b, sheen, d, g, deep } = LIME, glass = '#28303f';
+	const all = [
+		[1.25, 0.47, 0.19, 0.54, 0.24, 0.56, 0.33, 0.53, 0.4, 0.43, 0.435, 0.24, 0.43, 0, 0.432],
+		[1.17, 0.54, 0.16, 0.605, 0.25, 0.62, 0.37, 0.59, 0.475, 0.475, 0.53, 0.28, 0.482, 0, 0.485],
+		[1.02, 0.585, 0.14, 0.638, 0.27, 0.65, 0.43, 0.618, 0.562, 0.5, 0.622, 0.31, 0.54, 0, 0.537],
+		[0.88, 0.6, 0.13, 0.65, 0.29, 0.66, 0.46, 0.63, 0.61, 0.51, 0.67, 0.34, 0.585, 0, 0.578],
+		[0.7, 0.6, 0.13, 0.65, 0.3, 0.656, 0.48, 0.625, 0.628, 0.52, 0.692, 0.38, 0.638, 0, 0.628],
+		[0.52, 0.6, 0.13, 0.625, 0.3, 0.628, 0.5, 0.602, 0.634, 0.53, 0.697, 0.44, 0.694, 0, 0.705],
+		[0.4, 0.6, 0.13, 0.61, 0.3, 0.612, 0.52, 0.592, 0.638, 0.535, 0.7, 0.462, 0.757, 0, 0.785],
+		[0.06, 0.6, 0.13, 0.605, 0.3, 0.607, 0.54, 0.588, 0.645, 0.447, 0.9, 0.345, 0.95, 0, 0.972],
+		[-0.3, 0.6, 0.13, 0.612, 0.31, 0.615, 0.55, 0.594, 0.66, 0.437, 0.906, 0.335, 0.967, 0, 0.99],
+		// The hips, and a roof that falls in one line down to the tail
+		[-0.56, 0.605, 0.13, 0.648, 0.33, 0.655, 0.565, 0.622, 0.688, 0.455, 0.862, 0.33, 0.918, 0, 0.94],
+		[-0.78, 0.605, 0.13, 0.676, 0.35, 0.688, 0.575, 0.652, 0.704, 0.495, 0.798, 0.335, 0.838, 0, 0.858],
+		[-1.0, 0.605, 0.16, 0.674, 0.36, 0.685, 0.565, 0.648, 0.692, 0.54, 0.738, 0.34, 0.738, 0, 0.75],
+		[-1.17, 0.59, 0.2, 0.648, 0.35, 0.658, 0.525, 0.632, 0.645, 0.54, 0.686, 0.34, 0.688, 0, 0.694],
+		[-1.26, 0.55, 0.25, 0.605, 0.35, 0.62, 0.48, 0.605, 0.59, 0.52, 0.64, 0.34, 0.655, 0, 0.66],
+	];
+	const from = body.children.length;
+	const ribs = shell(front ? all.slice(0, 6) : all, (i, j) => j === 5 && (i === 5 || i === 6 || i === 9 || i === 10) ? glass : b, b, sheen, 60);   // windscreen and rear window, the others are cut out
+	const of = (c) => body.children.slice(from).find((m) => m.material.color.getHexString() === new THREE.Color(c).getHexString()), skin = of(b), above = (v) => 0.4 - v[1], top = (v) => [v[0], v[2]];
+	const both = (points) => [points, mirrored(points)];
+	// Green runs up the bonnet and turns into arrows
+	for (const s of [-1, 1]) for (const [x, z, bend, w] of [[0.25, 0.9, 0.03, 0.06], [0.36, 0.76, 0.05, 0.04]]) arrows(k, skin, [[x - bend, x > 0.3 ? 0.95 : 1.3], [x - bend * 0.6, x > 0.3 ? 0.9 : 1.08], [x, z]], w, (v) => [s * v[0], v[2]], above);
+	// Two nostrils, louvres over the wheels, the filler cap on one side only
+	sketch(k, skin, '#0a0a0e', 0.006, [...both([[0.07, 0.94], [0.19, 0.915], [0.185, 0.875], [0.09, 0.895]]), ...[0, 1, 2, 3].flatMap((i) => both([[0.475, 0.62 + i * 0.062], [0.6, 0.6 + i * 0.062], [0.6, 0.635 + i * 0.062], [0.475, 0.655 + i * 0.062]]))], top, above);
+	return { ribs, skin, glass: of(glass) };
+
+}
+// A green band that ends in an arrow, with a dark edge and a line inside, on any skin. points: along its middle, w wide
+function arrows(k, mesh, points, w, at, ...where) {
+
+	const [p, q] = points.slice(-2), l = Math.hypot(q[0] - p[0], q[1] - p[1]), dx = (q[0] - p[0]) / l, dy = (q[1] - p[1]) / l;
+	const head = (m, far) => [[q[0] + dx * (far + m * 1.6), q[1] + dy * (far + m * 1.6)], [q[0] - dx * m - dy * (w + m * 2), q[1] - dy * m + dx * (w + m * 2)], [q[0] - dx * m + dy * (w + m * 2), q[1] - dy * m - dx * (w + m * 2)]];
+	return [
+		sketch(k, mesh, LIME.d, 0.003, [...outline(points, w + 0.014), head(0.008, w * 1.5)], at, ...where),
+		sketch(k, mesh, LIME.g, 0.0045, [...outline(points, w), head(0, w * 1.5)], at, ...where),
+		sketch(k, mesh, LIME.deep, 0.006, outline(points.slice(0, 2), w * 0.45), at, ...where),
+	];
+
+}
+
 // Colours of the Jawbreaker 77
 export const JAW = { b: '#ffc81a', sheen: '#fff4c0', r: '#ff4a26', blue: '#1c62e0', sky: '#5cc3f2', g: '#45b82c', pink: '#ff4fa8', plum: '#8a3fd0', w: '#fdfdf8', d: '#14151b', steel: '#b9bec9' };
 
@@ -683,6 +1139,7 @@ function figure( no ) {
 // Its skin with everything painted on it: big blobs of candy that run into each other, from nose to tail or, for the driver's
 // seat (cockpit.js), only up to the windscreen. Sections as in rhabarber. Returns ribs, side: paints a shape on both flanks,
 // top: the same on bonnet, roof and boot, disc: a round shape
+export const LOW = 0.09;   // m its body sits lower than it is built, skirts and splitter all but touch the road (the user's wish, as on the photo)
 export function jawSkin( k, front ) {
 
 	const L = { ...JAW, bonnet: JAW.blue, blobs: [ JAW.pink, JAW.plum, JAW.g, JAW.sky ], n: JAW.w, edge: JAW.d, no: 77, style: 'blobs', ...k.livery }, plain = L.no === 77;
@@ -1532,65 +1989,157 @@ const BODIES = {
 
 	},
 	// Endurance racer: frog eyes on tall front wings, roof falling away to wide hips, swan-neck wing
-	elfer( { box, add, axle, jets, lamp, slab, wheels, body } ) {
+	elfer(k) {
 
-		const y = '#dcf51e', g = '#35d64a', d = '#17161c', glass = '#28303f', v = '#8a3ff0', w = '#fff6fb';
-		const disc = ( r, l, color, x, py, z, parent ) => add( new THREE.CylinderGeometry( r, r, l, 12 ), color, x, py, z, parent );
+		const { box, add, slab, body, axle, jets, lamp, wheels, gloss, strip, bundle } = k, { b, sheen, g, deep, d, carbon, mesh, w, r, v: violet, blue, silver } = LIME, { PI } = Math;
+		const shiny = (m) => gloss(m, '#ffffff', 50), paint = (m) => gloss(m, sheen, 60), weave = (m) => gloss(m, '#9aa0b4', 30), stay = (m) => { m.userData.stay = true; return m; };
+		const { ribs, skin, glass } = limeSkin(k), side = (v) => [v[2], v[1]], flank = (v) => 0.5 - Math.abs(v[0]), top = (v) => [v[0], v[2]], back = (v) => [-v[0], v[2]], face = (v) => [v[0], v[1]];
+		const lit = (m, color) => { m.material.dispose(); m.material = new THREE.MeshBasicMaterial({ color }); return m; };
 
-		// Tub, low bonnet, cabin with the long sloping back
-		slab( 0.96, [ [ - 1.14, 0.3 ], [ - 1.16, 0.62 ], [ - 1, 0.73 ], [ - 0.5, 0.72 ], [ 0.5, 0.65 ], [ 0.95, 0.55 ], [ 1.14, 0.42 ], [ 1.14, 0.26 ] ], y );
-		slab( 0.84, [ [ 0.56, 0.63 ], [ 0.14, 0.99 ], [ - 0.1, 1.05 ], [ - 0.36, 1.04 ], [ - 0.75, 0.9 ], [ - 1.08, 0.7 ] ], y );
-		slab( 0.72, [ [ 0.585, 0.64 ], [ 0.165, 1 ], [ 0.12, 0.98 ], [ 0.52, 0.62 ] ], glass );        // windscreen
-		slab( 0.6, [ [ - 0.44, 1.03 ], [ - 0.78, 0.905 ], [ - 0.76, 0.87 ], [ - 0.42, 1 ] ], glass );   // rear window
-		for ( let i = 0; i < 4; i ++ ) box( 0.56, 0.02, 0.035, 0, 0.875 - i * 0.045, - 0.83 - i * 0.075, d ).rotation.x = - 0.5;   // engine cover
-		box( 0.7, 0.09, 0.02, 0, 0.965, 0.21, g ).rotation.x = - 0.86;                                  // sun strip
+		// Real openings: three in the nose, a long slot for the lights at the back
+		const grille = [[-0.24, 0.215], [0.24, 0.215], [0.26, 0.335], [-0.26, 0.335]], duct = [[0.29, 0.22], [0.41, 0.235], [0.43, 0.3], [0.36, 0.335], [0.3, 0.335]];
+		const lights = [[-0.575, 0.52], [0.575, 0.52], [0.58, 0.555], [0.5, 0.592], [-0.5, 0.592], [-0.58, 0.555]];
+		punch(skin, 1.25, [grille, duct, mirrored(duct)]); punch(skin, -1.26, [lights]);
+		sketch(k, skin, carbon, 0.004, [[[-0.5, 0.18], [0.5, 0.18], [0.53, 0.3], [0.42, 0.375], [-0.42, 0.375], [-0.53, 0.3]]], face, (v) => 1.215 - v[2]);
+		tub(k, grille, 1.254, 1.19, '#0a0a0e'); for (const o of [duct, mirrored(duct)]) tub(k, o, 1.254, 1.19, '#0a0a0e');
+		tub(k, lights, -1.26, -1.21, d);
+		// Mesh, and a word in points of light behind it
+		bundle([...Array.from({ length: 11 }, (_, i) => brick(0.005, 0.115, 0.006, (i - 5) * 0.044, 0.275, 1.225)), ...[0.245, 0.275, 0.305].map((y) => brick(0.48, 0.005, 0.006, 0, y, 1.225))], mesh);
+		lit(bundle(chalk('SOUR', 0, 0.24, 0.07, 0.013, 0).map((p) => new THREE.ExtrudeGeometry(new THREE.Shape(p.map(([x, y]) => new THREE.Vector2(x, y))), { depth: 0.004, bevelEnabled: false }).translate(0, 0, 1.232)), w), '#eaffb0');
 
-		// Lime slice on the bonnet
-		const slice = new THREE.Group(); slice.position.set( 0, 0.61, 0.78 ); slice.rotation.x = 0.22; body.add( slice );
-		disc( 0.2, 0.03, g, 0, 0, 0, slice ); disc( 0.17, 0.06, w, 0, 0, 0, slice ); disc( 0.15, 0.09, '#b6ee4a', 0, 0, 0, slice );
-		for ( let i = 0; i < 3; i ++ ) box( 0.3, 0.12, 0.022, 0, 0, 0, w, slice ).rotation.y = i * Math.PI / 3;
+		// Side windows: the door's, and a black one behind it that ends in a point
+		const pane = (color, lift, ...o) => shiny(sketch(k, skin, color, lift, o, side, (v) => 0.64 - v[1], flank2));
+		function flank2(v) { return 0.38 - Math.abs(v[0]); }
+		pane(d, 0.003, [[0.375, 0.655], [0.09, 0.868], [-0.1, 0.888], [-0.37, 0.878], [-0.41, 0.668], [-0.2, 0.655]], [[-0.36, 0.67], [-0.34, 0.88], [-0.54, 0.84], [-0.7, 0.78], [-0.8, 0.728], [-0.76, 0.704], [-0.56, 0.69]]);
+		pane('#3a4456', 0.0055, [[0.325, 0.672], [0.075, 0.85], [-0.1, 0.868], [-0.325, 0.86], [-0.35, 0.684], [-0.2, 0.672]]);
+		bundle([0, 1].flatMap((i) => [-1, 1].map((s) => new THREE.TorusGeometry(0.02, 0.005, 4, 12).rotateY(PI / 2).applyMatrix4(new THREE.Matrix4().makeRotationZ(s * 0.72)).translate(s * (0.535 - i * 0.04), 0.765 + i * 0.05, -0.45))), mesh);
 
-		for ( const s of [ - 1, 1 ] ) {
+		// Green bands with arrows, all of them blown to the rear: nose, below the windows, along the sill and over the hip, behind the wheel
+		const lows = (v) => v[1] - 0.69, only = [flank, lows];
+		arrows(k, skin, [[1.3, 0.27], [1.14, 0.3], [1.075, 0.37]], 0.07, side, (v) => 0.45 - Math.abs(v[0]));
+		arrows(k, skin, [[0.6, 0.655], [0.4, 0.61], [-0.12, 0.605]], 0.05, side, ...only);
+		arrows(k, skin, [[0.4, 0.14], [-0.16, 0.16], [-0.32, 0.24], [-0.42, 0.36]], 0.075, side, ...only);
+		arrows(k, skin, [[-1.04, 0.33], [-1.1, 0.375], [-1.17, 0.4]], 0.075, side, (v) => 0.45 - Math.abs(v[0]));
+		arrows(k, skin, [[0.43, -0.6], [0.455, -0.8], [0.475, -1.0]], 0.05, (v) => [Math.abs(v[0]), v[2]], (v) => 0.67 - v[1]);
 
-			// Wings front and rear, with green flashes, and black arches
-			slab( 0.24, [ [ 0.26, 0.3 ], [ 0.3, 0.62 ], [ 0.55, 0.72 ], [ 0.85, 0.71 ], [ 1.06, 0.6 ], [ 1.16, 0.42 ], [ 1.16, 0.28 ] ], y, s * 0.5 );
-			slab( 0.3, [ [ - 1.16, 0.32 ], [ - 1.18, 0.62 ], [ - 1, 0.76 ], [ - 0.62, 0.8 ], [ - 0.3, 0.68 ], [ - 0.18, 0.3 ] ], y, s * 0.5 );
-			slab( 0.25, [ [ 0.3, 0.44 ], [ 0.31, 0.54 ], [ 0.62, 0.73 ], [ 0.74, 0.725 ] ], g, s * 0.503 );
-			slab( 0.31, [ [ - 1.12, 0.68 ], [ - 0.62, 0.81 ], [ - 0.42, 0.74 ], [ - 1.17, 0.58 ] ], g, s * 0.503 );
-			slab( 0.2, [ [ - 0.24, 0.27 ], [ - 0.24, 0.64 ], [ 0.32, 0.63 ], [ 0.32, 0.27 ] ], y, s * 0.46 );   // door
-			box( 0.2, 0.08, 0.66, s * 0.54, 0.22, 0.02, d );
-			slab( 0.035, [ [ 0.4, 0.69 ], [ 0.12, 0.95 ], [ - 0.12, 0.99 ], [ - 0.34, 0.97 ], [ - 0.56, 0.8 ], [ - 0.5, 0.71 ] ], glass, s * 0.412 );
-			box( 0.05, 0.3, 0.03, s * 0.415, 0.84, - 0.12, y );
-			// The number: eleven, of course
-			box( 0.02, 0.24, 0.3, s * 0.565, 0.47, 0.05, w );
-			for ( const z of [ - 0.06, 0.06 ] ) box( 0.03, 0.17, 0.045, s * 0.565, 0.47, 0.05 + z, d );
-			box( 0.03, 0.1, 0.12, s * 0.655, 0.62, - 0.32, d );                                             // air intake in the hip
-			// Frog eyes with four points of light
-			const eye = add( new THREE.CylinderGeometry( 0.115, 0.115, 0.06, 12 ).rotateX( Math.PI / 2 - 0.75 ), d, s * 0.5, 0.585, 1.075 );
-			for ( const [ a, b ] of [ [ - 1, - 1 ], [ 1, - 1 ], [ - 1, 1 ], [ 1, 1 ] ] ) box( 0.07, 0.07, 0.05, s * 0.5 + a * 0.043, 0.6 + b * 0.031, 1.092 - b * 0.029, '#fffbd0' ).rotation.x = - 0.75;
-			eye.castShadow = false;
-			box( 0.15, 0.09, 0.09, s * 0.53, 0.83, 0.34, v ); box( 0.12, 0.03, 0.04, s * 0.44, 0.78, 0.34, d );   // purple mirrors
-			box( 0.14, 0.03, 0.14, s * 0.68, 0.36, 1.06, d ).rotation.z = s * 0.3;                              // dive planes
-			box( 0.24, 0.12, 0.05, s * 0.4, 0.36, 1.155, d );
-			lamp( 0.34, 0.06, s * 0.36, 0.6, - 1.19 );
-			// Swan necks: up from the tail and over the top of the wing
-			slab( 0.04, [ [ - 0.9, 0.78 ], [ - 1.04, 1.24 ], [ - 1.16, 1.3 ], [ - 1.28, 1.25 ], [ - 1.27, 1.19 ], [ - 1.15, 1.24 ], [ - 1.1, 1.2 ], [ - 1, 0.74 ] ], d, s * 0.3 );
-			box( 0.04, 0.24, 0.4, s * 0.68, 1.14, - 1.24, d );
+		// Start number, a word and the arrow of the door handle, readable from both sides
+		for (const s of [-1, 1]) {
+
+			const here = (v) => 0.4 - s * v[0], on = (z) => (v) => [-s * (v[2] - z), v[1]], board = on(0.24), word = on(-0.13), lean = s * 0.03;
+			sketch(k, skin, r, 0.009, [[[-0.135 - lean, 0.285], [0.135 - lean, 0.285], [0.135 + lean, 0.57], [-0.135 + lean, 0.57]]], board, here);
+			sketch(k, skin, w, 0.0105, [[[-0.122 - lean, 0.3], [0.122 - lean, 0.3], [0.122 + lean, 0.49], [-0.122 + lean, 0.49]]], board, here);
+			sketch(k, skin, w, 0.0105, chalk('LIME', 0, 0.508, 0.045, 0.011, 0), board, here);
+			sketch(k, skin, d, 0.012, chalk('11', 0, 0.325, 0.14, 0.036, 0), board, here);
+			sketch(k, skin, d, 0.009, chalk('SOUR', 0, 0.35, 0.115, 0.03, 0.2), word, here);
+			sketch(k, skin, d, 0.009, chalk('SOUR', 0, 0.63, 0.05, 0.012, 0.2), on(-0.93), here);
+			// The intake in the hip
+			sketch(k, skin, '#0a0a0e', 0.008, [[[-0.4, 0.545], [-0.53, 0.54], [-0.525, 0.48], [-0.43, 0.3], [-0.36, 0.3]]], side, here);
+			sketch(k, skin, mesh, 0.0095, [0, 1, 2, 3, 4].map((i) => [[-0.375 - i * 0.008, 0.325 + i * 0.045], [-0.43 - i * 0.021, 0.325 + i * 0.045], [-0.43 - i * 0.021, 0.333 + i * 0.045], [-0.375 - i * 0.008, 0.333 + i * 0.045]]), side, here);
+			// Behind the front wheel the air comes out through a comb
+			sketch(k, skin, '#0a0a0e', 0.008, [[[0.5, 0.555], [0.43, 0.545], [0.4, 0.4], [0.4, 0.2], [0.47, 0.2], [0.5, 0.4]]], side, here);
+			sketch(k, skin, b, 0.0095, [0, 1, 2, 3].map((i) => [[0.5, 0.42 + i * 0.03], [0.425, 0.41 + i * 0.03], [0.425, 0.418 + i * 0.03], [0.5, 0.43 + i * 0.03]]), side, here);
+			// And behind the back one
+			sketch(k, skin, '#0a0a0e', 0.008, [[[-1.2, 0.36], [-1.27, 0.34], [-1.27, 0.24], [-1.16, 0.2], [-1.15, 0.28]]], side, here);
 
 		}
 
-		box( 1.36, 0.05, 0.3, 0, 1.17, - 1.24, d ).rotation.x = 0.1;
-		box( 0.5, 0.02, 0.06, 0, 1.19, - 1.38, '#ff2f3e' );
-		box( 0.5, 0.13, 0.05, 0, 0.37, 1.15, d );                                                       // grille
-		box( 1.3, 0.05, 0.34, 0, 0.2, 1.12, d );                                                        // splitter
-		box( 0.9, 0.03, 0.04, 0, 0.6, - 1.185, '#ff2f3e' );                                               // light strip right across
-		box( 1.1, 0.12, 0.14, 0, 0.27, - 1.12, d );
-		for ( const x of [ - 0.36, - 0.12, 0.12, 0.36 ] ) box( 0.03, 0.14, 0.24, x, 0.25, - 1.2, d );
-		for ( const x of [ - 0.09, 0.09 ] ) add( new THREE.CylinderGeometry( 0.065, 0.065, 0.12, 8 ).rotateX( Math.PI / 2 ), '#b4b9c4', x, 0.42, - 1.18 );
-		axle( 0.74, 0.55, 0.31, 0.26, d, '#3a3a44', true );
-		axle( - 0.72, 0.57, 0.32, 0.3, d, '#3a3a44' );
-		for ( const { w: t } of wheels ) { const h = t.geometry.parameters.height; for ( const [ r, l, c ] of [ [ 0.27, 0.012, '#3f7bff' ], [ 0.235, 0.02, d ] ] ) add( new THREE.CylinderGeometry( r, r, h + l, 12 ).rotateZ( Math.PI / 2 ), c, 0, 0, 0, t ); }   // blue lettering on the tyres
-		jets( 0.09, 0.42, - 1.24, 0.95, '#a8f03a', '#fff27a' );
+		// Round eyes: pots that sit in the wings, black with four points of light
+		for (const s of [-1, 1]) {
+
+			const eye = stay(new THREE.Group()); eye.position.set(s * 0.472, 0.542, 1.088); eye.lookAt(s * 0.7, 1.15, 1.98); body.add(eye);
+			const disc = (r0, r1, l, z, color) => add(new THREE.CylinderGeometry(r0, r1, l, 22).rotateX(PI / 2), color, 0, 0, z, eye);
+			paint(disc(0.122, 0.15, 0.16, -0.08, b)); disc(0.116, 0.116, 0.006, 0.001, deep); disc(0.109, 0.109, 0.008, 0.002, d);
+			bundle([brick(0.19, 0.007, 0.004, 0, 0, 0.007), brick(0.007, 0.19, 0.004, 0, 0, 0.007)], mesh, eye);
+			lit(bundle([-1, 1].flatMap((a) => [-1, 1].map((c) => brick(0.05, 0.042, 0.006, a * 0.04, c * 0.036, 0.009))), w, eye), '#f6ff5a');
+
+		}
+
+		// A slice of lime on the bonnet, and one on the roof
+		const slice = (m, x, z, rad, at, ...where) => {
+
+			const ring = (q, n = 20) => Array.from({ length: n }, (_, i) => [x + Math.cos(i / n * PI * 2) * q, z + Math.sin(i / n * PI * 2) * q]);
+			sketch(k, m, deep, 0.007, [ring(rad)], at, ...where); sketch(k, m, w, 0.0085, [ring(rad * 0.88)], at, ...where);
+			sketch(k, m, '#a8ea3a', 0.01, Array.from({ length: 8 }, (_, i) => [0.1, 0.26, 0.5, 0.685].map((t, j) => { const a = (i + t) / 8 * PI * 2, q = rad * (j === 0 || j === 3 ? 0.76 : 0.79); return [x + Math.cos(a) * q, z + Math.sin(a) * q]; }).concat([[x + Math.cos((i + 0.39) / 8 * PI * 2) * rad * 0.16, z + Math.sin((i + 0.39) / 8 * PI * 2) * rad * 0.16]])), at, ...where);
+
+		};
+		slice(skin, 0, 0.72, 0.13, top, (v) => 0.4 - v[1]);
+		sketch(k, skin, d, 0.008, chalk('SOUR', 0, -1.1, 0.1, 0.026, 0), (v) => [v[0], -v[2]], (v) => 0.4 - v[1]);
+		slice(skin, 0, -0.2, 0.2, top, (v) => 0.9 - v[1]);
+		sketch(k, skin, d, 0.004, chalk('11', 0, -0.52, 0.11, 0.028, 0), back, (v) => 0.85 - v[1]);
+
+		// Windscreen: black strip with a sponsor, wiper upright, the number glowing behind the glass
+		sketch(k, glass, d, 0.003, [[[-0.5, 0.05], [0.5, 0.05], [0.5, 0.16], [-0.5, 0.16]]], top, (v) => -v[2]);
+		sponsor(add, 10, 0.4, 0.075, 0, 0.955, 0.115, -PI / 2 + 0.503, 0);
+		lit(sketch(k, glass, blue, 0.006, chalk('11', 0.25, 0.83, 0.05, 0.01, 0), face, (v) => -v[2]), '#5b8cff');
+		box(0.014, 0.012, 0.3, 0.03, 0.865, 0.285, d).rotation.set(0.51, 0.18, 0);
+
+		// Gaps of doors and bonnet, sills, handles
+		sketch(k, skin, d, 0.0035, [...outline([[0.4, 0.64], [0.41, 0.24], [0.36, 0.2], [-0.2, 0.2], [-0.33, 0.29], [-0.35, 0.64]], 0.007)], side, flank, lows);
+		sketch(k, skin, d, 0.0035, [...outline([[0.31, 1.17], [0.36, 0.84], [0.43, 0.54]], 0.007), ...outline([[-0.31, 1.17], [-0.36, 0.84], [-0.43, 0.54]], 0.007)], top, (v) => 0.42 - v[1]);
+		strip([0.605, 0.125, 0.44], [0.605, 0.125, -0.42], 0.05, carbon); strip([0.63, 0.105, 0.42], [0.63, 0.105, -0.4], 0.018, b, 0);
+		// Slats of the engine cover, a slot below the ducktail
+		sketch(k, skin, '#0a0a0e', 0.004, [0, 1, 2].map((i) => [[-0.27, -1.035 - i * 0.045], [0.27, -1.035 - i * 0.045], [0.27, -1.062 - i * 0.045], [-0.27, -1.062 - i * 0.045]]), top, (v) => 0.6 - v[1]);
+		paint(slab(1.02, [[-1.13, 0.69], [-1.21, 0.71], [-1.32, 0.735], [-1.325, 0.722], [-1.25, 0.65], [-1.18, 0.655]], b));
+
+		for (const s of [-1, 1]) {
+
+			for (const [z, x, rad] of [[0.75, 0.645, 0.297], [-0.74, 0.665, 0.31]]) {
+
+				add(new THREE.CylinderGeometry(rad, rad, 0.06, 18, 1, false, 0, PI).rotateZ(PI / 2), d, s * x, 0.27, z);
+				paint(add(new THREE.TorusGeometry(rad + 0.012, 0.022, 5, 18, PI).rotateY(PI / 2), b, s * (x + 0.012), 0.27, z));
+
+			}
+			// Two fins per corner, violet mirrors on black feet
+			for (const [h, l] of [[0.32, 0.15], [0.22, 0.19]]) weave(box(0.12, 0.012, l, s * 0.645, h, 1.06, carbon)).rotation.set(0.25, 0, s * 0.2);
+			box(0.12, 0.018, 0.03, s * 0.6, 0.7, 0.3, d); const mirror = shiny(add(new THREE.SphereGeometry(0.064, 10, 7), violet, s * 0.69, 0.735, 0.3)); mirror.scale.set(1.15, 0.72, 0.85); box(0.11, 0.055, 0.012, s * 0.69, 0.735, 0.252, '#9fc4e8');
+			// Tail lights in their slot
+			lamp(0.24, 0.026, s * 0.4, 0.555, -1.225); body.children.at(-1).scale.set(0.6, 0.45, 1);
+			// Swan necks: they come up from the tail and hold the wing from above, with a hole in them
+			for (const o of [[[-0.98, 0.72], [-1.03, 0.99], [-1.075, 1.04], [-1.105, 1.015], [-1.07, 0.96], [-1.03, 0.7]], [[-1.1, 0.68], [-1.13, 0.93], [-1.16, 1.0], [-1.19, 0.99], [-1.17, 0.92], [-1.14, 0.67]], [[-1.06, 1.045], [-1.09, 1.065], [-1.3, 1.06], [-1.32, 1.03], [-1.1, 1.0]]]) weave(stay(slab(0.02, o, d, s * 0.27)));
+			const plate = paint(stay(slab(0.018, [[-1.15, 0.885], [-1.14, 1.01], [-1.44, 1.055], [-1.47, 0.86], [-1.2, 0.84]], b, s * 0.68)));
+			for (const m of arrows(k, plate, [[-1.13, 0.94], [-1.32, 0.95]], 0.06, side, (v) => 0.005 - s * v[0])) stay(m).position.x = s * 0.68;
+
+		}
+
+		// Splitter with a bright edge, a red hook
+		const lip = [[0, 1.33], [0.3, 1.315], [0.52, 1.24], [0.64, 1.12], [0.68, 0.98], [0.62, 0.94], [0, 1.05]], flat = (points, at, h, color) => add(new THREE.ExtrudeGeometry(new THREE.Shape([...points, ...points.slice(1, -1).reverse().map(([x, z]) => [-x, z])].map(([x, z]) => new THREE.Vector2(x, z))), { depth: h, bevelEnabled: false }).rotateX(PI / 2), color, 0, at + h, 0);
+		weave(stay(flat(lip, 0.115, 0.024, carbon))); stay(flat(lip.map(([x, z], i) => i < 5 ? [x * 1.012, z + 0.008] : [x, z]), 0.12, 0.01, b));
+		shiny(box(0.09, 0.012, 0.03, -0.3, 0.395, 1.262, r));
+
+		// The tail: one red line from side to side, plate, two pipes in the middle, the diffuser with its fins
+		lit(box(0.9, 0.009, 0.012, 0, 0.58, -1.25, r), '#ff2f3e');
+		box(0.3, 0.07, 0.01, 0, 0.455, -1.264, w); bundle(chalk('LIME', 0, 0.436, 0.042, 0.01, 0).map((p) => new THREE.ExtrudeGeometry(new THREE.Shape(p.map(([x, y]) => new THREE.Vector2(-x, y))), { depth: 0.004, bevelEnabled: false }).translate(0, 0, -1.274)), d);
+		weave(slab(1.08, [[-1.03, 0.13], [-1.2, 0.2], [-1.268, 0.3], [-1.268, 0.385], [-1.1, 0.36]], carbon));
+		for (const x of [-0.07, 0.07]) { shiny(add(new THREE.CylinderGeometry(0.05, 0.05, 0.1, 14).rotateX(PI / 2), silver, x, 0.35, -1.26)); add(new THREE.CircleGeometry(0.04, 14).rotateY(PI), '#050507', x, 0.35, -1.3111); }
+		stay(slab(0.92, [[-1.08, 0.205], [-1.26, 0.2], [-1.26, 0.215], [-1.08, 0.225]], carbon));
+		for (const x of [-0.45, -0.27, -0.09, 0.09, 0.27, 0.45]) weave(stay(slab(0.016, [[-1.05, 0.11], [-1.25, 0.11], [-1.265, 0.21], [-1.1, 0.22]], carbon, x)));
+
+		// The park bench: black below, painted above
+		const blade = paint(stay(slab(1.35, [[-1.14, 0.965], [-1.16, 0.985], [-1.29, 1], [-1.43, 1.035], [-1.44, 1.02], [-1.29, 0.97]], b)));
+		stay(sketch(k, blade, d, 0.004, chalk('SOUR', 0, -1.4, 0.19, 0.036, 0.2), back, (v) => 0.985 - v[1]));
+		for (const s of [-1, 1]) arrows(k, blade, [[s * 0.66, -1.29], [s * 0.42, -1.29]], 0.09, top, (v) => 0.985 - v[1]).forEach(stay);
+		// Aerials and the hatch on the roof
+		bundle([new THREE.CylinderGeometry(0.004, 0.007, 0.3, 5).translate(0.12, 1.12, -0.36), brick(0.03, 0.02, 0.05, 0.12, 0.985, -0.36), new THREE.CylinderGeometry(0.003, 0.004, 0.2, 4).rotateX(-0.12).translate(-0.12, 1.06, 0.04)], d);
+		box(1.02, 0.07, 2.2, 0, 0.165, 0, d);
+
+		axle(0.75, 0.577, 0.265, 0.21, d, d, true);
+		axle(-0.74, 0.582, 0.275, 0.24, d, d);
+		// Black wheels with ten thin spokes, blue lettering with yellow marks on the tyres, one nut in the middle
+		for (const { hub, w: tyre, front } of wheels) {
+
+			const h = tyre.geometry.parameters.height, m = front ? 1 : 1.04, out = Math.sign(hub.position.x), spokes = [];
+			tyre.children[0].scale.set(1.02, 0.25, 0.25);
+			shiny(add(new THREE.CylinderGeometry(0.2 * m, 0.2 * m, h + 0.004, 20).rotateZ(PI / 2), '#2b2d36', 0, 0, 0, tyre));
+			bundle([0.4, 0.4 + PI].flatMap((a) => [-0.45, -0.27, -0.09, 0.09, 0.27, 0.45].map((e) => brick(h + 0.01, 0.03, 0.045, 0, Math.cos(a + e) * 0.232 * m, Math.sin(a + e) * 0.232 * m, a + e))), blue, tyre);
+			bundle([0.4, 0.4 + PI].flatMap((a) => [-0.62, 0.62].map((e) => brick(h + 0.01, 0.03, 0.03, 0, Math.cos(a + e) * 0.232 * m, Math.sin(a + e) * 0.232 * m, a + e))), '#ffe135', tyre);
+			for (let i = 0; i < 10; i++) { const a = i / 10 * PI * 2; spokes.push(brick(h + 0.022, 0.17 * m, 0.016, 0, Math.cos(a) * 0.108 * m, Math.sin(a) * 0.108 * m, a + (i % 2 ? 0.1 : -0.1))); }
+			shiny(bundle(spokes, '#0c0c10', tyre)); shiny(box(0.012, 0.12, 0.05, out * (h / 2 + 0.002), 0.03, front ? -0.115 : 0.12, r, hub));
+			shiny(add(new THREE.CylinderGeometry(0.03, 0.03, h + 0.034, 8).rotateZ(PI / 2), silver, 0, 0, 0, tyre));
+
+		}
+		sharpen(body, FROG);
+		fuse(body, body.children.filter((m) => m.isMesh && m.material.isMeshLambertMaterial && !m.material.map && m.material.side === THREE.FrontSide));
+		jets(0.07, 0.35, -1.31, 0.9, '#a8f03a', '#fff27a');
 
 	},
 	// Mid-engined coupe in screaming orange: cab far forward, black blades behind the doors, wide mesh front and rear
@@ -2506,8 +3055,9 @@ const BODIES = {
 
 			for ( const z of [ 0.93, - 0.86 ] ) {
 
-				add( new THREE.CylinderGeometry( 0.305, 0.305, 0.06, 16, 1, false, 0, PI ).rotateZ( PI / 2 ), d, s * 0.634, 0.265, z );
-				add( new THREE.TorusGeometry( 0.31, 0.012, 4, 16, PI ).rotateY( PI / 2 ), plain ? z > 0 ? '#d93a1a' : '#e8b010' : z > 0 ? r : b, s * 0.66, 0.265, z );
+				// Open down to the road, the wheel disappears in it
+				add(new THREE.CylinderGeometry(0.272, 0.272, 0.06, 16, 1, false, 0, PI).rotateZ(PI / 2), d, s * 0.634, 0.305, z); box(0.06, 0.175, 0.544, s * 0.634, 0.2175, z, d);
+				add(new THREE.TorusGeometry(0.277, 0.012, 4, 16, PI).rotateY(PI / 2), plain ? z > 0 ? '#d93a1a' : '#e8b010' : z > 0 ? r : b, s * 0.66, 0.305, z);
 
 			}
 			// Skirt with rivets, jacking post, the pipes that come out in front of the back wheel
@@ -2556,8 +3106,8 @@ const BODIES = {
 		k.aerial( 0.26, 0.1, 1.0, - 0.5, d, JAW.pink, 0.8, 5 );
 		box( 1.04, 0.07, 2.5, 0, 0.2, 0, d );
 
-		axle( 0.93, 0.56, 0.262, 0.2, d, d, true );
-		axle( - 0.86, 0.56, 0.262, 0.2, d, d );
+		axle(0.93, 0.562, 0.24, 0.2, d, d, true);
+		axle(-0.86, 0.562, 0.24, 0.2, d, d);
 		// Black steel wheels with round holes, five yellow nuts, yellow letters on the tyres
 		for ( const { w: tyre } of wheels ) {
 
@@ -2567,7 +3117,7 @@ const BODIES = {
 			for ( let i = 0; i < 10; i ++ ) { const a = i / 10 * PI * 2; holes.push( new THREE.CylinderGeometry( 0.024, 0.024, h + 0.012, 8 ).rotateZ( PI / 2 ).translate( 0, Math.cos( a ) * 0.122, Math.sin( a ) * 0.122 ) ); }
 			for ( let i = 0; i < 5; i ++ ) { const a = i / 5 * PI * 2; nuts.push( brick( h + 0.03, 0.026, 0.026, 0, Math.cos( a ) * 0.055, Math.sin( a ) * 0.055, a ) ); }
 			bundle( holes, '#07080a', tyre ); shiny( bundle( nuts, '#ffd21f', tyre ) ); shiny( add( new THREE.CylinderGeometry( 0.027, 0.027, h + 0.03, 10 ).rotateZ( PI / 2 ), steel, 0, 0, 0, tyre ) );
-			bundle( [ - 0.62, - 0.4, - 0.18, 0.04, 0.26, 0.48 ].flatMap( ( a ) => [ a, a + PI ] ).map( ( a ) => brick( h + 0.004, 0.03, 0.034, 0, Math.cos( a ) * 0.218, Math.sin( a ) * 0.218, a ) ), '#ffd21f', tyre );
+			bundle( [ - 0.62, - 0.4, - 0.18, 0.04, 0.26, 0.48 ].flatMap( ( a ) => [ a, a + PI ] ).map( ( a ) => brick( h + 0.004, 0.03, 0.034, 0, Math.cos(a) * 0.202, Math.sin(a) * 0.202, a)), '#ffd21f', tyre);
 
 		}
 		// The big name on the bonnet belongs to the sponsor of the car
@@ -2575,6 +3125,325 @@ const BODIES = {
 		for ( const q of [ 'flat', 'decal' ] ) { const m = fuse( body, body.children.filter( ( o ) => o.userData[ q ] ) ); if ( m ) m.castShadow = false; }
 		jets( 0.72, 0.13, - 0.48, 0.62, '#ff5a1c', '#ffe26a' );
 		flames.forEach( ( f, i ) => { f.rotation.y = i ? - 0.6 : 0.6; } );
+		for (const o of body.children) o.position.y -= LOW;
+
+	},
+
+	// After photos from the user of a muscle car of 2023: a brick with hips, four eyes in a black slit, a bonnet that is all scoop
+	saeure(k) {
+
+		const { box, add, slab, body, axle, jets, lamp, wheels, gloss, strip, plate, bundle } = k, { b, sheen, d, matt, mesh, silver, guard, red } = ACID, { PI } = Math;
+		const shiny = (m) => gloss(m, '#ffffff', 50), paint = (m) => gloss(m, sheen, 46);
+		const round = (r, l, x, y, z, color, parent, basic) => add(new THREE.CylinderGeometry(r, r, l, 16).rotateX(PI / 2), color, x, y, z, parent, basic);
+		// A flat piece with this outline from above, [x, z], its underside at y
+		const flat = (points, y, h, color) => add(new THREE.ExtrudeGeometry(new THREE.Shape(points.map(([x, z]) => new THREE.Vector2(x, z))), { depth: h, bevelEnabled: false }).rotateX(PI / 2), color, 0, y + h, 0);
+		const stay = (m) => { m.userData.stay = true; return m; };   // see sharpen
+		const ribs = acidSkin(k), mix = (p, q, t) => p.map((v, n) => v + (q[n] - v) * t);
+
+		// Face and tail have real openings, with a black tub behind each, so grille and lamps lie deep in them
+		const both = (points) => [...points, ...points.map(([x, y]) => [-x, y]).reverse()], vent = [[0.375, 0.188], [0.465, 0.188], [0.465, 0.262], [0.375, 0.262]];
+		const slit = both([[0.47, 0.395], [0.49, 0.411], [0.49, 0.5], [0.465, 0.516]]), mouth = both([[0.27, 0.185], [0.33, 0.27]]), band = both([[0.51, 0.55], [0.535, 0.6], [0.51, 0.665]]);
+		const skin = body.children.find((m) => m.material?.color.getHexString() === new THREE.Color(b).getHexString());
+		const face = [slit, mouth, vent, vent.map(([x, y]) => [-x, y]).reverse()];
+		punch(skin, 1.56, face); punch(skin, -1.5, [band]);
+		for (const o of face) tub(k, o, 1.56, o === slit ? 1.5 : 1.52, d);
+		tub(k, band, -1.5, -1.43, d);
+
+		// The small window behind the door runs out into a point
+		const [low, high, end] = [ribs[5][3], ribs[5][4], mix(ribs[5][3], ribs[6][3], 0.96)], back = mix(high, ribs[6][4], 0.42), lay = ([x, y, z]) => [x + 0.004, y + 0.001, z];
+		const pane = [low, high, back, low, back, end].map(lay);
+		gloss(add(new THREE.BufferGeometry().setFromPoints([1, -1].flatMap((s) => pane.map(([x, y, z]) => new THREE.Vector3(x * s, y, z)))), '#20262e', 0, 0, 0), '#8fb0d8', 40).material.side = THREE.DoubleSide;
+		for (const [p, q] of [[ribs[3][3], ribs[4][3]], [ribs[4][3], low], [low, end], [end, back], [back, high], [high, ribs[4][4]], [ribs[4][4], ribs[3][3]]]) strip(p, q, 0.014, d);
+		strip(mix(ribs[4][3], low, 0.97), mix(ribs[4][4], high, 0.97), 0.022, d);
+		// Gaps of the doors, black sills
+		const gap = '#4f8a00';
+		strip([0.628, 0.18, 0.56], [0.63, 0.55, 0.56], 0.007, gap); strip([0.63, 0.55, 0.56], [0.607, 0.668, 0.52], 0.007, gap);
+		strip([0.622, 0.18, -0.3], [0.63, 0.57, -0.24], 0.007, gap); strip([0.63, 0.57, -0.24], [0.608, 0.695, -0.2], 0.007, gap);
+		strip([0.6, 0.15, 0.74], [0.6, 0.15, -0.5], 0.06, d);
+		strip([0.632, 0.55, 0.75], [0.628, 0.565, -0.1], 0.006, '#c4ff4a');   // the crease catches the light
+
+		for (const s of [-1, 1]) {
+
+			for (const [z, x, r] of [[1.05, 0.632, 0.29], [-0.82, 0.652, 0.312]]) {
+
+				add(new THREE.CylinderGeometry(r, r, 0.05, 18, 1, false, 0, PI).rotateZ(PI / 2), d, s * x, 0.265, z);
+				paint(add(new THREE.TorusGeometry(r + 0.014, z < 0 ? 0.034 : 0.02, 5, 18, PI).rotateY(PI / 2), b, s * (x + (z < 0 ? 0.012 : 0.008)), 0.265, z));
+
+			}
+			// Two eyes each, a ring of light around them. The inner ones only look like lamps, they let the engine breathe
+			for (const [x, on] of [[0.425, true], [0.305, false]]) { shiny(round(0.056, 0.02, s * x, 0.455, 1.51, '#2c2f37')); round(0.034, 0.024, s * x, 0.455, 1.512, on ? '#dfeaff' : '#08080a', body, on); add(new THREE.TorusGeometry(0.046, 0.008, 5, 18), '#ffffff', s * x, 0.455, 1.521, body, true); }
+			box(0.02, 0.024, 0.1, s * 0.608, 0.36, 1.43, '#ff7a1a'); box(0.02, 0.024, 0.1, s * 0.622, 0.4, -1.36, red);
+			imp(k, 0.085, s * 0.648, 0.5, 0.66, s * PI / 2, d);
+			// Mirrors, door handles
+			box(0.08, 0.02, 0.035, s * 0.62, 0.7, 0.37, d); const mirror = paint(add(new THREE.SphereGeometry(0.06, 10, 7), b, s * 0.7, 0.735, 0.37)); mirror.scale.set(1.2, 0.72, 0.8); box(0.105, 0.052, 0.012, s * 0.7, 0.735, 0.326, '#9fc4e8');
+			paint(box(0.02, 0.022, 0.09, s * 0.624, 0.61, -0.13, b));
+			// Yellow guards along the edge of the splitter and round its corners. Everybody forgets to take them off, so they stay
+			stay(gloss(flat([[0.29, 1.612], [0.43, 1.606], [0.545, 1.562], [0.612, 1.475], [0.625, 1.4], [0.6, 1.4], [0.585, 1.465], [0.525, 1.54], [0.42, 1.578], [0.29, 1.584]].map(([x, z]) => [x * s, z]), 0.108, 0.034, guard), '#fff6c0', 40));
+			// Tail lights: two in a red frame each, side by side
+			for (const x of [0.4, 0.23]) { shiny(box(0.165, 0.078, 0.02, s * x, 0.606, -1.436, red)); lamp(0.12, 0.034, s * x, 0.606, -1.44); body.children.at(-1).scale.set(0.5, 0.42, 1); }   // the glow stays inside the opening
+			box(0.13, 0.018, 0.02, s * 0.36, 0.335, -1.512, red);
+			// Square pipes
+			shiny(box(0.17, 0.062, 0.14, s * 0.37, 0.205, -1.47, '#8a8f9b')); box(0.145, 0.042, 0.144, s * 0.37, 0.205, -1.472, '#050507');
+
+		}
+
+		// The face: mesh in slit and mouth, splitter
+		bundle([...[0, 1, 2, 3].map((i) => brick(0.44, 0.004, 0.006, 0, 0.42 + i * 0.024, 1.505)), ...Array.from({ length: 13 }, (_, i) => brick(0.004, 0.095, 0.006, (i - 6) * 0.036, 0.456, 1.505))], mesh);
+		bundle([...[0, 1, 2].map((i) => brick(0.56, 0.004, 0.006, 0, 0.205 + i * 0.022, 1.525)), ...Array.from({ length: 13 }, (_, i) => brick(0.004, 0.07, 0.006, (i - 6) * 0.043, 0.228, 1.525))], mesh);
+		const drop = add(new THREE.SphereGeometry(0.02, 8, 6), b, 0.17, 0.452, 1.514); drop.scale.set(1, 1.1, 0.4); const tip = add(new THREE.ConeGeometry(0.017, 0.03, 8), b, 0.17, 0.476, 1.514); tip.scale.z = 0.4;
+		stay(flat([[-0.29, 1.6], [0.29, 1.6], [0.42, 1.594], [0.535, 1.552], [0.6, 1.47], [0.612, 1.3], [-0.612, 1.3], [-0.6, 1.47], [-0.535, 1.552], [-0.42, 1.594]], 0.112, 0.024, d));
+		slab(0.98, [[1.565, 0.13], [1.57, 0.17], [1.45, 0.17], [1.45, 0.13]], d);
+		// Roof: a glass panel, a fin for the radio
+		shiny(box(0.36, 0.014, 0.25, 0, 0.945, 0.05, '#14171c')).rotation.x = 0.046;
+		const fin = paint(slab(0.02, [[-0.36, 0.935], [-0.48, 0.99], [-0.5, 0.93]], b)); fin.scale.x = 1.2;
+		// Fuel cap, only on the left
+		const cap = add(new THREE.CylinderGeometry(0.045, 0.045, 0.02, 14).rotateZ(PI / 2), d, 0.655, 0.665, -0.88); cap.rotation.z = 0.2; shiny(add(new THREE.CylinderGeometry(0.026, 0.026, 0.026, 12).rotateZ(PI / 2), silver, 0, 0, 0, cap));
+		// Spoiler: black, bent down at its ends
+		stay(slab(0.98, [[-1.24, 0.77], [-1.26, 0.79], [-1.42, 0.82], [-1.53, 0.818], [-1.51, 0.79], [-1.45, 0.74]], matt)).position.z = 0.05;
+		for (const s of [-1, 1]) { const e = stay(new THREE.Group()); e.position.set(s * 0.485, 0.8, 0.05); e.rotation.z = -s * 0.45; body.add(e); slab(0.13, [[-1.25, -0.04], [-1.27, -0.012], [-1.42, 0.02], [-1.53, 0.018], [-1.51, -0.01], [-1.44, -0.06]], matt, s * 0.06, e); }
+		// The tail: number plate, skirt with a diffuser
+		imp(k, 0.07, 0, 0.607, -1.434, PI, silver);
+		box(0.3, 0.075, 0.01, 0, 0.42, -1.503, '#ffffff'); bundle([-0.1, -0.055, 0.01, 0.055, 0.1].map((x) => brick(0.026, 0.045, 0.006, x, 0.42, -1.509)), d);
+		slab(1.1, [[-1.43, 0.17], [-1.515, 0.22], [-1.515, 0.318], [-1.4, 0.318]], d); bundle([-0.2, -0.07, 0.07, 0.2].map((x) => brick(0.012, 0.06, 0.1, x, 0.19, -1.47)), mesh);
+		for (const x of [-0.24, 0.1]) { const m = box(0.34, 0.01, 0.012, x + 0.08, 0.742, 0.585, d); m.rotation.set(0, 0.1, 0.02); }   // wipers
+		box(1.04, 0.07, 2.7, 0, 0.17, 0, d);
+
+		axle(1.05, 0.57, 0.264, 0.19, d, d, true);
+		axle(-0.82, 0.572, 0.284, 0.27, d, d);
+		// Dark wheels: five double spokes, in front of large discs with green calipers
+		for (const { w: tyre, front } of wheels) {
+
+			const h = tyre.geometry.parameters.height, m = front ? 0.94 : 0.92, parts = [];
+			tyre.children[0].scale.set(1.02, 0.25, 0.25);
+			add(new THREE.CylinderGeometry(0.19, 0.19, h + 0.004, 18).rotateZ(PI / 2), '#4a4d57', 0, 0, 0, tyre);
+			shiny(add(new THREE.TorusGeometry(0.19 * m, 0.012, 4, 20).rotateY(PI / 2).scale((h + 0.02) / 0.024, 1, 1), '#2c2e35', 0, 0, 0, tyre));
+			for (let i = 0; i < 5; i++) for (const e of [-1, 1]) { const a = i / 5 * PI * 2 + e * 0.14; parts.push(brick(h + 0.02, 0.15, 0.024, 0, Math.cos(a) * 0.1, Math.sin(a) * 0.1, a + e * 0.12)); }
+			shiny(bundle(parts, '#202127', tyre)); shiny(add(new THREE.CylinderGeometry(0.035, 0.035, h + 0.03, 10).rotateZ(PI / 2), b, 0, 0, 0, tyre));
+
+		}
+		sharpen(body, SHARK);
+		jets(0.37, 0.205, -1.48, 0.8, '#7dff1a', '#fbffd0');
+
+	},
+
+	// After photos from the user: a family car for seven with the engine of a muscle car, in the grey of a warship
+	dumango(k) {
+
+		const { box, add, slab, body, axle, jets, lamp, wheels, gloss, strip, plate, bundle } = k, { b, sheen, d, matt, mesh, silver, red } = STEEL, { PI } = Math;
+		const shiny = (m) => gloss(m, '#ffffff', 50), paint = (m) => gloss(m, sheen, 46), stay = (m) => { m.userData.stay = true; return m; };
+		const round = (r, l, x, y, z, color, parent, basic) => add(new THREE.CylinderGeometry(r, r, l, 16).rotateX(PI / 2), color, x, y, z, parent, basic);
+		const flat = (points, y, h, color) => add(new THREE.ExtrudeGeometry(new THREE.Shape(points.map(([x, z]) => new THREE.Vector2(x, z))), { depth: h, bevelEnabled: false }).rotateX(PI / 2), color, 0, y + h, 0);
+		const { ribs, skin } = dumangoSkin(k), mix = (p, q, t) => p.map((v, n) => v + (q[n] - v) * t), on = (color, lift, ...far) => decal(k, skin, color, lift, far.flat()), flank = (v) => 0.5 - Math.abs(v[0]);
+
+		// Real openings: grille, eyes, mouth and corners in front, the band of light round the tail
+		const grille = [[-0.27, 0.475], [0.27, 0.475], [0.365, 0.525], [0.37, 0.64], [-0.37, 0.64], [-0.365, 0.525]], eye = [[0.392, 0.53], [0.55, 0.52], [0.558, 0.612], [0.4, 0.64]], mouth = [[-0.35, 0.225], [0.35, 0.225], [0.415, 0.3], [0.375, 0.37], [-0.375, 0.37], [-0.415, 0.3]], corner = [[0.49, 0.28], [0.545, 0.3], [0.555, 0.42], [0.44, 0.42], [0.44, 0.395]];
+		const bar = [[-0.235, 0.655], [0.235, 0.655], [0.235, 0.7], [-0.235, 0.7]], rear = [[0.235, 0.655], [0.33, 0.56], [0.575, 0.565], [0.575, 0.7], [0.235, 0.7]];
+		const face = [grille, eye, mirrored(eye), mouth, corner, mirrored(corner)], tail = [bar, rear, mirrored(rear)];
+		punch(skin, 1.58, face); punch(skin, -1.62, tail);
+		for (const o of face) tub(k, o, 1.58, o === grille || o === mouth ? 1.52 : 1.545, d);
+		for (const o of tail) tub(k, o, -1.62, -1.595, d);
+		// Eyes and tail lights run on round the corners
+		gloss(on('#23262e', 0.003, within([[1.6, 0.52], [1.6, 0.614], [1.5, 0.622], [1.44, 0.6], [1.5, 0.525]], 2, 1), flank), '#ffffff', 60);
+		on('#0c0d11', 0.003, within([[-1.63, 0.555], [-1.63, 0.71], [-1.49, 0.71], [-1.52, 0.555]], 2, 1), flank);
+		shiny(on(red, 0.006, within([[-1.63, 0.57], [-1.63, 0.632], [-1.525, 0.632], [-1.532, 0.57]], 2, 1), flank)); shiny(on(red, 0.006, within([[-1.63, 0.685], [-1.63, 0.702], [-1.5, 0.702], [-1.505, 0.685]], 2, 1), flank));
+
+		// Windows: black frames and pillars, a broad one in body colour before the last window
+		for (let i = 4; i < 8; i++) { strip(ribs[i][3], ribs[i + 1][3], 0.016, d); strip(ribs[i][4], ribs[i + 1][4], 0.014, d); }
+		// The last one ends in a tip
+		const tip = mix(ribs[8][3], ribs[9][3], 0.9), top = mix(ribs[8][4], ribs[9][4], 0.25);
+		on('#15181f', 0.002, within([ribs[8][3], tip, top, ribs[8][4]].map(([, y, z]) => [z, y]), 2, 1), (v) => 0.45 - Math.abs(v[0]));
+		for (const [p, q] of [[ribs[8][3], tip], [tip, top], [top, ribs[8][4]]]) strip(p, q, 0.014, d);
+		strip(mix(ribs[5][3], ribs[6][3], 0.38), mix(ribs[5][4], ribs[6][4], 0.3), 0.055, d);
+		const [low, high] = [mix(ribs[6][3], ribs[7][3], 0.86), mix(ribs[6][4], ribs[7][4], 0.52)]; strip(low, high, 0.07, b, 0.006); for (const o of [-0.036, 0.036]) strip([low[0], low[1], low[2] + o], [high[0], high[1], high[2] + o], 0.01, d, 0.007);
+		// Doors, their handles, the crease low on them
+		const gap = '#3c3f43', line = (...p) => p.slice(1).forEach((q, i) => strip(p[i], q, 0.007, gap));
+		line([0.622, 0.22, 0.6], [0.627, 0.56, 0.62], [0.606, 0.79, 0.56]); line([0.62, 0.2, -0.06], [0.622, 0.59, -0.08], [0.603, 0.82, -0.09]); line([0.64, 0.5, -0.62], [0.633, 0.61, -0.72], [0.606, 0.84, -0.72]);
+		strip([0.627, 0.34, 0.55], [0.628, 0.35, -0.5], 0.012, '#b4babf'); strip([0.616, 0.19, 0.62], [0.616, 0.19, -0.52], 0.06, b, 0.02);
+
+		const light = (w, h, x, y, z, a, c) => { lamp(w, h, x, y, z); body.children.at(-1).scale.set(a, c, 1); const frame = body.children.at(-4); frame.material.color.set(d); frame.scale.y = (h + 0.012) / (h + 0.07); };
+
+		for (const s of [-1, 1]) {
+
+			for (const [z, x] of [[1.02, 0.628], [-0.91, 0.624]]) {
+
+				add(new THREE.CylinderGeometry(0.314, 0.314, 0.05, 18, 1, false, 0, PI).rotateZ(PI / 2), d, s * x, 0.285, z);
+				paint(add(new THREE.TorusGeometry(0.328, 0.024, 5, 18, PI).rotateY(PI / 2), b, s * (x + 0.012), 0.285, z));
+
+			}
+			// Two eyes behind each glass, a brow of light round them
+			for (const [x, r, color] of [[0.51, 0.03, '#cfdcf2'], [0.437, 0.032, '#f7f3e2']]) { shiny(round(r + 0.01, 0.012, s * x, 0.578, 1.552, '#3a3e48')); round(r, 0.016, s * x, 0.578, 1.553, color, body, true); }
+			bundle([brick(0.15, 0.009, 0.008, s * 0.473, 0.532, 1.564, 0, 0, -s * 0.06), brick(0.009, 0.075, 0.008, s * 0.549, 0.565, 1.564)], '#ffffff', undefined, true);
+			bundle([0, 1, 2, 3].map((i) => brick(0.06 + i * 0.016, 0.006, 0.006, s * (0.52 - i * 0.008), 0.31 + i * 0.027, 1.555)), mesh);
+			box(0.012, 0.075, 0.03, s * 0.632, 0.44, 1.41, '#ff5a1a').rotation.x = 0.3;   // side marker
+			// Black mirrors, handles in body colour, roof rails
+			box(0.09, 0.024, 0.045, s * 0.625, 0.845, 0.46, d); const mirror = shiny(box(0.12, 0.1, 0.09, s * 0.705, 0.885, 0.46, d)); mirror.rotation.y = s * 0.12; box(0.1, 0.078, 0.008, s * 0.705, 0.885, 0.412, '#9fc4e8');
+			for (const z of [0.1, -0.56]) paint(box(0.026, 0.026, 0.12, s * 0.626, 0.715, z, b));
+			bundle(tube(0.012, ...[[0.12, 1.112], [0.04, 1.145], [-0.36, 1.172], [-0.85, 1.166], [-1.16, 1.14], [-1.22, 1.11]].map(([z, y]) => [s * 0.43, y, z])), d);
+			// Tail lights: red bars below, white above, a red line all round
+			for (const x of [0.5, 0.395]) light(0.085, 0.02, s * x, 0.592, -1.597, 0.45, 0.4);
+			shiny(bundle([...[0, 1].map((i) => brick(0.19 - i * 0.02, 0.022, 0.012, s * (0.462 + i * 0.01), 0.584 + i * 0.03, -1.612)), brick(0.1, 0.012, 0.012, s * 0.293, 0.612, -1.614, 0, 0, s * -0.78), brick(0.24, 0.012, 0.012, s * 0.45, 0.568, -1.614)], red));
+			box(0.2, 0.03, 0.01, s * 0.45, 0.655, -1.61, '#e6eaf2');
+			// Pipes, wide and round
+			shiny(round(0.055, 0.1, s * 0.41, 0.235, -1.62, silver)); round(0.045, 0.104, s * 0.41, 0.235, -1.622, '#050507');
+
+		}
+		shiny(bundle([brick(1.14, 0.013, 0.012, 0, 0.691, -1.614), brick(0.47, 0.011, 0.012, 0, 0.662, -1.614)], red));
+
+		// The face: honeycombs in grille and mouth, a dip in the lower edge, the fruit, a lip below it all
+		const comb = (w, y0, y1, z, inside) => { const parts = []; for (let r = 0, y = y0; y <= y1; r++, y += 0.024) for (let x = -w; x <= w; x += 0.056) { const px = x + (r % 2) * 0.028; if (inside(px, y)) parts.push(brick(0.03, 0.005, 0.006, px, y, z), brick(0.02, 0.005, 0.006, px + 0.024, y + 0.012, z, 0, 0, r % 2 ? 0.9 : 0.9), brick(0.02, 0.005, 0.006, px - 0.024, y + 0.012, z, 0, 0, -0.9)); } bundle(parts, '#4a4d57'); };
+		comb(0.34, 0.49, 0.625, 1.53, (x, y) => Math.abs(x) < 0.27 + Math.min(0.06, (y - 0.475) * 1.6)); comb(0.36, 0.235, 0.3, 1.53, (x) => Math.abs(x) < 0.34);
+		paint(plate([[-0.22, 0.47], [0.22, 0.47], [0.16, 0.505], [-0.16, 0.505]], 1.572, b)); plate([[-0.4, 0.315], [0.4, 0.315], [0.37, 0.372], [-0.37, 0.372]], 1.555, matt); box(0.11, 0.055, 0.02, 0, 0.268, 1.54, matt);
+		mango(k, 0.075, 0.2, 0.57, 1.548);
+		const lip = [[0, 1.612], [0.3, 1.6], [0.47, 1.545], [0.58, 1.44], [0.635, 1.33], [0.6, 1.3], [0, 1.4]];
+		paint(stay(flat([...lip, ...lip.slice(1, -1).reverse().map(([x, z]) => [-x, z])], 0.158, 0.028, b)));
+		for (const s of [-1, 1]) { const e = paint(stay(slab(0.016, [[1.34, 0.16], [1.47, 0.16], [1.44, 0.215], [1.35, 0.225]], b, s * 0.6))); e.rotation.y = 0; }
+
+		// The tail: spoiler over the window, wiper, number plate, handle, black step, skirt between the pipes
+		paint(slab(0.86, [[-1.32, 1.1], [-1.36, 1.125], [-1.54, 1.104], [-1.545, 1.09], [-1.4, 1.075]], b)); slab(0.84, [[-1.36, 1.08], [-1.535, 1.09], [-1.52, 1.072], [-1.42, 1.055]], d);
+		for (const s of [-1, 1]) slab(0.03, [[-1.34, 1.07], [-1.38, 1.1], [-1.535, 1.092], [-1.47, 1.0], [-1.42, 1.0]], d, s * 0.435);
+		light(0.22, 0.012, 0, 1.092, -1.535, 0.6, 0.3);
+		const wiper = box(0.014, 0.17, 0.012, 0.03, 0.945, -1.502, d); wiper.rotation.set(0.47, 0, -0.1);
+		box(0.24, 0.09, 0.01, 0, 0.585, -1.622, '#ffffff'); bundle([-0.085, -0.045, 0.01, 0.048, 0.086].map((x) => brick(0.024, 0.048, 0.006, x, 0.585, -1.629)), d); shiny(box(0.13, 0.04, 0.014, 0, 0.475, -1.622, '#6a6e72'));
+		box(0.84, 0.018, 0.05, 0, 0.415, -1.618, matt); mango(k, 0.115, -0.41, 0.475, -1.628, PI);   // a sticker, the user's wish
+		slab(1.08, [[-1.5, 0.17], [-1.63, 0.19], [-1.645, 0.3], [-1.5, 0.31]], matt); paint(slab(1.12, [[-1.52, 0.31], [-1.652, 0.302], [-1.655, 0.322], [-1.52, 0.33]], b)); box(0.42, 0.075, 0.03, 0, 0.235, -1.645, d);
+		paint(slab(0.02, [[-1.16, 1.13], [-1.27, 1.2], [-1.29, 1.12]], b)).scale.x = 1.2;
+		on(gap, 0.002, within([[-1.06, 0.68], [-1.06, 0.79], [-1.18, 0.79], [-1.18, 0.68]], 2, 1), (v) => 0.5 - v[0]); paint(on(b, 0.004, within([[-1.067, 0.687], [-1.067, 0.783], [-1.173, 0.783], [-1.173, 0.687]], 2, 1), (v) => 0.5 - v[0]));   // fuel cap, only on the left
+		for (const x of [-0.26, 0.1]) { const m = box(0.36, 0.01, 0.012, x + 0.08, 0.872, 0.712, d); m.rotation.set(0, 0.08, 0.01); }   // wipers
+		box(1.06, 0.09, 2.8, 0, 0.2, 0, d);
+
+		axle(1.02, 0.555, 0.285, 0.2, d, d, true);
+		axle(-0.91, 0.555, 0.285, 0.2, d, d);
+		// Black wheels: five spokes that fork, in front of big discs
+		for (const { w: tyre } of wheels) {
+
+			const h = tyre.geometry.parameters.height, parts = [];
+			tyre.children[0].scale.set(1.02, 0.25, 0.25);
+			add(new THREE.CylinderGeometry(0.2, 0.2, h + 0.004, 18).rotateZ(PI / 2), '#565a64', 0, 0, 0, tyre);
+			shiny(add(new THREE.TorusGeometry(0.196, 0.013, 4, 22).rotateY(PI / 2).scale((h + 0.02) / 0.026, 1, 1), '#1b1c21', 0, 0, 0, tyre));
+			for (let i = 0; i < 5; i++) for (const e of [-1, 1]) { const a = i / 5 * PI * 2; parts.push(brick(h + 0.02, 0.1, 0.022, 0, Math.cos(a + e * 0.06) * 0.06, Math.sin(a + e * 0.06) * 0.06, a), brick(h + 0.022, 0.115, 0.02, 0, Math.cos(a + e * 0.17) * 0.145, Math.sin(a + e * 0.17) * 0.145, a + e * 0.42)); }
+			shiny(bundle(parts, '#1b1c21', tyre)); shiny(add(new THREE.CylinderGeometry(0.034, 0.034, h + 0.03, 10).rotateZ(PI / 2), '#2b2d34', 0, 0, 0, tyre)); add(new THREE.CylinderGeometry(0.014, 0.014, h + 0.034, 8).rotateZ(PI / 2), silver, 0, 0, 0, tyre);
+
+		}
+		sharpen(body, HULK);
+		jets(0.41, 0.235, -1.66, 0.85, '#ff9a1a', '#fff0a0');
+
+	},
+
+	// After photos from the user of an American with its engine in the middle, in deep violet with two red stripes over each hip
+	traube(k) {
+
+		const { box, add, slab, body, axle, jets, lamp, wheels, gloss, strip, plate, bundle } = k, { b, sheen, d, carbon, mesh, silver, red } = VINE, { PI } = Math;
+		const shiny = (m) => gloss(m, '#ffffff', 50), paint = (m) => gloss(m, sheen, 60), weave = (m) => gloss(m, '#9aa0b4', 30), stay = (m) => { m.userData.stay = true; return m; };
+		const round = (r, l, x, y, z, color, parent, basic) => add(new THREE.CylinderGeometry(r, r, l, 14).rotateX(PI / 2), color, x, y, z, parent, basic);
+		const flat = (points, y, h, color) => add(new THREE.ExtrudeGeometry(new THREE.Shape(points.map(([x, z]) => new THREE.Vector2(x, z))), { depth: h, bevelEnabled: false }).rotateX(PI / 2), color, 0, y + h, 0);
+		const { ribs, skin } = vineSkin(k), on = (color, lift, ...far) => decal(k, skin, color, lift, far.flat());
+
+		// Real openings: mouth and two grilles in front, lamps, grilles and the place for the plate at the back
+		const grille = [[0.305, 0.195], [0.53, 0.195], [0.545, 0.385], [0.29, 0.345]], mouth = [[-0.235, 0.185], [0.235, 0.185], [0.255, 0.365], [-0.255, 0.365]];
+		const lights = [[0.29, 0.5], [0.585, 0.53], [0.575, 0.625], [0.315, 0.61]], vents = [[0.33, 0.32], [0.59, 0.345], [0.59, 0.43], [0.3, 0.41]], frame = [[-0.17, 0.34], [0.17, 0.34], [0.225, 0.52], [-0.225, 0.52]];
+		punch(skin, 1.4, [mouth, grille, mirrored(grille)]); punch(skin, -1.42, [frame, lights, mirrored(lights), vents, mirrored(vents)]);
+		for (const o of [mouth, grille, mirrored(grille)]) tub(k, o, 1.4, 1.35, d);
+		for (const o of [lights, mirrored(lights)]) tub(k, o, -1.42, -1.355, d);
+		for (const o of [vents, mirrored(vents)]) tub(k, o, -1.42, -1.38, d);
+		tub(k, frame, -1.42, -1.395, '#2a0a66');
+
+		// Two red stripes over each hip, up from the wheel and across to the engine
+		const lean = (v) => v[2] + 0.88 * (v[1] - 0.53);
+		for (const [from, to] of [[-1.0, -0.9], [-1.13, -1.03]]) gloss(on(red, 0.004, (v) => from - lean(v), (v) => lean(v) - to, (v) => 0.33 - Math.abs(v[0]), (v) => 0.55 - v[1], (v) => v[2] + 0.7), '#ffd0d0', 40);
+		// The intake behind the door and the blade in front of it
+		const flank = (v) => 0.55 - Math.abs(v[0]);
+		on('#050508', 0.003, within([[-0.08, 0.565], [-0.44, 0.47], [-0.31, 0.21], [-0.17, 0.3]], 2, 1), flank);
+		for (const blade of [[[0.06, 0.605], [-0.4, 0.525], [-0.42, 0.468]], [[-0.36, 0.532], [-0.64, 0.55], [-0.66, 0.54], [-0.42, 0.462]], [[-0.4, 0.49], [-0.44, 0.47], [-0.29, 0.2], [-0.26, 0.2]]]) weave(on(carbon, 0.014, within(blade, 2, 1), flank));
+		on(red, 0.003, within([[-0.47, 0.38], [-0.485, 0.355], [-0.585, 0.355], [-0.57, 0.38]], 2, 1), flank);
+		// Headlights under dark glass, drawn out to a point near the badge, a line of light along their outer edge
+		gloss(on('#3b3f4d', 0.003, within([[0.24, 1.378], [0.47, 1.3], [0.59, 1.16], [0.6, 0.97], [0.53, 0.94], [0.43, 1.12]], 0, 2), (v) => 0.42 - v[1]), '#ffffff', 60);
+		on('#f6f9ff', 0.006, within([[0.245, 1.38], [0.475, 1.302], [0.595, 1.162], [0.56, 1.15], [0.45, 1.27]], 0, 2), (v) => 0.42 - v[1]).material = new THREE.MeshBasicMaterial({ color: '#f6f9ff' });
+		// Slats beside the rear window, flush with the skin (the user's wish)
+		for (let i = 0; i < 4; i++) { const z = -0.5 - i * 0.075, w = i * 0.014; on(d, 0.002, within([[0.36, z], [0.44 + w, z - 0.03], [0.446 + w, z - 0.074], [0.36, z - 0.044]], 0, 2), (v) => 0.7 - v[1]); }
+		weave(on(carbon, 0.004, within([[0, -0.02], [0.33, -0.02], [0.325, -0.4], [0, -0.4]], 0, 2), (v) => 0.85 - v[1]));   // roof panel
+
+		// Frames of the side windows, gaps of the doors, sills
+		const tip = ribs[8][4], gap = '#1d0650';
+		for (const [p, q] of [[ribs[5][3], ribs[6][3]], [ribs[6][3], ribs[7][3]], [ribs[7][3], tip], [tip, ribs[7][4]], [ribs[7][4], ribs[6][4]], [ribs[6][4], ribs[5][4]]]) strip(p, q, 0.014, d);
+		strip(ribs[7][3], ribs[7][4], 0.024, d);
+		strip([0.612, 0.2, 0.52], [0.622, 0.5, 0.5], 0.007, gap); strip([0.622, 0.5, 0.5], [0.6, 0.655, 0.45], 0.007, gap); strip([0.606, 0.69, -0.15], [0.612, 0.58, -0.1], 0.007, gap);
+		strip([0.605, 0.15, 0.55], [0.605, 0.15, -0.52], 0.05, carbon); strip([0.628, 0.135, 0.5], [0.632, 0.15, -0.48], 0.016, carbon, 0.01);
+
+		for (const s of [-1, 1]) {
+
+			for (const [z, x, r] of [[0.86, 0.632, 0.288], [-0.86, 0.654, 0.304]]) {
+
+				add(new THREE.CylinderGeometry(r, r, 0.05, 18, 1, false, 0, PI).rotateZ(PI / 2), d, s * x, 0.265, z);
+				paint(add(new THREE.TorusGeometry(r + 0.012, 0.02, 5, 18, PI).rotateY(PI / 2), b, s * (x + 0.01), 0.265, z));
+
+			}
+			// Eyes behind the glass, mesh and a blade in the grilles
+			const eye = shiny(add(new THREE.SphereGeometry(0.03, 10, 6), '#eaf2ff', s * 0.52, 0.552, 1.15)); eye.scale.y = 0.6;
+			bundle([...[0, 1, 2, 3, 4].map((i) => brick(0.22, 0.005, 0.006, s * 0.42, 0.215 + i * 0.03, 1.366)), ...[0, 1, 2, 3, 4, 5].map((i) => brick(0.005, 0.16, 0.006, s * (0.33 + i * 0.036), 0.275, 1.366))], mesh);
+			paint(box(0.25, 0.012, 0.03, s * 0.42, 0.33, 1.385, b)).rotation.z = s * 0.14; shiny(box(0.05, 0.018, 0.02, s * 0.275, 0.357, 1.408, silver));
+			// Mirrors on black feet
+			box(0.09, 0.02, 0.04, s * 0.61, 0.705, 0.36, d); const mirror = paint(add(new THREE.SphereGeometry(0.06, 10, 7), b, s * 0.7, 0.74, 0.36)); mirror.scale.set(1.25, 0.66, 0.85); box(0.11, 0.05, 0.012, s * 0.7, 0.74, 0.315, '#9fc4e8');
+			// Tail lights: two red arrows each, pointing to the middle, white above them
+			for (const x of [0.505, 0.375]) {
+
+				lamp(0.07, 0.022, s * x, 0.562, -1.372); body.children.at(-1).scale.set(0.36, 0.3, 1);
+				shiny(bundle([brick(0.105, 0.016, 0.014, s * (x + 0.003), 0.538 + (x - 0.375) * 0.1, -1.384, 0, 0, s * 0.1), brick(0.06, 0.016, 0.014, s * (x - 0.052), 0.567, -1.384, 0, 0, s * -0.95)], red));
+				box(0.075, 0.014, 0.01, s * (x + 0.005), 0.594, -1.375, '#e9edf6').rotation.z = s * 0.06;
+
+			}
+			bundle([0, 1, 2].map((i) => brick(0.25, 0.006, 0.006, s * 0.45, 0.35 + i * 0.024, -1.392, 0, 0, s * 0.06)), mesh);
+			// Fins below, the ends of the black skirt
+			weave(slab(0.016, [[-1.26, 0.12], [-1.43, 0.13], [-1.45, 0.25], [-1.3, 0.25]], carbon, s * 0.3)); weave(slab(0.02, [[-1.2, 0.13], [-1.4, 0.16], [-1.42, 0.27], [-1.24, 0.24]], carbon, s * 0.585));
+
+		}
+
+		// The face: a black panel in the mouth, between two ducts, splitter in three steps, badge
+		weave(plate([[-0.15, 0.23], [0.15, 0.23], [0.2, 0.35], [-0.2, 0.35]], 1.368, carbon)); bundle([0, 1, 2].map((i) => brick(0.42, 0.005, 0.006, 0, 0.196 + i * 0.012, 1.368)), mesh);
+		const lip = [[0, 1.462], [0.2, 1.45], [0.29, 1.4], [0.5, 1.345], [0.6, 1.25], [0.655, 1.1], [0.6, 1.08], [0, 1.2]];
+		weave(stay(flat([...lip, ...lip.slice(1, -1).reverse().map(([x, z]) => [-x, z])], 0.112, 0.022, carbon)));
+		for (const s of [-1, 1]) weave(stay(slab(0.014, [[1.08, 0.115], [1.24, 0.115], [1.2, 0.175], [1.09, 0.2]], carbon, s * 0.635)));
+		grapes(k, 0.062, 0, 0.498, 1.36, [-0.95, 0]);
+
+		// The tail: black skirt, four pipes in a frame of six corners, plate, third brake light, the split in the rear window
+		weave(slab(1.17, [[-1.3, 0.13], [-1.41, 0.15], [-1.435, 0.2], [-1.435, 0.285], [-1.34, 0.3]], carbon));
+		const six = (w, h) => [[-w, 0.212], [-w * 0.8, 0.212 - h], [w * 0.8, 0.212 - h], [w, 0.212], [w * 0.8, 0.212 + h], [-w * 0.8, 0.212 + h]];
+		shiny(plate(six(0.235, 0.062), -1.45, silver)); plate(six(0.222, 0.053), -1.453, d);
+		for (const x of [-0.132, -0.044, 0.044, 0.132]) { shiny(round(0.04, 0.03, x, 0.212, -1.455, silver)); round(0.033, 0.034, x, 0.212, -1.456, '#050507'); }
+		box(0.27, 0.07, 0.01, 0, 0.425, -1.402, '#ffffff'); bundle([-0.09, -0.05, 0.01, 0.05, 0.09].map((x) => brick(0.024, 0.042, 0.006, x, 0.425, -1.408)), d);
+		shiny(box(0.3, 0.012, 0.014, 0, 0.645, -1.422, '#8a1020')); grapes(k, 0.05, 0, 0.592, -1.4235, [0, PI]);
+		weave(slab(0.05, [[-0.38, 0.905], [-0.62, 0.872], [-0.88, 0.815], [-0.86, 0.79], [-0.4, 0.88]], carbon));
+
+		// The wing, on three feet
+		const blade = [[-1.17, 0.815], [-1.19, 0.832], [-1.36, 0.852], [-1.42, 0.848], [-1.38, 0.832]];
+		weave(stay(slab(0.86, blade, carbon)));
+		for (const s of [-1, 1]) {
+
+			const e = stay(new THREE.Group()); e.position.set(s * 0.425, 0.8, 0); e.rotation.z = s * 0.1; body.add(e);
+			weave(slab(0.23, blade.map(([z, y]) => [z, y - 0.8]), carbon, s * 0.112, e));
+			weave(stay(slab(0.018, [[-1.13, 0.83], [-1.18, 0.875], [-1.45, 0.905], [-1.47, 0.89], [-1.44, 0.8], [-1.3, 0.795]], carbon, s * 0.655)));
+			box(0.004, 0.014, 0.12, s * 0.666, 0.86, -1.33, red).userData.stay = true;
+
+		}
+		for (const x of [-0.4, 0, 0.4]) weave(stay(slab(0.018, [[-1.1, 0.71], [-1.2, 0.83], [-1.32, 0.84], [-1.27, 0.69]], carbon, x)));
+		for (const x of [-0.24, 0.1]) { const m = box(0.34, 0.01, 0.012, x + 0.08, 0.71, 0.545, d); m.rotation.set(0, 0.1, 0.02); }   // wipers
+		box(1.04, 0.07, 2.5, 0, 0.165, 0, d);
+
+		axle(0.86, 0.565, 0.26, 0.2, d, d, true);
+		axle(-0.86, 0.568, 0.274, 0.25, d, d);
+		// Black wheels with five polished forks and a silver rim, red calipers that stay where they are
+		for (const { hub, w: tyre, front } of wheels) {
+
+			const h = tyre.geometry.parameters.height, m = front ? 1 : 1.06, parts = [], out = Math.sign(hub.position.x);
+			tyre.children[0].scale.set(1.02, 0.25, 0.25);
+			add(new THREE.CylinderGeometry(0.2 * m, 0.2 * m, h + 0.004, 18).rotateZ(PI / 2), '#2b2d36', 0, 0, 0, tyre);
+			shiny(add(new THREE.TorusGeometry(0.2 * m, 0.008, 4, 22).rotateY(PI / 2).scale((h + 0.02) / 0.016, 1, 1), silver, 0, 0, 0, tyre));
+			shiny(box(0.012, 0.13, 0.055, out * (h / 2 + 0.002), 0.03, front ? -0.115 : 0.12, red, hub)).rotation.x = front ? -0.25 : 0.25;
+			for (let i = 0; i < 5; i++) for (const e of [-1, 1]) { const a = i / 5 * PI * 2 + e * 0.13; parts.push(brick(h + 0.026, 0.17 * m, 0.022, 0, Math.cos(a) * 0.112 * m, Math.sin(a) * 0.112 * m, a + e * 0.16)); }
+			shiny(bundle(parts, silver, tyre)); shiny(add(new THREE.CylinderGeometry(0.036, 0.036, h + 0.032, 10).rotateZ(PI / 2), d, 0, 0, 0, tyre)); add(new THREE.CylinderGeometry(0.016, 0.016, h + 0.036, 8).rotateZ(PI / 2), red, 0, 0, 0, tyre);
+
+		}
+		sharpen(body, RAY);
+		jets(0.09, 0.212, -1.5, 0.75, '#b14bff', '#ffe0ff');
 
 	},
 
@@ -2888,65 +3757,136 @@ const BODIES = {
 		jets( 0.41, 0.245, - 1.4, 0.85, '#ff7a1f', '#ffe27a' );
 
 	},
-	nachtschicht( { box, axle, jets, lamp, slab, wheels, add } ) {
+	nachtschicht(k) {
 
-		const p = '#e052e8', u = '#7b45f0', d = '#17161c', glass = '#28303f', w = '#fff6fb', r = '#ff2f3e', y = '#e9ff3a';
+		const { box, add, slab, body, axle, jets, lamp, wheels, flames, gloss, strip, bundle } = k, { b, sheen, u, d, carbon, w, r, y, gray, silver } = NIGHT, { PI } = Math;
+		const shiny = (m) => gloss(m, '#ffffff', 50), paint = (m) => gloss(m, sheen, 50), weave = (m) => gloss(m, '#9aa0b4', 30), stay = (m) => { m.userData.stay = true; return m; };
+		const { ribs, skin, cabin, glass } = nightSkin(k), side = (v) => [v[2], v[1]], flank = (v) => 0.5 - Math.abs(v[0]), top = (v) => [v[0], v[2]], back = (v) => [-v[0], v[2]];
 
-		// Tub, long bonnet, small cabin with a round back
-		slab( 0.98, [ [ - 1.12, 0.3 ], [ - 1.16, 0.6 ], [ - 1.02, 0.76 ], [ - 0.5, 0.74 ], [ 0.12, 0.72 ], [ 0.7, 0.68 ], [ 1.12, 0.58 ], [ 1.24, 0.46 ], [ 1.24, 0.26 ] ], p );
-		slab( 0.8, [ [ 0.16, 0.7 ], [ - 0.2, 1 ], [ - 0.42, 1.05 ], [ - 0.64, 1.02 ], [ - 0.9, 0.9 ], [ - 1.1, 0.72 ] ], d );   // black roof, scribbled all over
-		slab( 0.7, [ [ 0.185, 0.71 ], [ - 0.175, 1.012 ], [ - 0.22, 0.99 ], [ 0.12, 0.69 ] ], glass );
-		slab( 0.56, [ [ - 0.69, 1.012 ], [ - 0.93, 0.9 ], [ - 0.91, 0.86 ], [ - 0.67, 0.98 ] ], glass );
-		box( 0.7, 0.08, 0.02, 0, 0.985, - 0.13, '#3f7bff' ).rotation.x = - 0.87;                       // sun strip
-		for ( const [ x, z, l, a ] of [ [ - 0.22, - 0.36, 0.16, 0.5 ], [ - 0.08, - 0.44, 0.18, - 0.4 ], [ 0.08, - 0.34, 0.14, 0.9 ], [ 0.22, - 0.46, 0.18, 0.2 ], [ - 0.2, - 0.55, 0.14, - 0.8 ], [ 0.06, - 0.56, 0.16, 1.2 ] ] ) box( 0.035, 0.03, l, x, 1.045, z, w ).rotation.y = a;
-		box( 0.03, 0.03, 0.34, 0.33, 1.035, - 0.44, r ).rotation.y = 0.25;                              // the lap as a red line
+		// Real openings: the grille and the lower lamps in front, everything black between the lights at the back
+		const grille = [[-0.3, 0.215], [0.3, 0.215], [0.385, 0.27], [0.375, 0.37], [0.27, 0.45], [-0.27, 0.45], [-0.375, 0.37], [-0.385, 0.27]], low = [[0.44, 0.235], [0.535, 0.25], [0.55, 0.36], [0.455, 0.335]];
+		const lights = [[0.24, 0.595], [0.5, 0.545], [0.6, 0.55], [0.59, 0.6], [0.5, 0.628], [0.27, 0.634]];
+		punch(skin, 1.42, [grille, low, mirrored(low)]); punch(skin, -1.36, [lights, mirrored(lights)]);
+		tub(k, grille, 1.42, 1.35, d); for (const o of [low, mirrored(low)]) tub(k, o, 1.42, 1.37, d);
+		for (const o of [lights, mirrored(lights)]) tub(k, o, -1.36, -1.3, d);
 
-		// Bonnet: claw marks and air outlets
-		slab( 0.4, [ [ 0.5, 0.71 ], [ 0.5, 0.68 ], [ 0.95, 0.61 ], [ 0.95, 0.645 ] ], d );
-		for ( const [ x, l ] of [ [ - 0.12, 0.5 ], [ 0, 0.6 ], [ 0.12, 0.46 ] ] ) box( 0.045, 0.02, l, x, 0.685, 0.72, u ).rotation.set( 0.155, 0.22, 0 );
-		for ( const s of [ - 1, 1 ] ) {
+		// Pink turns into violet along the doors, step by step, and into black towards the tail, in shreds
+		const mix = (t) => '#' + new THREE.Color(b).lerp(new THREE.Color(u), t).getHexString(), below = (v) => v[1] - 0.69;
+		[0.25, 0.5, 0.75, 1].forEach((t, i) => { const z = 0.62 - i * 0.11; paint(sketch(k, skin, mix(t), 0.002 + i * 0.0006, [[[z + 0.06, 0.1], [z - 0.06, 0.8], [-1.5, 0.8], [-1.5, 0.1]]], side, below)); });
+		sketch(k, skin, d, 0.006, [
+			[[-0.42, 0.7], [-0.36, 0.42], [-1.5, 0.42], [-1.5, 0.7]],
+			[[0.06, 0.685], [-0.4, 0.69], [-0.4, 0.6]], [[-0.08, 0.6], [-0.4, 0.64], [-0.4, 0.53]], [[0.0, 0.5], [-0.4, 0.57], [-0.4, 0.46]], [[-0.14, 0.42], [-0.38, 0.5], [-0.4, 0.4]],
+		], side, below);
+		sketch(k, skin, d, 0.006, [[[-0.7, 0.36], [0.7, 0.36], [0.7, 0.73], [-0.7, 0.73]]], (v) => [v[0], v[1]], (v) => v[2] + 1.3);
+		// The flank dips behind the front wheel, where the air comes out, and a gray line runs on from there
+		sketch(k, skin, '#0a0a0e', 0.008, [[[0.5, 0.63], [0.52, 0.26], [0.4, 0.24], [0.35, 0.34], [0.39, 0.56]]], side, flank);
+		sketch(k, skin, gray, 0.009, outline([[0.37, 0.3], [0.26, 0.245], [-0.34, 0.27], [-0.44, 0.36]], 0.03), side, flank);
+		// Graffiti on the door, start number, stickers
+		const NO = 0.13;
+		for (const s of [-1, 1]) {
 
-			for ( let i = 0; i < 3; i ++ ) box( 0.15, 0.03, 0.04, s * 0.32, 0.725 - i * 0.008, 0.3 + i * 0.08, d );
-			// Wide wings front and rear
-			slab( 0.26, [ [ 0.32, 0.3 ], [ 0.34, 0.64 ], [ 0.6, 0.75 ], [ 0.92, 0.73 ], [ 1.14, 0.6 ], [ 1.24, 0.44 ], [ 1.24, 0.28 ] ], p, s * 0.5 );
-			slab( 0.3, [ [ - 1.16, 0.32 ], [ - 1.18, 0.6 ], [ - 1.02, 0.78 ], [ - 0.66, 0.82 ], [ - 0.34, 0.7 ], [ - 0.2, 0.3 ] ], d, s * 0.5 );
-			slab( 0.31, [ [ - 1.17, 0.55 ], [ - 1.18, 0.62 ], [ - 1.02, 0.785 ], [ - 0.66, 0.825 ], [ - 0.5, 0.77 ], [ - 0.98, 0.69 ] ], p, s * 0.5 );
-			// Door: purple, torn to black towards the rear, with the number
-			slab( 0.2, [ [ - 0.26, 0.27 ], [ - 0.26, 0.68 ], [ 0.34, 0.66 ], [ 0.34, 0.27 ] ], u, s * 0.46 );
-			slab( 0.21, [ [ - 0.27, 0.68 ], [ - 0.02, 0.675 ], [ - 0.14, 0.58 ], [ - 0.04, 0.5 ], [ - 0.18, 0.42 ], [ - 0.27, 0.3 ] ], d, s * 0.46 );
-			slab( 0.2, [ [ - 0.27, 0.72 ], [ - 0.27, 0.69 ], [ 0.36, 0.67 ], [ 0.36, 0.7 ] ], r, s * 0.465 );
-			box( 0.02, 0.2, 0.24, s * 0.566, 0.47, 0.16, w );
-			box( 0.03, 0.04, 0.24, s * 0.566, 0.57, 0.16, y ); box( 0.03, 0.04, 0.24, s * 0.566, 0.37, 0.16, '#35d64a' );
-			for ( const [ h, l, by, bz ] of [ [ 0.03, 0.07, 0.525, - 0.05 ], [ 0.03, 0.07, 0.47, - 0.05 ], [ 0.03, 0.07, 0.415, - 0.05 ], [ 0.07, 0.025, 0.5, - 0.05 - s * 0.03 ], [ 0.07, 0.025, 0.44, - 0.05 + s * 0.03 ], [ 0.07, 0.025, 0.5, 0.05 + s * 0.03 ], [ 0.13, 0.025, 0.47, 0.05 - s * 0.03 ], [ 0.03, 0.07, 0.47, 0.05 ] ] ) box( 0.03, h, l, s * 0.568, by, 0.16 - s * bz, d );   // 24, the right way round on both sides
-			box( 0.22, 0.09, 0.62, s * 0.54, 0.23, 0.06, u ); box( 0.24, 0.03, 0.66, s * 0.55, 0.17, 0.06, d );
-			slab( 0.035, [ [ 0.02, 0.76 ], [ - 0.22, 0.95 ], [ - 0.42, 0.99 ], [ - 0.6, 0.96 ], [ - 0.74, 0.85 ], [ - 0.7, 0.77 ] ], glass, s * 0.392 );
-			box( 0.05, 0.26, 0.03, s * 0.395, 0.86, - 0.36, d );
-			// Yellow eyes, more of them further down
-			box( 0.2, 0.085, 0.06, s * 0.47, 0.565, 1.17, d ).rotation.set( - 0.5, s * 0.25, 0 );
-			box( 0.17, 0.055, 0.06, s * 0.47, 0.575, 1.185, '#fffbd0' ).rotation.set( - 0.5, s * 0.25, 0 );
-			box( 0.05, 0.13, 0.04, s * 0.55, 0.39, 1.235, y ).rotation.z = - s * 0.2;
-			box( 0.15, 0.08, 0.09, s * 0.52, 0.83, 0.02, p ); box( 0.12, 0.03, 0.04, s * 0.43, 0.78, 0.02, d );
-			box( 0.14, 0.03, 0.14, s * 0.69, 0.36, 1.14, d ).rotation.z = s * 0.3;
-			lamp( 0.3, 0.07, s * 0.36, 0.62, - 1.19 );
-			slab( 0.04, [ [ - 0.9, 0.82 ], [ - 1.06, 1.28 ], [ - 1.18, 1.34 ], [ - 1.3, 1.29 ], [ - 1.29, 1.23 ], [ - 1.17, 1.28 ], [ - 1.12, 1.24 ], [ - 1.02, 0.76 ] ], d, s * 0.28 );
-			box( 0.04, 0.24, 0.42, s * 0.71, 1.19, - 1.26, u );
+			const here = (v) => 0.4 - s * v[0], read = (v) => [-s * (v[2] - NO), v[1]], door = (v) => [-s * (v[2] + 0.13), v[1]];
+			sketch(k, skin, y, 0.011, [[[-0.115, 0.32], [0.115, 0.32], [0.115, 0.6], [-0.115, 0.6]]], read, here); sketch(k, skin, w, 0.0125, [[[-0.103, 0.375], [0.103, 0.375], [0.103, 0.545], [-0.103, 0.545]]], read, here);
+			sketch(k, skin, '#35d64a', 0.0125, [[[-0.103, 0.332], [0.103, 0.332], [0.103, 0.375], [-0.103, 0.375]]], read, here); sketch(k, skin, d, 0.014, chalk('24', 0, 0.4, 0.12, 0.024, 0), read, here);
+			sketch(k, skin, w, 0.012, chalk('NO', 0, 0.475, 0.095, 0.016, 0.2), door, here); sketch(k, skin, w, 0.012, chalk('NAP', 0.02, 0.345, 0.095, 0.016, 0.2), door, here);
+
+		}
+		// One lap as a red line, over the hip and the roof
+		const lap = [[0.02, 0.7], [-0.2, 0.69], [-0.26, 0.665], [-0.3, 0.72], [-0.42, 0.7], [-0.5, 0.75], [-0.62, 0.735], [-0.66, 0.8], [-0.74, 0.79], [-0.82, 0.85]];
+		for (const m of [skin, cabin]) sketch(k, m, r, 0.012, outline(lap, 0.017), side, (v) => 0.3 - Math.abs(v[0]));
+		// Pink again along the window line and over the lights
+		sketch(k, skin, b, 0.009, [[[-1.02, 0.6], [-1.5, 0.52], [-1.5, 0.64], [-1.3, 0.7]]], side, flank);
+		// Chalk all over the roof, to be read from behind
+		sketch(k, cabin, w, 0.004, [
+			...chalk('24H', 0, -0.37, 0.18, 0.022), ...chalk(['arrow'], -0.33, -0.27, 0.07, 0.01), ...chalk(['heart'], -0.32, -0.38, 0.08, 0.011), ...chalk(['crown'], 0.32, -0.27, 0.07, 0.01), ...chalk(['moon'], 0.32, -0.38, 0.08, 0.011),
+			...chalk('NO NAP', 0, -0.54, 0.12, 0.016, 0.2), ...chalk(['star'], -0.35, -0.54, 0.09, 0.011), ...chalk(['bolt'], 0.35, -0.55, 0.11, 0.011),
+		], back, (v) => 0.9 - v[1]);
+		sketch(k, cabin, w, 0.004, [...chalk('NO', -0.43, -0.92, 0.09, 0.011), ...chalk(['star'], -0.41, -1.04, 0.07, 0.01), ...chalk(['heart'], 0.43, -0.92, 0.08, 0.011), ...chalk('24', 0.42, -1.05, 0.08, 0.01)], back);
+		sketch(k, cabin, w, 0.004, [[[-0.33, -0.63], [0.33, -0.63], [0.33, -0.7], [-0.33, -0.7]]], top);
+		// Windscreen: black strip, the hours as blue lights behind the glass
+		sketch(k, glass, d, 0.003, [[[-0.5, -0.06], [0.5, -0.06], [0.5, -0.2], [-0.5, -0.2]]], top, (v) => -v[2] - 0.17);
+		sponsor(add, 3, 0.4, 0.06, 0, 0.968, -0.09, -PI / 2 + 0.42, 0);
+		sketch(k, glass, '#3f7bff', 0.006, chalk('24H', -0.24, 0.855, 0.045, 0.009, 0), (v) => [v[0], v[1]], (v) => -v[2]).material = new THREE.MeshBasicMaterial({ color: '#5b8cff' });
+
+		// Headlights along the corners: black, a yellow line all the way round, fire inside
+		const eye = [[0.35, 1.39], [0.5, 1.345], [0.61, 1.21], [0.64, 1.04], [0.55, 1.05], [0.42, 1.22]], up = (v) => 0.4 - v[1], wide = (v) => [Math.abs(v[0]), v[2]];
+		shiny(sketch(k, skin, d, 0.004, [eye], wide, up)); const lit = (m) => { m.material = new THREE.MeshBasicMaterial({ color: '#eaff3c' }); return m; };
+		lit(sketch(k, skin, y, 0.007, [...outline([[0.375, 1.373], [0.5, 1.325], [0.595, 1.2], [0.618, 1.065]], 0.026), ...outline([[0.43, 1.236], [0.55, 1.075]], 0.014), [[0.47, 1.27], [0.52, 1.265], [0.565, 1.18], [0.52, 1.17]]], wide, up));
+
+		// Gaps of doors and bonnet, frames of the windows, sills
+		for (const [p, q] of [[ribs[6][3], ribs[7][3]], [ribs[7][3], ribs[8][3]], [ribs[6][3], ribs[7][4]]]) strip(p, q, 0.012, d);
+		strip(ribs[8][3], ribs[8][4], 0.03, d); strip([0.62, 0.3, -0.36], [0.6, 0.72, -0.4], 0.006, d);
+		strip([0.61, 0.15, 0.5], [0.61, 0.15, -0.46], 0.06, carbon); strip([0.65, 0.125, 0.48], [0.65, 0.125, -0.44], 0.02, gray, 0);
+		for (const s of [-1, 1]) {
+
+			for (const [z, x, rad, color] of [[0.84, 0.645, 0.297, b], [-0.78, 0.655, 0.31, gray]]) {
+
+				add(new THREE.CylinderGeometry(rad, rad, 0.06, 18, 1, false, 0, PI).rotateZ(PI / 2), d, s * x, 0.27, z);
+				paint(add(new THREE.TorusGeometry(rad + 0.012, 0.022, 5, 18, PI).rotateY(PI / 2), color, s * (x + 0.012), 0.27, z));
+
+			}
+			// Vents in the panel behind the door, slots in the sill
+			bundle([0, 1].map((i) => new THREE.CylinderGeometry(0.026, 0.026, 0.02, 12).rotateZ(PI / 2).applyMatrix4(new THREE.Matrix4().makeRotationZ(s * 0.75)).translate(s * 0.545, 0.812, -0.53 - i * 0.065)), gray);
+			bundle([0, 1, 2, 3, 4].map((i) => brick(0.02, 0.06, 0.028, s * 0.628, 0.225, 0.18 - i * 0.06, 0.5)), '#0a0a0e');
+			// More yellow behind the lower openings, fins at the corners
+			lit(bundle([0, 1].flatMap((i) => [0, 1].map((j) => new THREE.SphereGeometry(0.021, 8, 6).translate(s * (0.475 + j * 0.045), 0.272 + i * 0.046, 1.385))), y));
+			for (const [h, l] of [[0.3, 0.15], [0.21, 0.19]]) weave(box(0.13, 0.012, l, s * 0.655, h, 1.2, carbon)).rotation.set(0.25, 0, s * 0.2);
+			// Mirrors on black feet
+			box(0.12, 0.018, 0.03, s * 0.6, 0.755, 0.12, d); const mirror = paint(add(new THREE.SphereGeometry(0.062, 10, 7), b, s * 0.7, 0.79, 0.12)); mirror.scale.set(1.2, 0.72, 0.8); box(0.11, 0.055, 0.012, s * 0.7, 0.79, 0.075, '#9fc4e8');
+			// Tail lights: long and drawn out to a point, in their openings
+			lamp(0.25, 0.022, s * 0.44, 0.588, -1.318); body.children.at(-1).scale.set(0.6, 0.45, 1);
+			for (const m of body.children.slice(-4)) m.rotation.z = -s * 0.1;
+			bundle([brick(0.28, 0.01, 0.012, s * 0.44, 0.612, -1.338, 0, 0, -s * 0.05)], r);
+			// Behind the wheels the air comes out: a tall slit in the corner, a round pipe in the sill in front of them
+			sketch(k, skin, '#0a0a0e', 0.011, [[[-1.17, 0.5], [-1.27, 0.46], [-1.3, 0.27], [-1.2, 0.22], [-1.14, 0.34]]], side, (v) => 0.4 - s * v[0]);
+			shiny(add(new THREE.CylinderGeometry(0.038, 0.038, 0.05, 12).rotateZ(PI / 2), silver, s * 0.635, 0.21, -0.3)); add(new THREE.CylinderGeometry(0.029, 0.029, 0.054, 12).rotateZ(PI / 2), '#050507', s * 0.635, 0.21, -0.3);
+			// Swan necks: they hold the wing from above
+			weave(stay(slab(0.022, [[-0.98, 0.8], [-1.07, 0.93], [-1.12, 1.05], [-1.19, 1.09], [-1.33, 1.07], [-1.33, 1.03], [-1.22, 1.05], [-1.17, 1.01], [-1.14, 0.92], [-1.1, 0.76]], d, s * 0.27)));
+			paint(stay(slab(0.02, [[-1.13, 0.89], [-1.12, 1.04], [-1.46, 1.08], [-1.48, 0.91]], u, s * 0.7)));
 
 		}
 
-		box( 1.42, 0.05, 0.32, 0, 1.21, - 1.26, u ).rotation.x = 0.1;                                    // wing with stripes
-		for ( let i = 0; i < 5; i ++ ) box( 0.05, 0.06, 0.2, - 0.3 + i * 0.09, 1.212, - 1.26, w ).rotation.set( 0.1, 0.35, 0 );
-		box( 0.34, 0.06, 0.2, 0.32, 1.212, - 1.26, w ).rotation.x = 0.1;
+		// The grille: upright bars, a crescent moon in a ring, a red hook. Splitter with a bright edge
+		bundle(Array.from({ length: 13 }, (_, i) => { const x = (i - 6) * 0.055, h = 0.235 - Math.max(0, Math.abs(x) - 0.25) * 0.9; return brick(0.014, h, 0.03, x, 0.332, 1.405); }), '#565b68');
+		shiny(add(new THREE.TorusGeometry(0.066, 0.009, 6, 20), silver, 0, 0.335, 1.43)); add(new THREE.CircleGeometry(0.062, 18), d, 0, 0.335, 1.428);
+		const moon = new THREE.Shape(); moon.absarc(0, 0, 0.044, PI * 0.35, PI * 1.65, false); moon.absarc(0.026, 0, 0.0395, PI * 1.55, PI * 0.45, true); shiny(add(new THREE.ShapeGeometry(moon), y, -0.004, 0.335, 1.434));
+		shiny(add(new THREE.TorusGeometry(0.018, 0.006, 5, 12), r, 0.27, 0.4, 1.43));
+		const lip = [[0, 1.5], [0.25, 1.485], [0.5, 1.41], [0.64, 1.28], [0.69, 1.1], [0.62, 1.06], [0, 1.2]], flat = (points, at, h, color) => add(new THREE.ExtrudeGeometry(new THREE.Shape([...points, ...points.slice(1, -1).reverse().map(([x, z]) => [-x, z])].map(([x, z]) => new THREE.Vector2(x, z))), { depth: h, bevelEnabled: false }).rotateX(PI / 2), color, 0, at + h, 0);
+		weave(stay(flat(lip, 0.115, 0.024, carbon))); stay(flat(lip.map(([x, z], i) => i < 5 ? [x * 1.012, z + 0.008] : [x, z]), 0.12, 0.01, gray));
 
-		box( 0.62, 0.2, 0.05, 0, 0.42, 1.235, d );                                                       // grille with upright bars
-		for ( let i = - 3; i <= 3; i ++ ) box( 0.02, 0.18, 0.03, i * 0.085, 0.42, 1.262, '#b4b9c4' );
-		box( 0.6, 0.025, 0.06, 0, 0.3, 1.25, u );
-		box( 1.36, 0.05, 0.38, 0, 0.2, 1.2, '#b4b9c4' );                                                  // splitter
-		box( 1.12, 0.12, 0.14, 0, 0.27, - 1.12, d );
-		for ( const x of [ - 0.36, - 0.12, 0.12, 0.36 ] ) box( 0.03, 0.14, 0.24, x, 0.25, - 1.2, d );
-		axle( 0.8, 0.56, 0.32, 0.27, d, '#3a3a44', true );
-		axle( - 0.72, 0.57, 0.33, 0.31, d, '#3a3a44' );
-		for ( const { w: t } of wheels ) { const { height: h, radiusTop: R } = t.geometry.parameters; for ( const [ q, l, c ] of [ [ R - 0.04, 0.012, '#7fb2ff' ], [ R - 0.075, 0.02, d ] ] ) add( new THREE.CylinderGeometry( q, q, h + l, 12 ).rotateZ( Math.PI / 2 ), c, 0, 0, 0, t ); }
-		jets( 0.5, 0.26, - 1.1, 0.85, '#c06bff', '#6ff0ff' );
+		// The tail: a violet line, plate, the diffuser with its fins
+		bundle([brick(1.14, 0.022, 0.014, 0, 0.445, -1.366)], u); box(0.3, 0.075, 0.01, 0, 0.51, -1.366, w); bundle([-0.09, -0.05, 0, 0.05, 0.09].map((x) => brick(0.024, 0.045, 0.006, x, 0.51, -1.374)), d);
+		weave(slab(1.1, [[-1.1, 0.13], [-1.3, 0.24], [-1.365, 0.33], [-1.365, 0.4], [-1.2, 0.36]], carbon)); bundle([brick(0.92, 0.055, 0.012, 0, 0.392, -1.372)], gray);
+		for (const x of [-0.5, 0.5]) weave(stay(slab(0.022, [[-1.08, 0.12], [-1.27, 0.12], [-1.3, 0.35], [-1.2, 0.35]], d, x)));
+		weave(stay(slab(0.88, [[-1.2, 0.34], [-1.365, 0.335], [-1.37, 0.352], [-1.2, 0.362]], d)));
+		for (const x of [-0.42, -0.25, -0.085, 0.085, 0.25, 0.42]) weave(stay(slab(0.016, [[-1.12, 0.12], [-1.36, 0.12], [-1.37, 0.34], [-1.2, 0.34]], carbon, x)));
+
+		// The wing, wide as the car, painted like a banner
+		const blade = paint(stay(slab(1.4, [[-1.15, 0.995], [-1.17, 1.015], [-1.3, 1.028], [-1.45, 1.06], [-1.46, 1.048], [-1.3, 1]], u)));
+		stay(sketch(k, blade, w, 0.004, [...[0, 1, 2, 3, 4].map((i) => [[-0.62 + i * 0.07, -1.41], [-0.58 + i * 0.07, -1.41], [-0.54 + i * 0.07, -1.22], [-0.58 + i * 0.07, -1.22]]), ...chalk('NO NAP', 0.24, -1.4, 0.17, 0.028, 0.2)], back, (v) => 1.01 - v[1]));
+		for (const x of [-0.2, 0.12]) box(0.36, 0.01, 0.014, x + 0.06, 0.755, 0.31, d).rotation.set(0, 0.12, 0.03);   // wipers
+		box(1.04, 0.07, 2.4, 0, 0.165, 0, d);
+
+		axle(0.84, 0.57, 0.265, 0.21, d, d, true);
+		axle(-0.78, 0.565, 0.275, 0.24, d, d);
+		// Black wheels with ten thin spokes, a pale blue ring and yellow marks on the tyres, one nut in the middle
+		for (const { hub, w: tyre, front } of wheels) {
+
+			const h = tyre.geometry.parameters.height, m = front ? 1 : 1.04, out = Math.sign(hub.position.x), spokes = [];
+			tyre.children[0].scale.set(1.02, 0.25, 0.25);
+			shiny(add(new THREE.CylinderGeometry(0.2 * m, 0.2 * m, h + 0.004, 20).rotateZ(PI / 2), '#2b2d36', 0, 0, 0, tyre));
+			add(new THREE.TorusGeometry(0.232 * m, 0.013, 4, 24).rotateY(PI / 2).scale((h + 0.008) / 0.022, 1, 1), '#e8efff', 0, 0, 0, tyre);
+			bundle([0.4, 0.4 + PI].flatMap((a) => [-0.3, -0.1, 0.1, 0.3].map((e) => brick(h + 0.012, 0.026, 0.05, 0, Math.cos(a + e) * 0.232 * m, Math.sin(a + e) * 0.232 * m, a + e))), '#4b8dff', tyre);
+			bundle([1.9, 1.9 + PI].map((a) => brick(h + 0.012, 0.026, 0.06, 0, Math.cos(a) * 0.232 * m, Math.sin(a) * 0.232 * m, a)), y, tyre);
+			for (let i = 0; i < 10; i++) { const a = i / 10 * PI * 2; spokes.push(brick(h + 0.022, 0.17 * m, 0.016, 0, Math.cos(a) * 0.108 * m, Math.sin(a) * 0.108 * m, a + (i % 2 ? 0.1 : -0.1))); }
+			shiny(bundle(spokes, '#0c0c10', tyre)); shiny(box(0.012, 0.12, 0.05, out * (h / 2 + 0.002), 0.03, front ? -0.115 : 0.12, r, hub));
+			shiny(add(new THREE.CylinderGeometry(0.03, 0.03, h + 0.034, 8).rotateZ(PI / 2), silver, 0, 0, 0, tyre));
+
+		}
+		sharpen(body, OWL);
+		fuse(body, body.children.filter((m) => m.isMesh && m.material.isMeshLambertMaterial && !m.material.map && m.material.side === THREE.FrontSide));
+		jets(0.67, 0.21, -0.32, 0.7, '#c06bff', '#6ff0ff');
+		flames.forEach((f, i) => { f.rotation.y = i ? -0.6 : 0.6; });
 
 	},
 };

@@ -274,7 +274,7 @@ export class Rerun {
 			const a = this.actors[ i ], h = hear( ear, a ), d = Math.hypot( a.x - p.x, a.y - p.y, a.z - p.z );
 			v.place( { ...h, gain: 1 / ( 1 + ( d / RERUN.far ) ** 1.6 ), pitch: h.pitch * ( 0.55 + 0.45 * Math.min( 1, rate ) ) } );   // slow motion sounds deeper
 			v.update( dt, a, { x: 0, z: a.gas } );
-			v.rain( this.set.rain && i === this.shot.who ? 1 : 0 );
+			v.rain( this.set.rain && ! this.set.rain.snow && i === this.shot.who ? 1 : 0 );
 
 		} );
 

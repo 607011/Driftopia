@@ -38,6 +38,8 @@ import { Night, NIGHT } from './night.js';
 import { daylight } from './daylight.js';
 import { SUN, dateIn, dayOf, moment, placeAt, rise, showHour, showLat, showWeek, sunlight, weeksIn } from './sun.js';
 import { Rain, RAIN } from './rain.js';
+import { Snowfall } from './snow.js';
+import { Forecast, SNOWPAR, WEATHER, skies } from './weather.js';
 import { Hunt, HUNT, COP } from './hunt.js';
 import { CHOPPER } from './chopper.js';
 import { ChopperView } from './chopperview.js';
@@ -58,6 +60,7 @@ import { Jingle, treats } from './maze.js';
 import { fieldAt, fieldBox, openFields } from './explore.js';
 import { LAMPS, lampPoints } from './lamps.js';
 import { List, MODES, modeOf, rankedAs } from './lists.js';
+import { placed } from './loops.js';
 import { Scores, nth } from './scores.js';
 import { ScoreBoard } from './scoreview.js';
 import { Tape } from './tape.js';
@@ -66,7 +69,7 @@ import { School, SCHOOL, LINES } from './school.js';
 import { SchoolView, controls as keysNow, showLicense, licenseOpen } from './schoolview.js';
 
 // The signs in the world are painted once, so the font has to be there first. Starts without it after a second.
-await Promise.race( [ Promise.allSettled( [ 500, 700 ].map( ( w ) => document.fonts.load( `${ w } 18px "Pixelify Sans"` ) ) ), new Promise( ( r ) => setTimeout( r, 1000 ) ) ] );
+await Promise.race( [ document.fonts.load('18px "Jersey 10"').catch(() => {}), new Promise( ( r ) => setTimeout( r, 1000 ) ) ] );
 
 const PIXEL_ROWS = { min: 256, max: 1536, step: 64, usual: 320 };   // picture height in coarse pixels; smaller = coarser
 const $ = ( id ) => document.getElementById( id );
@@ -147,7 +150,7 @@ function resetTimer() { assist.reset(); copilot?.reset?.(); ranked = []; boardIn
 // tail: steps still to be added to it, wait: s until the replay begins by itself, on hill climbs only, because circuits go on
 const film = { now: null, last: null, tail: 0, wait: 0 };
 let rerun = null;
-const reel = () => modeOf( track.def ) === 'race' && ! school ? new Tape( track, [ { car, vehicle: vehicleId, human: true } ], loot, arms ) : null;
+const reel = () => modeOf( track.def ) === 'race' && ! school && !track.loops.length ? new Tape( track, [ { car, vehicle: vehicleId, human: true } ], loot, arms ) : null;
 const noted = ( kind, d ) => film.now?.note( kind, 0, d );
 
 function shoot( controls ) {
@@ -243,7 +246,7 @@ const board = new ScoreBoard( scores, {
 // Enters the run that has just ended. Returns the line for the finish message
 function rank( values ) {
 
-	const flags = { night: isNight( trackId ) || undefined, rain: isWet( trackId ) || undefined, coast: coasting && ! car.chassis || undefined };
+	const flags = { night: isNight( trackId ) || undefined, rain: isWet( trackId ) || undefined, snow: isSnowy( trackId ) || undefined, coast: coasting && ! car.chassis || undefined };
 	ranked = scores.add( trackId, { ...values, points: style.points }, { car: vehicleId, setup: car.chassis ? 'original' : setup, ...flags, at: Date.now(), run: lap.run }, !! car.chassis );
 	if ( lap.done && ranked.some( ( p ) => p.all ) ) boardIn = 2.8;   // time to read the message first
 	return ranked.map( ( p ) => `${ p.kind.name }: ${ nth( p.all || p.own ) }${ p.all ? '' : ` with the ${ VEHICLES[ vehicleId ].name }` }` ).join( ', ' ) + ( ranked.some( ( p ) => p.all === 1 ) ? '!' : '' );
@@ -437,7 +440,7 @@ let ghost = null, tape = [], ghostOn = store.get( 'ghost' ) !== '0', ghostAt = n
 
 function record() {
 
-	if ( ! lap.n || lap.done || shift || school ) return;
+	if ( ! lap.n || lap.done || shift || school || track.loops.length ) return;   // a ghost knows no upside down
 	const i = Math.round( lap.t / STEP );
 	if ( i % EVERY === 0 ) tape.push( Math.round( car.x * 100 ), Math.round( car.y * 100 ), Math.round( car.z * 100 ), Math.round( car.yaw * 100 ) );
 
@@ -492,9 +495,9 @@ const when = { hour: setting( 'hour', 0, 24 ), week: setting( 'week', 1, weeksIn
 const sunOver = ( id ) => sunlight( TRACKS[ id ].school ? SUN.usual : when ), isNight = ( id ) => sunOver( id ).night;
 // A slider for one of them. Not while pausing, it would change the record this run counts for
 const sunRow = ( key, row ) => ( { hide: pausing, get: () => when[ key ], set( v ) { when[ key ] = v; store.set( key, v ); }, ...row } );
-// The same for the rain, only with rain: true or 'on'. 'on' = rains unless switched off, which is remembered per track
-let pouring = store.get( 'rain' ) === '1';
-const isWet = ( id ) => !! TRACKS[ id ].rain && ( TRACKS[ id ].rain === 'on' ? store.get( `rain.${ id }` ) !== '0' : pouring );
+// The same for the weather, see weather.js
+const forecast = new Forecast( store ), skyOver = ( id ) => forecast.of( id, TRACKS[ id ] );
+const isWet = ( id ) => skyOver( id ) === 'rain', isSnowy = ( id ) => skyOver( id ) === 'snow';
 // Coasting, a prototype: off the throttle the car rolls on, so corners need the brake
 let coasting = store.get( 'coast' ) === '1';
 // Steering, throttle and brake assist in percent, single player; in multiplayer everybody chooses for themselves. With any of them no lap counts
@@ -505,13 +508,13 @@ let realistic = store.get( 'real' ) === 'on', antilock = store.get( 'abs' ) !== 
 // A slider for one of them
 const aidRow = ( kind, key, row ) => ( { hide: () => realistic, min: 0, max: 100, step: 5, show: ( v ) => v ? `${ v } %` : 'Off', get: () => aids[ kind ],
 	set( v ) { aids[ kind ] = v; assist[ kind ] = v / 100; store.set( key, v ); if ( v && track && Assist.leads( car ) ) racingLine( track ); }, ...row } );
-// Key for best time, splits and ghost: track, vehicle, setup, night, rain, coasting, realistic physics. That one always has
+// Key for best time, splits and ghost: track, vehicle, setup, night, rain or snow, coasting, realistic physics. That one always has
 // the Stock setup and coasts by itself. real: in the menu lifelike( id ), otherwise what the car drives by right now
-const recordKey = ( kind, id = trackId, real = !! car?.chassis ) => `${ kind }.${ id }.${ TRACKS[ id ].rev || 1 }${ vehicleId === 'buggy' ? '' : '.' + vehicleId }${ real || setup === 'original' ? '' : '.' + setup }${ isNight( id ) ? '.night' : '' }${ isWet( id ) ? '.rain' : '' }${ real ? '.real' : coasting ? '.coast' : '' }`;
+const recordKey = ( kind, id = trackId, real = !! car?.chassis ) => `${ kind }.${ id }.${ TRACKS[ id ].rev || 1 }${ vehicleId === 'buggy' ? '' : '.' + vehicleId }${ real || setup === 'original' ? '' : '.' + setup }${ isNight( id ) ? '.night' : '' }${ isWet( id ) ? '.rain' : isSnowy( id ) ? '.snow' : '' }${ real ? '.real' : coasting ? '.coast' : '' }`;
 const setupKey = () => vehicleId === 'buggy' ? 'setup' : 'setup.' + vehicleId;
 
 const MEDALS = [ 'Gold', 'Silver', 'Bronze' ];
-const medalTimes = ( id ) => ( TRACKS[ id ].medals || [] ).map( ( m ) => Math.round( m * VEHICLES[ vehicleId ].par * ( isWet( id ) && TRACKS[ id ].rain !== 'on' ? VEHICLES[ vehicleId ].wetPar : 1 ) * 2 ) / 2 );
+const medalTimes = ( id ) => ( TRACKS[ id ].medals || [] ).map( ( m ) => Math.round( m * VEHICLES[ vehicleId ].par * ( TRACKS[ id ].rain === 'on' ? 1 : isWet( id ) ? VEHICLES[ vehicleId ].wetPar : isSnowy( id ) ? SNOWPAR[ vehicleId ] ?? SNOWPAR.usual : 1 ) * 2 ) / 2 );
 // Gymkhana: points instead of times, the slower the vehicle the fewer
 const medalPoints = ( id ) => ( TRACKS[ id ].medals || [] ).map( ( m ) => Math.round( m / VEHICLES[ vehicleId ].par / 500 ) * 500 );
 // They are meant for the usual physics, whose cars are much quicker
@@ -697,7 +700,7 @@ function takePhoto() {
 
 	night?.flash();
 	const shot = photo.take( renderer, scene, world, photoDue, model.root.position, VEHICLES[ vehicleId ].name, car.tuning.topSpeed, [ ghostCar.root ] );
-	album.add( vehicleId, { ...shot, track: track.name + ( night ? ' by night' : '' ) + ( rain ? ' in the rain' : '' ) } );
+	album.add( vehicleId, { ...shot, track: track.name + ( night ? ' by night' : '' ) + ( rain ? ` ${ WEATHER[ skyOver( trackId ) ].by }` : '' ) } );
 	badges.fined( shot.fine );
 	if ( school ) school.photo = shot;
 	photoDue = null;
@@ -833,8 +836,8 @@ function* prepare( id ) {
 	soot = new Soot( scene );
 	fx = new Effects( scene, track, hunt ? HUNT.trail * 2 / 700 : 1 );   // the marks have to stay as long as the police can read them
 	fx.marks.material.color.multiplyScalar( 1 - 0.88 * light.dark );   // marks are unlit and would glow
-	rain = isWet( id ) ? new Rain( scene, world, track, fx, light.dark ) : null;
-	car.wet = !! rain;
+	rain = isWet( id ) ? new Rain( scene, world, track, fx, light.dark ) : isSnowy( id ) ? new Snowfall( scene, world, track, fx, light.dark, [ model.root, ghostCar.root ] ) : null;
+	car.wet = isWet( id ); car.snowy = isSnowy( id ) || !! track.def.snow;
 	school = track.school ? new School( track, teach ) : null;
 	copilot = school ? null : modeOf( track.def ) === 'race' ? new CoDriver( new Notes( track ) ) : new Quips();
 	blackboard = school && new SchoolView( scene, track, school );
@@ -848,7 +851,7 @@ function* prepare( id ) {
 	 gateView = new GateView( scene, track ); wasAt = '';
 	$( 'license' ).hidden = true;
 	resetTimer();
-	toast( track.name + ( night || rain ? '\n' + [ night && 'by night', rain && 'in the rain' ].filter( Boolean ).join( ', ' ) : '' ) );
+	toast( track.name + ( night || rain ? '\n' + [ night && 'by night', rain && WEATHER[ skyOver( id ) ].by ].filter( Boolean ).join( ', ' ) : '' ) );
 	chase.snap = true;
 	fitMap();
 	Object.assign( game, { car, track, id } );
@@ -981,7 +984,7 @@ function showTracks() {
 		const q = ( c ) => b.querySelector( c ), time = parseFloat( store.get( recordKey( 'best', id, real ) ) ), goals = medalTimes( id );
 		b.setAttribute( 'aria-pressed', String( id === menu.pick ) );
 		q( '.facts' ).textContent = `${ Math.round( tr.open ? tr.finishS - tr.startS : tr.length ).toLocaleString( 'en-GB' ) } m, ${ Math.round( Math.max( ...ys ) - Math.min( ...ys ) ) } m ${ tr.open && ys[ 0 ] > ys.at( - 1 ) ? 'drop' : 'elevation gain' }`;
-		q( '.rec' ).textContent = time ? `Best time ${ fmt( time ) }${ stock && medalFor( time, id ) ? ', ' + medalFor( time, id ) : '' }` : isNight( id ) || isWet( id ) || real ? `No best time ${ [ isNight( id ) && 'by night', isWet( id ) && 'in the rain', real && 'with realistic physics' ].filter( Boolean ).join( ', ' ) } yet` : 'No best time yet';
+		q( '.rec' ).textContent = time ? `Best time ${ fmt( time ) }${ stock && medalFor( time, id ) ? ', ' + medalFor( time, id ) : '' }` : isNight( id ) || skyOver( id ) !== 'dry' || real ? `No best time ${ [ isNight( id ) && 'by night', WEATHER[ skyOver( id ) ].by, real && 'with realistic physics' ].filter( Boolean ).join( ', ' ) } yet` : 'No best time yet';
 		q( '.rec' ).dataset.medal = time && stock ? medalFor( time, id ) || '' : '';
 		const pts = parseInt( store.get( recordKey( 'points', id, real ) ) );
 		q( '.pts' ).textContent = pts ? `Points record ${ thousands( pts ) }` : '';
@@ -1025,19 +1028,25 @@ function showNight() {
 	$( 'copbtn' ).hidden = menu.page !== 'track' || ! TRACKS[ menu.pick ].city;
 	$( 'copbtn' ).textContent = chased( menu.pick ) || ! TRACKS[ menu.pick ].city ? fighting() ? 'Police: on' : 'Police: patrol' : 'Police: off';
 	$( 'copbtn' ).setAttribute( 'aria-pressed', String( chased( menu.pick ) ) );
-	$( 'rainbtn' ).hidden = menu.page !== 'track' || ! TRACKS[ menu.pick ].rain;
-	$( 'rainbtn' ).textContent = isWet( menu.pick ) ? 'Rain: on' : 'Rain: off';
-	$( 'rainbtn' ).setAttribute( 'aria-pressed', String( isWet( menu.pick ) ) );
+	$( 'rainbtn' ).hidden = menu.page !== 'track' || skies( TRACKS[ menu.pick ] ).length < 2;
+	$( 'rainbtn' ).textContent = `Weather: ${ WEATHER[ skyOver( menu.pick ) ].name.toLowerCase() }`;
+	showWeather( false );
+
+}
+
+// The list of what the sky can do on this track
+function showWeather( on ) {
+
+	$( 'weather' ).hidden = ! on; $( 'rainbtn' ).setAttribute( 'aria-expanded', String( on ) );
+	if ( on ) weatherList.show( skyOver( menu.pick ) );
 
 }
 
 function toggleRain() {
 
 	if ( menu.page === 'track' && TRACKS[ menu.pick ].city ) { store.set( 'police', chased( menu.pick ) ? '0' : '1' ); showTracks(); return; }
-	if ( menu.page !== 'track' || ! TRACKS[ menu.pick ].rain ) return;
-	if ( TRACKS[ menu.pick ].rain === 'on' ) store.set( `rain.${ menu.pick }`, isWet( menu.pick ) ? '0' : '1' );
-	else { pouring = ! pouring; store.set( 'rain', pouring ? '1' : '0' ); }
-	showTracks();
+	if ( menu.page !== 'track' || skies( TRACKS[ menu.pick ] ).length < 2 ) return;
+	showWeather( $( 'weather' ).hidden );
 
 }
 
@@ -1057,7 +1066,7 @@ function openMenu( page = 'main' ) {
 	menu.open = true;
 	menu.page = page;
 	document.body.classList.add( 'inmenu' );
-	$( 'shop' ).hidden = $( 'help' ).hidden = true;
+	$( 'shop' ).hidden = $( 'help' ).hidden = true; showWeather( false );
 	$( 'menu' ).hidden = false;
 	$( 'mainpage' ).hidden = page !== 'main';
 	$( 'carpage' ).hidden = page !== 'car';
@@ -1136,6 +1145,9 @@ const mainList = new List( 'mainlist', [
 	{ id: 'controls', name: 'Controls', key: 2, run: () => toggleHelp() },
 ] );
 
+const weatherList = new List( 'weatherlist', Object.entries( WEATHER ).map( ( [ id, w ] ) => ( { id, name: w.name, note: w.note, hide: () => ! skies( TRACKS[ menu.pick ] ).includes( id ),
+	run() { forecast.set( menu.pick, TRACKS[ menu.pick ], id ); showWeather( false ); showTracks(); $( 'rainbtn' ).focus(); $( 'rainbtn' ).blur(); } } ) ) );
+
 // ---------- Pause ----------
 const pausing = () => ! $( 'pause' ).hidden;
 
@@ -1209,6 +1221,7 @@ function nav( dir ) {
 
 	}
 
+	if ( ! $( 'weather' ).hidden ) { if ( ! weatherList.nav( dir ) ) showWeather( false ); return; }
 	if ( [ 'level', 'dice', 'fight', 'aid', 'pedals', 'delete' ].includes( dir ) ) return;   // only in the lobby
 	if ( menu.page === 'main' && $( 'help' ).hidden && mainList.nav( dir ) ) return;
 	if ( dir === 'settings' ) settings.show( true );
@@ -1401,7 +1414,7 @@ function draw( dt, t ) {
 
 	} else night?.update( [ car ], dt );
 	rain?.update( car, camera, dt );
-	sound?.rain( rain ? 1 : 0 );
+	sound?.rain( rain && ! rain.snow ? 1 : 0 );
 	if ( photoDue ) takePhoto();
 	const out = input.peek ?? null;
 	if ( out !== null ) chase.peek( model, out );
@@ -1648,8 +1661,9 @@ function hud( dt, controls = { z: 0 } ) {
 	drawTrack( mg, track, { x: mx, y: my }, 4 );
 	if ( track.stunt ) drawStunt( mg, track, { x: mx, y: my }, shift?.running && shift.left <= STUNT.warn && performance.now() % 600 < 300 );
 	if ( ghostAt ) { mg.fillStyle = C.blue; mg.fillRect( mx( ghostAt[ 0 ] ) - 3, my( ghostAt[ 1 ] ) - 3, 6, 6 ); }
-	mg.fillStyle = C.night; mg.fillRect( mx( car.x ) - 4, my( car.z ) - 4, 8, 8 );
-	mg.fillStyle = C.red; mg.fillRect( mx( car.x ) - 3, my( car.z ) - 3, 6, 6 );
+	const spot = car.loop ? placed(car, 0.5) : car;
+	mg.fillStyle = C.night; mg.fillRect( mx( spot.x ) - 4, my( spot.z ) - 4, 8, 8 );
+	mg.fillStyle = C.red; mg.fillRect( mx( spot.x ) - 3, my( spot.z ) - 3, 6, 6 );
 
 }
 
@@ -1662,8 +1676,8 @@ const versus = new Versus( {
 	tube, toast, filmed( dt ) { filmed = dt; },
 	pause: () => pause( true ), pausing, nav, stepped: () => debug.stepped(),
 	raise: ( name, work ) => loader.start( name, work ),
-	// Rain only where it belongs to the track: on the others the computer has not learnt to drive in the wet
-	sunOver, isWet: ( id ) => TRACKS[ id ].rain === 'on' && isWet( id ),
+	// Weather only where rain belongs to the track: on the others the computer has only learnt to drive in the dry
+	sunOver, weather: ( id ) => TRACKS[ id ].rain === 'on' ? skyOver( id ) : 'dry',
 	keep: ( vehicle, shot ) => album.add( vehicle, shot ), gallery,
 	cars: () => doors.cars, aids: () => aids,
 	lastTrack: () => store.get( 'pick.versus' ), keepTrack( id ) { store.set( 'pick.versus', id ); },
@@ -1811,7 +1825,8 @@ function tick( controls ) {
 
 function showroom( dt ) {
 
-	garage.render( renderer, model, dt, matchMedia( '(prefers-reduced-motion: reduce)' ).matches );
+	const own = menu.open && !versus.mode;   // zoom and turning by hand, not in the lobby
+	garage.render(renderer, model, dt, matchMedia('(prefers-reduced-motion: reduce)').matches, own ? input.near : 0, own ? input.turn : 0);
 	// A taste of the engine while browsing
 	menu.rev = Math.max( 0, menu.rev - dt );
 	const gas = menu.page === 'car' ? input.rev : 0, whirl = vehicleId === 'formel' ? Math.sin( Math.min( 1, menu.rev / 0.9 ) * Math.PI ) * 13 : 0;
