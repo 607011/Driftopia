@@ -323,9 +323,17 @@ export class Car {
 	// Leaves tyre marks: drifting, in a city also braking, where the police read them
 	get marks() { return this.grounded && !! this.where.road && this.speed > 5 && ( Math.abs( this.skid ) > 0.38 || !! this.track.city && this.braking && this.speed > 8 || this.chassis?.slide > 2.5 ); }
 
-	nudge( dx, dz, dvx, dvz ) {
+	nudge( ...shove ) {
 
-		// Not through the guard rail, however many are shoving: only along it
+		const [dx, dz, dvx, dvz] = this.hemmed(...shove);
+		this.shift( dx, dz, dvx, dvz );
+		for ( const v of this.trail ) { v[ 0 ] += dvx; v[ 1 ] += dvz; }   // does not count as hitting the rail
+
+	}
+
+	// What is left of a shove: not through the guard rail, however many are shoving, only along it
+	hemmed(dx, dz, dvx, dvz) {
+
 		const g = this.where, side = Math.sign( g.side ), yaw = g.roadYaw ?? g.yaw, ox = - Math.cos( yaw ) * side, oz = Math.sin( yaw ) * side;
 		const out = dx * ox + dz * oz, over = Math.abs( g.side ) - g.half;
 		if ( out > 0 && over > - 0.3 && over < 0.6 && this.track.hasWall( g, side ) ) {
@@ -335,8 +343,7 @@ export class Car {
 
 		}
 
-		this.shift( dx, dz, dvx, dvz );
-		for ( const v of this.trail ) { v[ 0 ] += dvx; v[ 1 ] += dvz; }   // does not count as hitting the rail
+		return [dx, dz, dvx, dvz];
 
 	}
 

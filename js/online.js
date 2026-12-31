@@ -1,6 +1,6 @@
 // Multiplayer over the net: getting in by invitation code, the room, starting together. The race itself runs in
 // versus.js, where the others are cars with a Far (net.js). One player per computer. Only the first one in the room
-// chooses the track and starts, as on one screen. No loot, no fight mode, no bumping, no computer drivers, no replay yet.
+// chooses the track and starts, as on one screen. No loot, no fight mode, no computer drivers, no replay yet.
 import { STEP } from './car.js';
 import { VEHICLES } from './cars.js';
 import { CODE, Line, NET, codeIn, pack, serverFor } from './net.js';
@@ -308,7 +308,7 @@ export class Online {
 		const { race } = this.versus, r = this.racer(this.me);
 		r.hard = Math.max(r.hard, r.car.landed); r.wet = Math.max(r.wet, r.car.splash);
 		this.n = (this.n || 0) + 1;
-		if (this.n % NET.every === 0) this.line?.state(pack(r, this.round, race.time));
+		if (this.n % NET.every === 0) this.line?.state(pack(r, this.round, race.time, race.racers));
 		if (this.verdict > 0 && (this.verdict -= STEP) <= 0) this.versus.announce(r);
 
 	}

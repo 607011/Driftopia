@@ -5,17 +5,35 @@ import { drive } from '../js/driver.js';
 import { NET, codeIn, pack, serverFor, unpack } from '../js/net.js';
 import { Race } from '../js/race.js';
 import { TRACKS, buildTrack } from '../js/track.js';
+import { VEHICLES } from '../js/cars.js';
 
 const CARS = ['buggy', 'gruppeb'];
 
-// lag, jitter: ms one way. Returns how far the other car was from where it really was, at the same time
-export function overTheNet(id, { lag = 60, jitter = 40, most = 400 } = {}) {
+// The first one just drives, the second one catches up or waits, and then swerves into it again and again
+export function chase(r, other, rams) {
 
-	const track = buildTrack(TRACKS[id]), races = CARS.map((_, me) => new Race(track, CARS.map((vehicle, i) => ({ vehicle, human: i === me, far: i !== me })), () => {}, 1, false));
-	const post = [[], []], was = [new Map(), new Map()], off = [], leaps = [];
+	if (!rams) return drive(r.car, { courage: 12, line: 0, nitro: false });
+	const gap = other.progress - r.progress, near = Math.abs(gap) < 5, wave = Math.floor(r.progress / 60) % 2;
+	return drive(r.car, { courage: Math.max(6, Math.min(30, 12 + gap * 1.5)), line: 0, nitro: false, own: near && wave ? other.car.where.side : other.car.where.side > 0 ? -2.5 : 2.5 });
+
+}
+
+// lag, jitter: ms one way. ram: the second driver goes for the first one, wherever it sees it.
+// Returns how far the other car was from where it really was, at the same time
+export function overTheNet(id, { lag = 60, jitter = 40, most = 400, ram = false, cars = CARS } = {}) {
+
+	const track = buildTrack(TRACKS[id]), races = cars.map((_, me) => new Race(track, cars.map((vehicle, i) => ({ vehicle, human: i === me, far: i !== me })), () => {}, 1, false));
+	const post = [[], []], was = [new Map(), new Map()], off = [], leaps = [], pushed = [0, 0];
 	let seed = 7, k = 0;
 	const chance = () => (seed = seed * 16807 % 2147483647) / 2147483647;
 	for (const race of races) { race.loot.items = []; for (const r of race.racers) r.jumps = r.hard = r.wet = 0; }
+	// How hard each car is pushed at its own computer, all shoves together
+	races.forEach((race, me) => {
+
+		const { car, vehicle } = race.racers[me], { nudge } = car;
+		car.nudge = (dx, dz, x, z) => { pushed[me] += Math.hypot(x, z) * VEHICLES[vehicle].hull.mass; nudge.call(car, dx, dz, x, z); };
+
+	});
 	for (; k * STEP < most && races.some((race) => race.finished < 2); k ++) {
 
 		const now = k * STEP;
@@ -23,7 +41,7 @@ export function overTheNet(id, { lag = 60, jitter = 40, most = 400 } = {}) {
 
 			const r = race.racers[me], other = race.racers[1 - me], late = post[me];
 			while (late.length && late[0].due <= now) { const { data, done } = late.shift(); if (data) { const s = unpack(data); if (s) other.net.hear(s); } else race.arrived(other, done); }
-			r.input = drive(r.car, { courage: 15 + me * 12, line: 1 });
+			r.input = ram ? chase(r, other, me) : drive(r.car, { courage: 15 + me * 12, line: 1 });
 			const before = [other.car.x, other.car.z], { done } = r;
 			race.step();
 			if (race.wait) return;
@@ -32,7 +50,7 @@ export function overTheNet(id, { lag = 60, jitter = 40, most = 400 } = {}) {
 			was[me].set(Math.round(race.time / STEP), [r.car.x, r.car.y, r.car.z, r.jumps]);
 			// Words and state share the line, nothing overtakes
 			const send = (what) => { const to = post[1 - me]; to.push({ ...what, due: Math.max(to.at(-1)?.due || 0, now + (lag + jitter * chance()) / 1000) }); };
-			if (k % NET.every === 0) send({ data: pack(r, 1, race.time) });
+			if (k % NET.every === 0) send({ data: pack(r, 1, race.time, race.racers) });
 			if (r.done && !done) send({ done: r.time });
 			if (race.time < 1 || other.done) return;
 			const [x, y, z, jumps] = was[1 - me].get(Math.round(race.time / STEP)) || [];
@@ -45,7 +63,7 @@ export function overTheNet(id, { lag = 60, jitter = 40, most = 400 } = {}) {
 
 	off.sort((a, b) => a - b); leaps.sort((a, b) => a - b);
 	const at = (list, q) => list[Math.floor((list.length - 1) * q)];
-	return { races, seconds: k * STEP, half: at(off, 0.5), most: at(off, 0.99), leap: at(leaps, 0.999), n: off.length };
+	return { races, seconds: k * STEP, half: at(off, 0.5), most: at(off, 0.99), leap: at(leaps, 0.999), pushed, n: off.length };
 
 }
 
@@ -61,6 +79,24 @@ export function onlineTest(check) {
 		check(leap < 0.5, `${name}: the other car jumps by ${leap.toFixed(2)} m`);
 
 	}
+
+	// Bumping: what one gets, the other one gets, as on one screen. The first pair is about as heavy, the second is a lorry and an Ape
+	for (const [cars, lag] of [[CARS, 5], [CARS, 60], [CARS, 120], [['sattelzug', 'ape'], 60], [['ape', 'sattelzug'], 60]]) {
+
+		const { half, leap, pushed: [a, b] } = overTheNet('knallbonbon', { lag, jitter: lag / 2, most: 90, ram: true, cars }), name = `Bumping over the net, ${cars.join(' and ')}, ${lag} ms`;
+		check(Math.min(a, b) > 5, `${name}: hardly any, ${a.toFixed(1)} and ${b.toFixed(1)}`);
+		check(Math.abs(a - b) < 0.3 * Math.max(a, b), `${name}: not the same for both, ${a.toFixed(1)} and ${b.toFixed(1)}`);
+		check(half < 0.5 && leap < 0.5, `${name}: the other car is ${half.toFixed(2)} m off and jumps by ${leap.toFixed(2)}`);
+
+	}
+
+	// Nobody runs into a car whose line has gone dead
+	const race = new Race(buildTrack(TRACKS.zuckerschleife), [{ vehicle: 'buggy', human: true }, { vehicle: 'ape', far: true }], () => {}, 1, false), [me, him] = race.racers;
+	while (race.wait) race.step();
+	him.net.hear(unpack(pack(him, 1, race.time)));
+	me.car.placeAt(him.car.where.s, him.car.where.side);
+	for (let i = 0; i < 60; i ++) { me.input = { x: 0, z: 0 }; if (i === 30) me.push.x = me.push.z = 0; race.step(); }
+	check(!me.push.x && !me.push.z, 'A car without news still bumps');
 
 	// Rubbish from the net is not a car
 	const r = { car: { x: 1, y: 2, z: 3, where: { y: 1, index: 4 } }, progress: 5, jumps: 0 }, good = pack(r, 3, 1.5);
