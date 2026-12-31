@@ -26,6 +26,7 @@ export const FIGURES = {
 	marmelade: [ 17.5, 55, 150 ],
 	van: [ 11, 52, 155 ],
 	kaefer: [ 6.5, 50, 172 ],
+	matcha: [9.2, 47, 185],
 	cabrio: [ 11.7, 52, 195 ],
 	familie: [ 10.2, 39, 196 ],
 	kirsche: [ 9.6, 34.6, 208 ],

@@ -1,7 +1,7 @@
-// The driver's view of the blocky vehicles, made up (the user's wish), and of the marmelade and the van, after photos: the same as the cabins in cockpit.js, only
+// The driver's view of the blocky vehicles, made up (the user's wish), and of the marmelade, the matcha and the van, after photos: the same as the cabins in cockpit.js, only
 // that everything inside is placed from the eyes of the driver: x to the left, y up, z ahead. Values of the eyes are COCKPIT.eyes in view.js
 import * as THREE from 'three';
-import { tube, twice, brick, nightSkin, NIGHT, limeSkin, LIME, mirrored, VEHICLES } from './cars.js';
+import { tube, twice, brick, nightSkin, NIGHT, limeSkin, LIME, teaSkin, teaHorns, teacup, TEA, mirrored, VEHICLES } from './cars.js';
 import { C } from './world.js';
 import { COCKPIT } from './view.js';
 
@@ -843,6 +843,79 @@ export const BOOTHS = {
 		// A small pot of marmalade
 		const d = T.hang(-0.02, 0.034, 0.4, 0.035); pole(0.015, 0.026, 0, -0.02, 0, '#ff8a1f', d); pole(0.0155, 0.011, 0, -0.021, 0, '#fff6e0', d); pole(0.0165, 0.007, 0, -0.004, 0, C.red, d);
 		f.wiper(0.42, -0.19, 0.63, 0.36, 0.65); f.wiper(0.02, -0.19, 0.63, 0.36, 0.65);
+
+	},
+
+	// After photos from the user of the first hot hatchback: two clocks and the radio in one box that sits on the dashboard, a wheel with three spokes of metal and a deep dish,
+	// two small gauges in the console, a gear knob like a golf ball, the tartan of the seats on the visors. The small map has the place of the radio, a tea bag hangs from the mirror
+	matcha(k, f) {
+
+		const T = inside(k, f, 'matcha'), { box, add, bundle, slab, out, body, X, shiny, round, ring, flat, clock, on, group, pole, ball } = T, { silver } = TEA, black = '#1c1c20', soft = '#2a2a2f', panel = '#101114', grain = '#3a3a41';
+		const matt = (m) => k.gloss(m, '#5a5c66', 8), had = body.children.length;
+		teaHorns(k, teaSkin(k, true).skin); out.add(...body.children.slice(had));
+		out.position.y -= TEA.low;
+		for (const s of [-1, 1]) box(0.008, 0.008, 0.74, s * 0.34, 0.717, 0.851, '#535a2f', out).rotation.x = 0.085;
+		bundle(Array.from({ length: 16 }, (_, i) => brick(0.014, 0.004, 0.022, (i - 7.5) * 0.026, 0.777, 0.498, 0.14)), DARK, out);
+
+		matt(T.dash(1.02, black, { front: 0.48, high: -0.215, lean: 0.1, deep: 0.62, drop: 0.24 })); T.floor('#0f0f12');
+		bundle([0.3, 0, -0.3].map((x) => brick(0.22, 0.002, 0.012, x, -0.2145, 0.565)), DARK);
+		// The box: a raised rim around a flat black panel, from the driver to the middle
+		const M = 0.045, W = 0.43, y0 = -0.318, y1 = -0.19, m = (y0 + y1) / 2, h = y1 - y0;
+		matt(slab(W + 0.03, [[0.56, -0.2], [0.53, y1 + 0.016], [0.452, y1 + 0.014], [0.44, y1 + 0.004], [0.456, y1 - 0.002], [0.49, -0.215], [0.56, -0.23]], soft, M));
+		for (const s of [-1, 1]) matt(slab(0.015, [[0.5, y1 + 0.01], [0.445, y1 + 0.01], [0.44, y1], [0.452, y0], [0.5, y0]], soft, M + s * (W / 2 + 0.0075)));
+		matt(box(W + 0.03, 0.012, 0.03, M, y0 - 0.004, on(y0) - 0.012, soft)); shiny(flat(W, h, M, m, 0.003, panel), 20);
+		// Engine speed and speed, a switch on their left, warning lights above
+		clock(0.05, X + 0.012, -0.254, { most: 8, step: 1, named: 2, red: 7, unit: 'x1000', plain: true }, revs, '#2c2d33', 0.003);
+		clock(0.05, X - 0.1, -0.254, { most: 220, step: 20, named: 2, red: 999, unit: 'km/h', plain: true }, kmh, '#2c2d33', 0.003);
+		shiny(flat(0.02, 0.026, X + 0.0835 - 0.012, -0.236, 0.01, '#26272d')); T.keys(['#ff3b30', '#ff3b30'], X + 0.076, -0.285, 0.013, 0.01); T.keys(['#35d060', '#4f8dff', '#ffb21f'], X - 0.03, -0.2, 0.014, 0.008);
+		// Where the radio was: hazard lights on top, the small map, two knobs, a slider for the heating
+		T.keys(['#ff3024'], -0.03, -0.202, 0.03, 0.022); shiny(flat(0.026, 0.014, -0.085, -0.202, 0.008, '#2b2c32')); shiny(flat(0.026, 0.014, -0.125, -0.202, 0.008, '#2b2c32'));
+		T.map(0.112, 0.08, -0.085, -0.259, silver, 0.003); for (const x of [-0.016, -0.156]) { shiny(round(0.0085, 0.014, x, -0.282, on(-0.282) - 0.009, '#33343b')); shiny(round(0.005, 0.016, x, -0.282, on(-0.282) - 0.0095, silver)); }
+		flat(0.12, 0.003, -0.085, -0.31, 0.006, '#5b5d66'); shiny(flat(0.009, 0.012, -0.055, -0.31, 0.014, silver));
+		// Vents at the doors, a shelf for the passenger with a line of light along it
+		for (const x of [0.435, -0.44]) { matt(flat(0.12, 0.062, x, -0.256, 0.006, soft)); flat(0.106, 0.05, x, -0.256, 0.009, '#08080a'); bundle([-2, -1, 0, 1, 2].map((i) => brick(0.104, 0.0035, 0.008, x, -0.256 + i * 0.01, on(-0.256 + i * 0.01) - 0.009, 0.5)), grain); }
+		matt(flat(0.17, 0.075, -0.285, -0.26, 0.004, soft)); flat(0.36, 0.004, -0.33, -0.322, 0.008, silver); matt(flat(0.33, 0.1, -0.345, -0.385, 0.012, soft));
+
+		// Console with two small gauges: how hot the tea is, how much of it is left
+		matt(slab(0.17, [[0.52, -0.33], [0.468, -0.335], [0.452, -0.44], [0.36, -0.52], [0.1, -0.56], [0.1, -0.75], [0.52, -0.75]], black, -0.085));
+		const well = group(-0.085, -0.39, 0.456); well.rotation.x = 0.12; box(0.14, 0.062, 0.006, 0, 0, 0.002, panel, well);
+		for (const [x, scale, of] of [[0.034, small('N'), nitro], [-0.034, small('H', 0.9), heat]]) { round(0.0275, 0.01, -0.085 + x, -0.39, 0.452, DARK).rotation.x = 0.12; ring(0.0265, 0.003, -0.085 + x, -0.39, 0.446, '#8b8f98', 0.12); f.gauge(0.025, -0.085 + x, -0.39, 0.444, 0.12, scale, of); }
+		pole(0.04, 0.06, -0.085, -0.5, 0.33, '#0c0c0f', undefined, 0.012); T.pipe(0.005, silver, [-0.085, -0.475, 0.33], [-0.08, -0.4, 0.335]);
+		ball(0.021, -0.08, -0.383, 0.336, '#16161a'); bundle(Array.from({ length: 46 }, (_, i) => { const v = 1 - (i + 0.5) / 46 * 2, r = Math.sqrt(1 - v * v), a = i * 2.39996; return new THREE.SphereGeometry(0.0021, 4, 3).translate(-0.08 + Math.cos(a) * r * 0.0205, -0.383 + v * 0.0205, 0.336 + Math.sin(a) * r * 0.0205); }), '#4a4b54');
+
+		// The wheel: thick and black, three metal spokes with a slot each, a deep round pad with the cup at the bottom
+		const g = f.wheel(0.15, 0.0115, X, -0.262, 0.35, 0.3, '#1d1d21', '#3a3a41'), hoop = add(new THREE.TorusGeometry(0.15, 0.0045, 5, 32), '#33343a', 0, 0, -0.009, g); matt(hoop);
+		for (const a of [0, PI, -PI / 2]) {
+
+			const arm = group(0, 0, 0, g), shape = new THREE.Shape([[0.035, -0.021], [0.142, -0.0165], [0.146, 0], [0.142, 0.0165], [0.035, 0.021]].map(([x, y]) => new THREE.Vector2(x, y)));
+			shape.holes.push(new THREE.Path([[0.066, -0.0075], [0.066, 0.0075], [0.112, 0.006], [0.116, 0], [0.112, -0.006]].map(([x, y]) => new THREE.Vector2(x, y))));
+			arm.rotation.z = a; shiny(add(new THREE.ExtrudeGeometry(shape, { depth: 0.004, bevelEnabled: false }), '#c4c8cf', 0, 0, -0.004, arm), 40);
+			matt(add(new THREE.CylinderGeometry(0.0165, 0.0165, 0.024, 10).rotateZ(PI / 2), '#1d1d21', 0.146, 0, 0, arm));
+
+		}
+		matt(round(0.052, 0.026, 0, 0, -0.012, '#222227', g)); matt(add(new THREE.TorusGeometry(0.041, 0.011, 7, 24), '#2a2a30', 0, 0, -0.026, g)); round(0.032, 0.002, 0, 0, -0.026, '#0b0b0d', g); teacup(k, 0.034, 0, -0.003, -0.03, PI, g);
+		matt(bundle(tube(0.034, [X, -0.33, 0.46], [X, -0.285, 0.385]), black));
+		T.pipe(0.0048, black, [X + 0.03, -0.29, 0.42], [X + 0.17, -0.27, 0.41]); T.pipe(0.0048, black, [X - 0.03, -0.29, 0.42], [X - 0.17, -0.27, 0.41]);
+
+		T.cage({ half: 0.48, low: -0.21, high: 0.125, z0: 0.58, z1: 0.26, thick: 0.026, color: TEA.b, lining: '#d8d4c6', door: '#1b1b1f' });
+		for (const s of [-1, 1]) { matt(box(0.012, 0.05, 0.2, s * 0.455, -0.4, 0.02, soft)); shiny(box(0.012, 0.02, 0.07, s * 0.458, -0.29, 0.12, '#33343b')); }
+		// The tartan of its seats, on the visors as well, otherwise nobody would see it: red and yellow lines on black
+		for (const x of [X, -0.235]) {
+
+			const v = group(x, 0.084, 0.252); v.rotation.x = -0.35; matt(box(0.33, 0.056, 0.012, 0, 0, 0, black, v));
+			const cloth = f.sticker(0.318, 0.046, 0, 0, -0.0068, 0, (c, w, H) => {
+
+				c.fillStyle = '#17171c'; c.fillRect(0, 0, w, H);
+				const n = 22; for (const [at, wide, color] of [[3, 7, '#d0202c99'], [15, 2, '#e8404acc'], [20, 1, '#e2c93a']]) { c.fillStyle = color; for (let i = at; i < w; i += n) c.fillRect(i, 0, wide, H); for (let i = at; i < H; i += n) c.fillRect(0, i, w, wide); }
+
+			});
+			v.add(cloth);
+
+		}
+		T.mirror(-0.02, 0.05, 0.36, black, 0.14);
+		// The tea bag, with its label at the other end of the string
+		const t = T.hang(-0.02, 0.03, 0.35, 0.05, '#f7f4e8'); box(0.024, 0.032, 0.007, 0, -0.018, 0, '#cfd3a2', t); box(0.018, 0.016, 0.0075, 0, -0.023, 0, '#6f7d33', t); box(0.013, 0.013, 0.003, 0.004, 0.034, 0, TEA.leaf, t);
+		f.wiper(0.42, -0.19, 0.6, 0.36, 0.75); f.wiper(0.02, -0.19, 0.6, 0.36, 0.75);
 
 	},
 

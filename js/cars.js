@@ -150,6 +150,13 @@ export const VEHICLES = {
 		set: { topSpeed: 169, accel: 2.6, grip: 4.4, claws: 9, steer: 2.95, steerResponse: 5.6, brakeForce: 7.4, airSteer: 0.8, offroad: 0.3, hillDrag: 0.9, nitroTime: 3.2, nitroDrift: 4.5, nitroPush: 9.5, springRate: 1.35, springDamping: 0.25, travel: 1.5 },
 		sound: { type: 'baja', idle: 1000, redline: 7000, gears: [ 0.33, 0.55, 0.8, 1.08 ], tone: 2.4, pops: 1.5, level: 0.88, revs: 11, shift: 0.13 },
 	},
+	matcha: {
+		name: 'Matcha GTea', text: 'The small box that taught family cars bad manners. A hundred and ten horses pull at the front wheels, there is a red line round its nose, and tartan where you sit. Olive green, and so matt that not even the sun gets a grip on it. Best served hot.', par: 1.04, wetPar: 1.14, boost: 'Caffeine',
+		hull: { reach: 0.7, radius: 0.6, mass: 0.7 },
+		stats: [0.6, 0.45, 0.48, 0.55],
+		set: { topSpeed: 186, accel: 1.34, grip: 4.6, steer: 3, steerResponse: 6, brakeForce: 8, offroad: 0.9, nitroTime: 3.8, nitroRefill: 17, nitroDrift: 5, nitroPush: 9, springRate: 3, springDamping: 0.42, travel: 0.45 },
+		sound: { type: 'carb', idle: 950, redline: 6800, gears: [0.3, 0.485, 0.715, 0.91, 1.13], tone: 1.45, pops: 1, level: 0.78, revs: 10, shift: 0.14 },
+	},
 	cabrio: {
 		name: 'Vanilla Cabriolet', text: 'Sixties grandeur in vanilla white, chrome and caramel leather. A silky straight six and air suspension: it does not drive, it floats. The top stays down, even in the rain.', par: 1.045, wetPar: 1.15, boost: 'Kickdown',
 		hull: { reach: 0.8, radius: 0.66, mass: 1.35 },
@@ -735,6 +742,11 @@ const HULK = [
 	{ from: 1.37, to: 1.53, height: [[0.17, 0], [0.32, 0.02], [0.45, 0], [0.62, 0], [0.7, -0.035]], aside: [[0, 0], [0.3, -0.015], [0.46, -0.05], [0.57, -0.11]] },
 	{ from: -1.44, to: -1.58, height: [[0.2, 0.02], [0.33, -0.015], [0.5, 0], [0.7, 0.01]], aside: [[0, 0], [0.35, 0.008], [0.52, 0.035], [0.62, 0.065]] },
 ];
+// The Matcha GTea: a box, only a little bowed at both ends
+const BOX = [
+	{ from: 1.14, to: 1.299, height: [[0.25, 0], [0.7, 0]], aside: [[0, 0.012], [0.3, 0.004], [0.55, -0.03]] },
+	{ from: -1.18, to: -1.288, height: [[0.25, 0.01], [0.6, 0]], aside: [[0, -0.01], [0.3, -0.004], [0.55, 0.025]] },
+];
 // The Stinggrape: a beak over the mouth, corners swept far back, a tail that is furthest back between lights and grilles
 const RAY = [
 	{ from: 1.1, to: 1.35, height: [[0.17, -0.03], [0.3, 0], [0.42, 0.06], [0.46, 0.03], [0.52, -0.02]], aside: [[0, 0], [0.27, -0.03], [0.5, -0.1], [0.62, -0.15]] },
@@ -843,11 +855,11 @@ function decal({ add }, skin, color, lift, far) {
 	return add(new THREE.BufferGeometry().setFromPoints(out), color, 0, 0, 0);
 
 }
-// For decal: inside this convex outline, seen along the third axis. a, b: 0 is the distance from the middle, 1 the height, 2 along the car
-const within = (points, a, b) => {
+// For decal: inside this convex outline, seen along the third axis. a, b: 0 is the distance from the middle, 1 the height, 2 along the car. signed: 0 tells left from right
+const within = (points, a, b, signed = a > 0) => {
 
 	const turn = Math.sign(points.reduce((sum, [x, y], i) => { const [u, w] = points[(i + 1) % points.length]; return sum + x * w - u * y; }, 0));
-	return points.map(([x, y], i) => { const [u, w] = points[(i + 1) % points.length]; return (v) => -turn * ((u - x) * (v[b] - y) - (w - y) * ((a ? v[a] : Math.abs(v[0])) - x)); });
+	return points.map(([x, y], i) => { const [u, w] = points[(i + 1) % points.length]; return (v) => -turn * ((u - x) * (v[b] - y) - (w - y) * ((signed ? v[a] : Math.abs(v[0])) - x)); });
 
 };
 
@@ -953,6 +965,97 @@ export function mango({ add }, h, x, y, z, yaw = 0) {
 	add(new THREE.CylinderGeometry(h * 0.03, h * 0.03, h * 0.16, 5), '#6b4a22', h * 0.02, h * 0.46, 0, g);
 	const leaf = add(new THREE.SphereGeometry(h * 0.2, 8, 6), STEEL.leaf, h * 0.2, h * 0.52, 0, g); leaf.scale.set(1, 0.42, 0.6); leaf.rotation.z = 0.35;
 	return g;
+
+}
+
+// Colours of the Matcha GTea: olive, and matt. long: the short car looked too squat at first, so all of it is that much longer than drawn (the user's wish), low: m it sits lower
+export const TEA = { long: 1.12, low: 0.025, b: '#5f6637', sheen: '#23261a', d: '#17181a', matt: '#232427', silver: '#b9bec6', red: '#d8202a', leaf: '#8fd043', cup: '#f3efe2' };
+
+// Its skin, from nose to tail or, for the driver's seat (booths.js), only up to the windscreen. Sections as in familie
+export function teaSkin(k, front) {
+
+	const { shell, body } = k, { b, sheen, matt } = TEA;
+	const all = [
+		[1.16, 0.5, 0.29, 0.535, 0.37, 0.545, 0.5, 0.535, 0.635, 0.505, 0.662, 0.3, 0.67, 0, 0.674],
+		[1.08, 0.52, 0.26, 0.55, 0.37, 0.56, 0.53, 0.546, 0.657, 0.514, 0.685, 0.32, 0.694, 0, 0.698],
+		[0.72, 0.53, 0.24, 0.56, 0.37, 0.569, 0.545, 0.55, 0.69, 0.517, 0.718, 0.36, 0.73, 0, 0.736],
+		[0.42, 0.53, 0.24, 0.56, 0.37, 0.569, 0.552, 0.55, 0.71, 0.517, 0.742, 0.46, 0.76, 0, 0.778],
+		[0.35, 0.53, 0.24, 0.56, 0.37, 0.569, 0.554, 0.55, 0.714, 0.515, 0.76, 0.462, 0.8, 0, 0.82],
+		[0.01, 0.53, 0.24, 0.56, 0.37, 0.569, 0.558, 0.55, 0.722, 0.455, 0.985, 0.412, 1.022, 0, 1.042],
+		[-0.4, 0.53, 0.24, 0.56, 0.37, 0.569, 0.562, 0.55, 0.728, 0.455, 0.998, 0.412, 1.036, 0, 1.058],
+		[-0.8, 0.53, 0.24, 0.56, 0.37, 0.569, 0.566, 0.548, 0.73, 0.455, 0.975, 0.412, 1.014, 0, 1.036],
+		[-1.07, 0.53, 0.25, 0.558, 0.37, 0.564, 0.566, 0.542, 0.668, 0.515, 0.692, 0.46, 0.698, 0, 0.702],
+		[-1.13, 0.52, 0.27, 0.55, 0.37, 0.556, 0.56, 0.535, 0.645, 0.505, 0.664, 0.44, 0.67, 0, 0.674],
+		[-1.15, 0.5, 0.29, 0.535, 0.38, 0.543, 0.55, 0.525, 0.622, 0.49, 0.64, 0.42, 0.645, 0, 0.648],
+	].map(([z, ...rest]) => [z * TEA.long, ...rest]);
+	const from = body.children.length;
+	const ribs = shell(front ? all.slice(0, 4) : all, (i, j) => j === 5 && i === 4 ? '#262c30' : j === 5 && i === 7 ? matt : b, b, sheen, 5);
+	const of = (color) => body.children.slice(from).find((m) => m.material.color.getHexString() === new THREE.Color(color).getHexString());
+	return { ribs, skin: of(b), frame: of(matt) };
+
+}
+
+// A cup of tea with a leaf in it, h high, looking along z. yaw: PI for the driver
+export function teacup({ add }, h, x, y, z, yaw = 0, parent) {
+
+	const g = add(new THREE.CylinderGeometry(h * 0.5, h * 0.3, h * 0.6, 12), TEA.cup, x, y, z, parent); g.scale.z = 0.3; g.rotation.y = yaw;
+	add(new THREE.TorusGeometry(h * 0.17, h * 0.055, 5, 10), TEA.cup, h * 0.5, h * 0.03, 0, g);
+	const leaf = add(new THREE.SphereGeometry(h * 0.26, 8, 6), TEA.leaf, -h * 0.08, h * 0.45, 0, g); leaf.scale.set(0.5, 1.1, 0.7); leaf.rotation.z = -0.5;
+	return g;
+
+}
+
+// Neon below a car, w wide and l long (between the outer edges of the body): tubes along both sills and their glow on the road, a picture laid over it (added to it, it would turn white on a violet road by day), drawn after the road but before the car, otherwise it covers the bottom of the tyres,
+// not a light, which would cost far more. On the root, because it lies on the road whatever the body does; view.js puts it out in the air (`neon`)
+let halo;
+function underglow({ root, body }, color, w, l, y) {
+
+	const N = 32;
+	halo ??= (() => {
+
+		const data = new Uint8Array(N * N * 4), far = (i) => Math.max(0, (Math.abs(i + 0.5 - N / 2) / (N / 2) - 0.42) / 0.58);   // even below the car, fading beyond its edges
+		for (let i = 0; i < N * N; i++) data.set([255, 255, 255, Math.round(255 * Math.max(0, 1 - Math.hypot(far(i % N), far(Math.floor(i / N)))) ** 1.6)], i * 4);
+		const t = new THREE.DataTexture(data, N, N);
+		t.needsUpdate = true;
+		return t;
+
+	})();
+	const glow = new THREE.Mesh(new THREE.PlaneGeometry(w + 1.5, l + 1.5).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color, map: halo, opacity: 0.85, blending: THREE.CustomBlending, blendSrcAlpha: THREE.OneFactor, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }));
+	glow.name = 'neon'; glow.position.y = 0.03;
+	root.add(glow);
+	for (const s of [-1, 1]) {
+
+		const tube = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.025, l * 0.42), new THREE.MeshBasicMaterial({ color: new THREE.Color(color).lerp(new THREE.Color('#ffffff'), 0.45) }));
+		tube.position.set(s * (w / 2 - 0.05), y, 0);
+		body.add(tube);
+
+	}
+
+}
+
+// The sign of the horns, as in the picture from the user: a black hand with a white rim, laid onto a skin. place: where a point of it goes, from -0.29 to 0.29 across and from 0 to 1 up, axes: those of the car it lies in, far: what else to keep off
+function horns(k, skin, place, axes, far) {
+
+	const at = ([px, py]) => place((px - 389) / 406, (583 - py) / 406), shape = (color, lift, points) => decal(k, skin, color, lift, [...within(points.map(at), ...axes, true), far]);
+	const round = (color, lift, [ax, ay], [bx, by], r) => { const a = Math.atan2(by - ay, bx - ax), end = (x, y, from) => Array.from({ length: 9 }, (_, i) => [x + Math.cos(from + i * Math.PI / 8) * r, y + Math.sin(from + i * Math.PI / 8) * r]); shape(color, lift, [...end(bx, by, a - Math.PI / 2), ...end(ax, ay, a + Math.PI / 2)]); };
+	const palm = [[286, 420], [492, 405], [492, 515], [452, 570], [318, 570], [286, 517]], fingers = [[[287, 271], [312, 425], 26], [[482, 233], [468, 420], 28], [[356, 341], [360, 420], 24], [[412, 333], [412, 420], 24]], white = '#f7f6f0', black = '#0b0b0d';
+	shape(white, 0.0125, [[273, 412], [505, 395], [505, 522], [460, 583], [310, 583], [273, 522]]); for (const [a, b, r] of fingers) round(white, 0.0125, a, b, r + 13);
+	shape(black, 0.0145, palm); for (const [a, b, r] of fingers) round(black, 0.0145, a, b, r);
+	// The thumb across, with a line all round
+	round(white, 0.0165, [371, 436], [462, 436], 33); shape(white, 0.0165, [[440, 403], [492, 403], [492, 519], [434, 469]]);
+	round(black, 0.0185, [371, 436], [462, 436], 26); shape(black, 0.0185, [[440, 410], [492, 410], [492, 509], [440, 462]]);
+
+}
+
+// The big one on the bonnet, upright for whoever stands in front of it
+export const teaHorns = (k, skin) => horns(k, skin, (u, v) => [u * 0.66, 1.205 - v * 0.66], [0, 2], (v) => 0.66 - v[1]);
+
+// Letters on its grille and its tail: G and T, the rest is the leaf. h high, dir: -1 to be read from behind
+function initials({ bundle, add, gloss }, h, x, y, z, dir, color) {
+
+	const t = h * 0.2, w = h * 0.72, at = (u, v, a, c) => brick(a, c, 0.008, x + dir * u, y + v, z);
+	bundle([at(-w * 1.1, h / 2 - t / 2, w, t), at(-w * 1.1, -h / 2 + t / 2, w, t), at(-w * 1.6 + t / 2, 0, t, h), at(-w * 0.6 - t / 2, -h * 0.22, t, h * 0.5), at(-w * 0.8, 0, w * 0.4, t), at(0.12 * w, h / 2 - t / 2, w * 1.05, t), at(0.12 * w, 0, t, h)], color);
+	const leaf = add(new THREE.SphereGeometry(h * 0.5, 8, 6), TEA.leaf, x + dir * w * 1.25, y, z); leaf.scale.set(0.5, 1, 0.25); leaf.rotation.z = -dir * 0.6;
 
 }
 
@@ -3361,6 +3464,103 @@ const BODIES = {
 
 	},
 
+	// After photos from the user of the first hot hatchback, of 1979, in matt olive: round eyes in a grille with a red line, black arches, stripes above the sill
+	matcha(k) {
+
+		const { box, add, slab, body, axle, jets, lamp, wheels, gloss, strip, plate, bundle } = k, { b, d, matt, silver, red, long, low } = TEA, { PI } = Math, nose = 1.16 * (long - 1), front = 0.72 * long, rear = -0.78 * long, wheel = 0.222;
+		const push = (dz, build) => { const n = body.children.length; build(); for (const m of body.children.slice(n)) m.position.z += dz; };   // nose and tail are built where they were before the car got longer
+		const shiny = (m) => gloss(m, '#ffffff', 50), dull = (m) => gloss(m, '#33343a', 8), amber = '#ff9416';
+		const round = (r, l, x, y, z, color, parent, basic) => add(new THREE.CylinderGeometry(r, r, l, 18).rotateX(PI / 2), color, x, y, z, parent, basic);
+		const { ribs, skin, frame } = teaSkin(k), on = (color, lift, ...far) => decal(k, skin, color, lift, far.flat()), flank = (v) => 0.42 - Math.abs(v[0]);
+
+		const bumper = (z, way) => {
+
+			dull(box(1.1, 0.066, 0.055, 0, 0.392, z, matt)); box(1.06, 0.01, 0.058, 0, 0.392, z + way * 0.002, '#3a3b40');
+			for (const s of [-1, 1]) dull(box(0.045, 0.078, 0.19, s * 0.568, 0.392, z - way * 0.066, matt));
+
+		};
+		const number = (y, z) => { const s = Math.sign(z); box(0.32, 0.075, 0.012, 0, y, z, '#f7f5ef'); box(0.026, 0.075, 0.014, s * 0.147, y, z, '#2b62d9'); for (const x of [-0.1, -0.06, 0.005, 0.045, 0.085]) box(0.026, 0.044, 0.016, x * s, y, z, d); };
+
+		// Side windows with black frames, the pillar between them and the broad one behind in olive
+		const at = ([z, y]) => [0.55 - Math.max(0, y - 0.725) * 0.365, y, z * long], glass = (shape, color) => { const points = shape.map(([z, y]) => [z * long, y]); shiny(on(color, 0.003, within(points, 2, 1), flank)); shape.forEach((p, i) => strip(at(shape[i]), at(shape[(i + 1) % shape.length]), 0.016, d)); };
+		glass([[0.27, 0.735], [-0.005, 0.95], [-0.29, 0.965], [-0.29, 0.735]], '#2c3337'); glass([[-0.35, 0.738], [-0.35, 0.967], [-0.65, 0.955], [-0.775, 0.8], [-0.765, 0.74]], '#1c2124');
+		strip(at([0.13, 0.74]), at([0.1, 0.865]), 0.012, d);
+		strip(ribs[4][5], ribs[5][5], 0.018, d); for (const i of [5, 6]) strip(ribs[i][4], ribs[i + 1][4], 0.012, '#4a5029');   // round the windscreen, gutters
+		// Hatch: the glass in its black frame
+		shiny(decal(k, frame, '#3a474f', 0.004, within([[0, 0.748], [0.375, 0.748], [0.335, 0.975], [0, 0.975]], 0, 1)));
+		// Trim all along, stripes above the sill, doors
+		strip([0.563, 0.577, 1.17], [0.566, 0.592, -1.18], 0.014, d);
+		for (const [y, x, t] of [[0.352, 0.556, 0.036], [0.314, 0.547, 0.009], [0.262, 0.535, 0.009]]) strip([x, y, 0.51], [x, y, -0.57], t, d, 0.003 - t / 2 + 0.004);
+		const gap = '#3b4021', line = (...p) => { const q = p.map(([x, y, z]) => [x, y, z * long]); q.slice(1).forEach((o, i) => strip(q[i], o, 0.007, gap, 0.001)); };
+		line([0.533, 0.25, 0.33], [0.56, 0.37, 0.33], [0.569, 0.555, 0.33], [0.55, 0.72, 0.31]); line([0.533, 0.25, -0.32], [0.56, 0.37, -0.32], [0.569, 0.56, -0.32], [0.55, 0.725, -0.32]);
+		for (const s of [-1, 1]) {
+
+			for (const z of [front, rear]) {
+
+				add(new THREE.CylinderGeometry(0.256, 0.256, 0.05, 18, 1, false, 0, PI).rotateZ(PI / 2), d, s * 0.55, wheel + low, z);
+				dull(add(new THREE.TorusGeometry(0.264, 0.025, 5, 18, PI).rotateY(PI / 2), matt, s * 0.566, wheel + low, z));   // black arches
+
+			}
+			dull(box(0.018, 0.026, 0.11, s * 0.566, 0.665, -0.27, d));   // handles
+			dull(box(0.07, 0.02, 0.03, s * 0.56, 0.76, 0.29, d)); dull(box(0.115, 0.085, 0.05, s * 0.635, 0.795, 0.29, d)); box(0.098, 0.068, 0.006, s * 0.635, 0.795, 0.262, '#9fc4e8');
+			const wiper = box(0.28, 0.011, 0.012, s * 0.18 + 0.05, 0.832, 0.386, d); wiper.rotation.set(-0.3, 0, -0.08);
+
+		}
+		horns(k, skin, (u, v) => [-u * 0.165, 0.388 + v * 0.165], [2, 1], flank); teaHorns(k, skin);   // small on the doors, between trim and stripes, big on the bonnet (the user's wishes)
+		underglow(k, '#8dff3a', 1.1, 2.6, 0.215);   // not allowed on German roads, the user's wish for exactly that reason
+
+		push(nose, () => {
+
+			// Round eyes in the grille, two fog lamps hanging below the bumper
+			for (const s of [-1, 1]) {
+
+				shiny(round(0.083, 0.03, s * 0.405, 0.55, 1.166, d)); shiny(round(0.075, 0.034, s * 0.405, 0.55, 1.17, '#c9ced6')); round(0.068, 0.036, s * 0.405, 0.55, 1.172, '#fff8dc', body, true); bundle([-2, -1, 0, 1, 2].map((i) => brick(0.004, 0.11 - Math.abs(i) * 0.016, 0.004, s * 0.405 + i * 0.022, 0.55, 1.191)), '#d9cfa8');
+				dull(box(0.15, 0.078, 0.05, s * 0.33, 0.295, 1.185, d)); box(0.128, 0.058, 0.012, s * 0.33, 0.295, 1.212, '#fff3c4', body, true); box(0.02, 0.03, 0.02, s * 0.33, 0.345, 1.185, silver);
+				box(0.11, 0.032, 0.012, s * 0.43, 0.392, 1.232, amber);
+
+			}
+			// Grille with slats and a red line round it, a cup in the middle, G, T and a leaf
+			const band = (g, z, color) => plate([[-0.505 - g, 0.472 - g], [0.505 + g, 0.472 - g], [0.505 + g, 0.628 + g], [-0.505 - g, 0.628 + g]], z, color, 0.01);
+			band(0.011, 1.153, red); band(0, 1.156, d); bundle(Array.from({ length: 9 }, (_, i) => brick(0.64, 0.005, 0.006, 0, 0.485 + i * 0.0165, 1.169)), '#3d3e43');
+			round(0.036, 0.008, 0, 0.55, 1.172, matt); teacup(k, 0.05, -0.003, 0.545, 1.18); initials(k, 0.046, 0.21, 0.55, 1.174, 1, silver);
+			bumper(1.2, 1); dull(slab(0.94, [[1.0, 0.25], [1.15, 0.26], [1.21, 0.165], [1.185, 0.155], [1.0, 0.2]], matt)); number(0.3, 1.205);
+
+		});
+		push(-nose, () => {
+
+			// Tail lights: amber outside, red, white inside
+			for (const s of [-1, 1]) { lamp(0.095, 0.085, s * 0.4, 0.515, -1.158); body.children.at(-4).material.color.set(d); body.children.at(-1).scale.set(0.6, 0.42, 1); box(0.07, 0.085, 0.03, s * 0.488, 0.515, -1.158, amber); box(0.05, 0.085, 0.03, s * 0.322, 0.515, -1.158, '#eef0f2'); }
+			// Trim, lock, letters, wiper on the glass, a single fog lamp and a thin pipe
+			bumper(-1.19, -1); number(0.51, -1.163);
+			box(1.0, 0.012, 0.014, 0, 0.6, -1.157, d); shiny(round(0.014, 0.02, 0, 0.625, -1.153, silver)); initials(k, 0.034, -0.36, 0.63, -1.156, -1, silver);
+			dull(box(0.1, 0.055, 0.04, 0.24, 0.3, -1.17, d)); shiny(box(0.09, 0.045, 0.012, 0.24, 0.3, -1.194, '#c01828'));
+			shiny(round(0.024, 0.14, 0.32, 0.235, -1.15, '#9ba0a8')); round(0.018, 0.142, 0.32, 0.235, -1.152, '#08080a');
+
+		});
+		const wiper = box(0.012, 0.21, 0.012, 0.1, 0.83, -1.113, d); wiper.rotation.set(0.72, 0, 0.35);
+		// The bonnet: two faint edges, a row of slots before the windscreen
+		for (const s of [-1, 1]) box(0.008, 0.008, 0.74, s * 0.34, 0.717, 0.851, '#535a2f').rotation.x = 0.085;
+		bundle(Array.from({ length: 16 }, (_, i) => brick(0.014, 0.004, 0.022, (i - 7.5) * 0.026, 0.777, 0.498, 0.14)), d);
+		box(0.96, 0.08, 2.3, 0, 0.255, 0, d);
+		sharpen(body, BOX);
+		jets(0.32, 0.235, -1.39, 0.8, '#7fd63a', '#f4ffc0');
+		for (const m of body.children) m.position.y -= low;
+
+		axle(front, 0.5, wheel, 0.165, d, d, true);
+		axle(rear, 0.5, wheel, 0.165, d, d);
+		// Silver steel rims: a deep ring, eight slots, a black cap
+		for (const { w: tyre } of wheels) {
+
+			tyre.children[0].visible = false;
+			const h = tyre.geometry.parameters.height, disc = (r, l, color, r1 = r) => add(new THREE.CylinderGeometry(r, r1, l, 18).rotateZ(PI / 2), color, 0, 0, 0, tyre);
+			shiny(disc(0.15, h + 0.006, silver)); disc(0.135, h + 0.01, '#8b9098'); shiny(disc(0.114, h + 0.022, silver));
+			bundle(Array.from({ length: 8 }, (_, i) => { const a = i / 8 * PI * 2; return brick(h + 0.026, 0.032, 0.03, 0, Math.cos(a) * 0.094, Math.sin(a) * 0.094, a); }), '#2a2b30', tyre);
+			disc(0.062, h + 0.026, '#9da2aa'); disc(0.034, h + 0.05, d);
+
+		}
+
+	},
+
 	// After photos from the user of an American with its engine in the middle, in deep violet with two red stripes over each hip
 	traube(k) {
 
@@ -3928,7 +4128,8 @@ export function buildCar( id, livery = null ) {
 
 	const k = Object.assign( kit(), { livery } );
 	BODIES[ id ]( k );
-	const rear = k.wheels[ 2 ].hub.position;
+	const rear = k.wheels[ 2 ].hub.position, neon = k.root.getObjectByName('neon');
+	if (neon) k.root.traverse((o) => { o.renderOrder = o === neon ? 1 : 2; });   // see underglow
 	// Lowest points, so that view.js can keep the car above the road: where the wheels touch
 	// down, and per half metre of the body the lowest spot, on both sides
 	const feet = k.wheels.filter( ( w ) => ! w.towed ).map( ( w ) => new THREE.Vector3( w.hub.position.x, 0, w.hub.position.z ) ), low = {}, v = new THREE.Vector3();
@@ -3949,7 +4150,7 @@ export function buildCar( id, livery = null ) {
 	const soles = Object.values( low ).flatMap( ( q ) => [ - 1, 1 ].map( ( s ) => new THREE.Vector3( q.x * s, q.y, q.z ) ) );
 	const { nose, tail } = VEHICLES[ id ]?.trailer || { nose: 0, tail: 0 };   // middle: how far forward to centre the whole length
 	return { trailer: k.trailers[ 0 ], middle: ( tail - nose ) / 2, span: tail + nose, climb: 0.5 * Math.max( 1, nose / 1.3 ),   // climb: how far view.js may lift it out of the road, more for a long nose
-		 root: k.root, body: k.body, legs: k.legs, feet, soles, wheels: k.wheels, flames: k.flames, fans: k.fans, load: k.load, whip: k.whip, brake: k.brake, siren: k.siren, zap: k.zap, electric: !! k.bolts, id, tx: rear.x < 0 ? - rear.x : rear.x, tz: - rear.z };
+		 root: k.root, body: k.body, neon, legs: k.legs, feet, soles, wheels: k.wheels, flames: k.flames, fans: k.fans, load: k.load, whip: k.whip, brake: k.brake, siren: k.siren, zap: k.zap, electric: !! k.bolts, id, tx: rear.x < 0 ? - rear.x : rear.x, tz: - rear.z };
 
 }
 
@@ -4056,6 +4257,7 @@ export function carBits( id ) {
 export function buildGhost( id ) {
 
 	const g = buildCar( id );
+	g.neon?.removeFromParent();
 	const m = new THREE.MeshLambertMaterial( { color: '#b8f2ff', emissive: '#1f8cff', emissiveIntensity: 0.6, flatShading: true, transparent: true, opacity: 0.45 } );
 	g.root.traverse( ( o ) => { if ( o.isMesh ) { o.material.dispose(); o.material = m; o.castShadow = false; } } );
 	g.material = m;

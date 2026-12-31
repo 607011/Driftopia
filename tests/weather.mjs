@@ -30,8 +30,8 @@ export function forecastTest(check) {
 
 }
 
-// Rain on Ice Peak and in Toffee Thunder has a test of its own in testfahrt.mjs
-export function skyTest(id, track, check, share) { for (const kind of ['rain', 'snow']) if (skies(track.def).includes(kind) && (kind === 'snow' || id !== 'eisgipfel' && track.def.rain !== 'on')) through(kind, id, track, check, share); }
+// Rain on Ice Peak and in Toffee Thunder has a test of its own in testfahrt.mjs. Stunt tracks have no laps
+export function skyTest(id, track, check, share) { if (track.def.stunt) return; for (const kind of ['rain', 'snow']) if (skies(track.def).includes(kind) && (kind === 'snow' || id !== 'eisgipfel' && track.def.rain !== 'on')) through(kind, id, track, check, share); }
 
 function through(kind, id, track, check, share) {
 
