@@ -1,0 +1,23 @@
+# SERVER_URL decides about name, port and TLS. No access log: nobody has to know who plays
+{
+	admin off
+}
+
+{$SERVER_URL} {
+	handle /ws {
+		reverse_proxy server:8787
+	}
+
+	handle {
+		root * /srv
+		encode zstd gzip
+		header X-Content-Type-Options nosniff
+
+		# The address of the code changes with every version, see tools/build.mjs. Everything else is asked for again
+		@code query v=*
+		@rest not query v=*
+		header @code Cache-Control "public, max-age=31536000, immutable"
+		header @rest Cache-Control no-cache
+		file_server
+	}
+}

@@ -27,7 +27,7 @@ A riotously colourful 3D arcade racer with a pixel look, right in your browser. 
 - **Snow** on eleven race tracks, picked from the weather list next to the track: white hills, frosted lollipops, two lanes of tyre tracks and a gently sliding car. Its own best times, and medal times to match.
 - **Rain** on Ice Peak: a slippery road, longer braking distances and spray behind the wheels, by day or by night. Also with its own best times.
 - **Multiplayer** for up to four on a split screen: press Start on a gamepad to join, even in the middle of a race. The computer drives the free seats, on seven levels from Marshmallow to Capsaicin, and you hear its cars coming, in stereo or in surround sound: 5.1 if your audio output has six channels, or Dolby Pro Logic II over any stereo cable.
-- **Online**, a prototype: up to four friends race each other over the net, each at their own computer. One opens a room and sends the others its code or a link, nobody gets in without. With bumping, coins, power-ups, oil and missiles, but without computer drivers yet. It needs a little server of its own (`npm run server`), so it is not in the published game.
+- **Online**, a prototype: up to four friends race each other over the net, each at their own computer. One opens a room and sends the others its code or a link, nobody gets in without. With bumping, coins, power-ups, oil and missiles, but without computer drivers yet. It needs a little server of its own (see below), so it is not in the published game.
 - **Fight mode** in multiplayer, on by default: ramming others from the side earns points, the harder the more. Shoving someone off the road or into the rail is worth 1,000, over the edge 5,000. Oil pays 400, a direct hit 1,000. From Ginger upwards the computer rams back. Whoever fights hardest is Bully of the Race.
 - **Main menu** with three modes, each with levels of its own: Race, Chase and Gymkhana. Plus multiplayer, garage and badges, and *Continue* for where you left off. Esc pauses the game at any time, in multiplayer as well.
 - **Realistic physics**, a prototype, in the settings: with a gamepad, everywhere but in multiplayer and the tutorial, every vehicle drives on wheels with springs, tyres and gears of their own. They squat, lean, spin their wheels, the powerful ones drift, the front-wheel drives push straight on, and it is a good deal harder to get away in them. The same rules for everybody: the patrol cars then have to cope with it as well. Modern vehicles have traction control and a stability program, which can be switched off for donuts; a Trabonbon has neither. Best times, ghosts and highscores are separate from those with the usual physics, always with the Stock setup and without medals. Changing between gamepad and keyboard on the way changes the physics, so such a run does not count.
@@ -88,6 +88,17 @@ npm run server   # only for races over the net, needs Rust
 No build step is needed to run or change the game. `npm install && npm test` sends a test driver over every track with every vehicle. `npm install` also switches on a git hook that builds the game and drives two short tracks before every push to `main`. GitHub drives all of them, for every push to `dev` and before anything goes live.
 
 For the web, `npm run build` packs all the JavaScript into one minified file and puts the finished game into `dist/`. GitHub does this by itself on every push to `main`.
+
+### On a server of your own
+
+Races over the net need a server everybody can reach. With Docker, a domain that leads to it and ports 80 and 443 open:
+
+```sh
+cp .env.example .env            # and put your address in as SERVER_URL
+docker compose up -d --build
+```
+
+Caddy serves the game, gets a certificate from Let's Encrypt and passes the races on to the server in the second container. `docker compose logs -f web` shows whether the certificate has arrived.
 
 ## Technology
 

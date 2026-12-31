@@ -4,12 +4,14 @@
 // Without graphics or page, the lobby is in online.js.
 import { STEP } from './car.js';
 
+/* global SERVER_URL */   // filled in by tools/build.mjs, if the build is told about a server
+
 // Messages to the server: open, join { code }, ping { c }, say { d }. From it: room { code, you, leader, seats },
 // peer { seat, here, leader }, no { why }, pong { c, s }, say { from, d }. State of a car goes as bytes, see pack
 export const VERSION = 3;   // has to be the same as VERSION in server/src/main.rs. Up with every change to what is said
 export const CODE = { letters: 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', length: 6 };
 export const NET = {
-	server: '',      // address for the published game, wss://…/ws. As long as there is none, only a local game can go online
+	server: typeof SERVER_URL === 'string' ? SERVER_URL.replace(/^http/, 'ws') + '/ws' : '',   // without one, only a local game can go online
 	port: 8787,
 	every: 2,        // steps between two reports
 	most: 0.35,      // s a car is driven on without news, then it stops
@@ -24,7 +26,7 @@ export const NET = {
 export function serverFor( { protocol, hostname } ) {
 
 	const near = hostname === 'localhost' || hostname.endsWith( '.local' ) || /^(127|10|192\.168|172\.(1[6-9]|2\d|3[01]))\./.test( hostname );
-	return protocol === 'http:' && near ? `ws://${ hostname }:${ NET.port }/ws` : NET.server;
+	return NET.server || (protocol === 'http:' && near ? `ws://${hostname}:${NET.port}/ws` : '');
 
 }
 
