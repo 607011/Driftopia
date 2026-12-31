@@ -1,9 +1,10 @@
-# The game with races over the net, on a server of one's own: docker compose up -d --build
+# The game with races over the net, on a server of one's own: make deploy, or docker compose up -d --build right there
 # Settings are in .env, see .env.example. Only web can be reached from outside, it passes /ws on to server.
 name: driftopia
 
 services:
   web: # Caddy: the game, TLS with a certificate it fetches and renews by itself, the way to the server
+    image: driftopia-web:${TAG:-local}
     build:
       context: .
       dockerfile: docker/web.Dockerfile
@@ -26,6 +27,7 @@ services:
     restart: unless-stopped
 
   server: # the go-between in Rust, see server/
+    image: driftopia-server:${TAG:-local}
     build: server
     environment:
       ORIGINS: ${SERVER_URL},${MORE_ORIGINS:-}

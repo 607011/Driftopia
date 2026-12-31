@@ -98,7 +98,9 @@ cp .env.example .env            # and put your address in as SERVER_URL
 docker compose up -d --build
 ```
 
-Caddy serves the game, gets a certificate from Let's Encrypt and passes the races on to the server in the second container. `docker compose logs -f web` shows whether the certificate has arrived.
+Or build it on your own computer and have it brought there by ssh, for a Linux server with x86_64 that has nothing but Docker: `make deploy`.
+
+Caddy serves the game, gets a certificate from Let's Encrypt and passes the races on to the server in the second container. `docker compose logs -f web`, or `make logs` from afar, shows whether the certificate has arrived.
 
 ## Technology
 
