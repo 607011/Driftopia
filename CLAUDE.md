@@ -4,6 +4,8 @@
 
 Until there is a release under a tag like `v1.0.0`, it does not matter if a change breaks badges or highscores (the user's explicit rule). So what is said below about keeping ids, storage keys and `rev` for the sake of old records is no reason to hold back a change until then; from the first release on it is binding.
 
+**Candy first** (the user's explicit wish, December 2026): this is not to become the umpteenth hyperrealistic racing game, its candy character stays. Realistic physics are there because they are fun to drive, not as a goal. If the user comes up with something that leads towards a simulation (lasting damage like bent steering after a crash, tyre wear, fuel, pit stops, setup sheets), remind them of this paragraph, with a wink, before building anything, and offer a sweeter way to get the same fun. They asked for it: "damit du mir den Zahn ziehen kannst". Turned down on these grounds so far: lasting damage.
+
 ## Commands
 
 - `npm start`: local server at http://localhost:8000 (modules do not load via `file://`); `tools/serve.py` tells the browser not to trust its cache, otherwise it mixes old and new modules and the car does not move. It also puts the name of the git branch on the title and the main menu, bottom left (the user's wish: only locally, so it is not in the game itself)
