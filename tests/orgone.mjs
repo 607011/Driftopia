@@ -18,7 +18,7 @@ export function orgoneTest( check ) {
 	const field = buildTrack( TRACKS.gymkhana ), id = ORGONE.vehicle, T = setupValues( VEHICLES[ id ].set, 'original' );
 	for ( const real of [ false, true ] ) {
 
-		const name = `Orgone, ${ real ? 'realistic' : 'usual' } physics`, c = new Car( field, T, VEHICLES[ id ].hull );
+		const name = `Orgone, ${ real ? 'realistic' : 'simple' } physics`, c = new Car( field, T, VEHICLES[ id ].hull );
 		if ( real ) c.mount( REAL[ id ] );
 		c.begin(); c.put( { x: - 240, y: 0, z: - 60, yaw: Math.PI / 2, s: 0 } ); c.nitro = 1;
 		const drive = ( s, nitro ) => { let on = 0, low = 1; for ( let t = 0; t < s; t += STEP ) { if ( c.x > 120 ) c.ball.position[ 0 ] -= 180; c.step( { x: 0, z: 1, nitro } ); on += c.boost * STEP; low = Math.min( low, c.nitro ); } return { on, low }; };   // the runway never ends

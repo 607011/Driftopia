@@ -519,7 +519,7 @@ const MEDALS = [ 'Gold', 'Silver', 'Bronze' ];
 const medalTimes = ( id ) => ( TRACKS[ id ].medals || [] ).map( ( m ) => Math.round( m * VEHICLES[ vehicleId ].par * ( TRACKS[ id ].rain === 'on' ? 1 : isWet( id ) ? VEHICLES[ vehicleId ].wetPar : isSnowy( id ) ? SNOWPAR[ vehicleId ] ?? SNOWPAR.usual : 1 ) * 2 ) / 2 );
 // Gymkhana: points instead of times, the slower the vehicle the fewer
 const medalPoints = ( id ) => ( TRACKS[ id ].medals || [] ).map( ( m ) => Math.round( m / VEHICLES[ vehicleId ].par / 500 ) * 500 );
-// They are meant for the usual physics, whose cars are much quicker
+// They are meant for the simple physics, whose cars are much quicker
 const medals = ( real = !! car?.chassis ) => ! real && setup === 'original';
 const medalFor = ( v, id = trackId ) => MEDALS[ TRACKS[ id ].stunt ? medalPoints( id ).findIndex( ( m ) => v >= m ) : medalTimes( id ).findIndex( ( m ) => v <= m ) ];
 
@@ -805,13 +805,13 @@ function mount() {
 	loadRecords();
 
 }
-// Whoever takes over on the keyboard gets the usual physics, and the other way round
+// Whoever takes over on the keyboard gets the simple physics, and the other way round
 function handover() {
 
 	if ( ! realistic || lap.done || byPad === onPad() ) return;   // whatever is pressed after the run no longer matters
 	const was = !! car.chassis;
 	mount();
-	if ( was !== !! car.chassis ) toast( car.chassis ? 'Gamepad: realistic physics' : 'Keyboard: usual physics', 2 );
+	if ( was !== !! car.chassis ) toast( car.chassis ? 'Gamepad: realistic physics' : 'Keyboard: simple physics', 2 );
 
 }
 
@@ -993,7 +993,7 @@ function showTracks() {
 
 		b.hidden = ! levels().includes( b.dataset.track );
 		if ( b.hidden ) continue;
-		const id = b.dataset.track, tr = built[ id ], real = lifelike( id ), stock = medals( real ), aim = real ? 'Medals require the usual physics' : 'Medals require the Stock setup', ys = tr.samples.map( ( p ) => p.y ), cv = b.querySelector( 'canvas' ), g = cv.getContext( '2d' );
+		const id = b.dataset.track, tr = built[ id ], real = lifelike( id ), stock = medals( real ), aim = real ? 'Medals require simple physics' : 'Medals require the Stock setup', ys = tr.samples.map( ( p ) => p.y ), cv = b.querySelector( 'canvas' ), g = cv.getContext( '2d' );
 		const q = ( c ) => b.querySelector( c ), time = parseFloat( store.get( recordKey( 'best', id, real ) ) ), goals = medalTimes( id );
 		b.setAttribute( 'aria-pressed', String( id === menu.pick ) );
 		q( '.facts' ).textContent = `${ Math.round( tr.open ? tr.finishS - tr.startS : tr.length ).toLocaleString( 'en-GB' ) } m, ${ Math.round( Math.max( ...ys ) - Math.min( ...ys ) ) } m ${ tr.open && ys[ 0 ] > ys.at( - 1 ) ? 'drop' : 'elevation gain' }`;

@@ -128,7 +128,7 @@ export function wheelsOut( check ) {
 
 // The badge for spinning round while sliding straight on, as told in HOWTODRIVE.md: a flick, full lock on nitro, and once
 // the car stands across, the other way on the brakes until it has nearly come round. The Pepper Pony just holds the lock.
-// Neither a donut on nitro nor the usual physics win it, nor does it without nitro
+// Neither a donut on nitro nor the simple physics win it, nor does it without nitro
 export function wheelsSpin( check ) {
 
 	const track = buildTrack( TRACKS.gymkhana );
@@ -154,12 +154,12 @@ export function wheelsSpin( check ) {
 	console.log( `  Spinning straight on, left and right at three speeds: Candy Buggy ${ buggy.map( Number ).join( ' ' ) }, Hellcandy Ram ${ ram.map( Number ).join( ' ' ) }, Pepper Pony ${ pony.map( Number ).join( ' ' ) }` );
 	for ( const [ id, L ] of Object.entries( { buggy, ram, pony } ) ) check( L.filter( Boolean ).length > 4, `Spinning straight on with ${ id }: ${ L.join( ', ' ) }` );
 	check( ! go( 'pfefferpony', 225, 1, { hot: false, flick: false } ) && ! go( 'buggy', 175, 1, { hot: false } ), 'Spinning straight on: also without nitro' );
-	check( ! [ 'buggy', 'pfefferpony', 'ram' ].some( ( id ) => [ 60, 150, 200 ].some( ( pace ) => [ true, false ].some( ( flick ) => go( id, pace, 1, { real: false, flick } ) ) ) ), 'Spinning straight on: also for a donut, or with the usual physics' );
+	check( ! [ 'buggy', 'pfefferpony', 'ram' ].some( ( id ) => [ 60, 150, 200 ].some( ( pace ) => [ true, false ].some( ( flick ) => go( id, pace, 1, { real: false, flick } ) ) ) ), 'Spinning straight on: also for a donut, or with the simple physics' );
 
 }
 
 // The badge for turning half way round in mid-air: over the river off the throttle and with full lock on the ramp, hands off
-// from the lip on. Whoever only steers up there does not turn at all, and with the usual physics it does not count
+// from the lip on. Whoever only steers up there does not turn at all, and with the simple physics it does not count
 export function wheelsFlip( check ) {
 
 	const track = buildTrack( TRACKS.butterkeks ), q = track.city.open().jumps.reduce( ( a, b ) => ( b.pace || 0 ) > ( a.pace || 0 ) ? b : a ), sx = Math.sin( q.yaw ), cz = Math.cos( q.yaw );
@@ -188,7 +188,7 @@ export function wheelsFlip( check ) {
 	check( runs.filter( Boolean ).length > 4, `Half way round in mid-air: ${ runs.join( ', ' ) }` );
 	const idle = jump( 80, 0, { late: 1 } ), usual = jump( 80, 1, { real: false, late: 1 } );
 	check( ! idle.won && idle.turn < 0.1, `Steering in mid-air turns the car by ${ idle.turn.toFixed( 2 ) } rad with realistic physics` );
-	check( ! usual.won, 'Half way round in mid-air: also with the usual physics' );
+	check( ! usual.won, 'Half way round in mid-air: also with the simple physics' );
 
 	// Landing in the river, or touching something on the way, does not count
 	const fly = ( { wet = false, bump = false } = {} ) => {
@@ -374,7 +374,7 @@ export function wheelsAll( check, ids = Object.keys( VEHICLES ) ) {
 
 		// From the gamepad to the keyboard and back at speed, without a jolt
 		c = lane(); for ( let i = 0; i < 100; i ++ ) c.step( { x: 0, z: 1 } );
-		for ( const spec of [ null, REAL[ id ] ] ) { const v = c.speed; c.mount( spec ); for ( let i = 0; i < 12; i ++ ) c.step( { x: 0, z: 0.7 } ); check( Math.abs( c.speed - v ) < 2 + v * 0.1, `${ id }: ${ v.toFixed( 1 ) } m/s turn into ${ c.speed.toFixed( 1 ) } with ${ spec ? 'four wheels' : 'the usual physics' }` ); }
+		for ( const spec of [ null, REAL[ id ] ] ) { const v = c.speed; c.mount( spec ); for ( let i = 0; i < 12; i ++ ) c.step( { x: 0, z: 0.7 } ); check( Math.abs( c.speed - v ) < 2 + v * 0.1, `${ id }: ${ v.toFixed( 1 ) } m/s turn into ${ c.speed.toFixed( 1 ) } with ${ spec ? 'four wheels' : 'the simple physics' }` ); }
 
 		// Over the rivers
 		const short = [];

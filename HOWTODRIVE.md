@@ -28,7 +28,7 @@ Other cars that managed the flick in a trial, but are not tested all the time: t
 
 Why it may fail:
 
-- **Usual physics:** the tyres pull the car round with them, and it becomes a donut.
+- **Simple physics:** the tyres pull the car round with them, and it becomes a donut.
 - **Too slow:** the car stops before it is round.
 - **The rules:** nitro has to burn for at least a third of the turn, and the course may change by no more than 90°. Rails, oil and take-offs do not count.
 

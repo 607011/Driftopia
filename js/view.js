@@ -57,7 +57,7 @@ export const COCKPIT = {
 	fov: [ 68, 8, 10 ],  // degrees at a standstill, more at speed, more on nitro
 };
 
-// Working suspension of the vehicles that have legs (cars.js), so far the kaefer. Display only, for real and usual physics alike:
+// Working suspension of the vehicles that have legs (cars.js), so far the kaefer. Display only, for real and simple physics alike:
 // every wheel goes by the ground right below it, the body by its springs
 export const TRAVEL = {
 	up: 0.13, down: 0.16,   // m a wheel moves up and down from where it rests

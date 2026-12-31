@@ -384,7 +384,7 @@ export class Car {
 	land(x, z) { return this.loop ? this.loop.ground(x, z) : this.track.ground(x, z, this.level(x, z), this.roving); }
 
 	// In a loop gravity pulls somewhere else at every place, and the bend presses the car onto the road. What the wings add decides at the top
-	// whether it stays there: with the usual physics it is in the ball already, with the realistic one only the tyres know of it so far
+	// whether it stays there: with the simple physics it is in the ball already, with the realistic one only the tyres know of it so far
 	hang(T, dt) {
 
 		const g = 9.81 * T.gravity, { along, across, lift } = pull(this, g), { down, mass } = this.chassis?.spec || {}, wings = down && this.grounded ? g * down[0] / mass * (this.speed * 9 / down[1]) ** 2 : 0, { sin, cos } = this.loop, x = (sin * along - cos * across) * dt, z = (cos * along + sin * across) * dt;

@@ -678,7 +678,7 @@ function police( id, check, track, stock, seeded, open ) {
 		check( ( met || tries < 2 ) && stuck < HUNT.lost * 2 + 0.1 && ! house, `${ id }: realistic police chasing ${ vid }: close ${ near } of ${ n } steps, stuck for ${ stuck.toFixed( 1 ) } s, in a house or without wheels ${ house }` );
 		check( spins < 12, `${ id }: realistic police spin ${ spins } times chasing ${ vid }` );
 		car.mount( null ); hunt.done = false; hunt.held = 0; hunt.step();
-		check( hunt.out.every( ( c ) => ! c.car.chassis ), `${ id }: the police keep realistic physics when the player goes back to the usual one` );
+		check( hunt.out.every( ( c ) => ! c.car.chassis ), `${ id }: the police keep realistic physics when the player goes back to the simple one` );
 
 	}
 
