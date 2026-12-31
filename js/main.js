@@ -1121,7 +1121,16 @@ function goBack() {
 
 }
 
-function toggleHelp() { $( 'help' ).hidden = ! $( 'help' ).hidden; }
+function toggleHelp() { $( 'help' ).hidden = ! $( 'help' ).hidden; $('help').scrollTop = 0; }
+
+// The controls do not fit on most screens. Returns whether they were there to be scrolled
+function scrollHelp(dir) {
+
+	if ($('help').hidden || dir !== 'up' && dir !== 'down') return false;
+	$('help').scrollBy(0, dir === 'up' ? -80 : 80);
+	return true;
+
+}
 
 // ---------- Main menu ----------
 const enterMode = ( mode ) => () => {
@@ -1202,6 +1211,7 @@ function nav( dir ) {
 	if ( settings.open ) { settings.nav( dir ); return; }
 	if ( board.open ) { board.nav( dir ); return; }
 	if ( gallery.open ) { gallery.nav( dir ); return; }
+	if ((pausing() || !versus.mode && !badgeCase.open) && scrollHelp(dir)) return;
 	if ( dir === 'scores' ) { if ( ! versus.mode && ! pausing() && ! badgeCase.open && menu.page === 'track' && ! practice( menu.pick ) ) openBoard( menu.pick ); return; }
 	if ( pausing() ) {
 
@@ -1271,7 +1281,8 @@ const input = new Input( {
 
 		if ( side === 'left' || side === 'right' ) { if ( settings.open ) settings.nav( side ); return; }
 		// Up and down only in the main menu and the pause (the user's wish)
-		if ( loader.work || licenseOpen() || settings.open || board.open || gallery.open || badgeCase.open || ! $( 'help' ).hidden ) return;
+		if ( loader.work || licenseOpen() || settings.open || board.open || gallery.open || badgeCase.open ) return;
+		if ((pausing() || menu.open && !versus.mode) && scrollHelp(side) || !$('help').hidden) return;
 		if ( pausing() ) pauseList.nav( side ); else if ( menu.open && menu.page === 'main' && ! versus.mode ) mainList.nav( side );
 
 	},
