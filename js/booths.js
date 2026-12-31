@@ -1,7 +1,7 @@
-// The driver's view of the blocky vehicles, made up (the user's wish), and of the marmelade, the matcha and the van, after photos: the same as the cabins in cockpit.js, only
+// The driver's view of the blocky vehicles, made up (the user's wish), and of the marmelade, the matcha, the cabrio and the van, after photos: the same as the cabins in cockpit.js, only
 // that everything inside is placed from the eyes of the driver: x to the left, y up, z ahead. Values of the eyes are COCKPIT.eyes in view.js
 import * as THREE from 'three';
-import { tube, twice, brick, nightSkin, NIGHT, limeSkin, LIME, teaSkin, teaHorns, teacup, TEA, mirrored, VEHICLES } from './cars.js';
+import { tube, twice, brick, nightSkin, NIGHT, limeSkin, LIME, teaSkin, teaHorns, teacup, TEA, vanillaSkin, lolly, VANILLA, mirrored, VEHICLES } from './cars.js';
 import { C } from './world.js';
 import { COCKPIT } from './view.js';
 
@@ -916,6 +916,94 @@ export const BOOTHS = {
 		// The tea bag, with its label at the other end of the string
 		const t = T.hang(-0.02, 0.03, 0.35, 0.05, '#f7f4e8'); box(0.024, 0.032, 0.007, 0, -0.018, 0, '#cfd3a2', t); box(0.018, 0.016, 0.0075, 0, -0.023, 0, '#6f7d33', t); box(0.013, 0.013, 0.003, 0.004, 0.034, 0, TEA.leaf, t);
 		f.wiper(0.42, -0.19, 0.6, 0.36, 0.75); f.wiper(0.02, -0.19, 0.6, 0.36, 0.75);
+
+	},
+
+	// After five photos from the user of such a convertible, but in the colours of this one: walnut and chrome, padded caramel leather above and below, two clocks in wooden pods with a
+	// tall glass between them (here the small map), the big ivory wheel with its chrome horn ring, lever on the column, radio with five keys, a square clock (here the nitro) and a car phone
+	cabrio(k, f) {
+
+		const T = inside(k, f, 'cabrio'), { box, add, bundle, out, body, X, shiny, round, ring, flat, on, group, ball } = T, { c, d, chrome, tan, seam, white, wood } = VANILLA, black = '#17161b';
+		const leather = (m) => k.gloss(m, '#8a6a50', 10), polish = (m) => k.gloss(m, '#ffd9b8', 60), had = body.children.length;
+		const eyes = body.position.clone(); body.position.set(0, 0, 0); vanillaSkin(k, true); body.position.copy(eyes);   // strips point the wrong way on a body that has been moved
+		out.add(...body.children.slice(had));
+		for (const s of [-1, 1]) { const m = ball(0.045, s * 0.62, 0.84, 0.3, chrome, out); m.scale.z = 0.7; add(new THREE.CircleGeometry(0.036, 14).rotateY(PI), GLASS, s * 0.62, 0.84, 0.267, out); shiny(box(0.014, 0.08, 0.014, s * 0.6, 0.79, 0.31, chrome, out)); }
+
+		// Along x: a roll of leather, r thick, from x0 to x1
+		const roll = (r, x0, x1, y, z, flatter = 1) => { const m = leather(add(new THREE.CylinderGeometry(r, r, x1 - x0, 14).rotateZ(PI / 2), tan, (x0 + x1) / 2, y, z)); m.scale.y = flatter; return m; };
+		// Streaks in the wood: n of them on a front w wide and h high
+		const grain = (n, w, h, x, y, z, lean = 0) => { for (const [color, o] of [['#34130c', 0], ['#7d3b20', 0.5]]) bundle(Array.from({ length: n }, (_, i) => { const l = w * (0.25 + (i * 0.37 + o) % 0.45), v = ((i + o + 0.25) / n - 0.5) * h * 0.94; return brick(l, h * 0.022 + 0.0006, 0.001, x + ((i * 0.618 + o) % 1 - 0.5) * (w - l), y + v, z + v * Math.tan(lean), lean); }), color); };
+
+		// Sill of wood below the windscreen with its vents, the wooden front, leather above and below it
+		polish(k.slab(1.06, [[0.66, -0.225], [0.6, -0.202], [0.53, -0.2], [0.53, -0.26], [0.66, -0.26]], wood)); T.floor(black);
+		bundle([-0.12, -0.33].map((x) => brick(0.16, 0.004, 0.022, x, -0.199, 0.585)), '#34130c'); bundle([-0.12, -0.33].flatMap((x) => [-3, -2, -1, 0, 1, 2, 3].map((i) => brick(0.004, 0.006, 0.02, x + i * 0.02, -0.198, 0.585))), wood);
+		polish(T.dash(1.04, wood, { front: 0.485, high: -0.235, lean: 0.12, deep: 0.62, drop: 0.2 }));
+		grain(7, 0.5, 0.07, -0.27, -0.298, on(-0.298) - 0.0005, 0.12); grain(6, 0.32, 0.06, 0.35, -0.305, on(-0.305) - 0.0005, 0.12);
+		roll(0.03, -0.52, X - 0.155, -0.226, 0.487, 0.85); roll(0.03, X + 0.155, 0.52, -0.226, 0.487, 0.85); roll(0.032, -0.52, 0.52, -0.367, 0.462, 0.9);
+		const line = (x0, x1, y, t = 0.004) => shiny(flat(x1 - x0, t, (x0 + x1) / 2, y, 0.008, chrome));
+		line(-0.52, 0.52, -0.337); for (const y of [-0.2535, -0.26]) { line(-0.52, -0.2, y, 0.0035); line(X + 0.16, 0.52, y, 0.0035); }
+
+		// Two pods of wood, a bridge between them with the glass
+		const Y = -0.205, face = 0.446;
+		for (const s of [-1, 1]) {
+
+			const x = X + s * 0.094;
+			polish(round(0.062, 0.12, x, Y, 0.512, wood)); polish(add(new THREE.TorusGeometry(0.0585, 0.0065, 7, 26), '#7d3b20', x, Y, 0.452)); round(0.054, 0.004, x, Y, 0.4505, d); ring(0.0515, 0.0032, x, Y, face - 0.001, chrome, 0);
+
+		}
+		f.gauge(0.05, X + 0.094, Y, face, 0, { most: 7, step: 0.5, named: 2, red: 6, unit: 'x1000', plain: true }, revs);
+		f.gauge(0.05, X - 0.094, Y, face, 0, { most: 240, step: 20, named: 2, red: 999, unit: 'km/h', plain: true }, kmh);
+		polish(box(0.13, 0.112, 0.1, X, Y - 0.004, 0.505, wood)); shiny(box(0.081, 0.108, 0.006, X, Y - 0.002, 0.4535, chrome)); f.screen(0.075, 0.102, X, Y - 0.002, 0.4495, 0);
+		// Left: vent, light switch and a knob; which gear the lever is in, on its little plate
+		const knob = (x, y, r = 0.0085) => { shiny(round(r * 1.25, 0.004, x, y, on(y) - 0.002, chrome)); shiny(round(r * 0.8, 0.018, x, y, on(y) - 0.01, black)); shiny(round(r * 0.5, 0.004, x, y, on(y) - 0.02, chrome)); };
+		const vent = (x) => { round(0.02, 0.004, x, -0.298, on(-0.298) - 0.001, '#0b0a0d'); ring(0.021, 0.0032, x, -0.298, on(-0.298) - 0.003, chrome, 0.12); const m = shiny(flat(0.038, 0.004, x, -0.298, 0.006, chrome)); m.rotation.z = 0.35; };
+		vent(0.47); vent(-0.47); knob(0.415, -0.3); knob(0.382, -0.3, 0.006);
+		shiny(flat(0.078, 0.02, X + 0.085, -0.292, 0.005, chrome)); T.label('P R N 4 3 2', 0.07, 0.014, X + 0.085, -0.292, '#fff6e0', '#17161b', 0.95).position.z -= 0.0025;
+
+		// The middle: levers of the heating with their red ends, the radio, the square gauge
+		const M = -0.045;
+		shiny(flat(0.176, 0.03, M, -0.268, 0.005, chrome)); for (const y of [-0.262, -0.275]) flat(0.14, 0.004, M, y, 0.0065, '#0b0a0d');
+		for (const [s, y] of [[1, -0.262], [-1, -0.275]]) flat(0.01, 0.007, M + s * 0.08, y, 0.0068, '#ff3024'); bundle([[0.045, -0.262], [-0.03, -0.262], [0.01, -0.275], [-0.055, -0.275]].map(([x, y]) => brick(0.009, 0.011, 0.014, M + x, y, on(y) - 0.01)), black);
+		shiny(flat(0.15, 0.044, M, -0.311, 0.004, chrome)); flat(0.143, 0.038, M, -0.311, 0.0055, black); shiny(flat(0.092, 0.036, M, -0.311, 0.0065, chrome));
+		flat(0.082, 0.015, M, -0.303, 0.0078, '#f3dfa0', true); bundle(Array.from({ length: 11 }, (_, i) => brick(0.0012, i % 5 ? 0.004 : 0.008, 0.001, M + (i - 5) * 0.007, -0.303, on(-0.303) - 0.0082)), '#5b2a18'); flat(0.0016, 0.014, M + 0.012, -0.303, 0.0094, '#ff3024', true);
+		for (let i = 0; i < 5; i++) flat(0.014, 0.0105, M + (2 - i) * 0.017, -0.321, 0.013, white);
+		for (const s of [-1, 1]) knob(M + s * 0.059, -0.311, 0.009);
+		shiny(flat(0.058, 0.058, -0.175, -0.3, 0.006, chrome)); flat(0.051, 0.051, -0.175, -0.3, 0.0075, d); f.gauge(0.025, -0.175, -0.3, on(-0.3) - 0.0085, 0.12, small('N'), nitro);
+		// Glove box: gaps, a lock, and a badge that says what the car runs on
+		bundle([-0.215, -0.415].map((x) => brick(0.0025, 0.072, 0.003, x, -0.299, on(-0.299) - 0.0005, 0.12)), '#1d0a06'); shiny(round(0.008, 0.006, -0.315, -0.275, on(-0.275) - 0.003, chrome)); round(0.004, 0.007, -0.315, -0.275, on(-0.275) - 0.0035, black);
+
+		// Below the lower roll the control unit of the phone, and the phone itself on the tunnel, with its curly cord
+		k.gloss(box(0.15, 0.05, 0.05, M, -0.424, 0.45, '#2a2528'), '#6a6266', 8); for (let i = 0; i < 6; i++) shiny(round(0.006, 0.012, M + 0.055 - i * 0.015, -0.424, 0.421, chrome)); shiny(round(0.015, 0.01, M - 0.052, -0.424, 0.422, black));
+		const phone = group(M - 0.01, -0.44, 0.33); phone.rotation.set(-0.5, 0.35, 0);
+		shiny(box(0.05, 0.02, 0.16, 0, -0.02, 0, black, phone)); shiny(add(new THREE.CapsuleGeometry(0.013, 0.12, 3, 8).rotateX(PI / 2), black, 0, 0.018, 0, phone)); for (const s of [-1, 1]) shiny(add(new THREE.CylinderGeometry(0.02, 0.024, 0.026, 10), black, 0, 0.004, s * 0.062, phone));
+		bundle(Array.from({ length: 12 }, (_, i) => new THREE.TorusGeometry(0.008, 0.0024, 4, 8).translate(M - 0.03 - i * 0.004, -0.5, 0.27 - i * 0.007)), black);
+
+		// The wheel: large, thin and ivory, one bar across it, the pad with the lollipop, below it the horn ring
+		const g = f.wheel(0.162, 0.0082, X, -0.272, 0.345, 0.36, white, white);
+		shiny(g.children[0], 70);
+		for (const s of [-1, 1]) shiny(bundle(tube(0.0105, [s * 0.04, -0.014, 0.008], [s * 0.1, -0.012, 0.004], [s * 0.16, 0.004, 0]), white, g));
+		shiny(add(new THREE.CylinderGeometry(0.05, 0.057, 0.024, 22).rotateX(-PI / 2), white, 0, 0, -0.012, g)); shiny(add(new THREE.TorusGeometry(0.056, 0.0036, 6, 26), chrome, 0, 0, -0.006, g)); leather(round(0.043, 0.004, 0, 0, -0.0245, tan, g)); lolly(k, 0, -0.0275, 0.02, g);
+		const horn = shiny(add(new THREE.TorusGeometry(0.104, 0.0036, 6, 30), chrome, 0, -0.012, -0.009, g)); horn.scale.y = 0.93;
+		shiny(bundle(tube(0.03, [X, -0.33, 0.46], [X, -0.285, 0.375]), black));
+		// The lever on the column: chrome, with a black knob
+		T.pipe(0.0042, chrome, [X - 0.02, -0.3, 0.405], [X - 0.15, -0.243, 0.395]); const grip = shiny(add(new THREE.CapsuleGeometry(0.0095, 0.028, 3, 9), black, X - 0.163, -0.237, 0.394)); grip.rotation.z = 1.15;
+		T.pipe(0.0035, chrome, [X + 0.03, -0.3, 0.405], [X + 0.15, -0.285, 0.4]); shiny(add(new THREE.SphereGeometry(0.008, 8, 6), black, X + 0.152, -0.285, 0.4));
+
+		// Windscreen in chrome, wooden posts inside, vent windows, no roof: visors of leather, a chrome mirror
+		const foot = [0.5, -0.21, 0.6], corner = [0.47, 0.145, 0.33];
+		shiny(bundle([...twice(0.0125, foot, corner), ...tube(0.012, corner, [0, 0.155, 0.35], [-corner[0], corner[1], corner[2]]), ...tube(0.008, foot, [0, -0.2, 0.665], [-foot[0], foot[1], foot[2]]), ...twice(0.007, [0.51, -0.215, 0.53], [0.48, 0.12, 0.29]), ...twice(0.009, [0.48, 0.12, 0.29], [0.515, -0.215, 0.27])], chrome));
+		polish(bundle([...twice(0.012, [0.485, -0.205, 0.585], [0.455, 0.135, 0.32]), ...tube(0.011, [0.455, 0.137, 0.318], [0, 0.146, 0.338], [-0.455, 0.137, 0.318])], wood));
+		for (const x of [X, -0.22]) { const v = group(x, 0.142, 0.29); v.rotation.x = -0.75; leather(box(0.3, 0.046, 0.012, 0, 0, 0, tan, v)); box(0.29, 0.0022, 0.0125, 0, -0.018, 0, seam, v); }
+		for (const s of [-1, 1]) {
+
+			leather(box(0.055, 0.03, 0.95, s * 0.53, -0.232, 0.1, tan)); box(0.05, 0.016, 0.95, s * 0.575, -0.238, 0.1, c); leather(box(0.02, 0.4, 0.95, s * 0.535, -0.44, 0.1, tan)); shiny(box(0.008, 0.007, 0.93, s * 0.522, -0.262, 0.1, chrome));
+			shiny(box(0.012, 0.012, 0.06, s * 0.52, -0.32, 0.27, chrome)); shiny(add(new THREE.CylinderGeometry(0.014, 0.014, 0.02, 12).rotateZ(PI / 2), black, s * 0.52, -0.315, 0.2));
+
+		}
+		T.mirror(-0.02, 0.08, 0.33, chrome, 0.13);
+		// From it hangs a cone with a scoop of vanilla
+		const t = T.hang(-0.02, 0.05, 0.325, 0.05, '#f7f4e8'); add(new THREE.ConeGeometry(0.0125, 0.034, 9).rotateX(PI), '#d99a4e', 0, -0.03, 0, t); add(new THREE.SphereGeometry(0.0145, 9, 7), '#fff0c0', 0, -0.007, 0, t); add(new THREE.SphereGeometry(0.0045, 7, 5), '#e0203c', 0, 0.009, 0, t);
+		f.wiper(0.44, -0.2, 0.67, 0.38, 0.72); f.wiper(0.02, -0.2, 0.67, 0.38, 0.72);
 
 	},
 

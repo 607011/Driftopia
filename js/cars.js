@@ -1408,6 +1408,40 @@ function sponsor( add, i, w, h, x, y, z, ax, ay, parent ) {
 
 }
 
+// Colours of the Vanilla Cabriolet: cream, caramel leather, chrome, and walnut inside
+export const VANILLA = { c: '#f6f1e2', d: '#17161b', chrome: '#dfe3ea', tan: '#b9713c', seam: '#955528', light: '#fff6d8', white: '#fbfaf5', wood: '#5b2a18' };
+
+// Its badge: a lollipop in a chrome ring
+export function lolly({ add }, y, z, r, parent) {
+
+	add(new THREE.TorusGeometry(r, r * 0.22, 4, 14), VANILLA.chrome, 0, y, z, parent); add(new THREE.CylinderGeometry(r * 0.75, r * 0.75, 0.01, 10).rotateX(Math.PI / 2), '#ff5fae', 0, y, z, parent);
+
+}
+
+// Its skin over cross-sections, see shell, and the famous upright radiator with a lollipop on top. front: for the driver's seat (booths.js), only up to the scuttle.
+// Between the scuttle and the hood cover the inner half drops down as the tub
+export function vanillaSkin(k, front) {
+
+	const { shell, strip, gloss, plate, box } = k, { c, tan, chrome } = VANILLA, side = [0.56, 0.25, 0.61, 0.42, 0.61, 0.58, 0.58, 0.715, 0.53, 0.745], tub = [0.5, 0.46, 0, 0.44];
+	const all = [
+		[1.33, 0.5, 0.3, 0.56, 0.42, 0.56, 0.56, 0.53, 0.665, 0.47, 0.69, 0.3, 0.685, 0, 0.71],
+		[1.1, 0.55, 0.26, 0.6, 0.42, 0.6, 0.575, 0.57, 0.69, 0.5, 0.725, 0.32, 0.72, 0, 0.75],
+		[0.5, 0.56, 0.25, 0.61, 0.42, 0.61, 0.58, 0.58, 0.71, 0.51, 0.745, 0.34, 0.745, 0, 0.775],
+		[0.34, ...side, 0.42, 0.755, 0, 0.785],
+		[0.335, ...side, ...tub], [-0.62, ...side, ...tub],
+		[-0.625, ...side, 0.42, 0.755, 0, 0.775],
+		[-1.1, 0.56, 0.26, 0.605, 0.42, 0.605, 0.58, 0.57, 0.7, 0.52, 0.73, 0.4, 0.73, 0, 0.745],
+		[-1.42, 0.54, 0.29, 0.585, 0.42, 0.585, 0.57, 0.55, 0.68, 0.5, 0.705, 0.38, 0.7, 0, 0.71],
+		[-1.5, 0.5, 0.33, 0.55, 0.42, 0.55, 0.56, 0.51, 0.65, 0.46, 0.668, 0.35, 0.665, 0, 0.67],
+	];
+	const ribs = shell(front ? all.slice(0, 4) : all, (i, j) => i > 2 && i < 6 && j > 3 ? tan : c, c, '#ffffff', 30);
+	for (let i = 0; i < ribs.length - 1; i++) if (i !== 3 && i !== 5) strip(ribs[i][2], ribs[i + 1][2], 0.014, chrome);   // the long chrome line
+	const shape = (e) => [[-0.14 + e, 0.33 + e], [-0.165 + e, 0.66 - e], [-0.11 + e, 0.735 - e * 1.6], [0.11 - e, 0.735 - e * 1.6], [0.165 - e, 0.66 - e], [0.14 - e, 0.33 + e]];
+	gloss(plate(shape(0), 1.32, chrome, 0.07), '#ffffff', 40); plate(shape(0.028), 1.385, '#747a86', 0.012);
+	box(0.01, 0.07, 0.01, 0, 0.76, 1.33, chrome); lolly(k, 0.815, 1.33, 0.03);
+
+}
+
 const BODIES = {
 
 	buggy( { box, axle, jets, lamp } ) {
@@ -2591,25 +2625,12 @@ const BODIES = {
 		jets( 0.1, 0.53, - 1.29, 0.95, '#ffb21a', '#fff7a0' );
 
 	},
-	cabrio( { box, add, ball, axle, jets, lamp, slab, wheels, flames, gloss, shell, strip, plate } ) {
+	cabrio( k ) {
 
-		const c = '#f6f1e2', d = '#17161b', chrome = '#dfe3ea', tan = '#b9713c', seam = '#955528', light = '#fff6d8', white = '#fbfaf5';
+		const { box, add, ball, axle, jets, lamp, slab, wheels, flames, gloss, strip } = k, { c, d, chrome, tan, seam, light, white } = VANILLA;
 		const shiny = ( m ) => gloss( m, '#ffffff', 40 );
 		const bar = ( r, l, x, y, z ) => add( new THREE.CapsuleGeometry( r, l - r, 2, 8 ).rotateZ( Math.PI / 2 ), chrome, x, y, z );   // bumpers
-		// Skin over cross-sections, see shell. Between the scuttle and the hood cover the inner half drops down as the tub
-		const side = [ 0.56, 0.25, 0.61, 0.42, 0.61, 0.58, 0.58, 0.715, 0.53, 0.745 ], tub = [ 0.5, 0.46, 0, 0.44 ];
-		const ribs = shell( [
-			[ 1.33, 0.5, 0.3, 0.56, 0.42, 0.56, 0.56, 0.53, 0.665, 0.47, 0.69, 0.3, 0.685, 0, 0.71 ],
-			[ 1.1, 0.55, 0.26, 0.6, 0.42, 0.6, 0.575, 0.57, 0.69, 0.5, 0.725, 0.32, 0.72, 0, 0.75 ],
-			[ 0.5, 0.56, 0.25, 0.61, 0.42, 0.61, 0.58, 0.58, 0.71, 0.51, 0.745, 0.34, 0.745, 0, 0.775 ],
-			[ 0.34, ...side, 0.42, 0.755, 0, 0.785 ],
-			[ 0.335, ...side, ...tub ], [ - 0.62, ...side, ...tub ],
-			[ - 0.625, ...side, 0.42, 0.755, 0, 0.775 ],
-			[ - 1.1, 0.56, 0.26, 0.605, 0.42, 0.605, 0.58, 0.57, 0.7, 0.52, 0.73, 0.4, 0.73, 0, 0.745 ],
-			[ - 1.42, 0.54, 0.29, 0.585, 0.42, 0.585, 0.57, 0.55, 0.68, 0.5, 0.705, 0.38, 0.7, 0, 0.71 ],
-			[ - 1.5, 0.5, 0.33, 0.55, 0.42, 0.55, 0.56, 0.51, 0.65, 0.46, 0.668, 0.35, 0.665, 0, 0.67 ],
-		], ( i, j ) => i > 2 && i < 6 && j > 3 ? tan : c, c, '#ffffff', 30 );
-		for ( let i = 0; i < ribs.length - 1; i ++ ) if ( i !== 3 && i !== 5 ) strip( ribs[ i ][ 2 ], ribs[ i + 1 ][ 2 ], 0.014, chrome );   // the long chrome line
+		vanillaSkin(k);
 		strip( [ 0.575, 0.25, 0.6 ], [ 0.575, 0.25, - 0.48 ], 0.04, chrome );
 		strip( [ 0.53, 0.75, 0.28 ], [ 0.53, 0.75, - 0.5 ], 0.016, chrome );
 		for ( const z of [ 0.32, - 0.3 ] ) strip( [ 0.607, 0.28, z ], [ 0.607, 0.57, z ], 0.007, '#8b867a' );                          // door
@@ -2658,13 +2679,9 @@ const BODIES = {
 		const helm = add( new THREE.TorusGeometry( 0.115, 0.011, 4, 14 ), white, 0.24, 0.76, 0.17 ); helm.rotation.x = 0.45;
 		for ( const a of [ 0, Math.PI / 2 ] ) { const m = box( 0.21, 0.012, 0.012, 0, 0, 0, white, helm ); m.rotation.z = a + 0.4; }
 		box( 0.13, 0.045, 0.02, 0, 0.98, 0.12, chrome );
-		// The famous upright radiator, with a lollipop on top
-		const shape = ( k ) => [ [ - 0.14 + k, 0.33 + k ], [ - 0.165 + k, 0.66 - k ], [ - 0.11 + k, 0.735 - k * 1.6 ], [ 0.11 - k, 0.735 - k * 1.6 ], [ 0.165 - k, 0.66 - k ], [ 0.14 - k, 0.33 + k ] ];
-		shiny( plate( shape( 0 ), 1.32, chrome, 0.07 ) ); plate( shape( 0.028 ), 1.385, '#747a86', 0.012 );
 		for ( let i = 0; i < 6; i ++ ) box( 0.25, 0.008, 0.01, 0, 0.39 + i * 0.05, 1.4, chrome );
 		box( 0.012, 0.3, 0.012, 0, 0.51, 1.4, chrome );
-		box( 0.01, 0.07, 0.01, 0, 0.76, 1.33, chrome );
-		for ( const [ y, z, r ] of [ [ 0.815, 1.33, 0.03 ], [ 0.63, - 1.52, 0.032 ] ] ) { add( new THREE.TorusGeometry( r, 0.007, 4, 10 ), chrome, 0, y, z ); add( new THREE.CylinderGeometry( r * 0.75, r * 0.75, 0.01, 8 ).rotateX( Math.PI / 2 ), '#ff5fae', 0, y, z ); }
+		lolly(k, 0.63, -1.52, 0.032);
 		for ( const z of [ 1.385, - 1.565 ] ) shiny( bar( 0.052, 1.22, 0, 0.3, z ) );
 		box( 0.36, 0.085, 0.02, 0, 0.31, 1.442, d );
 		box( 0.38, 0.1, 0.02, 0, 0.505, - 1.52, chrome ); box( 0.35, 0.08, 0.02, 0, 0.505, - 1.528, d );
