@@ -16,7 +16,7 @@ const ONLINE = {
 	late: 0.25,     // s behind the clock: up to that it is caught up, beyond that it is lost
 	verdict: 0.6,   // s after the finish until the place is announced: somebody faster may still be on the line
 };
-const REFUSED = { unknown: 'Nobody has a room with this code', full: 'This room is full', busy: 'All rooms are taken, try again later', version: 'You have different versions of the game. Reload the page' };
+const REFUSED = { unknown: 'There is no race with this code', full: 'This race is full', busy: 'Too many races right now, try again later', version: 'You have different versions of the game. Reload the page' };
 const number = (v, a, b, usual) => Number.isFinite(v) ? Math.min(b, Math.max(a, v)) : usual;
 const known = (list, id) => typeof id === 'string' && Object.hasOwn(list, id);
 
@@ -27,13 +27,14 @@ export class Online {
 	// versus: whose pages and race are used. code: from an invitation, if there is one
 	constructor(versus, vehicle, code = '') {
 
-		Object.assign(this, { versus, vehicle, line: null, code: '', me: 0, leader: 0, cars: new Map(), round: 0, news: '', ready: new Set() });
+		Object.assign(this, { versus, vehicle, line: null, code: '', me: 0, leader: 0, cars: new Map(), round: 0, news: '', ready: new Set(), hosting: false });
 		this.text = [...code]; this.letter = Math.min(code.length, CODE.length - 1);
-		this.typed = (e) => this.type(e); this.pasted = (e) => { const got = versus.mode === 'door' && codeIn(e.clipboardData.getData('text')); if (got) { e.preventDefault(); this.text = [...got]; this.show(); } };
+		this.typed = (e) => this.type(e); this.pasted = (e) => { const got = versus.mode === 'door' && codeIn(e.clipboardData.getData('text')); if (got) { e.preventDefault(); this.text = [...got]; this.hosting = false; this.show(); } };
 		addEventListener('keydown', this.typed, true);   // ahead of the keys for the menus, some of which are letters
 		addEventListener('paste', this.pasted);
 	}
 
+	get whole() { return this.text.filter(Boolean).length === CODE.length; }
 	get leads() { return this.me === this.leader; }
 	get versusRacing() { return ['race', 'loading'].includes(this.versus.mode); }
 	name(no) { return `Player ${no + 1}`; }
@@ -47,12 +48,18 @@ export class Online {
 		else if (c.length === 1 && CODE.letters.includes(c)) { if (!e.repeat && this.text.length < CODE.length) { this.text.push(c); this.letter = Math.min(this.text.length, CODE.length - 1); } }
 		else if (c.length !== 1 || c === ' ') return;
 		e.preventDefault(); e.stopImmediatePropagation();
-		this.news = ''; this.show();
+		this.news = ''; this.hosting = false; this.show();
 
 	}
 
-	// With the d-pad: up and down for the letter, left and right for the place
+	// The page has two halves: joining a race and organizing one
+	turnTo(hosting) { if (this.waiting || this.hosting === hosting) return; this.hosting = hosting; this.news = ''; this.show(); }
+
+	// With the d-pad: up and down for the letter, left and right for the place, and beyond the last one to the other half
 	turn(what) {
+
+		if (this.hosting) { if (what === 'left') this.turnTo(false); return; }
+		if (what === 'right' && this.letter >= Math.min(CODE.length - 1, this.text.length)) { this.turnTo(true); return; }
 
 		const { letters, length } = CODE;
 		if (what === 'left') this.letter = Math.max(0, this.letter - 1);
@@ -71,8 +78,8 @@ export class Online {
 
 	}
 
-	open() { if (this.waiting) return; this.waiting = true; this.news = 'Opening a room…'; this.connect('open'); this.show(); }
-	join() { if (this.waiting) return; this.waiting = true; this.news = 'Knocking…'; this.connect('join'); this.show(); }
+	open() { if (this.waiting) return; this.waiting = this.hosting = true; this.news = 'Setting up your race…'; this.connect('open'); this.show(); }
+	join() { if (this.waiting) return; this.hosting = false; if (!this.whole) { this.news = 'Enter the code from your invitation first'; this.show(); return; } this.waiting = true; this.news = 'Knocking…'; this.connect('join'); this.show(); }
 
 	// For good: back to the main menu
 	leave() { removeEventListener('keydown', this.typed, true); removeEventListener('paste', this.pasted); this.line?.close(); }
@@ -169,20 +176,22 @@ export class Online {
 
 		const { versus } = this, door = versus.mode === 'door', pad = versus.humans()[0]?.who !== 'keys';
 		$('lobby').classList.toggle('door', door);
-		$('code').replaceChildren(...Array.from({ length: CODE.length }, (_, i) => Object.assign(document.createElement('i'), { textContent: (door ? this.text : this.code)[i] || '', className: door && i === this.letter ? 'on' : '' })));
+		$('code').replaceChildren(...Array.from({ length: CODE.length }, (_, i) => Object.assign(document.createElement('i'), { textContent: (door ? this.text : this.code)[i] || '', className: door && !this.hosting && i === this.letter ? 'on' : '' })));
 		$('vstitle').textContent = 'Online';
-		$('codesay').textContent = door ? 'Got an invitation? Enter the code' : 'Only with this code can anybody get in';
-		$('vsgo').textContent = door ? 'Join' : 'Choose track';
-		$('vsgo').disabled = door ? this.text.filter(Boolean).length < CODE.length || !!this.waiting : !this.leads;
-		$('codeopen').textContent = door ? 'Open a room' : 'Copy invitation';
-		$('vsback').dataset.key = 1; $('vsgo').dataset.key = 0; $('codeopen').dataset.key = 3;
-		$('vshint').textContent = this.news || (door ? 'Race your friends, each at their own computer. Open a room and send them the code'
+		$('codesay').textContent = door ? 'Enter the code from your invitation' : this.leads ? 'Send this code to your friends' : 'Only with this code can anybody join';
+		$('vsgo').textContent = 'Choose track';
+		$('vsgo').disabled = !this.leads;
+		$('codeopen').textContent = door ? 'Join' : 'Copy invitation';
+		$('codeopen').disabled = door && (!this.whole || !!this.waiting); $('codehost').disabled = !!this.waiting;
+		$('invite').classList.toggle('on', door && !this.hosting); $('organize').classList.toggle('on', this.hosting);
+		$('vsback').dataset.key = 1; $('vsgo').dataset.key = 0; $('codeopen').dataset.key = !door ? 3 : this.hosting ? '' : 0; $('codehost').dataset.key = this.hosting ? 0 : 3;
+		$('vshint').textContent = this.news || (door ? 'Race your friends, each at their own computer'
 			: this.busy ? 'They are driving right now. You are in the next race'
 			: `${this.cars.size < 2 ? 'Waiting for your friends. ' : ''}◄ ► to change your vehicle. ${this.leads ? 'You choose the track' : `${this.name(this.leader)} chooses the track`}`);
 		if (!door) versus.showSeats();
 		$('vsback').textContent = door ? 'Back' : 'Leave';
 		showKeys();
-		if (!pad) for (const id of ['vsback', 'vsgo', 'codeopen']) delete $(id).dataset.cap;
+		if (!pad) for (const id of ['vsback', 'vsgo', 'codeopen', 'codehost']) delete $(id).dataset.cap;
 
 	}
 
@@ -204,7 +213,7 @@ export class Online {
 			if (what === 'back' || what === 'select') versus.close();
 			else if (this.waiting) return;
 			else if (what === 'dice') this.open();
-			else if (what === 'ok' || what === 'start') { if (this.text.filter(Boolean).length === CODE.length) this.join(); else if (!this.text.length) this.open(); }
+			else if (what === 'ok' || what === 'start') { if (this.hosting) this.open(); else this.join(); }
 			else if (['left', 'right', 'up', 'down'].includes(what)) this.turn(what);
 			return;
 

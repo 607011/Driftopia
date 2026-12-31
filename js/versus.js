@@ -53,7 +53,9 @@ export class Versus {
 		Object.assign( this, { host, mode: '', held: {}, aided: new Map(), seats: [], sounds: [], rivals: [], race: null, net: null, level: LEVELS[ host.level ] ? host.level : LEVEL, fight: host.fight } );
 		$( 'seats' ).innerHTML = COLORS.map( ( c ) => `<div class="seat" style="--c:${ c }"><canvas width="150" height="96"></canvas><strong></strong><span class="who"></span><span class="how"></span></div>` ).join( '' );
 		$( 'vsback' ).addEventListener( 'click', () => { if (this.net) this.press('back'); else if ( this.mode === 'track' ) this.lobby(); else this.close(); $( 'vsback' ).blur(); } );
-		$('codeopen').addEventListener('click', () => { this.press('dice'); $('codeopen').blur(); });
+		$('codeopen').addEventListener('click', () => { if (this.mode === 'door') this.net.join(); else this.press('dice'); $('codeopen').blur(); });
+		$('codehost').addEventListener('click', () => { this.net.open(); $('codehost').blur(); });
+		$('invite').addEventListener('click', () => { if (this.mode === 'door') this.net.turnTo(false); });
 		$( 'vscards' ).innerHTML = tracks.map( ( id ) => `<button type="button" data-course="${ id }"><canvas width="220" height="130"></canvas><strong>${ TRACKS[ id ].name }</strong><span></span></button>` ).join( '' );
 		for ( const b of this.cards = [ ...document.querySelectorAll( '[data-course]' ) ] ) b.addEventListener( 'click', () => { b.blur(); if (this.looksOn) return; this.trackId = b.dataset.course; this.start(); } );
 		$( 'vsrandom' ).addEventListener( 'click', () => { this.anyTrack(); $( 'vsrandom' ).blur(); } );
