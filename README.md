@@ -8,6 +8,20 @@ A riotously colourful 3D arcade racer with a pixel look, right in your browser. 
 
 **[Play now](https://607011.github.io/Driftopia/)**
 
+> ### 📢 YOUR AD HERE!
+>
+> We still have advertising space on our vehicles. Prime spots, great visibility, up to 375 km/h. **Low, low rates:**
+>
+> | Spot | Rate |
+> |---|---|
+> | Bonnet | 3 lollipops per lap |
+> | Doors | 2 lollipops, 1 if you don't mind scraping along the rail |
+> | Roof of the Ice Cream Truck | a scoop of vanilla, sprinkles extra |
+> | Rear bumper | free, but the police will be reading it from very close up |
+> | Patrol cars | ask again after the missile |
+>
+> Discount for brands that rot your teeth. Every crash counts as extra airtime. [Enquiries this way](https://github.com/607011/Driftopia/issues), payment in sweets only.
+
 ![The Ice Cream Truck on Ice Peak](docs/rennen.png)
 
 ## What's inside
