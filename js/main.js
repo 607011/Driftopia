@@ -33,6 +33,8 @@ import { facts } from './figures.js';
 import { Gallery } from './gallery.js';
 import { racingLine } from './driver.js';
 import { Versus } from './versus.js';
+import { server } from './online.js';
+import { codeIn } from './net.js';
 import { padButton, showKeys } from './pads.js';
 import { Night, NIGHT } from './night.js';
 import { daylight } from './daylight.js';
@@ -1138,6 +1140,7 @@ const mainList = new List( 'mainlist', [
 	{ id: 'school', name: 'Tutorial', note: () => license() ? 'You have your license. Drive it again' : 'New here? Get your license first', run() { menu.last = 'school'; learn(); } },
 	...Object.entries( MODES ).map( ( [ id, m ] ) => ( { id, name: m.name, note: m.note, run: enterMode( id ) } ) ),
 	{ id: 'versus', name: 'Multiplayer', note: 'Up to four on one screen, the computer fills up', run() { menu.last = 'versus'; openVersus(); } },
+	{ id: 'online', name: 'Online', note: 'Race your friends over the net, by invitation only', hide: () => !server(), run() { menu.last = 'online'; openOnline(); } },
 	{ id: 'garage', name: 'Garage', note: 'Vehicles, tuning and speed camera photos', run: enterMode( '' ) },
 	{ id: 'shots', name: 'Screenshots', note: () => `Take one while driving: P${ input.padName && ! input.wheel.pad ? ` or ${ padButton( 5 ) }` : '' }`, run: () => showGallery() },
 	{ id: 'badges', name: 'Badges', note: () => badgeCase.tally(), key: 4, run: () => nav( 'badges' ) },
@@ -1177,11 +1180,11 @@ function pause( on, first ) {
 }
 
 const pauseList = new List( 'pauselist', [
-	{ id: 'resume', name: 'Resume', hide: () => ! versus.mode && lap.done, run: () => pause( false ) },
-	{ id: 'restart', name: () => ! versus.mode && lap.done ? 'Again' : 'Restart', run() { pause( false ); if ( versus.mode ) versus.start(); else restart(); } },
-	{ id: 'level', name: 'Change track', hide: () => !! school, run() { if ( versus.mode ) { pause( false ); versus.pickTrack(); return; } menu.mode = modeOf( track.def ); menu.pick = trackId; openMenu( 'track' ); } },
+	{ id: 'resume', name: 'Resume', note: () => versus.net ? 'The others do not wait for you' : '', hide: () => ! versus.mode && lap.done, run: () => pause( false ) },
+	{ id: 'restart', name: () => ! versus.mode && lap.done ? 'Again' : 'Restart', run() { pause( false ); if ( versus.mode ) versus.start(); else restart(); }, hide: () => versus.looksOn },
+	{ id: 'level', name: 'Change track', hide: () => !! school || versus.looksOn, run() { if ( versus.mode ) { pause( false ); versus.pickTrack(); return; } menu.mode = modeOf( track.def ); menu.pick = trackId; openMenu( 'track' ); } },
 	{ id: 'car', name: 'Change vehicle', hide: () => !! versus.mode || !! school, run() { menu.mode = modeOf( track.def ); menu.pick = trackId; openMenu( 'car' ); } },
-	{ id: 'lobby', name: 'Back to the lobby', note: 'Other vehicles or players', hide: () => ! versus.mode, run() { pause( false ); versus.lobby(); } },
+	{ id: 'lobby', name: 'Back to the lobby', note: 'Other vehicles or players', hide: () => ! versus.mode || versus.looksOn, run() { pause( false ); versus.lobby(); } },
 	{ id: 'replay', name: 'Replay', note: () => track.open ? 'All of it or the highlights, also as a video' : 'Your last lap, also as a video', hide: () => !! versus.mode || ! film.last, run() { pause( false ); startRerun(); } },
 	{ id: 'scores', name: 'Highscores', hide: () => !! versus.mode || !! school || practice(), run: () => openBoard( trackId, true ) },
 	{ id: 'shots', name: 'Screenshots', run: () => showGallery() },
@@ -1674,10 +1677,10 @@ const versus = new Versus( {
 	setRows( n = 0 ) { least = n; resize(); },
 	leave() { openMenu(); },
 	tube, toast, filmed( dt ) { filmed = dt; },
-	pause: () => pause( true ), pausing, nav, stepped: () => debug.stepped(),
+	pause: () => pause( true ), resume: () => pause( false ), pausing, busy: () => gate.waiting || settings.open || pausing(), nav, stepped: () => debug.stepped(),
 	raise: ( name, work ) => loader.start( name, work ),
 	// Weather only where rain belongs to the track: on the others the computer has only learnt to drive in the dry
-	sunOver, weather: ( id ) => TRACKS[ id ].rain === 'on' ? skyOver( id ) : 'dry',
+	sunOver, sun: () => ({ hour: when.hour, day: when.day, lat: when.lat }), weather: ( id ) => TRACKS[ id ].rain === 'on' ? skyOver( id ) : 'dry',
 	keep: ( vehicle, shot ) => album.add( vehicle, shot ), gallery,
 	cars: () => doors.cars, aids: () => aids,
 	lastTrack: () => store.get( 'pick.versus' ), keepTrack( id ) { store.set( 'pick.versus', id ); },
@@ -1736,6 +1739,25 @@ function openVersus() {
 	$( 'help' ).hidden = $( 'menu' ).hidden = true;
 	menu.open = false;
 	versus.open( vehicleId, menu.pick );
+
+}
+
+// code: from an invitation
+function openOnline(code = '') {
+
+	$('help').hidden = $('menu').hidden = true;
+	menu.open = false;
+	versus.openNet(vehicleId, menu.pick, code);
+
+}
+
+// An invitation behind the address, #join-… Used up at once, reloading the page does not knock again
+function invited() {
+
+	const code = location.hash.startsWith('#join-') && codeIn(location.hash);
+	if (!code || !server() || gate.waiting || loader.work || !menu.open && !versus.net) return;
+	history.replaceState(null, '', location.pathname + location.search);
+	openOnline(code);
 
 }
 
@@ -1985,6 +2007,7 @@ function trick() {
 }
 trick();
 addEventListener( 'hashchange', trick );
+addEventListener('hashchange', invited);
 chooseVehicle( doors.locked( store.get( 'vehicle' ) ) ? 'buggy' : store.get( 'vehicle' ) );
 menu.mode = modeOf( TRACKS[ menu.pick ] );
 openMenu();
@@ -2003,6 +2026,7 @@ function enter() {
 	document.body.classList.remove( 'waiting' );
 	$( 'load' ).remove();
 	mainList.show();
+	invited();
 
 }
 

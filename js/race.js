@@ -11,6 +11,7 @@ import { Arms, ARMS } from './arms.js';
 import { TRACKS, offset } from './track.js';
 import { TRAINED, nerves } from './trained.js';
 import { CUP, LIVERIES, Pack, slot } from './cup.js';
+import { Far } from './net.js';
 
 export const nth = ( n ) => `${ n }${ [ '', 'st', 'nd', 'rd' ][ n ] || 'th' }`;   // of a place, up to 20
 export const LAPS = 3;         // laps on circuits
@@ -44,7 +45,7 @@ export function manner( track, vehicle, level ) {
 
 export class Race {
 
-	// entries: [ { vehicle, human } ], level: index in LEVELS, fight: points for ramming.
+	// entries: [ { vehicle, human, far } ], far: driven on another computer (net.js). level: index in LEVELS, fight: points for ramming.
 	// on( kind, racer, data ): 'count' | 'go' | 'lap' | 'finish' | 'bump' | 'style' | 'fight' | 'arms'
 	// cup: a stock car race, whatever vehicles are entered
 	constructor( track, entries, on = () => {}, level = LEVEL, fight = true, cup = false ) {
@@ -56,11 +57,11 @@ export class Race {
 		this.goal = track.open ? track.finishS - track.startS : track.length * ( this.laps = cup ? CUP.laps : track.def.laps || LAPS );
 		this.wait = COUNTDOWN; this.time = 0; this.finished = 0;
 		if ( cup ) entries = Array.from( { length: CUP.field }, ( _, i ) => ( { human: false, ...entries[ i ], vehicle: CUP.car } ) );
-		this.racers = entries.map( ( { vehicle, human }, i ) => {
+		this.racers = entries.map( ( { vehicle, human, far }, i ) => {
 
 			const v = VEHICLES[ vehicle ], place = cup ? slot( i ) : GRID[ i ], car = new Car( track, { ...setupValues( v.set, 'original' ), ...cup && { nitroTime: 0 } }, v.hull );
 			const tail = v.trailer?.tail || 0, row = place[ 0 ] + ( tail && Math.max( 0, tail - ( i < 2 ? 3 - Math.max( 1, v.trailer.nose ) : 3.95 ) ) );   // room for a trailer, in front of the second row (and its noses) or of the start wall
-			car.free = human;
+			car.free = human || !! far;
 			car.placeAt( cup ? ( track.startS + row + track.length ) % track.length : track.startS + row, place[ 1 ] );
 			const how = manner( track, vehicle, this.level ), { trained } = this.level;
 			if ( how.line ) racingLine( track, how.cut );   // work it out now, not at the first corner
@@ -69,6 +70,7 @@ export class Race {
 				progress: row, lap: 1, time: 0, done: false, place: 0, stuck: 0, fight: 0, hurt: null, ram: null, calm: 0, itch: 0, idle: 0, far: row,
 				courage: how.courage * ( trained ? 1 : 0.9 + Math.random() * 0.2 ), own: place[ 1 ] * ( trained ? 0.2 : 0.8 * ( 1 - 0.6 * this.level.line ) ), shift: 0,
 			};
+			if (far) r.net = new Far(car);
 			this.choose( r );
 			r.style = new Style( ( kind, d ) => this.on( 'style', r, { kind, d } ) );
 			if ( cup ) r.livery = LIVERIES[ i ];
@@ -101,7 +103,7 @@ export class Race {
 		this.time += STEP;
 		this.loot.tick( STEP );
 		this.pack?.step( STEP );
-		for ( const r of this.racers ) this.move( r );
+		for (const r of this.racers) if (r.net) this.follow(r); else this.move(r);
 		this.arms.step( STEP, this.racers );
 		for ( let a = 0; a < this.racers.length; a ++ ) for ( let b = a + 1; b < this.racers.length; b ++ ) this.bump( this.racers[ a ], this.racers[ b ] );
 
@@ -128,7 +130,7 @@ export class Race {
 		if ( r.progress > 0 ) r.style.step( car, r.progress, STEP );
 		if ( r.progress >= this.goal ) {
 
-			r.done = true; r.time = this.time; r.place = ++ this.finished;
+			this.arrived(r, this.time);
 			this.on( 'finish', r );
 
 		} else if ( ! track.open && r.progress >= r.lap * track.length ) {
@@ -142,6 +144,32 @@ export class Race {
 		}
 
 	}
+
+	// Places go by the time: over the net somebody faster may report later
+	arrived(r, time) {
+
+		r.done = true; r.time = time;
+		const all = this.racers.filter((q) => q.done).sort((a, b) => a.time - b.time || (a.place || 99) - (b.place || 99));
+		all.forEach((q, k) => { q.place = k + 1; });
+		this.finished = all.length;
+
+	}
+
+	// A car driven on another computer
+	follow(r) {
+
+		const { car } = r, progress = r.net.step(this.time);
+		r.pedals = { x: 0, z: r.net.last?.gas || 0 };
+		if (car.event === 'respawn') r.springs.reset();
+		r.springs.step(car, STEP);
+		if (progress === null) return;
+		r.progress = progress;
+		if (!this.track.open) r.lap = clamp(Math.floor(progress / this.track.length) + 1, 1, this.laps);
+
+	}
+
+	// Time that was not driven, because the computer was busy: over the net the clock does not wait
+	skip(s) { const w = Math.min(this.wait, s); this.wait -= w; this.time += s - w; }
 
 	// Who has points to be proud of?
 	bully() { const r = this.racers.reduce( ( a, b ) => b.fight > a.fight ? b : a ); return r.fight ? r : null; }
@@ -242,6 +270,7 @@ export class Race {
 
 	bump( a, b ) {
 
+		if (a.net || b.net) return;   // both computers would have to agree on it
 		bump( a, b, ( p, q, closing ) => { this.on( 'bump', p, closing ); this.on( 'bump', q, closing ); }, this.fight && ( ( p, q, i, j, nx, nz ) => { this.fight.contact( p, q, i, j, nx, nz, this.time ); this.pack?.touch( p, q, nx, nz ); } ) );
 
 	}

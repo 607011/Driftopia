@@ -6,6 +6,7 @@
   "type": "module",
   "scripts": {
     "start": "python3 tools/serve.py",
+    "server": "cargo run --release --manifest-path server/Cargo.toml",
     "build": "node tools/build.mjs",
     "test": "node tools/test.mjs",
     "prepare": "git config core.hooksPath tools/hooks || exit 0"
