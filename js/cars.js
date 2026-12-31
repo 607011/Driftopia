@@ -1534,7 +1534,7 @@ const BODIES = {
 
 	},
 
-	formel( { box, ball, axle, jets, lamp } ) {
+	formel( { box, add, axle, jets, lamp } ) {
 
 		const w = C.white, cy = '#19d3ff';
 		box( 0.52, 0.2, 1.5, 0, 0.32, - 0.1, w );
@@ -1545,8 +1545,12 @@ const BODIES = {
 		for ( const x of [ - 0.42, 0.42 ] ) { box( 0.34, 0.24, 0.95, x, 0.3, - 0.3, cy ); box( 0.36, 0.04, 0.8, x, 0.44, - 0.3, C.pink, undefined, true ); }
 		box( 0.26, 0.34, 0.7, 0, 0.56, - 0.62, w );              // airbox
 		box( 0.05, 0.26, 0.6, 0, 0.72, - 0.85, C.pink );
-		ball( 0.17, 0, 0.56, - 0.02, C.yellow );
-		box( 0.3, 0.07, 0.06, 0, 0.58, 0.13, '#2a1a6e' );
+		// The driver's helmet in the colours of the car: white, a pink stripe over the top, cyan around the chin, a dark visor
+		const helmet = (r, color, ...part) => add(new THREE.SphereGeometry(r, 12, part.length ? 2 : 8, ...part), color, 0, 0.56, -0.02);
+		helmet(0.175, w);
+		helmet(0.182, cy, 0, Math.PI * 2, 1.9, 0.6);
+		helmet(0.194, '#2a1a6e', Math.PI / 2 - 1.05, 2.1, 1.22, 0.55);
+		add(new THREE.CylinderGeometry(0.187, 0.187, 0.06, 16).rotateZ(Math.PI / 2), C.pink, 0, 0.56, -0.02);
 		box( 0.42, 0.05, 0.05, 0, 0.7, 0.16, '#2a1a6e' );        // halo
 		for ( const x of [ - 0.2, 0.2 ] ) box( 0.05, 0.05, 0.42, x, 0.7, - 0.04, '#2a1a6e' );
 		box( 1.12, 0.05, 0.3, 0, 0.92, - 1.32, C.pink );         // rear wing
