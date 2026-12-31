@@ -136,7 +136,7 @@ export function wheelsSpin( check ) {
 
 		const c = new Car( track, setupValues( VEHICLES[ id ].set, 'original' ), VEHICLES[ id ].hull ), b = new Badges( { get: () => null, set() {} } );
 		b.ctx = { vehicle: id, custom: real };
-		c.begin(); c.put( { x: flick ? - 240 : - 70, y: 0, z: flick ? - 60 : 38, yaw: Math.PI / 2, s: 0 } );   // where nothing is in the way
+		c.begin(); c.put( { x: flick ? -240 : -70, y: 0, z: flick ? -60 : 38, yaw: flick ? Math.PI / 2 : side * Math.PI / 2, s: 0 } );   // where nothing is in the way
 		if ( real ) { c.mount( REAL[ id ] ); c.chassis.guard = guard; }
 		for ( let t = 0; t < 8 && c.speed * 9 < pace; t += STEP ) { c.step( { x: 0, z: 1, nitro: hot } ); b.spin( c ); }
 		c.nitro = 1; let deg = 0, was = c.yaw;
@@ -481,5 +481,39 @@ export function guards( check ) {
 	}
 	check( rows.length > 3, `Stability control has nothing to do: ${ rows.join( ', ' ) }` );
 	console.log( `  Stability control, degrees of sliding: ${ rows.join( ', ' ) }` );
+
+}
+
+// A crash into the rail has to hurt: head on the car stays where it is instead of being turned back into the road, at an angle it
+// loses a lot of speed, a glancing touch costs little. And there is a way out, backwards
+export function wheelsCrash(check) {
+
+	const track = buildTrack(TRACKS.zuckerschleife), s = 5, p = track.at(s), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+	const out = [];
+	for (const id of ['ram', 'matcha', 'formel', 'gliederzug']) {
+
+		const crash = (deg, kmh) => {
+
+			const c = new Car(track, setupValues(VEHICLES[id].set, 'original'), VEHICLES[id].hull), yaw = p.yaw + deg * Math.PI / 180, side = track.ground(p.x, p.z).half - 3.1, v = kmh / 9;
+			c.mount(REAL[id]); c.begin(); c.put({ x: p.x + Math.cos(p.yaw) * side, y: p.y, z: p.z - Math.sin(p.yaw) * side, yaw, s: s + 5 });
+			c.vx = Math.sin(yaw) * v; c.vz = Math.cos(yaw) * v; c.shift(0, 0, 0, 0); for (const w of c.chassis.wheels) w.spin = v;
+			let t = 0; while (!c.touching.rail && t++ < 120) c.step({ x: 0, z: 0 });
+			for (let i = 0; i < 6; i++) c.step({ x: 0, z: 1 });
+			const kept = c.speed / v;
+			for (let i = 0; i < 114; i++) c.step({ x: 0, z: 1 });
+			const turned = wrap(c.yaw - p.yaw) * 180 / Math.PI, { x, z } = c;
+			for (let i = 0; i < 150; i++) c.step({ x: 0, z: -1 });
+			return { kept, turned, away: Math.hypot(c.x - x, c.z - z) };
+
+		};
+		// Front-wheel drive pulls the nose round again by itself after bouncing off at speed
+		for (const kmh of [100, 200]) { const { turned, away } = crash(70, kmh); check(turned > 40 || id === 'matcha' && kmh === 200, `${id}: the rail turns the car back into the road after a crash at 70 degrees and ${kmh} km/h, ${turned.toFixed()} left`); check(away > 1.5, `${id}: no way back out of the rail, ${away.toFixed(1)} m`); }
+		const hard = crash(45, 200).kept, soft = crash(10, 200).kept;
+		check(hard < 0.5, `${id}: a crash at 45 degrees leaves ${(hard * 100).toFixed()} % of the speed`);
+		check(soft > 0.75, `${id}: a glancing touch leaves only ${(soft * 100).toFixed()} % of the speed`);
+		out.push(`${id} ${(hard * 100).toFixed()}/${(soft * 100).toFixed()} %`);
+
+	}
+	console.log(`  Into the rail at 45 and 10 degrees, speed left: ${out.join(', ')}`);
 
 }

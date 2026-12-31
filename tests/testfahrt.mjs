@@ -30,7 +30,7 @@ import { patrolTest } from './patrol.mjs';
 import { oneWayTest } from './oneway.mjs';
 import { postTest } from './posts.mjs';
 import { fogTest } from './fog.mjs';
-import { brakes, guards, wheels, wheelsAll, wheelsOut, wheelsSpin, wheelsFlip, wheelsRace, wheelsSchool } from './chassis.mjs';
+import { brakes, guards, wheels, wheelsAll, wheelsCrash, wheelsOut, wheelsSpin, wheelsFlip, wheelsRace, wheelsSchool } from './chassis.mjs';
 import { flipTest } from './flip.mjs';
 import { mistTest } from './mist.mjs';
 import { modelTest } from './models.mjs';
@@ -1329,7 +1329,7 @@ for ( const [ id ] of tracks ) if ( racing.includes( id ) ) wheelsRace( check, i
 
 for ( const [ id, def ] of tracks ) if ( def.airfield ) {
 
-	wheelsOut( check ); wheelsSpin( check );
+	wheelsOut( check ); wheelsSpin( check ); wheelsCrash(check);
 	wheelsAll( check, third( 2 ) );
 	const track = buildTrack( def ), [ x0, x1, z0, z1 ] = def.airfield.fence, { home, bays, rings, kickers, pitch } = track.stunt;
 	const room = ( x, z ) => Math.min( ...track.solids.map( ( o ) => { const [ u, v ] = seenFrom( o, x, z ); return Math.hypot( Math.max( 0, Math.abs( u ) - o.w / 2 ), Math.max( 0, Math.abs( v ) - o.l / 2 ) ); } ) );
