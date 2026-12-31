@@ -43,7 +43,7 @@ export function flipTest( check ) {
 
 	// Turned round: the usual physics steers in the air, the realistic one takes the spin along from the take-off
 	const done = [];
-	for ( const [ id, real, lead, z ] of [ [ 'buggy', false, 16, 1 ], [ 'muscle', false, 16, 1 ], [ 'ram', false, 16, 1 ], [ 'ape', false, 8, 1 ], [ 'muscle', true, 18, 1 ], [ 'stromer', true, 18, - 1 ] ] ) {
+	for ( const [ id, real, lead, z ] of [ [ 'buggy', false, 16, 1 ], [ 'muscle', false, 16, 1 ], [ 'ram', false, 16, 1 ], [ 'ape', false, 8, 1 ], [ 'muscle', true, 24, 1 ], [ 'stromer', true, 18, - 1 ] ] ) {
 
 		const c = make( id, real ); let up = false, air = 0, all = 0, turned = 0, far = 0, back = 0;
 		for ( let t = 0; t < 45 && ! back && ! c.sunk; t += STEP ) {

@@ -1428,6 +1428,7 @@ function draw( dt, t ) {
 
 	} else night?.update( [ car ], dt );
 	rain?.update( car, camera, dt );
+	world.mist?.see( camera );
 	sound?.rain( rain && ! rain.snow ? 1 : 0 );
 	if ( photoDue ) takePhoto();
 	const out = input.peek ?? null;

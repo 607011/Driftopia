@@ -866,6 +866,7 @@ export class Versus {
 
 			world.follow( r.at.x, r.at.y, r.at.z );
 			this.rain?.fall( r.chase.camera );
+			this.world.mist?.see( r.chase.camera );
 			const from = r.chase.camera.position;
 			for ( const q of race.racers ) q.tag.visible = q !== r && ! q.lost && ( ! race.pack || ( q.human && q.tag.position.distanceTo( from ) > 11 ) );   // in the crowd one goes by the colours
 			r.model.root.visible = r.peek === null || r.peek === undefined;

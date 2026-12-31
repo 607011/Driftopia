@@ -32,6 +32,7 @@ import { postTest } from './posts.mjs';
 import { fogTest } from './fog.mjs';
 import { brakes, guards, wheels, wheelsAll, wheelsOut, wheelsSpin, wheelsFlip, wheelsRace, wheelsSchool } from './chassis.mjs';
 import { flipTest } from './flip.mjs';
+import { mistTest } from './mist.mjs';
 const third = ( n ) => Object.keys( VEHICLES ).filter( ( id, i ) => i % 3 === n );   // these three tracks share the work
 import { schoolDrive } from './schule.mjs';
 import { scoreTest } from './scores.mjs';
@@ -1128,6 +1129,7 @@ for ( const [ id, def ] of tracks ) for ( const w of def.widths || [] ) if ( w.w
 }
 
 if ( tracks.some( ( [ id ] ) => id === 'brauseseen' ) ) flipTest( check );
+if (tracks.some(([id]) => id === 'brauseseen')) mistTest(check);
 
 // Water: rivers can be waded through by everyone, lakes swallow everyone who neither jumps nor takes the pier
 {

@@ -9,6 +9,7 @@ import { WILD } from './wild.js';
 import { STUNT } from './stunt.js';
 import { buildSpice } from './spice.js';
 import { buildWater } from './water.js';
+import { Mist } from './mist.js';
 import { buildCity } from './cityview.js';
 import { lampsOff } from './glow.js';
 import { reserved } from './speedway.js';
@@ -1561,7 +1562,7 @@ export function* raiseWorld( scene, track ) {
 			const lawn = track.stunt?.pitch?.yard;
 			if ( lawn && x > lawn[ 0 ] - r * s - 2 && x < lawn[ 1 ] + r * s + 2 && z > lawn[ 2 ] - r * s - 2 && z < lawn[ 3 ] + r * s + 2 ) continue;
 			if ( yard && x > yard[ 0 ] - r * s - 2 && x < yard[ 1 ] + r * s + 2 && z > yard[ 2 ] - r * s - 2 && z < yard[ 3 ] + r * s + 2 ) continue;
-			let y = - 0.3;
+			let y = track.def.vale ? track.terrain( x, z )[ 0 ] : - 0.3;
 			if ( hill ) {
 
 				y = track.terrain( x, z )[ 0 ];
@@ -1658,8 +1659,9 @@ export function* raiseWorld( scene, track ) {
 	}
 
 	clouds();
+	const mist = track.def.mist ? new Mist( scene, track, rnd ) : null;
 
-	return { sun, hemi, dome, aim, sky: C.sky, eyes, roads, flood: !! track.bowl, flash( i, on ) { if ( flashes[ i ] ) flashes[ i ].visible = on; }, update( dt, cars = [] ) {   // cars: [ { car, vehicle } ], for things that react to them
+	return { sun, hemi, dome, aim, sky: C.sky, eyes, roads, mist, flood: !! track.bowl, flash( i, on ) { if ( flashes[ i ] ) flashes[ i ].visible = on; }, update( dt, cars = [] ) {   // cars: [ { car, vehicle } ], for things that react to them
 
 		busy?.( dt, cars, still );
 		if ( ! still ) clock += dt;
@@ -1667,6 +1669,7 @@ export function* raiseWorld( scene, track ) {
 		if ( still ) return;
 		move?.( clock );
 		float?.( clock, cars );
+		mist?.update( clock );
 		for ( const { tex, axis, speed, size } of running ) tex.offset[ axis ] = Math.floor( clock * speed * size ) / size % 1;
 
 	}, follow: chase };

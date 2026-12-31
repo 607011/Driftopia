@@ -42,7 +42,10 @@
 // water:   rivers and lakes, only without mountain and where the road is at height 0: { path: [ [ x, z, width ], ... ] }.
 //          Wherever the path crosses the road there is water: a river is shallow and slows cars down, with deep: true
 //          it is a lake. drag: how much a river slows cars down, 1 = as usual. palms: how many stand around it, an oasis. A ramp or hill that ends within 3 m of it makes a jump. pier: side of the pier across the
-//          lake ( 1 = right ), back: m before it where whoever fell in starts again.
+//          lake ( 1 = right ), back: m before it where whoever fell in starts again. flat: see vale.
+// vale:    { high, flat, ease }: the water lies in hollows. Land and road are at height 0 up to `flat` m from any water (a
+//          water can have its own flat), from there they rise by `high` m within `ease` m. Only without mountain.
+// mist:    true = fog banks over the rivers, see mist.js.
 // laps:    laps in multiplayer, if not the usual number.
 // places:  names for the display: [ leg, name ], valid from there to the next one.
 // castle:  [ x, z ] of a castle ruin.
@@ -1101,9 +1104,11 @@ export const TRACKS = {
 	},
 	brauseseen: {
 		name: 'Soda Springs',
-		text: 'Two lakes and two rivers of blue raspberry soda. Fly across, wade through, or sneak along the pier. And straight on, a jump that wants you facing backwards',
-		medals: [ 55, 60, 68 ],
+		text: 'Two lakes and two rivers of blue raspberry soda, with fog in the hollows. Fly across, wade through, or sneak along the pier. And straight on, a jump that wants you facing backwards',
+		rev: 2,   // 1 was flat, without the hollows
+		medals: [ 56, 61, 69 ],
 		width: 13,
+		vale: { high: 3, flat: 12, ease: 45 }, mist: true,
 		start: { leg: 1, at: 0.08 },
 		traps: [ { leg: 1, at: 0.525 } ],     // right on the edge of the big jump
 		corners: [
@@ -1117,12 +1122,12 @@ export const TRACKS = {
 			[ - 170, 10, 24, 0 ],
 		],
 		water: [
-			{ path: [ [ 14, - 45, 26 ], [ 14.5, - 78, 17 ], [ 14.5, - 104, 17 ], [ 24, - 128, 44 ], [ 8, - 150, 60 ] ], deep: true, back: 90 },
-			{ path: [ [ - 14, 190, 46 ], [ - 14, 162, 34 ], [ - 14, 146, 12 ], [ - 14, 114, 12 ], [ - 8, 90, 26 ] ], deep: true, pier: - 1, back: 45 },
+			{ path: [ [ 14, - 45, 26 ], [ 14.5, - 78, 17 ], [ 14.5, - 104, 17 ], [ 24, - 128, 44 ], [ 8, - 150, 60 ] ], deep: true, back: 90, flat: 30 },
+			{ path: [ [ - 14, 190, 46 ], [ - 14, 162, 34 ], [ - 14, 146, 12 ], [ - 14, 114, 12 ], [ - 8, 90, 26 ] ], deep: true, pier: - 1, back: 45, flat: 30 },
 			{ path: [ [ 198, - 3, 14 ], [ 190, - 2, 8 ], [ 150, - 2, 8 ], [ 105, - 14, 11 ], [ 60, - 34, 13 ], [ 14, - 45, 22 ] ] },
 			{ path: [ [ - 8, 90, 26 ], [ - 40, 66, 11 ], [ - 70, 56, 7 ], [ - 112, 56, 7 ], [ - 160, 66, 12 ], [ - 215, 52, 36 ] ] },
 			{ path: [ [ - 8, 90, 22 ], [ 12, 40, 9 ], [ 2, 0, 9 ], [ 14, - 45, 20 ] ] },   // joins the lakes
-			{ path: [ [ 324, - 118, 64 ], [ 328, - 76, 74 ], [ 324, - 36, 60 ] ], deep: true },   // waits for whoever does not turn round
+			{ path: [ [ 324, - 118, 64 ], [ 328, - 76, 74 ], [ 324, - 36, 60 ] ], deep: true, flat: 95 },   // waits for whoever does not turn round
 		],
 		branches: [
 			{
@@ -1428,7 +1433,7 @@ function withBranches( main, def ) {
 
 		}
 
-		const sub = buildCourse( { ...b, name: b.name, open: true, width: b.width || def.width, corners: list, features: b.features || [], start: { leg: 1, at: 0 }, finish: { leg: 1, at: 0 }, rails: [] } );
+		const sub = buildCourse( { ...b, land: main.vale, name: b.name, open: true, width: b.width || def.width, corners: list, features: b.features || [], start: { leg: 1, at: 0 }, finish: { leg: 1, at: 0 }, rails: [] } );
 		const base = FAR * ( n + 1 ), len = sub.length, i0 = samples.length;
 		const square = b.landing ? landingOf( sub, b.landing ) : null;
 		const B = { n, def: b, name: b.name, a, b: e < a ? e + length : e, len, base, sub, sand: b.sand || 0, i0, i1: i0 + sub.samples.length, lift: new Float32Array( Math.ceil( len ) + 2 ), mouth: [ 0, 0 ], square };
@@ -1641,6 +1646,36 @@ function within( Q, x, z ) {
 
 }
 
+// How far a place is inside these waters, in m; negative on land
+function soaked( x, z, all ) {
+
+	let most = - Infinity;
+	for ( const { path } of all ) for ( let i = 1; i < path.length; i ++ ) {
+
+		const [ ax, az, aw ] = path[ i - 1 ], [ bx, bz, bw ] = path[ i ], dx = bx - ax, dz = bz - az;
+		const u = Math.min( 1, Math.max( 0, ( ( x - ax ) * dx + ( z - az ) * dz ) / ( dx * dx + dz * dz ) ) );
+		most = Math.max( most, ( aw + ( bw - aw ) * u ) / 2 - Math.hypot( ax + dx * u - x, az + dz * u - z ) );
+
+	}
+
+	return most;
+
+}
+
+// Height of the land around the water: hollows, see vale
+function hollows({ water, vale: { high, flat, ease } }) {
+
+	return (x, z) => {
+
+		let low = 1;
+		for (const w of water) low = Math.min(low, (-soaked(x, z, [w]) - (w.flat ?? flat)) / ease);
+		const u = Math.max(0, low);
+		return high * u * u * (3 - 2 * u);
+
+	};
+
+}
+
 function buildCourse( def ) {
 
 	const n = def.corners.length;
@@ -1704,6 +1739,14 @@ function buildCourse( def ) {
 
 	// Base height: monotone cubic curve through the corner heights, without overshoot
 	for ( const h of def.heights || [] ) knots.push( [ onLeg( h ), h.y ] );
+	// With hollows the road follows the land instead
+	const vale = def.land || (def.vale ? hollows(def) : null);
+	if (vale) {
+
+		knots.length = 0;
+		for (let i = 0, k = Math.ceil(length / 6); i < k + open; i ++) { const s = i * length / k, { x, z } = spot(s); knots.push([s, vale(x, z)]); }
+
+	}
 	knots.sort( ( a, b ) => a[ 0 ] - b[ 0 ] );
 	const rise = knots.some( ( k ) => k[ 1 ] !== 0 );
 	if ( ! open ) { const [ a, b ] = [ knots[ 0 ], knots.at( - 1 ) ]; knots.unshift( [ b[ 0 ] - length, b[ 1 ] ] ); knots.push( [ a[ 0 ] + length, a[ 1 ] ] ); }
@@ -1845,10 +1888,17 @@ function buildCourse( def ) {
 
 	function place( s ) {
 
-		const p = piece( s ), d = s - p.s, b = base( s )[ 0 ], y = heightAt( s, b );
-		if ( p.k === 0 ) return { s, b, x: p.x + Math.sin( p.yaw ) * d, y, z: p.z + Math.cos( p.yaw ) * d, yaw: p.yaw, k: 0 };
+		const { x, z, yaw, k } = spot(s), b = base( s )[ 0 ];
+		return { s, b, x, y: heightAt( s, b ), z, yaw, k };
+
+	}
+
+	function spot(s) {   // without the height
+
+		const p = piece( s ), d = s - p.s;
+		if ( p.k === 0 ) return { x: p.x + Math.sin( p.yaw ) * d, z: p.z + Math.cos( p.yaw ) * d, yaw: p.yaw, k: 0 };
 		const yaw = p.yaw + p.k * d;
-		return { s, b, x: p.x + ( Math.cos( p.yaw ) - Math.cos( yaw ) ) / p.k, y, z: p.z + ( Math.sin( yaw ) - Math.sin( p.yaw ) ) / p.k, yaw, k: p.k };
+		return { x: p.x + ( Math.cos( p.yaw ) - Math.cos( yaw ) ) / p.k, z: p.z + ( Math.sin( yaw ) - Math.sin( p.yaw ) ) / p.k, yaw, k: p.k };
 
 	}
 
@@ -1869,20 +1919,7 @@ function buildCourse( def ) {
 	}
 
 	// How far a place is inside the water, in m; negative on land
-	const inWater = ( x, z, all = def.water || [] ) => {
-
-		let most = - Infinity;
-		for ( const { path } of all ) for ( let i = 1; i < path.length; i ++ ) {
-
-			const [ ax, az, aw ] = path[ i - 1 ], [ bx, bz, bw ] = path[ i ], dx = bx - ax, dz = bz - az;
-			const u = Math.min( 1, Math.max( 0, ( ( x - ax ) * dx + ( z - az ) * dz ) / ( dx * dx + dz * dz ) ) );
-			most = Math.max( most, ( aw + ( bw - aw ) * u ) / 2 - Math.hypot( ax + dx * u - x, az + dz * u - z ) );
-
-		}
-
-		return most;
-
-	};
+	const inWater = ( x, z, all = def.water || [] ) => soaked( x, z, all );
 
 	// Where the road meets it, in driving order
 	const water = [];
@@ -2014,9 +2051,37 @@ function buildCourse( def ) {
 
 	}
 
+	// Land with hollows, as a grid that is worked out when somebody asks for it: at road height next to a road, and level
+	// at the end of the world
+	let grid = null;
+	function lie(x, z) {
+
+		const CELL = 4, END = 130;
+		if (!grid) {
+
+			const xs = samples.map((p) => p.x), zs = samples.map((p) => p.z), x0 = Math.min(...xs) - END, z0 = Math.min(...zs) - END, nx = Math.ceil((Math.max(...xs) + END - x0) / CELL), nz = Math.ceil((Math.max(...zs) + END - z0) / CELL), high = def.vale.high;
+			grid = { x0, z0, nx, nz, y: new Float32Array((nx + 1) * (nz + 1)) };
+			for (let j = 0; j <= nz; j ++) for (let i = 0; i <= nx; i ++) {
+
+				const X = x0 + i * CELL, Z = z0 + j * CELL, rim = Math.min(i, j, nx - i, nz - j) * CELL;
+				let bd = Infinity, at = 0;
+				const look = (from, to, step) => { for (let k = from; k < to; k += step) { const p = samples[k], d = (p.x - X) ** 2 + (p.z - Z) ** 2; if (d < bd) { bd = d; at = k; } } };
+				look(0, samples.length, 8); look(Math.max(0, at - 8), Math.min(samples.length, at + 9), 1);
+				const best = samples[at];
+				const land = high + (vale(X, Z) - high) * smooth(0, 40, rim);
+				grid.y[j * (nx + 1) + i] = best.b + (land - best.b) * smooth(6, 20, Math.sqrt(bd) - best.h);
+
+			}
+
+		}
+		const { x0, z0, nx, nz, y } = grid, u = Math.min(nx - 0.001, Math.max(0, (x - x0) / CELL)), v = Math.min(nz - 0.001, Math.max(0, (z - z0) / CELL)), i = Math.floor(u), j = Math.floor(v), a = j * (nx + 1) + i, f = u - i, g = v - j;
+		return (y[a] * (1 - f) + y[a + 1] * f) * (1 - g) + (y[a + nx + 1] * (1 - f) + y[a + nx + 2] * f) * g;
+
+	}
+
 	function terrain( x, z ) {   // [ height, distance to the road edge ]
 
-		if ( ! def.mountain ) return [ GROUND, 99 ];
+		if ( ! def.mountain ) return [ vale ? GROUND + lie(x, z) : GROUND, 99 ];
 		let w = 1 / 216, h = mountain( x, z ) * w, near = Infinity;
 		for ( let g = 0; g < samples.length; g += GROUP ) {
 
@@ -2130,7 +2195,7 @@ function buildCourse( def ) {
 
 	const wild = def.returns ? new Wild( { def, samples, length, garage, half, onLeg, at, halfAt, heightAt } ) : null;
 	return {
-		wild, def, open, fences: [], name: def.name, half, length, samples, sections: [ [ 0, samples.length ] ], branches: [], noses: [], onLeg, slopeAt, baseAt, landscape,
+		wild, def, vale, open, fences: [], name: def.name, half, length, samples, sections: [ [ 0, samples.length ] ], branches: [], noses: [], onLeg, slopeAt, baseAt, landscape,
 		placeName: () => '', progress: ( s ) => s, ahead: ( s, d ) => s + d, features, at, turnAt, heightAt, locate, indexAt, ground, terrain, hasWall, halfAt, blocks, gates, limbo, traps, arenas, bridges, garage, looseAt, water, lakes, lakeAt, inWater, shore, drifts, askew, bowl,
 		startS: onLeg( def.start ), finishS, splits: ( def.splits || [] ).map( onLeg ),
 	};
