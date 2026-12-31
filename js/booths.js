@@ -1,7 +1,7 @@
 // The driver's view of the blocky vehicles, made up (the user's wish), and of the marmelade, the matcha, the cabrio and the van, after photos: the same as the cabins in cockpit.js, only
 // that everything inside is placed from the eyes of the driver: x to the left, y up, z ahead. Values of the eyes are COCKPIT.eyes in view.js
 import * as THREE from 'three';
-import { tube, twice, brick, nightSkin, NIGHT, limeSkin, LIME, teaSkin, teaHorns, teacup, TEA, vanillaSkin, lolly, VANILLA, mirrored, VEHICLES } from './cars.js';
+import { tube, twice, brick, nightSkin, NIGHT, limeSkin, LIME, teaSkin, teaHorns, HAND, teacup, TEA, vanillaSkin, lolly, VANILLA, mirrored, VEHICLES } from './cars.js';
 import { C } from './world.js';
 import { COCKPIT } from './view.js';
 
@@ -847,7 +847,7 @@ export const BOOTHS = {
 	},
 
 	// After photos from the user of the first hot hatchback: two clocks and the radio in one box that sits on the dashboard, a wheel with three spokes of metal and a deep dish,
-	// two small gauges in the console, a gear knob like a golf ball, the tartan of the seats on the visors. The small map has the place of the radio, a tea bag hangs from the mirror
+	// two small gauges in the console, a gear knob like a golf ball, the tartan of the seats on the visors. The small map has the place of the radio, the horns hang from the mirror
 	matcha(k, f) {
 
 		const T = inside(k, f, 'matcha'), { box, add, bundle, slab, out, body, X, shiny, round, ring, flat, clock, on, group, pole, ball } = T, { silver } = TEA, black = '#1c1c20', soft = '#2a2a2f', panel = '#101114', grain = '#3a3a41';
@@ -913,8 +913,9 @@ export const BOOTHS = {
 
 		}
 		T.mirror(-0.02, 0.05, 0.36, black, 0.14);
-		// The tea bag, with its label at the other end of the string
-		const t = T.hang(-0.02, 0.03, 0.35, 0.05, '#f7f4e8'); box(0.024, 0.032, 0.007, 0, -0.018, 0, '#cfd3a2', t); box(0.018, 0.016, 0.0075, 0, -0.023, 0, '#6f7d33', t); box(0.013, 0.013, 0.003, 0.004, 0.034, 0, TEA.leaf, t);
+		// The horns once more (the user's wish), the same from both sides, on a string between the fingers
+		const t = T.hang(-0.02, 0.03, 0.35, 0.05, '#f7f4e8'), size = 0.075;
+		for (const [color, layer, points] of HAND) { const deep = 0.004 + layer * 0.0016; add(new THREE.ExtrudeGeometry(new THREE.Shape(points.map(([u, v]) => new THREE.Vector2(-u * size, (v - 0.62) * size))), { depth: deep, bevelEnabled: false }), color, 0, 0, -deep / 2, t); }
 		f.wiper(0.42, -0.19, 0.6, 0.36, 0.75); f.wiper(0.02, -0.19, 0.6, 0.36, 0.75);
 
 	},

@@ -1033,17 +1033,26 @@ function underglow({ root, body }, color, w, l, y) {
 
 }
 
-// The sign of the horns, as in the picture from the user: a black hand with a white rim, laid onto a skin. place: where a point of it goes, from -0.29 to 0.29 across and from 0 to 1 up, axes: those of the car it lies in, far: what else to keep off
+// The sign of the horns, as in the picture from the user: a black hand with a white rim, as flat shapes, [color, layer, points], higher
+// layers over lower ones. Points go from -0.29 to 0.29 across and from 0 to 1 up
+export const HAND = (() => {
+
+	const list = [], at = ([x, y]) => [(x - 389) / 406, (583 - y) / 406], shape = (color, layer, points) => list.push([color, layer, points.map(at)]);
+	const round = (color, layer, [ax, ay], [bx, by], r) => { const a = Math.atan2(by - ay, bx - ax), end = (x, y, from) => Array.from({ length: 9 }, (_, i) => [x + Math.cos(from + i * Math.PI / 8) * r, y + Math.sin(from + i * Math.PI / 8) * r]); shape(color, layer, [...end(bx, by, a - Math.PI / 2), ...end(ax, ay, a + Math.PI / 2)]); };
+	const palm = [[286, 420], [492, 405], [492, 515], [452, 570], [318, 570], [286, 517]], fingers = [[[287, 271], [312, 425], 26], [[482, 233], [468, 420], 28], [[356, 341], [360, 420], 24], [[412, 333], [412, 420], 24]], white = '#f7f6f0', black = '#0b0b0d';
+	shape(white, 0, [[273, 412], [505, 395], [505, 522], [460, 583], [310, 583], [273, 522]]); for (const [a, b, r] of fingers) round(white, 0, a, b, r + 13);
+	shape(black, 1, palm); for (const [a, b, r] of fingers) round(black, 1, a, b, r);
+	// The thumb across, with a line all round
+	round(white, 2, [371, 436], [462, 436], 33); shape(white, 2, [[440, 403], [492, 403], [492, 519], [434, 469]]);
+	round(black, 3, [371, 436], [462, 436], 26); shape(black, 3, [[440, 410], [492, 410], [492, 509], [440, 462]]);
+	return list;
+
+})();
+
+// It laid onto a skin. place: where a point of it goes, axes: those of the car it lies in, far: what else has to be true
 function horns(k, skin, place, axes, far) {
 
-	const at = ([px, py]) => place((px - 389) / 406, (583 - py) / 406), shape = (color, lift, points) => decal(k, skin, color, lift, [...within(points.map(at), ...axes, true), far]);
-	const round = (color, lift, [ax, ay], [bx, by], r) => { const a = Math.atan2(by - ay, bx - ax), end = (x, y, from) => Array.from({ length: 9 }, (_, i) => [x + Math.cos(from + i * Math.PI / 8) * r, y + Math.sin(from + i * Math.PI / 8) * r]); shape(color, lift, [...end(bx, by, a - Math.PI / 2), ...end(ax, ay, a + Math.PI / 2)]); };
-	const palm = [[286, 420], [492, 405], [492, 515], [452, 570], [318, 570], [286, 517]], fingers = [[[287, 271], [312, 425], 26], [[482, 233], [468, 420], 28], [[356, 341], [360, 420], 24], [[412, 333], [412, 420], 24]], white = '#f7f6f0', black = '#0b0b0d';
-	shape(white, 0.0125, [[273, 412], [505, 395], [505, 522], [460, 583], [310, 583], [273, 522]]); for (const [a, b, r] of fingers) round(white, 0.0125, a, b, r + 13);
-	shape(black, 0.0145, palm); for (const [a, b, r] of fingers) round(black, 0.0145, a, b, r);
-	// The thumb across, with a line all round
-	round(white, 0.0165, [371, 436], [462, 436], 33); shape(white, 0.0165, [[440, 403], [492, 403], [492, 519], [434, 469]]);
-	round(black, 0.0185, [371, 436], [462, 436], 26); shape(black, 0.0185, [[440, 410], [492, 410], [492, 509], [440, 462]]);
+	for (const [color, layer, points] of HAND) decal(k, skin, color, 0.0125 + layer * 0.002, [...within(points.map((p) => place(...p)), ...axes, true), far]);
 
 }
 
