@@ -195,6 +195,7 @@ export function pose( car, model, springs, dt, t, snap ) {
 
 	}
 
+	model.rider?.step(car.steer, springs.load, car.speed, dt);
 	if (model.neon) model.neon.visible = car.grounded || !!at;   // its glow lies on the road
 	if ( legs.length ) settle( model );
 	if ( springs.trailer ) springs.trailer.pose( model, car, springs.roll, t, at );

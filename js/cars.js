@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { C } from './world.js';
 import { Lightning } from './lightning.js';
 import { BRANDS, paintBrand } from './brands.js';
+import { Rider } from './riders.js';
 
 export const VEHICLES = {
 	buggy: {
@@ -2660,7 +2661,7 @@ const BODIES = {
 			box( 0.42, 0.1, 0.36, s * 0.24, 0.52, 0.02, tan );
 			box( 0.42, 0.34, 0.09, s * 0.24, 0.67, - 0.19, tan ).rotation.x = - 0.2;
 			for ( let i = 0; i < 4; i ++ ) box( 0.012, 0.3, 0.1, s * 0.24 - 0.13 + i * 0.087, 0.67, - 0.185, seam ).rotation.x = - 0.2;
-			box( 0.34, 0.022, 0.13, s * 0.2, 1.09, 0.03, tan ).rotation.x = 0.35;                                               // sun visors, folded up
+			box(0.34, 0.022, 0.075, s * 0.2, 1.082, 0.066, tan).rotation.x = 0.35;                                              // sun visors, folded up
 			strip( [ 0.2, 0.8, 0.44 ], [ 0.02, 0.79, 0.47 ], 0.008, d, 0 );
 			box( 0.12, 0.09, 0.34, s * 0.5, 0.775, - 0.52, tan ).rotation.x = 0.12;                                             // hood cover, running forward along the sides
 			ball( 0.045, s * 0.6, 0.8, 0.2, chrome );
@@ -2691,6 +2692,13 @@ const BODIES = {
 		box( 1, 0.09, 0.05, 0, 0.72, 0.31, c ); box( 0.3, 0.05, 0.03, 0.24, 0.74, 0.275, d );                                      // dashboard
 		const helm = add( new THREE.TorusGeometry( 0.115, 0.011, 4, 14 ), white, 0.24, 0.76, 0.17 ); helm.rotation.x = 0.45;
 		for ( const a of [ 0, Math.PI / 2 ] ) { const m = box( 0.21, 0.012, 0.012, 0, 0, 0, white, helm ); m.rotation.z = a + 0.4; }
+		k.rider = new Rider(k, [0.24, 0.575, -0.115], helm, 0.115);
+		// Her provisions on the seat beside her: a coconut chocolate bar, opened, and a slice of coconut (the user's idea, no real brand)
+		const snack = add(new THREE.BoxGeometry(0.19, 0.024, 0.13), '#1f2fc4', -0.27, 0.6, 0.02); snack.rotation.set(0.12, 0.35, 0);
+		box(0.035, 0.027, 0.132, 0.045, 0, 0, '#ffd21f', snack); box(0.015, 0.012, 0.15, 0.092, 0, 0, '#9fc2ff', snack);
+		k.bundle([0, 1, 2, 3].map((i) => new THREE.CylinderGeometry(0.02, 0.032, 0.024, 4).rotateY(Math.PI / 4).translate(-0.12 - (i >> 1) * 0.048, 0, (i % 2 - 0.5) * 0.05)), '#3b1c14', snack);
+		const nut = add(new THREE.CylinderGeometry(0.075, 0.075, 0.035, 12, 1, false, 0, Math.PI), '#4a2a1a', -0.13, 0.592, 0.1); nut.rotation.set(0, 0.7, 0.1);
+		add(new THREE.CylinderGeometry(0.064, 0.064, 0.041, 12, 1, false, 0, Math.PI), '#fffdf4', 0, 0, 0, nut);
 		box( 0.13, 0.045, 0.02, 0, 0.98, 0.12, chrome );
 		for ( let i = 0; i < 6; i ++ ) box( 0.25, 0.008, 0.01, 0, 0.39 + i * 0.05, 1.4, chrome );
 		box( 0.012, 0.3, 0.012, 0, 0.51, 1.4, chrome );
@@ -4180,7 +4188,7 @@ export function buildCar( id, livery = null ) {
 	const soles = Object.values( low ).flatMap( ( q ) => [ - 1, 1 ].map( ( s ) => new THREE.Vector3( q.x * s, q.y, q.z ) ) );
 	const { nose, tail } = VEHICLES[ id ]?.trailer || { nose: 0, tail: 0 };   // middle: how far forward to centre the whole length
 	return { trailer: k.trailers[ 0 ], middle: ( tail - nose ) / 2, span: tail + nose, climb: 0.5 * Math.max( 1, nose / 1.3 ),   // climb: how far view.js may lift it out of the road, more for a long nose
-		 root: k.root, body: k.body, neon, legs: k.legs, feet, soles, wheels: k.wheels, flames: k.flames, fans: k.fans, load: k.load, whip: k.whip, brake: k.brake, siren: k.siren, zap: k.zap, electric: !! k.bolts, id, tx: rear.x < 0 ? - rear.x : rear.x, tz: - rear.z };
+		 root: k.root, body: k.body, neon, legs: k.legs, feet, soles, wheels: k.wheels, flames: k.flames, fans: k.fans, load: k.load, whip: k.whip, rider: k.rider, brake: k.brake, siren: k.siren, zap: k.zap, electric: !! k.bolts, id, tx: rear.x < 0 ? - rear.x : rear.x, tz: - rear.z };
 
 }
 
