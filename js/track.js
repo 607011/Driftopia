@@ -56,7 +56,7 @@
 // gates:   slalom gates worth points (style.js): { from, to, count, swing, width } spreads count gates between
 //          two places ({ leg, at } or { s }), alternately swing metres right and left of the middle.
 // lift:    [ x, z, x, z ] chairlift from the valley to the top, together with snow.
-// rain:    true = can rain there, 'on' = rains unless switched off there (rain.js).
+// rain:    'on' = rains unless switched off there, in multiplayer as well. Elsewhere it is a choice (weather.js).
 // spice:   true = hot and savoury world instead of candy (spice.js).
 // airfield: an abandoned airport all around, flat tarmac without guard rails: only painted strips, and a
 //          fence far out. { fence: [ x0, x1, z0, z1 ], props: [ { kind, x, z, yaw } ] }, kinds in PROPS.
@@ -142,7 +142,6 @@ export const TRACKS = {
 	eisgipfel: {
 		name: 'Ice Peak',
 		text: 'Hill climb with sheer drops, dips and chicanes',
-		rain: true,
 		medals: [ 148, 165, 195 ],
 		rev: 5,   // increase when the track changes: old best times are then void
 		open: true,

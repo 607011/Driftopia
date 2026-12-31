@@ -48,7 +48,7 @@ import { cupTest } from './cup.mjs';
 import { orgoneTest } from './orgone.mjs';
 import { shockTest } from './shock.mjs';
 import { Share } from './parts.mjs';
-import { forecastTest, snowTest } from './weather.mjs';
+import { forecastTest, skyTest } from './weather.mjs';
 import { onlineTest } from './online.mjs';
 
 const wrap = ( a ) => Math.atan2( Math.sin( a ), Math.cos( a ) );
@@ -710,11 +710,11 @@ function slalomRun( track, vid ) {
 
 }
 
-// Snow: the same on every race track
-for (const [id, t] of courses) snowTest(id, buildTrack(t), check, share);
+// Rain and snow: the same on every race track
+for (const [id, t] of courses) skyTest(id, buildTrack(t), check, share);
 
 // Rain: every vehicle makes it to the finish, slower than in the dry, and a medal stays within reach
-for ( const [ id, t ] of tracks ) if ( t.rain ) {
+for ( const [ id, t ] of tracks ) if ( t.rain || id === 'eisgipfel' ) {
 
 	const track = buildTrack( t ), run = ( vid, wet, courage ) => {
 

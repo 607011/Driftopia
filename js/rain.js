@@ -1,8 +1,9 @@
 // Rain: grey sky, drops, splashes and a wet road. Laid over a finished world like night.js, and
-// goes together with it. In multiplayer only on tracks with rain: 'on'. What it does to the car: WET in setup.js.
+// goes together with it. On every track but the tutorial, in multiplayer only on tracks with rain: 'on'. What it does to the car: WET in setup.js.
 import * as THREE from 'three';
 import { pixels, ribbon } from './world.js';
 import { offset } from './track.js';
+import { rise } from './decks.js';
 
 export const RAIN = {
 	drops: 900,
@@ -56,12 +57,17 @@ export class Rain {
 		dome.material.map.generateMipmaps = false; dome.material.map.minFilter = THREE.NearestFilter;
 
 		// The road gets darker, with pale patches where the water stands. The shine picks up the headlights
-		for ( const m of world.roads ) m.color.multiplyScalar( 0.68 );
+		for ( const m of [ ...world.roads, ...world.byways || [] ] ) m.color.multiplyScalar( 0.68 );
 		const water = pixels( 80, 128, ( px ) => { for ( let i = 0; i < 46; i ++ ) { const w = 3 + Math.random() * 12 | 0, x = 6 + Math.random() * ( 66 - w ) | 0, y = 2 + Math.random() * 120 | 0; px( '#ffffff', x, y, w, 2 ); px( '#ffffff', x + 1, y - 1, w - 2, 4 ); } } );
 		const sheen = new THREE.MeshPhongMaterial( { map: water, color: mix( '#c3caf0', '#5a6cb0' ), specular: '#ffffff', shininess: 25, transparent: true, opacity: 0.3, depthWrite: false, polygonOffset: true, polygonOffsetFactor: - 2, polygonOffsetUnits: - 2 } );
-		const wet = new THREE.Mesh( ribbon( track, 0, track.length, 0.6, 0.02, 16 ), sheen );
-		wet.receiveShadow = true;
-		scene.add( wet );
+		// A city has no course for it to lie on
+		if (!track.city) for (const [from, to, lift] of [[0, track.length, 0.02], ...track.branches.map((B) => [B.base, B.base + B.len, -0.01])]) {
+
+			const wet = new THREE.Mesh(ribbon(track, from, to, 0.6, lift, 16), sheen);
+			wet.receiveShadow = true;
+			scene.add(wet);
+
+		}
 
 		// Drift smoke turns into spray, tyre marks hardly show
 		const c = [ '#ffffff', '#dfe8ff', '#c8d6ff', '#eef3ff' ].map( ( x ) => new THREE.Color( x ) );
@@ -83,7 +89,8 @@ export class Rain {
 		this.strength = part( 1, 0.6 );
 		this.far = layer( RAIN.drops, RAIN.box, 2 ); this.near = layer( RAIN.close, RAIN.closeBox, 4 );
 		this.near.g.setIndex( Array.from( { length: RAIN.close }, ( _, i ) => [ 0, 1, 2, 2, 1, 3 ].map( ( k ) => i * 4 + k ) ).flat() );
-		for ( const m of [ new THREE.LineSegments( this.far.g, new THREE.LineBasicMaterial( paint ) ), new THREE.Mesh( this.near.g, new THREE.MeshBasicMaterial( { ...paint, side: THREE.DoubleSide } ) ) ] ) { m.frustumCulled = false; scene.add( m ); }
+		this.curtains = [ new THREE.LineSegments( this.far.g, new THREE.LineBasicMaterial( paint ) ), new THREE.Mesh( this.near.g, new THREE.MeshBasicMaterial( { ...paint, side: THREE.DoubleSide } ) ) ];
+		for ( const m of this.curtains ) { m.frustumCulled = false; scene.add( m ); }
 		this.eyes = new Map();   // how each camera moved since its last picture
 
 		// Splashes on the road
@@ -101,8 +108,10 @@ export class Rain {
 	// The drops as this camera sees them, once per pane
 	fall( camera ) {
 
+		const { track } = this;
 		camera.updateMatrixWorld();
 		const now = camera.matrixWorld, c = camera.position, [ wx, wz ] = RAIN.wind;
+		this.curtains[1].visible = !track.city || track.city.ceiling(c.x, c.z) > c.y + 40;   // no drops on the lens in a passage
 		let eye = this.eyes.get( camera );
 		if ( ! eye ) this.eyes.set( camera, eye = { was: now.clone(), turn: new THREE.Matrix4(), t: this.t, dt: 1 / 60 } );
 		if ( this.t > eye.t ) {
@@ -165,8 +174,17 @@ export class Rain {
 		const { track, o } = this;
 		for ( const car of cars ) for ( this.due += dt * RAIN.splashes; this.due >= 1; this.due -- ) {
 
-			const s = track.ahead( car.where.s, Math.random() * 34 - 6, car.route ), p = track.at( s ), [ x, z ] = offset( p, ( Math.random() * 2 - 1 ) * ( track.halfAt( s ) - 0.4 ) );
-			this.p[ this.i ++ % this.p.length ] = { x, y: p.y + 0.06, z, life: 1 };
+			// Around the car where one may drive anywhere, otherwise on the road ahead
+			if (car.loop) continue;
+			if (track.city || track.def.stunt) {
+
+				const a = car.yaw + (Math.random() - 0.5) * 2.4, d = 2 + Math.random() * 26, x = car.x + Math.sin(a) * d, z = car.z + Math.cos(a) * d;
+				if (!track.city || track.city.ceiling(x, z) > 90) this.p[this.i++ % this.p.length] = { x, y: car.where.y + 0.06, z, life: 1 };
+				continue;
+
+			}
+			const s = track.ahead( car.where.s, Math.random() * 34 - 6, car.route ), p = track.at( s ), side = ( Math.random() * 2 - 1 ) * ( track.halfAt( s ) - 0.4 ), [ x, z ] = offset( p, side );
+			this.p[ this.i ++ % this.p.length ] = { x, y: rise( p, side ) + 0.06, z, life: 1 };
 
 		}
 
@@ -180,7 +198,7 @@ export class Rain {
 		this.splash.instanceMatrix.needsUpdate = true;
 
 		// Spray behind the rear wheels
-		for ( const car of cars ) if ( car.grounded && car.speed > 6 ) for ( this.sprayDue += dt * RAIN.spray * Math.min( 1.5, car.speed / 20 ); this.sprayDue >= 1; this.sprayDue -- ) {
+		for ( const car of cars ) if ( car.grounded && ! car.loop && car.speed > 6 ) for ( this.sprayDue += dt * RAIN.spray * Math.min( 1.5, car.speed / 20 ); this.sprayDue >= 1; this.sprayDue -- ) {
 
 			const side = Math.random() < 0.5 ? - 0.5 : 0.5, sin = Math.sin( car.yaw ), cos = Math.cos( car.yaw );
 			this.fx.puff( car.x - sin * 0.9 - cos * side, car.y - 0.5, car.z - cos * 0.9 + sin * side, 0.7 );

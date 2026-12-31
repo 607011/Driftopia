@@ -835,6 +835,7 @@ function* prepare( id ) {
 	scene = new THREE.Scene();
 	world = yield* raiseWorld( scene, track );
 	scene.add( model.root, ghostCar.root );
+	car.wet = isWet( id ); car.snowy = isSnowy( id ) || !! track.def.snow;   // before the police, they drive on the same road
 	hunt = chased( id ) ? new Hunt( track, { car, springs, vehicle: vehicleId }, hunted ) : null;
 	if ( hunt ) hunt.calm = ! fighting();
 	if ( hunt ) hunt.hope = () => car.fired === 'iskandy' || arms.missiles.some( ( m ) => m.target ) ? 'flying' : car.stack.includes( 'iskandy' ) ? 'ready' : '';
@@ -850,7 +851,6 @@ function* prepare( id ) {
 	fx = new Effects( scene, track, hunt ? HUNT.trail * 2 / 700 : 1 );   // the marks have to stay as long as the police can read them
 	fx.marks.material.color.multiplyScalar( 1 - 0.88 * light.dark );   // marks are unlit and would glow
 	rain = isWet( id ) ? new Rain( scene, world, track, fx, light.dark ) : isSnowy( id ) ? new Snowfall( scene, world, track, fx, light.dark, [ model.root, ghostCar.root ] ) : null;
-	car.wet = isWet( id ); car.snowy = isSnowy( id ) || !! track.def.snow;
 	school = track.school ? new School( track, teach ) : null;
 	copilot = school ? null : modeOf( track.def ) === 'race' ? new CoDriver( new Notes( track ) ) : new Quips();
 	blackboard = school && new SchoolView( scene, track, school );
@@ -1055,9 +1055,16 @@ function showWeather( on ) {
 
 }
 
+function togglePolice() {
+
+	if (menu.page !== 'track' || !TRACKS[menu.pick].city) return;
+	store.set('police', chased(menu.pick) ? '0' : '1');
+	showTracks();
+
+}
+
 function toggleRain() {
 
-	if ( menu.page === 'track' && TRACKS[ menu.pick ].city ) { store.set( 'police', chased( menu.pick ) ? '0' : '1' ); showTracks(); return; }
 	if ( menu.page !== 'track' || skies( TRACKS[ menu.pick ] ).length < 2 ) return;
 	showWeather( $( 'weather' ).hidden );
 
@@ -1246,6 +1253,7 @@ function nav( dir ) {
 	}
 
 	if ( ! $( 'weather' ).hidden ) { if ( ! weatherList.nav( dir ) ) showWeather( false ); return; }
+	if ( menu.page === 'track' && ( dir === 'help' || dir === 'fight' ) ) { togglePolice(); return; }   // X or F
 	if ( [ 'level', 'dice', 'fight', 'aid', 'pedals', 'delete' ].includes( dir ) ) return;   // only in the lobby
 	if ( menu.page === 'main' && $( 'help' ).hidden && mainList.nav( dir ) ) return;
 	if ( dir === 'settings' ) settings.show( true );
@@ -1253,7 +1261,7 @@ function nav( dir ) {
 	else if ( dir === 'rain' ) toggleRain();
 	else if ( dir === 'ok' ) goOn();
 	else if ( dir === 'back' ) goBack();
-	else if ( dir === 'help' ) { if ( menu.page !== 'track' ) toggleHelp(); }
+	else if ( dir === 'help' ) toggleHelp();
 	else if ( menu.page === 'car' ) { if ( dir === 'left' ) showCar( - 1 ); if ( dir === 'right' ) showCar( 1 ); if ( dir === 'down' ) album.step( 1 ); if ( dir === 'up' ) album.step( - 1 ); }
 	else if ( menu.page === 'track' ) {
 
@@ -1281,7 +1289,7 @@ press( 'setbtn', () => settings.show( true ) );
 press( 'setclose', () => settings.show( false ) );
 press( 'scoresbtn', () => nav( 'scores' ) );
 press( 'rainbtn', toggleRain );
-press( 'copbtn', toggleRain );
+press( 'copbtn', togglePolice );
 press( 'menubtn', () => { if ( ! licenseOpen() && ! board.open ) pause( true ); } );
 for ( const b of document.querySelectorAll( '[data-car]' ) ) b.addEventListener( 'click', () => { showCar( cars.indexOf( b.dataset.car ) - cars.indexOf( vehicleId ) ); b.blur(); } );
 for ( const b of document.querySelectorAll( '[data-track]' ) ) b.addEventListener( 'click', () => { menu.pick = b.dataset.track; goOn(); } );

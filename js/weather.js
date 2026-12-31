@@ -10,9 +10,9 @@ export const WEATHER = {
 	snow: { name: 'Snow', by: 'in the snow', note: 'White all over, gentle slides' },
 };
 
-// Rain only where the track is made for it. Snow on every race track under an open sky, except for the piste, which has its own, and the oval,
+// Rain everywhere but in the tutorial. Snow on every race track under an open sky, except for the piste, which has its own, and the oval,
 // where nobody would hold on to the bank
-export const skies = (def) => ['dry', ...(def.rain ? ['rain'] : []), ...(modeOf(def) === 'race' && !def.snow && !def.oval && !def.school && !def.loops ? ['snow'] : [])];
+export const skies = (def) => ['dry', ...(def.school ? [] : ['rain']), ...(modeOf(def) === 'race' && !def.snow && !def.oval && !def.school && !def.loops ? ['snow'] : [])];
 
 export class Forecast {
 
