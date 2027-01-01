@@ -10,6 +10,7 @@ import { CITY } from './city.js';
 import { Pilot, StreetNet } from './streets.js';
 import { Chopper, CHOPPER } from './chopper.js';
 import { Smoke, SMOKE, tail } from './smoke.js';
+import { DECOY, Decoys } from './decoy.js';
 
 export const HUNT = {
 	start: 10,            // s of head start until the first patrol car joins in
@@ -65,7 +66,7 @@ const gap = ( a, b ) => Math.hypot( a.x - b.x, a.z - b.z );
 export class Hunt {
 
 	// player: { car, springs, vehicle }
-	// on( kind, data ): 'go' | 'come' (how many) | 'shaken' ({ points, out, saw }) | 'sweep' ({ points, n }: nobody left on the road, n blown up) | 'spotted' | 'marks' | 'neighbours' (the first call from a backyard) | 'loiter' (reported for hanging around) | 'warned' (rammed too hard for the first time) | 'mending' (s to go, every second) | 'mended' | 'gate' (shut or not) | 'nabbed' (arrested, but there is hope) | 'freed' | 'busted' (time) | 'ram' ({ points, side, hit }) | 'sunk' (how many are left) | 'bump' | 'chopper' (here it comes, is it another one?) | 'crashed' (it was shot down and hits the ground: { x, y, z }) | 'radio' ({ street, news }: the helicopter reports, news unless a patrol car sees the car anyway)
+	// on( kind, data ): 'go' | 'come' (how many) | 'shaken' ({ points, out, saw }) | 'sweep' ({ points, n }: nobody left on the road, n blown up) | 'spotted' | 'marks' | 'fooled' ({ points, n }: number n has followed a false trail to its end) | 'neighbours' (the first call from a backyard) | 'loiter' (reported for hanging around) | 'warned' (rammed too hard for the first time) | 'mending' (s to go, every second) | 'mended' | 'gate' (shut or not) | 'nabbed' (arrested, but there is hope) | 'freed' | 'busted' (time) | 'ram' ({ points, side, hit }) | 'sunk' (how many are left) | 'bump' | 'chopper' (here it comes, is it another one?) | 'crashed' (it was shot down and hits the ground: { x, y, z }) | 'radio' ({ street, news }: the helicopter reports, news unless a patrol car sees the car anyway)
 	constructor( track, player, on = () => {}, random = Math.random ) {
 
 		const { city } = track;
@@ -73,6 +74,7 @@ export class Hunt {
 		Object.assign( this, { track, city, player, on, random, net: nets.get( city ), calm: false, hope: () => '' } );   // calm: the police only patrol, they chase nobody. hope: is there an Iskandy that may undo an arrest, '' | 'ready' | 'flying'? Set from outside
 		this.smoke = new Smoke();   // of the candles, in it nobody sees anything
 		this.chopper = new Chopper( city, this.smoke );
+		this.decoys = new Decoys();
 		this.cops = [];
 		while ( this.cops.length < HUNT.ready ) this.enlist();
 		this.reset();
@@ -90,18 +92,18 @@ export class Hunt {
 
 	}
 
-	rest( cop ) { Object.assign( cop, { here: false, sunk: 0, goal: null, clue: null, hook: 0, shove: 0, sore: 0, sees: false, dizzy: undefined, hurt: null, daze: 0 } ); cop.car.siren = false; cop.car.gone = true; return cop; }
+	rest( cop ) { Object.assign( cop, { here: false, sunk: 0, goal: null, clue: null, post: null, hook: 0, shove: 0, sore: 0, sees: false, dizzy: undefined, hurt: null, daze: 0 } ); cop.car.siren = false; cop.car.gone = true; return cop; }
 
 	// easy: just for looking around (debug mode). The police can do nothing to the car, the helicopter comes early, nothing counts
 	reset( easy = false ) {
 
 		Object.assign( this, { time: 0, clock: 0, ticks: 0, held: 0, still: 0, sent: 0, drowned: false, crashed: false, warned: null, mending: 0, retry: 0, wider: 0, running: false, done: false, nabbed: 0, paused: false, easy, mixed: this.calm ? 'police on patrol only' : easy } );
-		// known: the latest clue, { x, z, dx, dz, at }. unseen: s since anybody saw the car
+		// known: the latest clue, { x, z, dx, dz, at }, with the mark if it is one. unseen: s since anybody saw the car
 		// lurk: lying low since, { x, z, t }. fogged: s on nitro through the fog of a candle in one go
 		// spot: where the car was when it last got anywhere while being watched, { x, z, at }
 		Object.assign( this, { spot: null, known: null, unseen: 99, shaken: false, lurk: null, fogged: 0, trail: [], laid: 0, been: [], noise: new Map(), rolled: [ 0 ], saw: new Set(), blown: 0 } );   // saw: who has seen the car since it was last shaken off. blown: blown up since the road was last empty
 		for ( const c of this.cops ) this.rest( c );
-		this.smoke.reset(); this.chopper.reset();
+		this.smoke.reset(); this.chopper.reset(); this.decoys.reset();
 		this.city.bar( false );
 
 	}
@@ -301,6 +303,7 @@ export class Hunt {
 		}
 
 		while ( this.trail.length && this.trail[ 0 ].laid < this.laid - HUNT.trail ) this.trail.shift();
+		this.decoys.judge(this.trail, car);
 		const { out } = this;
 		if ( ! out.length ) return;
 		for ( const c of out ) if ( ( this.ticks + c.i ) % 6 === 0 ) if ( c.sees = this.spots( c ) ) this.saw.add( c.nr );
@@ -326,7 +329,7 @@ export class Hunt {
 		for ( const c of out ) if ( ( this.ticks + c.i * 3 ) % 12 === 0 ) {
 
 			const m = this.sniff( c );
-			if ( m ) { if ( this.shaken && this.clock - ( this.told ?? - 99 ) > 12 ) { this.told = this.clock; this.on( 'marks' ); } this.learn( m.x, m.z, m.dx, m.dz, m.at, 0 ); }
+			if ( m ) { if ( this.shaken && this.clock - ( this.told ?? - 99 ) > 12 ) { this.told = this.clock; this.on( 'marks' ); } this.learn( m.x, m.z, m.dx, m.dz, m.at, 0 ); this.known.mark = m; }
 
 		}
 
@@ -342,7 +345,7 @@ export class Hunt {
 		if ( this.seen ) {
 
 			// The closest one sticks to the car, the others cut off its way, if it is on its way anywhere
-			cop.clue = null;
+			cop.clue = cop.post = null;
 			if ( rank === 0 || gap( c, car ) < 30 || car.speed < 6 || this.circling ) return cop.goal = car;
 			if ( cop.goal === car || ! cop.goal || ( this.ticks + cop.i * 5 ) % 30 === 0 ) cop.goal = this.beyond( 25 + 25 * rank );
 			return gap( cop.goal, c ) < 12 ? cop.goal = car : cop.goal;
@@ -352,13 +355,35 @@ export class Hunt {
 		if ( cop.clue !== known || ! cop.goal ) {
 
 			cop.clue = known;
+			cop.post = this.post(cop);
+			pilot.wait = 0;
+			if (cop.post && gap(cop.post, c) > 9) return cop.goal = cop.post;
 			// Straight to the clue, or to where it points if already there
 			cop.goal = rank === 0 && gap( known, c ) > 9 ? known.lead > 5 ? this.beyond( known.lead ) : known : this.beyond( 20 + 25 * rank );
-			pilot.wait = 0;
 
 		} else if ( gap( cop.goal, c ) < 9 || pilot.lost > 2.5 ) { this.been.push( cop.goal ); cop.goal = this.search( cop ); pilot.wait = pilot.lost = 0; }
 
 		return cop.goal;
+
+	}
+
+	// Tyre marks are followed in a column, the closest ones first. Null for whoever is not in it
+	post(cop) {
+
+		const { mark } = this.known, d = mark && gap(cop.car, mark), [most, far] = DECOY.convoy;
+		if (!mark || d > far) return null;
+		const n = this.out.filter((c) => c !== cop && !(c.daze > 0) && gap(c.car, mark) < d).length;
+		return n < most ? this.decoys.place(this.trail, mark, n) : null;
+
+	}
+
+	// Has it just followed a false trail to its end?
+	fall(cop) {
+
+		const { known } = this;
+		if (this.seen || !cop.post || cop.clue !== known || cop.daze > 0 || gap(cop.post, cop.car) > DECOY.there) return;
+		const paid = this.decoys.fool(known.mark, cop.nr, this.player.car);
+		if (paid) this.on('fooled', paid);
 
 	}
 
@@ -413,6 +438,7 @@ export class Hunt {
 
 			got = this.drive( cop, rank, far ) || got;
 			hooked ||= cop.hook > 0;
+			if (!this.done) this.fall(cop);
 
 		} );
 		for ( let a = 0; a < order.length; a ++ ) for ( let b = a + 1; b < order.length; b ++ ) if ( gap( order[ a ][ 1 ].car, order[ b ][ 1 ].car ) < 6 ) bump( order[ a ][ 1 ], order[ b ][ 1 ] );

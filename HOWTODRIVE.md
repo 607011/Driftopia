@@ -84,6 +84,7 @@ In Soda Springs, straight on at the first bend: over the ramp, turn round, and b
 ## Running from the police
 
 - They do not know where you are, only where you were last seen. Get round two corners and off their minds. Tyre marks give you away, so no drifting while you hide.
+- *Proven, the false trail:* brake hard in a dead end, so that the marks lead right into it, then reverse out gently for at least 30 m, without leaving any. Patrol cars close by follow the marks in a column, and each one that ends up in there pays more than the one before.
 - Below 50 km/h the clock stops. Below 45 km/h with a patrol car next to you, you have three seconds.
 - Ramming their tails and flanks pays. Let one of them hit you hard and you get a warning, the second time it is over. Five seconds in the workshop and the first one is forgotten.
 - On nitro nothing can hold you, and patrol cars go aside.

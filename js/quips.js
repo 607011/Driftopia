@@ -60,6 +60,7 @@ const SAY = {
 	spotted: [ 2, 'ACT/NATURAL', 'THEY SEE/US. HI!', 'DRIVE!/DRIVE!' ],
 	shaken: [ 3, 'WHO?/WHERE?/GONE.', 'AMATEURS', 'TOO SWEET/FOR THEM' ],
 	marks: [ 2, 'YOU LEFT/A TRAIL,/GENIUS', 'LESS/RUBBER?' ],
+	fooled: [3, 'GOOD DOG./WRONG/TREE', 'I SMELL/A HERRING', 'THEY/FELL/FOR IT'],
 	neighbours: [ 3, 'THEY DO/NOT LIKE/DONUTS', 'SOMEBODY/TOLD/ON US' ],
 	loiter: [ 3, 'WE LOOK/SUSPICIOUS' ],
 	warned: [ 3, 'I NEED/A DOCTOR', 'WORKSHOP./NOW./PLEASE.' ],

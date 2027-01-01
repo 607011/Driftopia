@@ -312,6 +312,13 @@ function hunted( kind, d ) {
 	else if ( kind === 'crashed' ) { armsView.boom( d ); sound?.blast( 'chopper' ); }
 	else if ( kind === 'radio' ) { if ( d.news ) { toast( `Helicopter: “${ d.street }!”`, 1.6 ); sound?.alarm( true ); } }
 	else if ( kind === 'marks' ) toast( 'They found your tyre marks!', 1.8 );
+	else if (kind === 'fooled') {
+
+		toast(d.n > 1 ? `Fooled ${d.n} of them!` : 'Fooled one!', 1.6); sound?.chime(Math.min(7, 2 + d.n));
+		style.points += d.points;   // without combo as well
+		style.on('award', { name: 'Red Herring', gain: d.points, combo: 1, nitro: 0, detail: 'They followed your tyre marks to nowhere' });
+
+	}
 	else if ( kind === 'neighbours' ) { toast( 'A neighbour called the police!', 3 ); feed( 'Disturbing the peace!', 'And dangerous interference with road traffic', 3, 1, false, true ); sound?.alarm(); }
 	else if ( kind === 'loiter' ) { toast( 'Somebody called the police!', 3 ); feed( 'Suspicious vehicle!', 'Hanging around in the same place for too long', 3, 1, false, true ); sound?.alarm(); }
 	else if ( kind === 'warned' ) { toast( 'Ouch! That was a hard one\nAnother one and you are busted!\nThe workshop can fix it', 3.5 ); sound?.alarm(); }

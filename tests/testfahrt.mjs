@@ -30,6 +30,7 @@ import { patrolTest } from './patrol.mjs';
 import { oneWayTest } from './oneway.mjs';
 import { postTest } from './posts.mjs';
 import { fogTest } from './fog.mjs';
+import { decoyTest } from './decoy.mjs';
 import { brakes, guards, wheels, wheelsAll, wheelsCrash, wheelsOut, wheelsSpin, wheelsFlip, wheelsRace, wheelsSchool } from './chassis.mjs';
 import { flipTest } from './flip.mjs';
 import { mistTest } from './mist.mjs';
@@ -61,7 +62,7 @@ if ( share.part && only.length !== 1 ) throw new Error( 'A part needs exactly on
 const check = ( ok, text ) => { if ( ! ok ) { failed ++; console.log( '  ERROR:', text ); } };
 
 // Cities have no course, so nothing else in here applies to them
-if ( share.rest ) for ( const id of only.length ? only : Object.keys( TRACKS ) ) if ( TRACKS[ id ].city ) { cityDrive( id, check ); patrolTest( id, check ); oneWayTest( id, check ); postTest( id, check ); wheelsFlip( check ); fogTest( id, check ); wheels( check ); wheelsAll( check, third( 0 ) ); } else if ( TRACKS[ id ].school ) { schoolDrive( id, check ); scoreTest( check ); sunTest( check ); forecastTest( check ); showroomTest( check ); rivalsTest( check ); quipsTest( check ); shockTest( check ); orgoneTest( check ); onlineTest(check); notesTest( id, buildTrack( TRACKS[ id ] ), check ); } else if (TRACKS[id].loops) (TRACKS[id].loops[0].angle ? coilTest : loopTest)(id, check); else if ( id === 'kringelschule' ) { wheelsSchool( check ); guards( check ); brakes( check ); wheelsAll( check, third( 1 ) ); }
+if ( share.rest ) for ( const id of only.length ? only : Object.keys( TRACKS ) ) if ( TRACKS[ id ].city ) { cityDrive( id, check ); patrolTest( id, check ); oneWayTest( id, check ); postTest( id, check ); wheelsFlip( check ); fogTest( id, check ); decoyTest(id, check); wheels( check ); wheelsAll( check, third( 0 ) ); } else if ( TRACKS[ id ].school ) { schoolDrive( id, check ); scoreTest( check ); sunTest( check ); forecastTest( check ); showroomTest( check ); rivalsTest( check ); quipsTest( check ); shockTest( check ); orgoneTest( check ); onlineTest(check); notesTest( id, buildTrack( TRACKS[ id ] ), check ); } else if (TRACKS[id].loops) (TRACKS[id].loops[0].angle ? coilTest : loopTest)(id, check); else if ( id === 'kringelschule' ) { wheelsSchool( check ); guards( check ); brakes( check ); wheelsAll( check, third( 1 ) ); }
 if (tracks.some(([id]) => id === 'fahrschule')) modelTest(check);
 if ( ! courses.length ) { console.log( failed ? `\n${ failed } errors` : '\nAll good' ); process.exit( failed ? 1 : 0 ); }
 
