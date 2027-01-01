@@ -763,6 +763,14 @@ const FROG = [
 	{ from: 1.03, to: 1.25, height: [[0.17, 0], [0.3, 0.025], [0.4, 0.005], [0.5, -0.04]], aside: [[0, 0], [0.28, -0.02], [0.46, -0.07], [0.62, -0.16]] },
 	{ from: -1.05, to: -1.26, height: [[0.2, 0.04], [0.4, -0.01], [0.55, -0.02], [0.66, 0.02]], aside: [[0, 0], [0.28, 0.012], [0.46, 0.05], [0.62, 0.15]] },
 ];
+// The Meringue S: a round nose, furthest forward above the lower intake, and a tail with a lip over the lights and a crease below the number plate
+const WHISK = [
+	{ from: 1.24, to: 1.45, height: [[0.18, 0.01], [0.235, 0], [0.345, 0.012], [0.41, 0.04], [0.47, 0.02], [0.55, -0.055]], aside: [[0, 0], [0.25, -0.015], [0.42, -0.06], [0.58, -0.135]] },
+	{ from: -1.2, to: -1.46, height: [[0.24, 0.08], [0.345, -0.02], [0.43, -0.055], [0.47, -0.02], [0.6, 0.03], [0.71, 0.02], [0.78, -0.035]], aside: [[0, 0], [0.28, 0.008], [0.45, 0.05], [0.57, 0.14]] },
+];
+// How far such an end moves a point
+const along = (list, v) => { const n = list.findIndex(([at]) => at > v); if (n < 1) return (n ? list.at(-1) : list[0])[1]; const [a, p] = list[n - 1], [c, q] = list[n]; return p + (q - p) * (v - a) / (c - a); };
+const shifted = ({ from, to, height, aside }, [x, y, z]) => [x, y, z + Math.min(1, Math.max(0, (z - from) / (to - from))) * (along(height, y) + along(aside, Math.abs(x)))];
 // Cuts a flat piece in two where far( point ) changes its sign: [the part below 0, the part above], either may be empty
 function slice(piece, far) {
 
@@ -866,7 +874,6 @@ const within = (points, a, b, signed = a > 0) => {
 
 function sharpen(body, ends) {
 
-	const bend = (list, v) => { const n = list.findIndex(([at]) => at > v); if (n < 1) return (n ? list.at(-1) : list[0])[1]; const [a, p] = list[n - 1], [c, q] = list[n]; return p + (q - p) * (v - a) / (c - a); };
 	const split = (tris, axis, at) => {
 
 		const out = [], far = (v) => v[axis] - at;
@@ -888,8 +895,9 @@ function sharpen(body, ends) {
 
 		const to = out.clone().multiply(m.matrixWorld), g = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry, p = g.attributes.position;
 		let tris = Array.from({ length: p.count / 3 }, (_, i) => [0, 1, 2].map((j) => v.fromBufferAttribute(p, i * 3 + j).applyMatrix4(to).toArray())), hit = false;
-		for (const { from, to: full, height, aside } of ends) {
+		for (const end of ends) {
 
+			const { from, to: full, height, aside } = end;
 			const way = Math.sign(full - from);
 			if (!tris.some((tri) => tri.some(([, , z]) => (z - from) * way > 0))) continue;
 			hit = true;
@@ -898,7 +906,7 @@ function sharpen(body, ends) {
 			let cut = near;
 			for (const [y] of height) cut = split(cut, 1, y);
 			for (const [x] of aside) for (const s of x ? [-1, 1] : [1]) cut = split(cut, 0, x * s);
-			tris = rest.concat(cut.map((tri) => tri.map(([x, y, z]) => [x, y, z + Math.min(1, Math.max(0, (z - from) / (full - from))) * (bend(height, y) + bend(aside, Math.abs(x)))])));
+			tris = rest.concat(cut.map((tri) => tri.map((v) => shifted(end, v))));
 
 		}
 		if (!hit) continue;
@@ -1432,8 +1440,8 @@ export function lolly({ add }, y, z, r, parent) {
 export const MERINGUE = {
 	b: '#f7f9fd', sheen: '#cfe0ff',
 	front: [
-		[1.45, 0.34, 0.24, 0.44, 0.33, 0.45, 0.43, 0.39, 0.515, 0.33, 0.54, 0.24, 0.555, 0, 0.565],
-		[1.31, 0.53, 0.2, 0.57, 0.33, 0.57, 0.47, 0.51, 0.59, 0.43, 0.63, 0.32, 0.645, 0, 0.655],
+		[1.45, 0.46, 0.2, 0.52, 0.3, 0.525, 0.42, 0.485, 0.505, 0.4, 0.53, 0.26, 0.545, 0, 0.55],
+		[1.31, 0.54, 0.19, 0.58, 0.32, 0.58, 0.47, 0.535, 0.59, 0.45, 0.62, 0.32, 0.632, 0, 0.642],
 		[1.0, 0.585, 0.18, 0.615, 0.33, 0.615, 0.53, 0.57, 0.67, 0.5, 0.705, 0.38, 0.71, 0, 0.72],
 		[0.72, 0.58, 0.18, 0.605, 0.33, 0.605, 0.55, 0.565, 0.7, 0.53, 0.73, 0.44, 0.75, 0, 0.77],
 	],
@@ -3133,8 +3141,10 @@ const BODIES = {
 		jets( - 0.28, 0.23, - 1.12, 0.8, '#8fa6d8', '#f1f5ff' );   // blue haze, of course
 
 	},
-	stromer( { box, add, ball, axle, electrify, lamp, wheels, gloss, shell, strip, plate } ) {
+	// Nose and tail after photos from the user. Both are built upright and bent at the end (WHISK)
+	stromer(k) {
 
+		const { box, add, body, ball, axle, electrify, lamp, wheels, gloss, shell, strip, plate, slab, bundle } = k;
 		const b = '#f7f9fd', d = '#101218', glass = '#2c3a4d', dark = '#161c27', light = '#eaf6ff', red = '#d3142c', grey = '#4a4e58';
 		// A long, low fastback. Sections as in familie
 		const sections = [
@@ -3145,23 +3155,39 @@ const BODIES = {
 			[ - 0.52, 0.58, 0.18, 0.605, 0.33, 0.61, 0.59, 0.57, 0.765, 0.44, 0.985, 0.37, 1.04, 0, 1.07 ],
 			[ - 0.9, 0.585, 0.18, 0.615, 0.34, 0.62, 0.6, 0.575, 0.795, 0.465, 0.89, 0.38, 0.955, 0, 0.985 ],
 			[ - 1.24, 0.56, 0.21, 0.605, 0.36, 0.605, 0.61, 0.55, 0.79, 0.475, 0.825, 0.38, 0.84, 0, 0.85 ],
-			[ - 1.38, 0.54, 0.25, 0.575, 0.37, 0.57, 0.59, 0.515, 0.765, 0.46, 0.795, 0.38, 0.805, 0, 0.81 ],
-			[ - 1.46, 0.48, 0.29, 0.52, 0.38, 0.51, 0.57, 0.465, 0.71, 0.42, 0.73, 0.35, 0.74, 0, 0.745 ],
+			[-1.38, 0.55, 0.22, 0.585, 0.36, 0.585, 0.59, 0.53, 0.755, 0.465, 0.795, 0.38, 0.812, 0, 0.82],
+			[-1.46, 0.5, 0.235, 0.55, 0.35, 0.55, 0.56, 0.5, 0.715, 0.44, 0.765, 0.36, 0.785, 0, 0.795],
 		];
 		const ribs = shell( sections, ( i, j ) => {
 
 			if ( j === 3 && i > 3 && i < 8 ) return i > 5 ? dark : glass;                    // side windows
 			if ( j === 5 && ( i === 3 || i === 4 ) ) return glass;                           // windscreen
 			if ( j === 5 && i > 4 && i < 9 ) return i > 6 ? glass : dark;                    // glass roof, running on into the tailgate
-			if ( j === 2 && i < 2 ) return i ? [ b, b ] : dark;                               // slim headlights round the corner
-			if ( j === 2 && i > 9 ) return [ red, dark ];                                    // rear lights, round the corner
 			return b;
 
 		}, b, '#cfe0ff', 26 );
 		const mix = ( i, j, t ) => ribs[ i ][ j ].map( ( v, k ) => v + ( ribs[ i + 1 ][ j ][ k ] - v ) * t );
 		for ( let i = 4; i < 8; i ++ ) for ( const j of [ 3, 4 ] ) strip( ribs[ i ][ j ], ribs[ i + 1 ][ j ], 0.016, d );   // black trim round the windows
 		strip( mix( 5, 3, 0.85 ), mix( 5, 4, 0.85 ), 0.05, d, - 0.006 ); strip( mix( 7, 3, 0.35 ), mix( 7, 4, 0.35 ), 0.03, d, - 0.006 );
-		strip( ribs[ 0 ][ 3 ], ribs[ 1 ][ 3 ], 0.022, light, 0.006 ); strip( ribs[ 0 ][ 2 ], ribs[ 0 ][ 3 ], 0.02, light, 0.006 );   // their band of light
+
+		// Real openings: the wide mouth and the corners in front, number plate and diffuser behind
+		const skin = body.children.find((m) => m.material.color.getHexString() === new THREE.Color(b).getHexString()), shiny = (m) => gloss(m, '#ffffff', 50);
+		const on = (color, lift, ...far) => { const m = decal(k, skin, color, 0, far.flat()); m.scale.set(1 + lift * 1.3, 1 + lift * 0.4, 1 + lift * 0.7); return m; };   // blown up a little instead of lifted, so it has no gaps at the edges
+		const mouth = [[-0.27, 0.232], [0.27, 0.232], [0.345, 0.335], [-0.345, 0.335]], corner = [[0.36, 0.235], [0.462, 0.245], [0.495, 0.35], [0.405, 0.345]], sign = [[-0.2, 0.5], [0.2, 0.5], [0.215, 0.61], [-0.215, 0.61]], under = [[-0.43, 0.2355], [0.43, 0.2355], [0.46, 0.345], [-0.46, 0.345]];
+		punch(skin, 1.45, [mouth, corner, mirrored(corner)]); punch(skin, -1.46, [sign, under]);
+		for (const o of [mouth, corner, mirrored(corner)]) tub(k, o, 1.45, 1.38, d);
+		tub(k, sign, -1.46, -1.438, '#dfe4ee'); tub(k, under, -1.46, -1.36, d);
+		// Headlights: from a tip beside the badge up onto the wings, a bright band all along the edge and two lenses
+		const front = (v) => 1.235 - v[2], back = (v) => v[2] + 1.2;
+		const eye = (color, lift, points) => gloss(on(color, lift, within(points, 0, 1), front), '#3a4252', 50);
+		eye(d, 0.003, [[0.26, 0.5], [0.42, 0.452], [0.53, 0.47], [0.575, 0.53], [0.562, 0.605], [0.44, 0.575]]);
+		eye(light, 0.005, [[0.275, 0.5], [0.42, 0.46], [0.526, 0.477], [0.567, 0.532], [0.555, 0.595], [0.44, 0.566]]);
+		eye(dark, 0.007, [[0.315, 0.5], [0.42, 0.472], [0.518, 0.488], [0.552, 0.535], [0.543, 0.573], [0.445, 0.552]]);
+		for (const [x, y, r] of [[0.418, 0.505, 0.024], [0.498, 0.528, 0.026]]) for (const [size, color, lift] of [[r, '#8d97a8', 0.009], [r * 0.66, '#fffbd0', 0.011]]) eye(color, lift, Array.from({ length: 8 }, (_, i) => [x + Math.cos(i * Math.PI / 4) * size, y + Math.sin(i * Math.PI / 4) * size]));
+		// Tail lights: dark glass that runs round the corner into a tip, red bars in it
+		const tip = [(v) => v[1] - 0.715 + (v[2] + 1.44) * 0.35, (v) => 0.572 + (v[2] + 1.46) * 0.22 - v[1]], tail = (color, lift, points) => shiny(on(color, lift, within(points, 0, 1), back, tip));
+		tail('#1a0d14', 0.003, [[0.235, 0.6], [0.3, 0.572], [0.66, 0.572], [0.66, 0.72], [0.25, 0.685]]);
+		tail(red, 0.006, [[0.262, 0.655], [0.66, 0.672], [0.66, 0.7], [0.264, 0.674]]); tail(red, 0.006, [[0.29, 0.586], [0.66, 0.584], [0.66, 0.608], [0.275, 0.604]]); tail('#e9edf5', 0.006, [[0.27, 0.622], [0.43, 0.624], [0.43, 0.642], [0.266, 0.64]]);
 		strip( [ 0.59, 0.19, 0.62 ], [ 0.59, 0.19, - 0.55 ], 0.035, d );                      // black sills
 		for ( const s of [ - 1, 1 ] ) {
 
@@ -3176,28 +3202,29 @@ const BODIES = {
 			box( 0.02, 0.03, 0.11, s * 0.612, 0.545, 0.57, d );                                  // the camera behind the front wheel
 			box( 0.1, 0.025, 0.05, s * 0.6, 0.755, 0.47, d );
 			gloss( box( 0.13, 0.085, 0.1, s * 0.675, 0.795, 0.455, b ) );
-			// Corner intakes with a slim light above
-			const side = box( 0.15, 0.1, 0.03, s * 0.508, 0.345, 1.378, d ); side.rotation.y = s * 0.82;
-			const day = box( 0.15, 0.018, 0.035, s * 0.512, 0.402, 1.382, light, undefined, true ); day.rotation.y = s * 0.82;
-			ball( 0.026, s * 0.485, 0.5, 1.375, '#ffffff' );
-			lamp( 0.2, 0.075, s * 0.35, 0.655, - 1.465 );
-			box( 0.14, 0.022, 0.02, s * 0.34, 0.4, - 1.462, red );                               // reflectors
+			// Corner intakes: a slim light on top, a slat across
+			box(0.1, 0.014, 0.02, s * 0.445, 0.339, 1.452, light, undefined, true); box(0.11, 0.008, 0.02, s * 0.43, 0.29, 1.43, grey);
+			lamp(0.15, 0.03, s * 0.36, 0.69, -1.452); const frame = body.children.at(-4); body.children.at(-1).scale.set(0.5, 0.45, 1); frame.material.color.set(d); frame.scale.set(0.72, 0.42, 1);
+			box(0.13, 0.016, 0.012, s * 0.36, 0.372, -1.463, red);   // reflectors
 
 		}
 
-		// The face: no grille, only a thin black line that dips in the middle, plate, wide lower intake with a lip
-		plate( [ [ - 0.27, 0.535 ], [ 0.27, 0.535 ], [ 0.2, 0.515 ], [ 0.055, 0.512 ], [ 0, 0.462 ], [ - 0.055, 0.512 ], [ - 0.2, 0.515 ] ], 1.452, d );
-		plate( [ [ - 0.33, 0.335 ], [ 0.33, 0.335 ], [ 0.27, 0.25 ], [ - 0.27, 0.25 ] ], 1.452, d );
-		for ( const y of [ 0.277, 0.305 ] ) box( 0.5, 0.007, 0.01, 0, y, 1.468, '#4d525c' );
-		box( 0.9, 0.022, 0.12, 0, 0.222, 1.4, d );
-		for ( const [ y, z ] of [ [ 0.395, 1.47 ], [ 0.62, - 1.478 ] ] ) { box( 0.32, 0.07, 0.012, 0, y, z, '#ffffff' ); box( 0.03, 0.07, 0.014, Math.sign( z ) * 0.145, y, z, '#2b62d9' ); for ( const x of [ - 0.09, - 0.045, 0.015, 0.06, 0.105 ] ) box( 0.028, 0.038, 0.016, x * Math.sign( z ), y, z, d ); }
-		ball( 0.03, 0, 0.6, 1.4, '#ffd7ec', 0.8 );                                              // badge: a dab of meringue
-		// The tail: black bar between the lights, lip spoiler, diffuser
-		box( 0.5, 0.03, 0.02, 0, 0.7, - 1.462, d );
-		box( 0.86, 0.018, 0.09, 0, 0.822, - 1.4, d ).rotation.x = 0.16;
-		plate( [ [ - 0.45, 0.25 ], [ - 0.4, 0.375 ], [ 0.4, 0.375 ], [ 0.45, 0.25 ] ], - 1.474, d );
-		for ( const x of [ - 0.24, - 0.08, 0.08, 0.24 ] ) box( 0.014, 0.09, 0.05, x, 0.285, - 1.475, grey );
-		lamp( 0.2, 0.012, 0, 0.79, - 1.44 );
+		// The face: only a thin black line that dips in the middle, number plate, slats in the mouth, a lip that turns up at its ends
+		plate([[-0.25, 0.522], [-0.2, 0.504], [-0.05, 0.5], [0, 0.462], [0.05, 0.5], [0.2, 0.504], [0.25, 0.522]], 1.445, d);
+		bundle([0.255, 0.28, 0.305].map((y) => brick(0.64 - (0.335 - y) * 1.3, 0.006, 0.01, 0, y, 1.425)).concat([-0.2, -0.1, 0, 0.1, 0.2].map((x) => brick(0.006, 0.09, 0.008, x, 0.283, 1.42))), '#4d525c');
+		for (const s of [-1, 1]) { const edge = shiny(box(0.03, 0.125, 0.014, s * 0.314, 0.283, 1.455, d)); edge.rotation.z = -s * 0.63; }
+		const lip = [[0, 1.475], [0.28, 1.462], [0.42, 1.41], [0.52, 1.315], [0.575, 1.22], [0.52, 1.2], [0, 1.3]], stay = (m) => { m.userData.stay = true; return m; };
+		stay(shiny(add(new THREE.ExtrudeGeometry(new THREE.Shape([...lip, ...lip.slice(1, -1).reverse().map(([x, z]) => [-x, z])].map(([x, z]) => new THREE.Vector2(x, z))), { depth: 0.02, bevelEnabled: false }).rotateX(Math.PI / 2), d, 0, 0.205, 0)));
+		for (const [y, z] of [[0.415, 1.455], [0.553, -1.446]]) { const t = Math.sign(z); box(0.336, 0.082, 0.008, 0, y, z - t * 0.002, d); box(0.32, 0.066, 0.01, 0, y, z, '#ffffff'); box(0.03, 0.066, 0.012, t * 0.145, y, z, '#2b62d9'); for (const x of [-0.09, -0.045, 0.015, 0.06, 0.105]) box(0.028, 0.038, 0.014, x * t, y, z, d); }
+		ball(0.028, 0, 0.572, 1.42, '#ffd7ec', 0.7);                                            // badge: a dab of meringue
+		// The tail: black bar above the number plate, the lid's gap, a spoiler like a duck's tail, fins in the diffuser
+		shiny(box(0.44, 0.026, 0.016, 0, 0.628, -1.462, d)); bundle([brick(1.02, 0.006, 0.01, 0, 0.462, -1.457)], '#aab2c2');
+		shiny(slab(0.84, [[-1.35, 0.815], [-1.42, 0.824], [-1.5, 0.846], [-1.51, 0.836], [-1.47, 0.79], [-1.4, 0.79]], d));
+		for (const s of [-1, 1]) { const end = new THREE.Group(); end.position.set(s * 0.415, 0.8, 0); end.rotation.z = -s * 0.42; body.add(end); shiny(slab(0.1, [[-1.36, 0.005], [-1.42, 0.02], [-1.49, 0.042], [-1.5, 0.032], [-1.46, -0.01], [-1.4, -0.02]], d, s * 0.05, end)); }
+		for (const x of [-0.27, -0.09, 0.09, 0.27]) slab(0.014, [[-1.37, 0.24], [-1.45, 0.236], [-1.462, 0.33], [-1.37, 0.34]], grey, x);
+		for (const s of [-1, 1]) { const side = shiny(box(0.03, 0.13, 0.016, s * 0.455, 0.293, -1.464, d)); side.rotation.z = -s * 0.3; }
+		shiny(box(0.94, 0.02, 0.016, 0, 0.35, -1.464, d));
+		lamp(0.2, 0.012, 0, 0.765, -1.45); const top = body.children.at(-4); body.children.at(-1).scale.set(0.5, 0.35, 1); top.material.color.set(d); top.scale.set(0.8, 0.3, 1);
 		box( 1.02, 0.08, 2.4, 0, 0.24, 0, d );
 		axle( 0.92, 0.52, 0.255, 0.2, d, grey, true );
 		axle( - 0.86, 0.52, 0.255, 0.2, d, grey );
@@ -3209,7 +3236,8 @@ const BODIES = {
 			for ( let i = 0; i < 7; i ++ ) { const a = i / 7 * Math.PI * 2, m = box( 0.22, 0.17, 0.04, 0, Math.cos( a ) * 0.115, Math.sin( a ) * 0.115, '#6a707c', tyre ); m.rotation.x = a + 0.38; }
 
 		}
-		electrify( ribs );   // no exhaust, no flames
+		sharpen(body, WHISK);
+		electrify(ribs.map((rib) => rib.map((v) => WHISK.reduce((p, end) => shifted(end, p), v))));   // no exhaust, no flames
 
 	},
 	// Coupe with a rotary engine: wings that stand up over the front wheels, a triangle of a rotor in the bonnet
