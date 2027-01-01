@@ -1,7 +1,7 @@
-// The driver's view of the blocky vehicles, made up (the user's wish), and of the marmelade, the matcha, the cabrio and the van, after photos: the same as the cabins in cockpit.js, only
+// The driver's view of the blocky vehicles, made up (the user's wish), and of the marmelade, the matcha, the cabrio, the van and the stromer, after photos: the same as the cabins in cockpit.js, only
 // that everything inside is placed from the eyes of the driver: x to the left, y up, z ahead. Values of the eyes are COCKPIT.eyes in view.js
 import * as THREE from 'three';
-import { tube, twice, brick, nightSkin, NIGHT, limeSkin, LIME, teaSkin, teaHorns, HAND, teacup, TEA, vanillaSkin, lolly, VANILLA, mirrored, VEHICLES } from './cars.js';
+import { tube, twice, brick, nightSkin, NIGHT, limeSkin, LIME, teaSkin, teaHorns, HAND, teacup, TEA, vanillaSkin, lolly, VANILLA, MERINGUE, mirrored, VEHICLES } from './cars.js';
 import { C } from './world.js';
 import { COCKPIT } from './view.js';
 
@@ -220,6 +220,124 @@ export const BOOTHS = {
 		// Three berries on their twig
 		const d = T.hang(0, 0.095, 0.41, 0.03); for (const [x, y, c] of [[-0.012, -0.012, '#3b3fa8'], [0.012, -0.015, '#4c55c8'], [0.001, -0.034, '#33348f']]) { ball(0.0125, x, y, 0, c, d); round(0.004, 0.003, x, y - 0.003, -0.012, '#20205e', d); } for (const s of [-1, 1]) box(0.02, 0.009, 0.003, s * 0.011, 0.005, 0, '#3fae3a', d).rotation.z = s * 0.4;
 		f.wiper(0.47, -0.2, 0.74, 0.42, 0.7); f.wiper(-0.02, -0.2, 0.74, 0.42, 0.7);
+
+	},
+
+	// After three photos from the user: nothing but a yoke and two displays, walnut from door to door, everything else white. The big screen has the small
+	// map and the games in it. They only run while the car is parked, as in the real one
+	stromer(k, f) {
+
+		const T = inside(k, f, 'stromer'), { box, add, bundle, slab, out, body, X, shiny, round, flat, on, group, ball, pole } = T, { b, sheen, front } = MERINGUE;
+		const white = '#eef0f5', black = '#14151b', soft = '#24262e', grip = '#2b2d35', silver = '#b9bfca', wood = '#6e4128', grain = '#4c2a1a', lit = '#dfe6f5', had = body.children.length;
+		const matt = (m) => k.gloss(m, '#6b6d78', 8), hide = (m) => k.gloss(m, '#ffffff', 14);
+		k.shell(front, () => b, b, sheen, 26); out.add(...body.children.slice(had));
+
+		// The dashboard: dark on top, a strip of walnut all along, white leather below it, and dark again down to the floor
+		matt(T.dash(1.12, soft, { front: 0.5, high: -0.2, lean: 0.1, deep: 0.7, drop: 0.5 })); T.floor(black);
+		const strip = (top, low, thick, color) => slab(1.1, [[T.on(top), top], [T.on(top) - thick, top - 0.003], [T.on(low) - thick, low + 0.003], [T.on(low), low]], color);
+		shiny(strip(-0.214, -0.247, 0.014, wood), 30); hide(strip(-0.25, -0.33, 0.026, white)); shiny(strip(-0.2465, -0.2505, 0.02, silver));
+		bundle(Array.from({ length: 26 }, (_, i) => { const y = -0.219 - (i * 7 % 13) * 0.0019, l = 0.06 + (i * 5 % 7) * 0.016; return brick(l, 0.0012, 0.001, -0.5 + i * 0.04, y, on(y) - 0.0145, T.lean); }), grain);
+		bundle([brick(1.08, 0.0016, 0.004, 0, -0.2045, 0.512)], black);
+
+		// The hood over the display behind the yoke: wide and flat, falling off towards the middle
+		const arch = [[0.185, -0.262], [0.182, -0.205], [0.155, -0.166], [0.1, -0.15], [-0.06, -0.15], [-0.115, -0.162], [-0.152, -0.196], [-0.158, -0.262]], inner = arch.map(([x, y]) => [x * 0.93, y - 0.012]);
+		matt(add(new THREE.ExtrudeGeometry(new THREE.Shape([...arch, ...inner.reverse()].map(([x, y]) => new THREE.Vector2(x + X, y))), { depth: 0.13, bevelEnabled: false }), soft, 0, 0, 0.428));
+		add(new THREE.ShapeGeometry(new THREE.Shape(arch.map(([x, y]) => new THREE.Vector2(x + X, y)))).rotateY(PI).scale(-1, 1, 1), '#07080c', 0, 0, 0.486, undefined, true).material.side = THREE.DoubleSide;
+		let way = 0;
+		f.live(0.284, 0.086, X + 0.012, -0.21, 0.469, T.lean, (c, W, H, o) => {
+
+			const font = (h) => { c.font = `700 ${ h }px ${ FONT }`; }, M = W / 2, top = 20;
+			c.fillStyle = '#07080c'; c.fillRect(0, 0, W, H);
+			// The road ahead with its lines, and the car itself on it, its brake lights, too
+			c.fillStyle = '#1b1e29'; c.beginPath(); c.moveTo(M - 12, top); c.lineTo(M + 12, top); c.lineTo(M + 62, H); c.lineTo(M - 62, H); c.fill();
+			way = o.way * 0.12;
+			for (let i = 0; i < 6; i ++) { const u = ((i + way) % 6) / 6, v = u * u, y = top + v * (H - top); c.fillStyle = '#8a93ad'; for (const s of [-1, 1]) c.fillRect(M + s * (4 + 20 * v) - 1, y, 1 + 2 * v, 2 + 8 * v); }
+			const y = 51, dab = (x, v, w, h, color) => { c.fillStyle = color; c.fillRect(Math.round(M + x - w / 2), v, w, h); };
+			dab(0, y - 13, 20, 7, '#2c3a4d'); dab(0, y - 15, 15, 3, '#f7f9fd'); dab(0, y - 7, 32, 11, '#f7f9fd'); dab(0, y + 3, 30, 3, '#101218'); for (const s of [-1, 1]) { dab(s * 12, y - 5, 7, 3, o.brake ? '#ff2a3c' : '#8c1420'); dab(s * 12, y + 5, 6, 4, '#101218'); }
+			if (o.boost) for (let i = 0; i < 4; i ++) dab(Math.sin(o.time * 31 + i * 2) * 15, y + 8 + i * 3, 3, 3, i % 2 ? '#8fe8ff' : '#ffffff');
+			// Speed on the left, the battery, which is the nitro, on the right. Below both what it takes or gives back
+			c.textAlign = 'center'; c.fillStyle = '#ffffff'; font(36); c.fillText(Math.round(o.kmh), 60, 38); font(13); c.fillStyle = '#8a93ad'; c.fillText('km/h', 60, 51);
+			const B = W - 84, charge = Math.max(0, Math.min(1, o.nitro)); c.fillStyle = '#8a93ad'; c.fillRect(B, 14, 50, 20); c.fillRect(B + 50, 20, 3, 8); c.fillStyle = '#07080c'; c.fillRect(B + 2, 16, 46, 16); c.fillStyle = o.boost ? '#6ff0ff' : charge < 0.2 ? '#ff4a5a' : '#4fe08a'; c.fillRect(B + 3, 17, Math.round(44 * charge), 14);
+			c.fillStyle = '#ffffff'; font(17); c.fillText(o.boost ? 'LUDICROUS' : `${ Math.round(charge * 100) } %`, B + 25, 51);
+			c.fillStyle = '#242838'; c.fillRect(30, 62, 60, 4); c.fillStyle = o.gas < 0 ? '#4fe08a' : '#ffffff'; c.fillRect(o.gas < 0 ? 60 + 30 * o.gas : 60, 62, 30 * Math.abs(o.gas), 4);
+			c.fillStyle = '#242838'; c.fillRect(B - 5, 62, 60, 4); c.fillStyle = '#ffb52e'; c.fillRect(B - 5, 62, 60 * Math.min(1, o.heat), 4);
+
+		});
+
+		// What there is to play, all home-made: icon of each, about 20 pixels high, around the middle
+		const put = (c, color, ...L) => { c.fillStyle = color; for (const [x, y, w, h] of L) c.fillRect(x, y, w, h); }, disc = (c, color, x, y, r, a = 0, e = 7) => { c.fillStyle = color; c.beginPath(); c.moveTo(x, y); c.arc(x, y, r, a, e); c.fill(); };
+		const games = [
+			['THE WAFFLER', 'WILD CRUNCH', '#5a6478', (c) => { for (const s of [-1, 1]) { c.save(); c.rotate(s * 0.7); put(c, '#dfe4ee', [-1, -14, 3, 22]); put(c, '#7a3b1c', [-4, 6, 9, 2]); c.restore(); } put(c, '#e9a84c', [-7, -6, 14, 14]); put(c, '#a8641f', [-3, -6, 1, 14], [2, -6, 1, 14], [-7, -2, 14, 1], [-7, 3, 14, 1]); }],
+			['CAT DESSERT', 'NINE SCOOPS', '#2f8fd0', (c) => { put(c, '#ffb13a', [-8, -5, 16, 12], [-8, -10, 4, 5], [4, -10, 4, 5]); put(c, '#1b1c25', [-5, -2, 2, 4], [3, -2, 2, 4]); put(c, '#ff7ab8', [-1, 2, 2, 2]); }],
+			['FLANOUT', 'SHELTER', '#7a8a4a', (c) => { put(c, '#ffd66a', [-7, -4, 14, 11]); put(c, '#9a4a18', [-6, -7, 12, 4], [-7, -3, 2, 4], [3, -3, 2, 6]); put(c, '#eef1fa', [-10, 7, 20, 2]); }],
+			['CUPCAKEHEAD', 'DON\'T DEAL WITH THE BAKER', '#ffd21f', (c) => { put(c, '#c83a4a', [-6, 1, 12, 8]); disc(c, '#fff2f8', 0, -2, 8, PI, PI * 2); put(c, '#fff2f8', [-9, -2, 18, 3]); disc(c, '#e0142c', 0, -11, 3); put(c, '#1b1c25', [-4, 3, 2, 3], [2, 3, 2, 3]); }],
+			['STARJELLY', 'VALLEY', '#2a8a5a', (c) => { disc(c, '#c86bff', 0, 4, 9, PI, PI * 2); put(c, '#c86bff', [-9, 3, 18, 5]); put(c, '#f0c8ff', [-5, -2, 3, 3]); put(c, '#ffe14a', [-1, -11, 2, 6], [-3, -9, 6, 2]); }],
+			['DRIFTOPIA', 'YOU ARE HERE', '#ff6fb5', (c) => { put(c, '#d8202a', [-10, -2, 20, 6]); put(c, '#ffffff', [-5, -7, 10, 5]); disc(c, '#1b1c25', -6, 5, 3.5); disc(c, '#1b1c25', 6, 5, 3.5); }],
+		];
+		const Y = -0.232, Z = 0.436, lean = 0.1, S = -0.108;
+		const frame = box(0.292, 0.182, 0.012, S, Y, Z + 0.008, black); frame.rotation.x = lean; shiny(frame); const edge = box(0.297, 0.187, 0.006, S, Y, Z + 0.012, silver); edge.rotation.x = lean; shiny(edge); box(0.08, 0.06, 0.05, S, Y, Z + 0.04, black);
+		let rolled = 0, stood = 0;
+		f.live(0.28, 0.17, S, Y, Z, lean, (c, W, H, o) => {
+
+			const font = (h) => { c.font = `700 ${ h }px ${ FONT }`; }, at = (x, y, size, draw) => { c.save(); c.translate(x, y); c.scale(size, size); draw(c); c.restore(); };
+			if (o.kmh > 2) rolled = o.time; stood = o.time - rolled;
+			const n = Math.floor(o.time / 7) % games.length, [name, more, color, icon] = games[n], x0 = 134, w = W - x0 - 7;
+			c.fillStyle = '#0d0e14'; c.fillRect(0, 0, W, H); c.textAlign = 'left'; c.fillStyle = '#8a93ad'; font(11); c.fillText('P R N D', 8, 10); c.textAlign = 'right'; c.fillText('21°', W - 8, 10);
+			c.save(); c.beginPath(); c.rect(x0, 14, w, 88); c.clip();
+			if (stood > 2) {   // parked: somebody plays, a biscuit with a mouth after the dots, a marshmallow after the biscuit
+
+				const u = stood * 34 % (w + 70), eat = Math.abs(Math.sin(o.time * 9)) * 0.7;
+				c.fillStyle = '#05050c'; c.fillRect(x0, 14, w, 88); c.fillStyle = '#3a4cff'; c.fillRect(x0 + 2, 38, w - 4, 2); c.fillRect(x0 + 2, 76, w - 4, 2);
+				for (let i = 0; i < 9; i ++) if (i * 13 + 6 > u - 2) disc(c, '#ffd6a0', x0 + i * 13 + 6, 58, 2);
+				disc(c, '#ffc23a', x0 + u, 58, 11, eat, PI * 2 - eat); put(c, '#ff9ad0', [x0 + u - 46, 48, 19, 20]); put(c, '#ffffff', [x0 + u - 41, 52, 4, 6], [x0 + u - 33, 52, 4, 6]); put(c, '#1b1c25', [x0 + u - 39, 54, 2, 3], [x0 + u - 31, 54, 2, 3]);
+				c.textAlign = 'center'; font(15); c.fillStyle = '#ffffff'; c.fillText(`1UP  ${ Math.floor(stood * 34 / 13) * 10 }`, x0 + w / 2, 30);
+
+			} else {
+
+				c.fillStyle = color; c.fillRect(x0, 14, w, 88); c.fillStyle = 'rgba(0,0,0,0.28)'; c.fillRect(x0, 62, w, 40); at(x0 + w / 2, 40, 1.75, icon);
+				c.textAlign = 'center'; c.fillStyle = '#ffffff'; font(20); c.fillText(name, x0 + w / 2, 79, w - 6); font(12); c.fillText(more, x0 + w / 2, 90, w - 6); c.fillStyle = '#ffe14a'; font(10); c.fillText('PLAY IN PARK', x0 + w / 2, 100);
+
+			}
+			c.restore();
+			const step = (W - 14) / games.length;
+			games.forEach(([, , back, draw], i) => { const x = 7 + i * step; c.fillStyle = i === n ? '#ffffff' : '#0d0e14'; c.fillRect(x, 106, step - 3, 31); c.fillStyle = back; c.fillRect(x + 1, 107, step - 5, 29); at(x + (step - 3) / 2, 122, 0.95, draw); });
+			put(c, '#c8cede', [W / 2 - 42, 142, 11, 7], [W / 2 - 15, 145, 11, 4], [W / 2 - 13, 142, 7, 3], [W / 2 + 12, 142, 4, 7], [W / 2 + 18, 142, 4, 7], [W / 2 + 38, 142, 10, 2], [W / 2 + 38, 147, 10, 2]);
+			c.textAlign = 'left'; c.fillStyle = '#c8cede'; font(11); c.fillText('◂ 21 ▸', 8, 149); c.textAlign = 'right'; c.fillText('◂ 21 ▸', W - 8, 149);
+
+		});
+		f.screen(0.134, 0.097, S + 0.14 - 0.0075 - 0.067, Y + 0.085 - 0.0155 - 0.0485, Z + 0.021 * Math.tan(lean) - 0.002, lean);
+
+		// Below it the shelf for two phones, walnut, and the white armrest
+		matt(slab(0.2, [[0.5, -0.34], [0.46, -0.345], [0.43, -0.44], [0.34, -0.47], [0.34, -0.7], [0.5, -0.7]], grip, S)); shiny(box(0.17, 0.004, 0.006, S, -0.345, 0.458, silver));
+		for (const s of [-1, 1]) { const m = box(0.07, 0.1, 0.006, S + s * 0.043, -0.392, 0.437, '#0a0b10'); m.rotation.x = 0.3; }
+		shiny(box(0.19, 0.02, 0.22, S, -0.475, 0.23, wood), 30); hide(box(0.2, 0.06, 0.4, S, -0.465, -0.08, white));
+
+		// The yoke: two horns, a flat bar below, a pad that gets narrower downwards with a dab of meringue on it
+		const g = f.yoke(X, -0.262, 0.375, 0.32, 1.25), part = (points, z, color, depth) => { const m = k.plate(points, z, color, depth); g.add(m); return matt(m); };
+		const side = [[0.112, 0.064, 0], [0.124, 0.084, 0], [0.142, 0.088, 0], [0.155, 0.07, 0], [0.16, 0.02, 0], [0.158, -0.04, 0], [0.146, -0.078, 0], [0.118, -0.093, 0], [0, -0.096, 0]];
+		matt(bundle(twice(0.0145, ...side), grip, g)); g.scale.set(0.86, 0.9, 0.9);
+		for (const s of [-1, 1]) {
+
+			part([[0.04, 0.05], [0.118, 0.056], [0.152, 0.04], [0.154, 0.006], [0.05, 0.012]].map(([x, y]) => [s * x, y]), -0.007, soft, 0.012);
+			shiny(bundle(tube(0.0022, [s * 0.056, 0.01, -0.009], [s * 0.15, 0.005, -0.009]), silver, g));
+			shiny(round(0.0085, 0.01, s * 0.094, 0.032, -0.01, '#4a4d59', g)); box(0.004, 0.015, 0.004, s * 0.094, 0.032, -0.017, silver, g);
+			for (const [x, y] of [[0.128, 0.036], [0.128, 0.02], [0.07, 0.038]]) { const m = add(new THREE.CircleGeometry(0.0042, 3).rotateY(PI), lit, s * x, y, -0.0085, g, true); m.rotation.z = s > 0 ? 0 : PI; }
+
+		}
+		shiny(part([[-0.053, 0.052], [-0.043, 0.063], [0.043, 0.063], [0.053, 0.052], [0.05, 0.004], [0.036, -0.094], [-0.036, -0.094], [-0.05, 0.004]], -0.014, '#1d1f26', 0.022), 20);
+		shiny(part([[-0.05, 0.05], [-0.041, 0.059], [0.041, 0.059], [0.05, 0.05], [0.045, 0.0], [0.034, -0.032], [-0.034, -0.032], [-0.045, 0.0]], -0.022, grip, 0.01), 20);
+		shiny(bundle([-1, 1].flatMap((s) => tube(0.0018, [s * 0.05, 0.0, -0.0155], [s * 0.036, -0.092, -0.0155])), silver, g));
+		const dab = (parent, r, x, y, z, flatter = 1) => { const m = group(x, y, z, parent); m.scale.z = flatter; for (const [i, [q, h]] of [[1, 0], [0.8, 0.55], [0.52, 1.05]].entries()) { const e = add(new THREE.TorusGeometry(r * q * 0.6, r * 0.42, 6, 12).rotateX(PI / 2), i === 1 ? '#ffd7ec' : '#ffffff', 0, r * h, 0, m); shiny(e, 20); } shiny(add(new THREE.ConeGeometry(r * 0.4, r * 0.9, 8), '#ffffff', 0, r * 1.65, 0, m), 20); return m; };
+		dab(g, 0.0125, 0, 0.005, -0.024, 0.35);
+		matt(bundle(tube(0.024, [X, -0.285, 0.395], [X, -0.315, 0.52]), black));
+
+		// Around it: dark pillars, frameless mirror, white doors with walnut, and a meringue on a thread
+		T.cage({ half: 0.53, low: -0.2, high: 0.17, z0: 0.68, z1: 0.27, thick: 0.04, color: '#3a3c46', door: white, roof: false, mirror: false });
+		for (const s of [-1, 1]) { shiny(box(0.02, 0.03, 0.9, s * 0.52, -0.25, 0.1, wood), 30); box(0.07, 0.016, 0.03, s * 0.57, -0.165, 0.56, black); k.gloss(box(0.115, 0.08, 0.05, s * 0.655, -0.135, 0.55, b), sheen, 26); box(0.1, 0.066, 0.006, s * 0.655, -0.135, 0.522, GLASS); }
+		box(1.1, 0.03, 0.06, 0, 0.185, 0.29, '#3a3c46');
+		shiny(box(0.16, 0.044, 0.012, 0, 0.118, 0.4, black)); shiny(box(0.154, 0.038, 0.004, 0, 0.118, 0.393, GLASS)); box(0.02, 0.05, 0.014, 0, 0.16, 0.405, black);
+		dab(T.hang(0, 0.096, 0.4, 0.038), 0.014, 0, -0.03, 0);
+		f.wiper(0.46, -0.19, 0.7, 0.42, 0.95); f.wiper(-0.01, -0.19, 0.7, 0.42, 0.95);
 
 	},
 

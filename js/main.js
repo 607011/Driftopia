@@ -1437,6 +1437,7 @@ function draw( dt, t ) {
 
 	}
 	riding = inside;
+	if (night) night.inside = inside;
 	document.body.classList.toggle( 'dials', inside && !! cabin?.lives.length );   // speed and nitro are on displays of its own, which the usual ones would cover
 	chopperView?.update( dt, car );
 	showGhost( dt );

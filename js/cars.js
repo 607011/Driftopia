@@ -1428,6 +1428,17 @@ export function lolly({ add }, y, z, r, parent) {
 
 }
 
+// The Meringue S up to the windscreen, also seen from inside (booths.js)
+export const MERINGUE = {
+	b: '#f7f9fd', sheen: '#cfe0ff',
+	front: [
+		[1.45, 0.34, 0.24, 0.44, 0.33, 0.45, 0.43, 0.39, 0.515, 0.33, 0.54, 0.24, 0.555, 0, 0.565],
+		[1.31, 0.53, 0.2, 0.57, 0.33, 0.57, 0.47, 0.51, 0.59, 0.43, 0.63, 0.32, 0.645, 0, 0.655],
+		[1.0, 0.585, 0.18, 0.615, 0.33, 0.615, 0.53, 0.57, 0.67, 0.5, 0.705, 0.38, 0.71, 0, 0.72],
+		[0.72, 0.58, 0.18, 0.605, 0.33, 0.605, 0.55, 0.565, 0.7, 0.53, 0.73, 0.44, 0.75, 0, 0.77],
+	],
+};
+
 // Its skin over cross-sections, see shell, and the famous upright radiator with a lollipop on top. front: for the driver's seat (booths.js), only up to the scuttle.
 // Between the scuttle and the hood cover the inner half drops down as the tub
 export function vanillaSkin(k, front) {
@@ -3127,10 +3138,7 @@ const BODIES = {
 		const b = '#f7f9fd', d = '#101218', glass = '#2c3a4d', dark = '#161c27', light = '#eaf6ff', red = '#d3142c', grey = '#4a4e58';
 		// A long, low fastback. Sections as in familie
 		const sections = [
-			[ 1.45, 0.34, 0.24, 0.44, 0.33, 0.45, 0.43, 0.39, 0.515, 0.33, 0.54, 0.24, 0.555, 0, 0.565 ],
-			[ 1.31, 0.53, 0.2, 0.57, 0.33, 0.57, 0.47, 0.51, 0.59, 0.43, 0.63, 0.32, 0.645, 0, 0.655 ],
-			[ 1.0, 0.585, 0.18, 0.615, 0.33, 0.615, 0.53, 0.57, 0.67, 0.5, 0.705, 0.38, 0.71, 0, 0.72 ],
-			[ 0.72, 0.58, 0.18, 0.605, 0.33, 0.605, 0.55, 0.565, 0.7, 0.53, 0.73, 0.44, 0.75, 0, 0.77 ],
+			...MERINGUE.front,
 			[ 0.54, 0.58, 0.18, 0.605, 0.33, 0.605, 0.555, 0.565, 0.715, 0.545, 0.745, 0.47, 0.84, 0, 0.87 ],
 			[ 0.1, 0.58, 0.18, 0.605, 0.33, 0.605, 0.565, 0.565, 0.735, 0.455, 0.965, 0.38, 1.02, 0, 1.05 ],
 			[ - 0.18, 0.58, 0.18, 0.605, 0.33, 0.605, 0.575, 0.565, 0.75, 0.445, 0.995, 0.37, 1.055, 0, 1.085 ],

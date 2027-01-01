@@ -8,6 +8,7 @@ export const NIGHT = {
 	sky: 0.05,           // glow from all sides, keeps silhouettes visible
 	haze: [ 20, 170 ],   // m, from where to where everything sinks into the dark
 	lean: 0.45,          // share by which the headlights follow the direction of travel in a drift
+	inside: 0.07,        // share of the light at the rear in the driver's view, otherwise it floods the cockpit
 	glow: 0.7,           // factor for boards, arches and posts
 	flood: { sun: 2.3, sky: 1.35, haze: 420, color: '#f6f4ff', soon: 4 },   // floodlights of a stadium: from above, from all sides, how far one can see (m), how much sooner than the dark they are at full power. No car has headlights then (the user's explicit wish)
 	flash: 5,            // how quickly the light of a speed camera fades
@@ -30,7 +31,7 @@ export class Night {
 	// dark: 0 to 1, see sun.js. At dusk everything glows less, there is still light enough
 	constructor( scene, world, cars, lamps = null, dark = 1 ) {
 
-		this.world = world; this.white = 0;
+		this.world = world; this.white = 0; this.inside = false;   // inside: the first car is seen from its driver's seat
 		const k = 0.3 + 0.7 * dark;
 		// Things that glow: userData.glow is set in world.js
 		const done = new Set();
@@ -75,13 +76,13 @@ export class Night {
 	// cars in the same order as for the constructor
 	update( cars, dt ) {
 
-		this.rigs.forEach( ( rig, i ) => this.shine( rig, cars[ i ] ) );
+		this.rigs.forEach( ( rig, i ) => this.shine( rig, cars[ i ], this.inside && ! i ? NIGHT.inside : 1 ) );
 		this.white = Math.max( 0, this.white - dt * NIGHT.flash * Math.max( 0.15, this.white ) );
 		this.world.hemi.intensity = this.world.ambient + this.white * 3;
 
 	}
 
-	shine( { model, beams, rear, full, reach }, car ) {
+	shine( { model, beams, rear, full, reach }, car, back = 1 ) {
 
 		if ( car.gone ) { for ( const l of [ ...beams, rear ] ) l.intensity = 0; return; }   // the police before they turn up
 		const { root, flare = 0 } = model, m = root.matrixWorld, lean = Math.max( - 1, Math.min( 1, car.skid ) ) * NIGHT.lean;
@@ -100,7 +101,7 @@ export class Night {
 		while ( tow?.next ) tow = tow.next;
 		rear.position.set( 0, 1.3, tow ? - 4.6 : - 2.4 ).applyMatrix4( tow ? tow.group.matrixWorld : m );
 		rear.color.copy( flare > 0.05 ? model.electric ? this.bolt : this.nitro : this.stop );
-		rear.intensity = flare > 0.05 ? flare * ( 20 + Math.random() * 8 ) : car.braking ? 7 : 0;
+		rear.intensity = back * ( flare > 0.05 ? flare * ( 20 + Math.random() * 8 ) : car.braking ? 7 : 0 );
 
 	}
 
