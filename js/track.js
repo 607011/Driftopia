@@ -143,7 +143,7 @@ export const TRACKS = {
 		name: 'Ice Peak',
 		text: 'Hill climb with sheer drops, dips and chicanes',
 		medals: [ 148, 165, 195 ],
-		rev: 5,   // increase when the track changes: old best times are then void
+		rev: 6,   // increase when the track changes: old best times are then void
 		open: true,
 		width: 9.5,
 		start: { leg: 1, at: 0.08 },
@@ -199,7 +199,7 @@ export const TRACKS = {
 		],
 		rails: [ 1, 2, 7, 8, 17, 18, 19, 20, 21, 22, 29, 30, 42 ],
 		features: [
-			{ type: 'ramp', leg: 1, at: 0.35, height: 1.8, length: 10 },
+			{ type: 'ramp', leg: 1, at: 0.529, height: 2.6, length: 12 },   // so close to the chicane that the Meringue S clears all three blocks on nitro
 			{ type: 'dip', leg: 11, at: 0.4, height: 8, length: 60 },
 			{ type: 'dip', leg: 27, at: 0.42, height: 9, length: 62 },
 			{ type: 'hill', leg: 35, at: 0.5, height: 1.3, length: 16 },
