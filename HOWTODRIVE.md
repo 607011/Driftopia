@@ -52,7 +52,7 @@ Why it may fail:
 - Straight on to the ramp, and nitro before the lip, not after it.
 - *Proven:* in the Dune Praline nitro along the whole run-up of the ski jump in Caramel Dunes gives three seconds in the air. The Candy Buggy gets two.
 - The ramps over the rivers of Butter Biscuit City have a sherbet strip in front. *Proven:* it gives every vehicle enough speed to get across, even without nitro.
-- *Proven, the flying chicane:* on Ice Peak the Meringue S clears all three blocks of the first chicane in one jump. Start in the middle of the road, full throttle, nitro right from the line, and do not steer. Brake as soon as you are down, the first bend is waiting. A few other very fast cars can do it, too.
+- *Proven, the flying chicane:* on Ice Peak the Meringue S clears all three blocks of the first chicane in one jump. Stay in the middle of the road, full throttle, and do not steer. Save the nitro at first and press it 15 to 30 m after you set off: earlier, and with *Realistic physics* the tank is empty before the ramp. Brake as soon as you are down, the first bend is waiting. A few other very fast cars can do it, too.
 
 ### Half way round in mid-air
 
