@@ -160,7 +160,7 @@ For the loop test track (`salto`, "Upside Down"): `loops` are `{ leg, at, high }
 
 For the ceiling test track (`korkenzieher`, "Ceiling Fan"): the same list, but with `angle` (between turn-off and course, rad), `side` (smallest radius of the walls), `roof` (m across up there), `bend` (rad it turns meanwhile, 0 is a flat ceiling) and `left` (mirrored). The course goes straight on below, on a square (`widths`) with room for everything; up on the right, over the course, down on the left and back onto it, arrows and lines lead there and back (`ways`). Whoever points less than `COIL.head` along the strip stays on the ground. The ceiling is meant for wings: with realistic physics the Grand Prix car always holds, the `nachtschicht` and the `elfer` only on nitro, because height costs speed, all others fall.
 
-On Ice Peak (`eisgipfel`) the first ramp stands so close to the first chicane that the Meringue S clears all three blocks on nitro (the user's wish; it need not work for others). Checked by `tests/vault.mjs`, so keep ramp, chicane and that car's values in step.
+On Ice Peak (`eisgipfel`) the first ramp stands so close to the first chicane that the Meringue S clears all three blocks on nitro (the user's wish; it need not work for others). The same at the third one, down the long descent, where the straight was made 30 m longer so that there is room to brake before the hairpin; the second one stands right behind a bend on the steep wall, no run-up there. Checked by `tests/vault.mjs`, so keep ramps, chicanes and that car's values in step.
 
 If the course of a track changes, increase `rev`: best times and ghosts are then void.
 

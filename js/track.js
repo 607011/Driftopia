@@ -143,12 +143,12 @@ export const TRACKS = {
 		name: 'Ice Peak',
 		text: 'Hill climb with sheer drops, dips and chicanes',
 		medals: [ 148, 165, 195 ],
-		rev: 6,   // increase when the track changes: old best times are then void
+		rev: 7,   // increase when the track changes: old best times are then void
 		open: true,
 		width: 9.5,
 		start: { leg: 1, at: 0.08 },
 		splits: [ { leg: 9, at: 0.1 }, { leg: 17, at: 0.5 }, { leg: 26, at: 0.5 }, { leg: 31, at: 0.2 }, { leg: 41, at: 0.05 } ],
-		finish: { leg: 44, at: 0.78 },
+		finish: { leg: 44, at: 0.809 },
 		traps: [ { leg: 11, at: 0.46 }, { leg: 27, at: 0.47 }, { leg: 39, at: 0.5 }, { leg: 42, at: 0.05 } ],   // speed cameras
 		corners: [
 			[ - 115, - 60, 0, 0 ],   // start in the lollipop forest
@@ -193,8 +193,8 @@ export const TRACKS = {
 			[ - 62, 217, 16, 224 ],    // foresummit
 			[ - 62, 252, 16, 226 ],
 			[ 22, 258, 70, 205 ],      // long descent
-			[ 135, 250, 15, 176 ],     // chicane, then a tight switchback in the valley
-			[ 135, 287, 15, 179 ],
+			[ 165, 250, 15, 176 ],     // jump over the chicane, room to brake, then a tight switchback in the valley
+			[ 165, 287, 15, 179 ],
 			[ - 62, 287, 0, 242 ],     // final climb to the summit
 		],
 		rails: [ 1, 2, 7, 8, 17, 18, 19, 20, 21, 22, 29, 30, 42 ],
@@ -205,11 +205,12 @@ export const TRACKS = {
 			{ type: 'hill', leg: 35, at: 0.5, height: 1.3, length: 16 },
 			{ type: 'dip', leg: 39, at: 0.5, height: 6, length: 46 },
 			{ type: 'hill', leg: 41, at: 0.45, height: 1.6, length: 20 },
+			{ type: 'ramp', leg: 42, at: 0.22, height: 2.6, length: 12 },   // the same once more, down the long descent
 		],
 		chicanes: [
 			{ leg: 1, at: 0.76, count: 3, spacing: 19, gap: 6 },
 			{ leg: 25, at: 0.42, count: 3, spacing: 20, gap: 6.2 },
-			{ leg: 42, at: 0.68, count: 3, spacing: 21, gap: 6.2 },   // at the end of the descent
+			{ leg: 42, at: 0.505, count: 3, spacing: 21, gap: 6.2 },   // on the descent, 40 m of room behind it
 		],
 		widths: [
 			{ leg: 1, at: 0.76, width: 13, length: 78 },     // room for the chicane
@@ -218,8 +219,8 @@ export const TRACKS = {
 			{ leg: 25, at: 0.42, width: 13.5, length: 84 },
 			{ leg: 27, at: 0.42, width: 13, length: 70 },    // jump table after the second dip
 			{ leg: 33, at: 0.5, width: 6.6, length: 74 },    // narrow S in the snow
-			{ leg: 42, at: 0.68, width: 13.5, length: 90 },
-			{ leg: 44, at: 0.84, width: 14, length: 90 },    // finish plateau
+			{ leg: 42, at: 0.27, width: 15, length: 142 },   // from well before the ramp on, or whoever runs wide hits its flank
+			{ leg: 44, at: 0.861, width: 14, length: 90 },    // finish plateau
 		],
 		arenas: [ { leg: 38, at: 0.5, width: 35, length: 56, rock: 3, outer: 15 } ],
 		mountain: { height: 244, z0: - 40, z1: 290, side: [ 92, 150 ], back: [ 308, 380 ] },
