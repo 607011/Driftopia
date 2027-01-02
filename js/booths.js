@@ -258,7 +258,7 @@ export const BOOTHS = {
 			// Speed on the left, the battery, which is the nitro, on the right. Below both what it takes or gives back
 			c.textAlign = 'center'; c.fillStyle = '#ffffff'; font(36); c.fillText(Math.round(o.kmh), 60, 38); font(13); c.fillStyle = '#8a93ad'; c.fillText('km/h', 60, 51);
 			const B = W - 84, charge = Math.max(0, Math.min(1, o.nitro)); c.fillStyle = '#8a93ad'; c.fillRect(B, 14, 50, 20); c.fillRect(B + 50, 20, 3, 8); c.fillStyle = '#07080c'; c.fillRect(B + 2, 16, 46, 16); c.fillStyle = o.boost ? '#6ff0ff' : charge < 0.2 ? '#ff4a5a' : '#4fe08a'; c.fillRect(B + 3, 17, Math.round(44 * charge), 14);
-			c.fillStyle = '#ffffff'; font(17); c.fillText(o.boost ? 'LUDICROUS' : `${ Math.round(charge * 100) } %`, B + 25, 51);
+			c.fillStyle = '#ffffff'; font(17); c.fillText(o.boost ? 'SUPERCAP' : `${ Math.round(charge * 100) } %`, B + 25, 51);
 			c.fillStyle = '#242838'; c.fillRect(30, 62, 60, 4); c.fillStyle = o.gas < 0 ? '#4fe08a' : '#ffffff'; c.fillRect(o.gas < 0 ? 60 + 30 * o.gas : 60, 62, 30 * Math.abs(o.gas), 4);
 			c.fillStyle = '#242838'; c.fillRect(B - 5, 62, 60, 4); c.fillStyle = '#ffb52e'; c.fillRect(B - 5, 62, 60 * Math.min(1, o.heat), 4);
 

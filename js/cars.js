@@ -166,14 +166,14 @@ export const VEHICLES = {
 		sound: { type: 'six', idle: 700, redline: 6000, gears: [ 0.28, 0.44, 0.7, 1.1 ], tone: 0.95, pops: 0, level: 0.8, shift: 0.28, revs: 6.5, kickdown: true },
 	},
 	familie: {
-		name: "Blueberry S'Max", text: 'The family van, metallic blue, 136 horses that purr so softly you forget they drink diesel. Takes its time getting there, then runs a stubborn 196. Seven seats, isofix, and a big tank of AdBlue that was never meant for this.', par: 1.03, wetPar: 1.14, boost: 'AdBlue',
+		name: "Blueberry S'Max", text: 'The family van, metallic blue, 136 horses that purr so softly you forget they drink diesel. Takes its time getting there, then runs a stubborn 196. Seven seats, isofix, and a tank of methanol that the dealer takes for screen wash.', par: 1.03, wetPar: 1.14, boost: 'Methanol',
 		hull: { reach: 0.72, radius: 0.64, mass: 1.39 },
 		stats: [ 0.66, 0.4, 0.5, 0.72 ],
 		set: { topSpeed: 203, accel: 1.02, grip: 4.8, steer: 2.7, steerResponse: 4.6, brakeForce: 10.4, nitroTime: 5, nitroRefill: 20, nitroDrift: 6.5, nitroPush: 8.5, springRate: 3, springDamping: 0.45, travel: 0.5 },
 		sound: { type: 'four', idle: 800, redline: 4800, gears: [ 0.23, 0.42, 0.66, 0.95, 1.18, 1.42 ], tone: 0.8, pops: 0, level: 0.48, revs: 5, shift: 0.18 },
 	},
 	kirsche: {
-		name: 'Cherry Zoom-5', text: 'A compact SUV in a red so deep you could fall in. 184 diesel horses that sing like petrol ones, a touch keener than the family van, with a touch less AdBlue. Colleagues turn their heads.', par: 1.02, wetPar: 1.13, boost: 'AdBlue',
+		name: 'Cherry Zoom-5', text: 'A compact SUV in a red so deep you could fall in. 184 diesel horses that sing like petrol ones, a touch keener than the family van, with a touch less methanol. Colleagues turn their heads.', par: 1.02, wetPar: 1.13, boost: 'Methanol',
 		hull: { reach: 0.68, radius: 0.64, mass: 1.34 },
 		stats: [ 0.72, 0.42, 0.47, 0.64 ],
 		set: { topSpeed: 214, accel: 1.05, grip: 4.6, steer: 2.7, steerResponse: 4.6, brakeForce: 12.6, nitroTime: 4.2, nitroRefill: 20, nitroDrift: 6.5, nitroPush: 8.5, springRate: 3, springDamping: 0.45, travel: 0.5 },
@@ -229,7 +229,7 @@ export const VEHICLES = {
 		sound: { type: 'baja', idle: 1100, redline: 9300, gears: [ 0.62, 0.93, 1.32, 1.86 ], tone: 2.6, pops: 2.4, level: 1, revs: 14, shift: 0.12 },
 	},
 	stromer: {
-		name: 'Meringue S', text: 'Snow white, whisper quiet and 1,020 horses strong. From zero to a hundred before you have finished your sentence, if only the two tonnes of batteries did not want to go straight on in every corner.', par: 0.88, wetPar: 1.08, boost: 'Ludicrous',
+		name: 'Meringue S', text: 'Snow white, whisper quiet and 1,020 horses strong. From zero to a hundred before you have finished your sentence, if only the two tonnes of batteries did not want to go straight on in every corner.', par: 0.88, wetPar: 1.08, boost: 'Supercap',
 		hull: { reach: 0.8, radius: 0.65, mass: 1.75 },
 		stats: [ 0.98, 0.95, 0.58, 0.45 ],
 		set: { topSpeed: 313, accel: 2.4, torque: 7.42, grip: 5, downforce: 4, steer: 2.6, steerResponse: 5, brakeForce: 9.1, nitroTime: 2, nitroPush: 9, nitroRefill: 14, springRate: 3.8, springDamping: 0.55, travel: 0.5 },

@@ -459,7 +459,7 @@ const CABINS = {
 		slab( 0.38, [ [ 0.64, 0.93 ], [ 0.58, 0.968 ], [ 0.46, 0.985 ], [ 0.42, 0.976 ], [ 0.424, 0.966 ], [ 0.47, 0.965 ], [ 0.47, 0.9 ] ], soft, X );
 		for ( const s of [ - 1, 1 ] ) slab( 0.016, [ [ 0.6, 0.92 ], [ 0.56, 0.965 ], [ 0.425, 0.974 ], [ 0.455, 0.82 ], [ 0.6, 0.82 ] ], soft, X + s * 0.189 );
 
-		// Cluster in its silver frame. Speed and engine speed, how warm it is, and the AdBlue in the place of the fuel
+		// Cluster in its silver frame. Speed and engine speed, how warm it is, and the methanol in the place of the fuel
 		const mid = 0.895, panel = ( w, h, y, z, color, top = w ) => { const m = plate( [ [ - w / 2, - h / 2 ], [ - top / 2, h / 2 ], [ top / 2, h / 2 ], [ w / 2, - h / 2 ] ], 0, color, 0.004 ); m.position.set( X, y, z ); m.rotation.x = lean; return m; };
 		shiny( panel( 0.35, 0.142, mid, 0.449, silver, 0.31 ) );
 		panel( 0.335, 0.13, mid, 0.446, d, 0.297 );
